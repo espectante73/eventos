@@ -74,6 +74,7 @@ import {
   anchoMinimoLista,
   columnaSombreada,
   filtrosSinOcultas,
+  SOLO_EL_NOMBRE,
   ordenSinOcultas,
   textoOcultas,
   alternarColumna,
@@ -711,6 +712,11 @@ export function SeccionInvitados({
   // El del número rojo del tablón (v105), igual: solo con el recuento a la
   // vista.
   const filtroTablon = recuentoTablon ? filtros.tablon : "";
+  // Y con él puesto, solo la columna del nombre, con su WhatsApp (él,
+  // v105.2: «no necesito nada más en ese momento»). De paso: lo guardado en
+  // «Columnas» (`ocultas`) no se toca.
+  const soloNombre = filtroTablon === SIN_ENTRAR;
+  const ocultasVistas = soloNombre ? SOLO_EL_NOMBRE : ocultas;
 
   const invitadosOrdenados = invitados
     .filter((g) => {
@@ -815,9 +821,11 @@ export function SeccionInvitados({
   // «solo visible al editar y no visible en normal»).
   const ANCHO_TELEFONO = "120px";
   // Los anchos, en lib/columnasLista.js; solo las columnas que se ven (v89.3).
-  const anchoTelefono = modoEdicion ? ANCHO_TELEFONO : "";
-  const columnasTabla = plantillaColumnas(ocultas, anchoTelefono);
-  const oculta = (idx) => ocultas.has(COLUMNAS_LISTA[idx].id);
+  // Con «Solo el nombre» (v105.2), tampoco el teléfono.
+  const conTelefono = modoEdicion && !soloNombre;
+  const anchoTelefono = conTelefono ? ANCHO_TELEFONO : "";
+  const columnasTabla = plantillaColumnas(ocultasVistas, anchoTelefono);
+  const oculta = (idx) => ocultasVistas.has(COLUMNAS_LISTA[idx].id);
   // Al ocultar una columna se van su filtro y su orden (lib/columnasLista.js).
   const cambiarOcultas = (nuevas) => {
     const limpias = guardarColumnasOcultas(nuevas);
@@ -839,7 +847,7 @@ export function SeccionInvitados({
   // recuadro que "incluye nombre y filtro" -- a petición del usuario,
   // 2026-08-20.
   // Una sí y otra no, contando solo las que se ven (v89.3).
-  const tintaColumnaCabecera = (idx) => (columnaSombreada(ocultas, COLUMNAS_LISTA[idx].id) ? conAlfa(C.blanco, 0.07) : "transparent");
+  const tintaColumnaCabecera = (idx) => (columnaSombreada(ocultasVistas, COLUMNAS_LISTA[idx].id) ? conAlfa(C.blanco, 0.07) : "transparent");
   // Una columna con algo puesto -- un filtro o un nivel de orden -- queda
   // señalada, como en una hoja de cálculo (él, v72.5: que se vea «no estás
   // viendo más porque esto está filtrado»; ordenar también cuenta). Su
@@ -1133,7 +1141,7 @@ export function SeccionInvitados({
                     {tituloColumna("invitado")}
                   </EncabezadoOrdenable>
                 </span>
-                {modoEdicion && (
+                {conTelefono && (
                   <span className="flex items-center justify-center" style={{ minWidth: 0 }}>
                     Teléfono
                   </span>
@@ -1251,7 +1259,7 @@ export function SeccionInvitados({
                     }}
                   />
                 </span>
-                {modoEdicion && <span />}
+                {conTelefono && <span />}
                 <span style={{ ...fondoColumna(1), borderRadius: `0 0 ${R.caja}px ${R.caja}px` }}>
                   <select
                     value={filtros.grupoFamiliar}
@@ -1635,7 +1643,10 @@ export function SeccionInvitados({
                         value: recuentoTablon.sinEntrar,
                         punto: C.peligro,
                         titulo: "Aún no han entrado al tablón, y podrían: tócalo para ver solo a ellos",
-                        onClick: () => setFiltros((f) => ({ ...f, tablon: SIN_ENTRAR })),
+                        // Las demás columnas se ocultan: sus filtros se quitan,
+                        // como al ocultarlas en «Columnas» (v89.3), para que
+                        // no falte nadie por algo que no se ve.
+                        onClick: () => setFiltros((f) => ({ ...filtrosSinOcultas(f, SOLO_EL_NOMBRE), tablon: SIN_ENTRAR })),
                       },
                   { value: recuentoTablon.sinTablon, punto: C.negro, titulo: "Sin tablón: no tienen teléfono, así que no pueden entrar" },
                 ]}
@@ -1768,7 +1779,7 @@ export function SeccionInvitados({
 
         {/* Que no se olvide que es la Lista recortada (v89.3), como con los
             filtros. A la derecha, con su espejo para zurdos (1.4). */}
-        {ocultas.size > 0 && (
+        {ocultas.size > 0 && !soloNombre && (
           <div className="flex items-center justify-end zurdo:justify-start gap-1 text-xs pt-2 pb-1" style={{ color: C.charcoal, flexShrink: 0 }}>
             <span style={{ opacity: OP.secundario }}>{textoOcultas(ocultas.size)} ·</span>
             <EnlaceTexto onClick={() => cambiarOcultas(new Set())}>Ver todas</EnlaceTexto>
@@ -1795,7 +1806,7 @@ export function SeccionInvitados({
               1080 entran las once; si alguna queda justa, el texto se
               recorta con puntos suspensivos, que es la regla de la casa. */}
           {/* Reducida (v89.3), el de sus columnas: lib/columnasLista.js. */}
-          <div style={{ minWidth: anchoMinimoLista(ocultas, anchoTelefono) }}>
+          <div style={{ minWidth: anchoMinimoLista(ocultasVistas, anchoTelefono) }}>
             {cabeceraTabla}
             {/* La cabecera de columnas Y la fila de filtros
                 (Invitado/Familia/... y sus buscadores) viven ahora en la
@@ -1817,7 +1828,7 @@ export function SeccionInvitados({
               // impares -- las pares quedan transparentes, dejando ver el
               // zebra de la fila tal cual.
               const celda = (idx, extra) => ({
-                background: columnaSombreada(ocultas, COLUMNAS_LISTA[idx].id) ? conAlfa(C.ink, 0.07) : "transparent",
+                background: columnaSombreada(ocultasVistas, COLUMNAS_LISTA[idx].id) ? conAlfa(C.ink, 0.07) : "transparent",
                 display: "flex",
                 alignItems: "center",
                 // Datos alineados a la izquierda de su celda, con el
@@ -1918,7 +1929,7 @@ export function SeccionInvitados({
                     )}
                   </span>
                   {/* El teléfono, solo en «Editar» (v78.1); a un menor de 15, «—». */}
-                  {modoEdicion && (
+                  {conTelefono && (
                     <span style={celda(0)}>
                       {pideTelefono(g, evento) ? (
                         <GrupoFamiliarInput

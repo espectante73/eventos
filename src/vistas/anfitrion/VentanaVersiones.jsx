@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "105.2",
+    cambios: [
+      "Lista de invitados: con el número rojo del tablón puesto, solo se ve la columna del nombre, con su WhatsApp: nada más hace falta para mandar el enlace. Al quitar el filtro vuelven tus columnas como las tenías en «Columnas». Al ponerlo se quitan los filtros de las demás columnas, para que no falte nadie por algo que no se ve.",
+    ],
+  },
+  {
     version: "105.1",
     cambios: [
       "Lista de invitados, en el móvil: con un nombre largo, el WhatsApp del número rojo (y el circulito del tablón) se cortaba en el borde de la columna y casi no se podía tocar. Ahora el nombre se acorta con «…» y lo de detrás se ve siempre entero.",

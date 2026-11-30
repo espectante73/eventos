@@ -37,6 +37,12 @@ export const CLAVE_COLUMNAS_OCULTAS = "listaColumnasOcultas";
 const OCULTABLES = new Set(COLUMNAS_LISTA.filter((c) => !c.fija).map((c) => c.id));
 const limpiar = (ids) => new Set([...ids].filter((id) => OCULTABLES.has(id)));
 
+// Solo el nombre (él, v105.2): con el número rojo del tablón puesto, la Lista
+// enseña únicamente la columna «Invitado», con su WhatsApp («no necesito
+// nada más en ese momento»). Es de paso: no toca lo guardado en «Columnas»,
+// y al quitar el filtro vuelve lo de siempre.
+export const SOLO_EL_NOMBRE = new Set(OCULTABLES);
+
 // Sin localStorage (modo privado estricto), la elección vale mientras la
 // pestaña siga abierta.
 let ocultasEnMemoria = new Set();

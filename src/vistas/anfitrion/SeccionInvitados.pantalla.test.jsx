@@ -1028,7 +1028,13 @@ describe("el número rojo del tablón filtra, y desde ahí el WhatsApp", () => {
     expect(decodeURIComponent(whatsapp.getAttribute("href"))).toContain("yo=clave-g2");
     expect(vista.html).toContain('aria-label="Enlace mandado el 30 nov"');
     expect(vista.html).toContain('aria-label="Quitar el filtro «Aún no han entrado al tablón»"');
+    // Solo la columna del nombre (v105.2): ni Familia ni Mesa.
+    const seVe = (el) => !el.closest('[style*="display: none"]');
+    const cabecera = () => [...document.body.querySelectorAll("button")].filter(seVe).map((b) => b.textContent);
+    expect(cabecera().some((t) => t.startsWith("Familia"))).toBe(false);
+    expect(cabecera().some((t) => t.startsWith("Mesa"))).toBe(false);
     vista.pulsar(boton("Aún no han entrado al tablón: tócalo para ver a todos"));
+    expect(cabecera().some((t) => t.startsWith("Familia"))).toBe(true);
     expect(vista.html).toContain('aria-label="Entró al tablón el ');
     expect(vista.html).toContain("Pacheco, Lucía");
     expect(vista.html).not.toContain("data-recordatorio-tablon");
