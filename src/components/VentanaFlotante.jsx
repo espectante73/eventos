@@ -37,7 +37,12 @@ const ALTO_PANTALLA_ENTERA = "calc(100dvh - 1.5rem - var(--hueco-barra-ventanas,
 
 // `sinMargen` (v107.1): el cuerpo sin su margen, para lo que tiene que llegar
 // al borde de la ventana (la imagen de una entrada del tablón).
-export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, children, acciones, colorTitulo, ancho = 720, movible = false, extra, ajustado = false, cerrable = true, pantallaEntera = false, sinMargen = false }) {
+// `llena` (v107.2, él: «ahora se puede mover lo que hay detrás, lo ideal es
+// que ocupe toda la ventana del móvil»): toda la pantalla, sin margen ni
+// esquinas, y lo de detrás quieto mientras está abierta.
+const ALTO_LLENA = "calc(100dvh - var(--hueco-barra-ventanas, 0px))";
+
+export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, children, acciones, colorTitulo, ancho = 720, movible = false, extra, ajustado = false, cerrable = true, pantallaEntera = false, sinMargen = false, llena = false }) {
   const hayCuerpo = Children.toArray(children).some((c) => c !== "");
   // Escape, en la ventana donde está este modal (realmDe): dentro de la
   // Lista de invitados es otra ventana del sistema (v80.1).
@@ -51,6 +56,18 @@ export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, chil
     win.addEventListener("keydown", onKey);
     return () => win.removeEventListener("keydown", onKey);
   }, [onCerrar, cerrable]);
+
+  // Llena: la página de detrás no se desplaza mientras tanto (se deja como
+  // estaba al cerrar).
+  useEffect(() => {
+    if (!llena) return undefined;
+    const raiz = realmDe(fondoRef.current).win.document.documentElement;
+    const antes = raiz.style.overflow;
+    raiz.style.overflow = "hidden";
+    return () => {
+      raiz.style.overflow = antes;
+    };
+  }, [llena]);
 
   // Un modal de verdad (con fondo oscurecido) tiene que quedar SIEMPRE por
   // delante de cualquier VentanaFlotante que ya estuviera abierta — si no,
@@ -127,21 +144,26 @@ export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, chil
       // recortaba la impresión a una sola página. Bug real reportado
       // por el usuario, 2026-08-29 (ver también el comentario de
       // #zona-imprimible en index.css).
-      className={`fixed inset-0 flex items-center justify-center ${pantallaEntera ? "p-2" : "p-4"} modal-flotante-fondo`}
+      className={`fixed inset-0 flex items-center justify-center ${llena ? "" : pantallaEntera ? "p-2" : "p-4"} modal-flotante-fondo`}
       // Abajo, el hueco de la barra de ventanas del móvil si se ve: sin él,
       // la barra tapaba el final del modal, botones incluidos (v91.9).
-      style={{ ...VELO, zIndex, paddingBottom: HUECO_ABAJO_MODAL }}
+      // `margin: 0` (v107.2): metido en una lista con separación entre
+      // filas (`space-y-*`, la FAQ del tablón), heredaba su margen de arriba
+      // y el velo bajaba 8 px: por esa franja asomaba el tablón.
+      style={{ ...VELO, zIndex, margin: 0, paddingBottom: llena ? "var(--hueco-barra-ventanas, 0px)" : HUECO_ABAJO_MODAL }}
       onClick={tocarFuera}
     >
       <div
         ref={cajaRef}
-        className={`rounded-lg flex flex-col modal-flotante-caja${ajustado ? "" : " w-full"}`}
+        className={`${llena ? "" : "rounded-lg "}flex flex-col modal-flotante-caja${ajustado && !llena ? "" : " w-full"}`}
         style={{
           background: C.paper,
           border: `1px solid ${C.line}`,
           // `minWidth: 0`: sin él, en el móvil no encogía por debajo de lo
           // que mide su cabecera y se salía por la derecha, X incluida.
-          ...(pantallaEntera
+          ...(llena
+            ? { maxWidth: "none", height: ALTO_LLENA, maxHeight: ALTO_LLENA, border: "none" }
+            : pantallaEntera
             ? { maxWidth: "none", height: ALTO_PANTALLA_ENTERA, maxHeight: ALTO_PANTALLA_ENTERA }
             : { ...(ajustado ? { width: "max-content", maxWidth: "100%", minWidth: 0 } : { maxWidth: ancho }), maxHeight: "calc(88vh - var(--hueco-barra-ventanas, 0px))" }),
           boxShadow: S.flotanteOscura,
@@ -150,7 +172,7 @@ export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, chil
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className={`panel-flotante-cristal flex items-center justify-between px-4 py-3 rounded-t-lg${movible ? " cursor-move select-none" : ""}`}
+          className={`panel-flotante-cristal flex items-center justify-between px-4 py-3${llena ? "" : " rounded-t-lg"}${movible ? " cursor-move select-none" : ""}`}
           style={{ borderBottom: "none" }}
           onMouseDown={movible ? iniciarArrastre : undefined}
           onTouchStart={movible ? iniciarArrastre : undefined}
@@ -186,7 +208,7 @@ export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, chil
         {hayCuerpo && (
           <div
             className={`${sinMargen ? "" : "p-4 "}modal-flotante-cuerpo`}
-            style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", ...(pantallaEntera ? { display: "flex", flexDirection: "column", minHeight: 0 } : {}) }}
+            style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", ...(pantallaEntera || llena ? { display: "flex", flexDirection: "column", minHeight: 0 } : {}) }}
           >
             {children}
           </div>

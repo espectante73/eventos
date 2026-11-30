@@ -1,7 +1,7 @@
 // Las piezas de una noticia del tablón (v84), DIBUJADAS de verdad.
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { montar } from "../pruebas/dibujar";
-import { TarjetaNoticia, CabeceraNoticia, CuerpoZonas } from "./NoticiaTablon";
+import { TarjetaNoticia, CabeceraNoticia, CuerpoZonas, ImagenNoticia } from "./NoticiaTablon";
 
 it("una novedad lleva su etiqueta en verde; una pregunta, «FAQ» sin relleno", () => {
   const novedad = montar(<CabeceraNoticia titulo="De dónde venimos" esNovedad abierta />);
@@ -37,4 +37,32 @@ it("la fecha de publicación va debajo de «NOVEDADES» o «FAQ»; sin fecha, na
   const sinFecha = montar(<CabeceraNoticia titulo="De dónde venimos" esNovedad abierta />);
   expect(sinFecha.contenedor.querySelector("[data-fecha-noticia]")).toBeNull();
   sinFecha.desmontar();
+});
+
+// v107.2 (él: «ahora se puede mover lo que hay detrás, lo ideal es que ocupe
+// toda la ventana del móvil»).
+it("en el móvil, la imagen ocupa toda la pantalla y lo de detrás no se mueve hasta cerrarla", () => {
+  const antes = window.matchMedia;
+  window.matchMedia = vi.fn((consulta) => ({ matches: consulta.includes("coarse"), media: consulta, addEventListener() {}, removeEventListener() {} }));
+  try {
+    const vista = montar(<ImagenNoticia titulo="Programa del evento" imagen="https://x.test/p.jpg" onCerrar={() => {}} />);
+    expect(document.documentElement.style.overflow).toBe("hidden");
+    const caja = document.body.querySelector(".modal-flotante-caja");
+    expect(caja.className).not.toContain("rounded-lg");
+    expect(caja.style.height).toContain("100dvh");
+    // Metida en la lista de la FAQ (space-y-2), su margen bajaba el velo 8 px.
+    expect(caja.parentElement.style.margin).toBe("0px");
+    expect(document.body.querySelector("[data-imagen-noticia]").style.objectFit).toBe("contain");
+    vista.desmontar();
+    expect(document.documentElement.style.overflow).toBe("");
+  } finally {
+    window.matchMedia = antes;
+  }
+});
+
+it("en el ordenador, la ventana mide lo que la imagen y la página no se toca", () => {
+  const vista = montar(<ImagenNoticia titulo="Programa del evento" imagen="https://x.test/p.jpg" onCerrar={() => {}} />);
+  expect(document.documentElement.style.overflow).toBe("");
+  expect(document.body.querySelector(".modal-flotante-caja").className).toContain("rounded-lg");
+  vista.desmontar();
 });

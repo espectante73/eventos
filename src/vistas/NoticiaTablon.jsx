@@ -1,10 +1,12 @@
 // Las piezas de una noticia del tablón (v84, él: la vista previa tenía otros
 // colores). Las usan el tablón y la vista previa de Novedades, para que se
 // vean siempre igual.
+import { useState } from "react";
 import { ChevronDown, Image as IconoImagen } from "lucide-react";
 import { C, OP } from "../theme";
 import { ModalFlotante } from "../components/VentanaFlotante";
 import { fechaCorta } from "../lib/formato";
+import { esAparatoTactil } from "../lib/mano";
 import { ZonasTablon } from "./ZonasTablon";
 
 export function TarjetaNoticia({ children }) {
@@ -63,26 +65,34 @@ export function CuerpoZonas({ datos }) {
 // La imagen de una entrada, a pantalla entera (v107, él: «que se abra
 // directamente la imagen completa en la pantalla … Luego con su X para
 // cerrar y que se quede otra vez en el tablón»). Entera y sin recortar.
-// v107.1 (su captura): la ventana mide lo que la imagen, hasta el borde; a
-// pantalla entera fija, una imagen alargada dejaba dos franjas vacías.
-// Cabe a lo ancho en el móvil y a lo alto en el ordenador: el ancho, el de
-// la pantalla menos el margen del fondo (p-4); el alto, el máximo de la
-// ventana menos su cabecera y la barra de ventanas del móvil.
-// La misma pieza en el tablón y en Novedades (norma 7).
+// - En el móvil (v107.2, él: «ahora se puede mover lo que hay detrás, lo
+//   ideal es que ocupe toda la ventana del móvil»): `llena`, toda la
+//   pantalla y lo de detrás quieto; la imagen, a lo ancho.
+// - En el ordenador (v107.1): la ventana mide lo que la imagen, hasta el
+//   borde (norma 2); a pantalla entera dejaba dos franjas vacías enormes.
+//   El ancho, el de la pantalla menos el margen del fondo (p-4); el alto,
+//   el máximo de la ventana menos su cabecera.
+// Móvil = aparato táctil, como la Lista (`enteraEnMovil`). La misma pieza
+// en el tablón y en Novedades (norma 7).
 export function ImagenNoticia({ titulo, imagen, onCerrar }) {
+  const [enMovil] = useState(() => esAparatoTactil());
   return (
-    <ModalFlotante titulo={titulo || "(sin título)"} ajustado sinMargen onCerrar={onCerrar}>
+    <ModalFlotante titulo={titulo || "(sin título)"} llena={enMovil} ajustado={!enMovil} sinMargen onCerrar={onCerrar}>
       <img
         src={imagen}
         alt={titulo || "Imagen"}
         data-imagen-noticia
-        className="block rounded-b-lg"
-        style={{
-          width: "auto",
-          height: "auto",
-          maxWidth: "calc(100vw - 2rem)",
-          maxHeight: "calc(88dvh - 4rem - var(--hueco-barra-ventanas, 0px))",
-        }}
+        className={`block${enMovil ? "" : " rounded-b-lg"}`}
+        style={
+          enMovil
+            ? { flex: 1, minHeight: 0, width: "100%", objectFit: "contain" }
+            : {
+                width: "auto",
+                height: "auto",
+                maxWidth: "calc(100vw - 2rem)",
+                maxHeight: "calc(88dvh - 4rem - var(--hueco-barra-ventanas, 0px))",
+              }
+        }
       />
     </ModalFlotante>
   );

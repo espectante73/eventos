@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "107.2",
+    cambios: [
+      "Tablón, en el móvil: la imagen de una entrada ocupa toda la pantalla, de arriba abajo, sin márgenes; mientras está abierta, el tablón de detrás no se mueve. La X, arriba, te devuelve a él como estaba. En el ordenador sigue en una ventana de su medida.",
+      "Arreglado lo que asomaba por arriba: la ventana bajaba 8 píxeles porque heredaba la separación entre las entradas de la FAQ, y por esa franja se veía el tablón. Ya no le pasa a ninguna ventana.",
+    ],
+  },
+  {
     version: "107.1",
     cambios: [
       "Tablón (tras tu captura): la imagen de una entrada ya no se abre en una ventana del alto de la pantalla con dos franjas vacías arriba y abajo. La ventana mide lo que la imagen, que llega hasta el borde y sale algo más grande; la X, arriba como siempre.",
