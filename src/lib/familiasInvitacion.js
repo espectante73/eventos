@@ -3,7 +3,7 @@
 // (useMotorInvitaciones) y la lista impresa de acomodadores (él, v54.1),
 // para que digan siempre lo mismo (norma 7).
 import { listaConY } from "./formato";
-import { familiaListaParaInvitacion, comoColaborador } from "./invitados";
+import { familiaListaParaInvitacion, comoColaborador, esAcomodador } from "./invitados";
 import { requisitosActivos } from "./modoPruebas";
 
 // Si el anfitrión reordenó los nombres a mano (p.ej. esposo primero),
@@ -76,9 +76,7 @@ export function mesasYCantidad(familia) {
   };
 }
 
-// ¿Trabaja de acomodador? El papel lo escribe él a mano en la Lista
-// («Acomodador», «acomodadora», «Acomodadores»): vale todo lo que empiece así.
-const esAcomodador = (g) => (g.rolesTrabajo || []).some((r) => /^acomodador/i.test(String(r).trim()));
+// ¿Trabaja de acomodador? `esAcomodador`, en lib/invitados.js.
 
 // La lista para acomodadores (él, v63.4): una fila por familia con algún
 // confirmado, haya pagado o no, de la A a la Z. Aparte, el EQUIPO: las

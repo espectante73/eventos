@@ -5,7 +5,7 @@
 // esposa, como en el resto de la app (él: «todos los que son matrimonio,
 // el esposo está arriba»).
 import { ROL_FAMILIAR } from "./rolFamiliar";
-import { claveFamilia, esDj } from "./invitados";
+import { claveFamilia, esDj, esAcomodador, esPapelAcomodador } from "./invitados";
 import { fichaDelColaborador } from "./edicionInvitados";
 
 const ORDEN_ROL = { [ROL_FAMILIAR.ESPOSO]: 0, [ROL_FAMILIAR.ESPOSA]: 1 };
@@ -61,6 +61,39 @@ export function equipoDesdeDatos(colaboradores = [], invitados = [], yoId = null
       esYo: c.id === yoId,
     };
   });
+}
+
+// Los acomodadores (él, v106: «que esa tabla la pueda filtrar por
+// colaborador o por acomodador»): los confirmados con la función
+// «Acomodador» en la Lista, con su zona, como los colaboradores. El capitán
+// es el responsable de ese papel (evento.rolesTrabajoResponsables, uno para
+// todo el evento). `yoInvitadoId`: la ficha de quien mira, para su «(tú)».
+// Misma forma que da colaborador_acomodadores.
+export function acomodadoresDesdeDatos(invitados = [], responsables = {}, yoInvitadoId = null) {
+  const capitanes = new Set(
+    Object.entries(responsables || {})
+      .filter(([papel]) => esPapelAcomodador(papel))
+      .map(([, id]) => id)
+  );
+  return invitados
+    .filter((g) => g.confirmado && !g.noAsiste && esAcomodador(g))
+    .map((g) => ({
+      id: g.id,
+      apellido: String(g.apellido || "").trim(),
+      nombre: String(g.nombre || "").trim(),
+      grupoFamiliar: g.grupoFamiliar || "",
+      rolFamiliar: g.rolFamiliar || "",
+      zona: g.zona || "",
+      esCapitan: capitanes.has(g.id),
+      esYo: Boolean(yoInvitadoId) && g.id === yoInvitadoId,
+    }));
+}
+
+// El colaborador los pide al servidor: { acomodadores } o { aviso }.
+export async function leerAcomodadores(supabase, colaboradorId) {
+  const { data, error } = await supabase.rpc("colaborador_acomodadores", { p_colaborador_id: colaboradorId });
+  if (error) return { acomodadores: null, aviso: "No se han podido cargar los acomodadores. Prueba otra vez en un momento." };
+  return { acomodadores: data || [], aviso: "" };
 }
 
 // El colaborador lo pide al servidor: { equipo } o { aviso } si no se pudo.

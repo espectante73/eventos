@@ -323,6 +323,13 @@ export function esDj(g) {
   return String(g?.zona || "").trim().toUpperCase() === "DJ";
 }
 
+// ¿Trabaja de acomodador? El papel lo escribe él a mano en la Lista, columna
+// «Función» («Acomodador», «acomodadora», «Acomodadores»): vale todo lo que
+// empiece así. Lo usan la lista de acomodadores y el «Equipo» (v106); la
+// base lo mira igual en colaborador_acomodadores.
+export const esPapelAcomodador = (papel) => /^acomodador/i.test(String(papel || "").trim());
+export const esAcomodador = (g) => (g?.rolesTrabajo || []).some(esPapelAcomodador);
+
 // «Lo invita el evento» (él, v103: «su importe lo invita el evento… debe de
 // salir el sello pagado porque sí está pagado pero no por ellos»). Lo marca
 // el anfitrión en la Lista (lib/invitaEvento.js) y la base lo deja pagado

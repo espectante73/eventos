@@ -1344,6 +1344,45 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.colaborador_equipo(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.colaborador_enlace_whatsapp(uuid) TO authenticated;
 
+-- Los acomodadores, para el «Equipo» del colaborador (v106, él: «que esa
+-- tabla la pueda filtrar por colaborador o por acomodador»): los
+-- confirmados con una función que empieza por «acomodador» (como
+-- esAcomodador, src/lib/invitados.js), con su zona. El capitán, el
+-- responsable de ese papel (evento."rolesTrabajoResponsables"). Solo para
+-- un colaborador con su sesión.
+CREATE FUNCTION public.colaborador_acomodadores(p_colaborador_id uuid) RETURNS TABLE(id uuid, apellido text, nombre text, "grupoFamiliar" text, "rolFamiliar" text, zona text, "esCapitan" boolean, "esYo" boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select
+    i."id",
+    coalesce(i."apellido", ''),
+    coalesce(i."nombre", ''),
+    coalesce(i."grupoFamiliar", ''),
+    coalesce(i."rolFamiliar", ''),
+    coalesce(i."zona", ''),
+    exists (
+      select 1 from evento e, jsonb_each_text(coalesce(e."rolesTrabajoResponsables", '{}'::jsonb)) r
+      where r.key ~* '^\s*acomodador' and r.value = i."id"::text
+    ),
+    exists (
+      select 1 from colaboradores yo
+      where yo."id" = p_colaborador_id and yo."invitadoId" = i."id"
+    )
+  from invitados i
+  where i."confirmado" and not coalesce(i."noAsiste", false)
+    and exists (
+      select 1 from jsonb_array_elements_text(coalesce(i."rolesTrabajo", '[]'::jsonb)) t
+      where t ~* '^\s*acomodador'
+    )
+    and exists (
+      select 1 from colaboradores yo
+      where yo."id" = p_colaborador_id and yo."authUserId" = auth.uid()
+    );
+$$;
+REVOKE EXECUTE ON FUNCTION public.colaborador_acomodadores(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.colaborador_acomodadores(uuid) TO authenticated;
+
 -- ------------------------------------------------------------
 -- Los avisos al móvil (él, v79)
 -- ------------------------------------------------------------
