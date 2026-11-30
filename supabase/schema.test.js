@@ -305,8 +305,18 @@ describe("las opiniones, sin nombres", () => {
     expect(f).toContain("from tablon_invitado(p_token, p_respuesta)");
     expect(f).toContain("if not fotos_fiesta_abiertas() then");
     expect(f).toContain("pg_advisory_xact_lock(hashtext(v_marca))");
-    expect(f).toContain("insert into opinaron (marca) values (v_marca);");
-    expect(f).toMatch(/insert into opiniones \("claveMovil", respuestas, comentario\)/);
+    expect(f).toMatch(/insert into opinaron \(marca, prueba\) values \(v_marca, /);
+    expect(f).toMatch(/insert into opiniones \("claveMovil", respuestas, comentario, prueba\)/);
+  });
+  it("las del Modo Pruebas se marcan y se borran al salir de él; las de verdad, nunca", () => {
+    const f = cuerpoDe("tablon_guardar_opinion");
+    expect(f).toContain("insert into opinaron (marca, prueba) values (v_marca, modo_pruebas_activo());");
+    expect(f).toContain("values (v_clave, p_respuestas, v_comentario, modo_pruebas_activo());");
+    const salir = cuerpoDe("anfitrion_desactivar_modo_pruebas");
+    expect(salir).toContain("delete from opiniones where prueba;");
+    expect(salir).toContain("delete from opinaron where prueba;");
+    // Antes de mirar la foto: también si no la hay.
+    expect(salir.indexOf("delete from opiniones")).toBeLessThan(salir.indexOf("if v_datos is null"));
   });
 });
 
@@ -848,13 +858,13 @@ describe("los avisos al anfitrión", () => {
 
   // 2026-11-02: el editor de Supabase tomó un «select … into total» por
   // crear una tabla, preguntó por RLS y cortó el SQL ahí (no entró nada).
-  // Lo nuevo se escribe `v := (select …)` o `for f in select … loop`; las 21
+  // Lo nuevo se escribe `v := (select …)` o `for f in select … loop`; las 20
   // de antes, si dan guerra al volver a pegarlas.
   it("ningún «select … into» nuevo", () => {
     const usos = sql
       .split("\n")
       .filter((l) => /\binto\s+[a-z_]/i.test(l) && !/\b(insert|merge)\s+into\b|\breturning\b/i.test(l) && !/^\s*--/.test(l));
-    expect(usos.length).toBeLessThanOrEqual(21);
+    expect(usos.length).toBeLessThanOrEqual(20);
   });
 
   it("«De dónde venimos»: una sola cuenta para el tablón y la vista previa, y cerrada (v83.9)", () => {

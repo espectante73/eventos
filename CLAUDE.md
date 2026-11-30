@@ -410,7 +410,8 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    ninguna forma poder ver esos nombres»): cada una se guarda sin autor ni
    hora (`opiniones`) y, aparte, sin unirla a ninguna, una marca de quién
    ya opinó (`opinaron`, `marca_opinion`) para que nadie repita. Nunca
-   añadir el autor, la hora ni una vista con nombres. Lo vigila
+   añadir el autor, la hora ni una vista con nombres. Las dadas con el
+   Modo Pruebas puesto (`prueba`) se borran al salir de él. Lo vigila
    `supabase/schema.test.js`.
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo

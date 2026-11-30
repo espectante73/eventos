@@ -281,6 +281,8 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
             : recuento
               ? `De ${cuentaOpiniones.de} que entraron al tablón (${cuentaOpiniones.porcentaje} %). Sin nombres.`
               : "Sin nombres."}
+          {/* v104.1 (él): para probar, con el Modo Pruebas; al salir, se borran. */}
+          {!sinSql && evento.modoPruebasActivo && <div data-opiniones-prueba>Modo Pruebas: las de ahora se borran al salir de él.</div>}
         </CeldaTexto>
         <Boton onClick={() => setVerOpiniones(true)} disabled={sinSql || !opiniones} className={CELDA_BOTON} style={{ gridRow: 5 }}>
           Ver

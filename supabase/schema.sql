@@ -515,17 +515,22 @@ CREATE TABLE public.fotos_fiesta_intentos (
 -- `opinaron`, aparte y sin unirla a ninguna opinión: una marca por persona
 -- (marca_opinion) para que nadie opine dos veces. Nunca añadir el autor ni
 -- la hora. Historia real: fuera del Deshacer.
+-- `prueba` (v104.1, él: «probar si funciona y luego poder borrarlo»): lo
+-- dado con el Modo Pruebas puesto; se borra al salir de él
+-- (anfitrion_desactivar_modo_pruebas). Las de verdad no se tocan nunca.
 CREATE TABLE IF NOT EXISTS public.opiniones (
     id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
     "claveMovil" text NOT NULL UNIQUE,
     respuestas jsonb DEFAULT '{}'::jsonb NOT NULL,
-    comentario text DEFAULT ''::text NOT NULL
+    comentario text DEFAULT ''::text NOT NULL,
+    prueba boolean DEFAULT false
 );
 ALTER TABLE public.opiniones ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.opiniones FROM anon, authenticated;
 
 CREATE TABLE IF NOT EXISTS public.opinaron (
-    marca text PRIMARY KEY
+    marca text PRIMARY KEY,
+    prueba boolean DEFAULT false
 );
 ALTER TABLE public.opinaron ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.opinaron FROM anon, authenticated;
@@ -1826,7 +1831,8 @@ begin
 end;
 $$;
 
--- Sale del modo pruebas y devuelve los datos a como estaban.
+-- Sale del modo pruebas y devuelve los datos a como estaban. Las opiniones
+-- dadas mientras (v104.1) se borran: no están en la foto, son aparte.
 CREATE FUNCTION public.anfitrion_desactivar_modo_pruebas(p_token uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
@@ -1838,7 +1844,10 @@ begin
     return;
   end if;
 
-  select "datos" into v_datos from modo_pruebas_snapshot where "id" = true;
+  delete from opiniones where prueba;
+  delete from opinaron where prueba;
+
+  v_datos := (select "datos" from modo_pruebas_snapshot where "id" = true);
   if v_datos is null then
     update evento set "modoPruebasActivo" = false where true;
     return;
@@ -3889,8 +3898,8 @@ begin
   if exists (select 1 from opinaron o where o.marca = v_marca) then
     return 'otro';
   end if;
-  insert into opinaron (marca) values (v_marca);
-  insert into opiniones ("claveMovil", respuestas, comentario) values (v_clave, p_respuestas, v_comentario);
+  insert into opinaron (marca, prueba) values (v_marca, modo_pruebas_activo());
+  insert into opiniones ("claveMovil", respuestas, comentario, prueba) values (v_clave, p_respuestas, v_comentario, modo_pruebas_activo());
   return 'ok';
 end;
 $$;

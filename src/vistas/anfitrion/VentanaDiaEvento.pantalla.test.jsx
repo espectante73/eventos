@@ -196,3 +196,22 @@ it("las tarjetas QR: «Ver», con mesas, abre la vista previa con una tarjeta po
   expect(document.body.querySelector("[data-resumen-qr]").textContent).toBe("3 tarjetas, una por mesa, en 2 folios A4: 2 por folio.");
   vista.desmontar();
 });
+
+// v104.1 (él): las opiniones de prueba, con el Modo Pruebas, se borran al salir; se le dice.
+it("Opiniones: cuántas y, con el Modo Pruebas, que las de ahora se borran al salir", async () => {
+  const data = (evento) => ({
+    evento: { fotosFiestaHasta: "", ...evento },
+    persistEvento: () => {},
+    obtenerFotosFiesta: sinFotos,
+    obtenerOpiniones: async () => [{ respuestas: { general: 5 }, comentario: "" }],
+  });
+  const normal = montar(<VentanaDiaEvento data={data({})} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Opiniones · 1");
+  expect(document.body.querySelector("[data-opiniones-prueba]")).toBeNull();
+  normal.desmontar();
+  const prueba = montar(<VentanaDiaEvento data={data({ modoPruebasActivo: true })} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.querySelector("[data-opiniones-prueba]").textContent).toContain("se borran al salir");
+  prueba.desmontar();
+});

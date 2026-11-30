@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "104.1",
+    cambios: [
+      "Para probar las opiniones sin dejar rastro: las que se den con el Modo Pruebas puesto quedan marcadas como prueba y se borran solas al salir de él (y las fotos se cierran, como todo Día del evento). Las de verdad no se tocan nunca. En Día del evento → «Opiniones», con el Modo Pruebas puesto, lo dice.",
+    ],
+  },
+  {
     version: "104",
     cambios: [
       "«Tu opinión del evento», en el tablón: sale con las fotos de la fiesta y es anónima. Una ventana a pantalla entera con estrellas (de 1 a 5) o Sí / No por pregunta y un comentario de 500 caracteres; «Guardar» y «Cancelar». Solo «El evento en general» es obligatoria, y se puede cambiar desde el mismo móvil mientras esté abierta.",
