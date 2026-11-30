@@ -153,7 +153,7 @@ function CirculoTablon({ estado }) {
         ? "Aún no ha entrado al tablón: falta su año de nacimiento, y sin él la puerta no le deja"
         : "Aún no ha entrado al tablón";
   return (
-    <span className="ml-1.5 flex items-center">
+    <span className="ml-1.5 flex items-center flex-shrink-0">
       <Circulito color={estado.entro ? C.enVivo : sinTablon ? C.negro : C.peligro} titulo={titulo} />
     </span>
   );
@@ -1890,7 +1890,11 @@ export function SeccionInvitados({
                           ...(g.presente ? { background: C.ink, color: C.goldClaro, fontWeight: 600 } : {}),
                         }}
                       >
+                        {/* El nombre se recorta con «…» si no cabe (v105.1): el
+                            circulito o el WhatsApp de detrás, siempre entero
+                            (él lo vio cortado en el móvil, con los nombres largos). */}
                         <span
+                          className="min-w-0 truncate"
                           style={
                             comoColaborador(g, colaboradores)
                               ? { fontWeight: 600 }
