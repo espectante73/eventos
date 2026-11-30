@@ -61,3 +61,15 @@ export async function guardarImagenEvento(origen, nombre) {
   const { data } = supabase.storage.from(CUBO_IMAGENES_EVENTO).getPublicUrl(ruta);
   return `${data.publicUrl}?v=${Date.now()}`;
 }
+
+// Borra un archivo del cajón (v107: la imagen de una entrada del tablón, al
+// quitarla o al borrar la entrada). Que falle no es grave: no se ve en
+// ninguna parte y el nombre se reutiliza. Nunca lanza.
+export async function borrarImagenEvento(ruta) {
+  if (!ruta) return;
+  try {
+    await supabase.storage.from(CUBO_IMAGENES_EVENTO).remove([ruta]);
+  } catch {
+    // Un resto en el cajón, nada más.
+  }
+}

@@ -21,13 +21,17 @@ import { envolverSeleccion } from "../../lib/textoEnriquecido";
 import { useDeshacer } from "../../lib/useDeshacer";
 import { BotonHistorial } from "../../components/HistorialTexto";
 import { FondoMusicalTablon } from "../../components/FondoMusicalTablon";
-import { Boton } from "../../components/Boton";
+import { Boton, estilosBoton } from "../../components/Boton";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { LineaAviso } from "../../components/LineaAviso";
 import { useSeccion } from "../../lib/useSeccion";
 import { Cargando } from "../../components/Cargando";
 import { tituloZonas, TITULO_ZONAS, zonaDeEjemplo } from "../../lib/zonasTablon";
 import { SOLO_PERSONAL } from "../../lib/tablonEntrada";
+import { redimensionarImagenArchivo } from "../../lib/descargas";
+import { guardarImagenEvento, borrarImagenEvento } from "../../lib/imagenesEvento";
+import { nombreImagenNovedad, imagenGuardable, ponerImagenNovedad, quitarImagenNovedad, rutaImagenNovedad, AVISO_SIN_SQL_IMAGEN } from "../../lib/novedadImagen";
+import { ImagenNoticia } from "../NoticiaTablon";
 import { TarjetaNoticia, CabeceraNoticia, CuerpoZonas } from "../NoticiaTablon";
 
 // Añade "prefijo" al principio de cada línea tocada por la selección
@@ -55,7 +59,69 @@ function prefijarLineas(textarea, valor, prefijo, onCambio) {
   });
 }
 
-function NovedadCard({ n, onCambiar, onEliminar, expandida, onAlternar, soloTexto, obtenerHistorialTexto }) {
+// La imagen de una entrada (v107, él: «al tocar … programa del evento, que
+// se abra directamente la imagen completa en la pantalla»). En una línea
+// (norma 6): rótulo, la miniatura (tocarla la abre como en el tablón),
+// «Añadir»/«Cambiar» y quitarla. Sube solo el anfitrión: el cajón no deja a
+// nadie más; el colaborador de Novedades la ve.
+function FilaImagenNovedad({ n, soloTexto, guardable, onPoner, onQuitar }) {
+  const [subiendo, setSubiendo] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const [viendo, setViendo] = useState(false);
+  const elegir = async (e) => {
+    const archivo = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!archivo) return;
+    setAviso("");
+    setSubiendo(true);
+    try {
+      // Como la portada (2000 px, 0,9): es para leerla, que no se pixele.
+      const dataUrl = await redimensionarImagenArchivo(archivo, 2000, 0.9);
+      const url = await guardarImagenEvento(dataUrl, nombreImagenNovedad(n.id));
+      setAviso(await onPoner(n.id, url));
+    } catch {
+      setAviso("No se ha podido guardar la imagen. Suele ser la conexión; si no, prueba con otra.");
+    } finally {
+      setSubiendo(false);
+    }
+  };
+  const sinSql = !guardable && !soloTexto;
+  return (
+    <div className="pt-2 space-y-1">
+      <div className="flex items-center gap-2">
+        <span className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
+          Imagen
+        </span>
+        {n.imagen && (
+          <button type="button" onClick={() => setViendo(true)} title="Ver la imagen" aria-label="Ver la imagen" className="boton-3d rounded flex-shrink-0" data-miniatura-novedad>
+            <img src={n.imagen} alt="" className="rounded block" style={{ width: 40, height: 40, objectFit: "cover", border: `1px solid ${C.line}` }} />
+          </button>
+        )}
+        {!soloTexto && (
+          <label
+            className="boton-3d inline-flex items-center justify-center font-medium cursor-pointer"
+            style={{ ...estilosBoton("secundario", "pequeno"), opacity: sinSql ? OP.apagado : 1 }}
+          >
+            {subiendo ? "Subiendo…" : n.imagen ? "Cambiar" : "Añadir"}
+            <input type="file" accept="image/*" onChange={elegir} disabled={subiendo || sinSql} className="sr-only" data-elegir-imagen />
+          </label>
+        )}
+        {!soloTexto && n.imagen && (
+          <BotonQuitar
+            titulo="Quitar la imagen"
+            pregunta={{ titulo: "¿Quitar la imagen?", texto: "La entrada vuelve a ser de texto.", rotulo: "Sí" }}
+            onClick={async () => setAviso(await onQuitar(n))}
+          />
+        )}
+      </div>
+      {sinSql && <LineaAviso className="text-xs">{AVISO_SIN_SQL_IMAGEN}</LineaAviso>}
+      {aviso && <LineaAviso className="text-xs">{aviso}</LineaAviso>}
+      {viendo && <ImagenNoticia titulo={n.titulo} imagen={n.imagen} onCerrar={() => setViendo(false)} />}
+    </div>
+  );
+}
+
+function NovedadCard({ n, onCambiar, onEliminar, expandida, onAlternar, soloTexto, obtenerHistorialTexto, imagenPosible, onPonerImagen, onQuitarImagen }) {
   const [titulo, setTitulo] = useState(n.titulo);
   // useDeshacer sustituye al simple useState de antes: mismo valor
   // controlado (`cuerpo`), pero guarda "fotos" para poder volver atrás
@@ -153,6 +219,12 @@ function NovedadCard({ n, onCambiar, onEliminar, expandida, onAlternar, soloText
       </div>
       {expandida && (
         <div className="px-3 pb-3 space-y-2" style={{ borderTop: `1px solid ${C.line}` }}>
+          {(!soloTexto || n.imagen) && (
+            <FilaImagenNovedad n={n} soloTexto={soloTexto} guardable={imagenPosible} onPoner={onPonerImagen} onQuitar={onQuitarImagen} />
+          )}
+          {/* Con imagen, en el tablón solo se ve ella: el texto, fuera. */}
+          {!n.imagen && (
+          <>
           <div className="flex items-center gap-1 pt-2">
             {botonFormato(Bold, "b", "Negrita")}
             {botonFormato(Italic, "i", "Cursiva")}
@@ -194,6 +266,8 @@ function NovedadCard({ n, onCambiar, onEliminar, expandida, onAlternar, soloText
               resize: "vertical",
             }}
           />
+          </>
+          )}
           {/* A diferencia del resto de controles de esta ventana, "Publicada"
               SÍ queda accesible para quien solo tiene permiso de editar
               texto -- a petición del usuario, 2026-08-27: editar el texto
@@ -423,6 +497,7 @@ function NovedadesCargadas({ data, ventana, soloTexto }) {
   const guardar = async (lista) => {
     const ok = await persistNovedades(lista);
     setGuardadoFallido(!ok);
+    return ok;
   };
   // Pie plegado por defecto -- a petición del usuario, 2026-08-27, para
   // no tener siempre a la vista la pregunta de acceso/WhatsApp/ocultar
@@ -506,8 +581,32 @@ function NovedadesCargadas({ data, ventana, soloTexto }) {
     guardar(novedades.map((n) => (n.id === siguiente.id ? siguiente : n)));
   };
 
-  const eliminar = (id) => {
-    guardar(novedades.filter((n) => n.id !== id));
+  // Al borrar una entrada con imagen, su archivo también (v107).
+  const eliminar = async (id) => {
+    const borrada = novedades.find((n) => n.id === id);
+    const ok = await guardar(novedades.filter((n) => n.id !== id));
+    if (ok && borrada?.imagen) borrarImagenEvento(rutaImagenNovedad(borrada.imagen));
+  };
+
+  // La imagen de una entrada (v107): devuelven el aviso, "" si fue bien.
+  // Con la lista de AHORA: subir tarda, y entretanto puede haber cambiado
+  // (otra entrada guardada, el refresco); con la de antes se pisaría.
+  const novedadesAhora = useRef(novedades);
+  useEffect(() => {
+    novedadesAhora.current = novedades;
+  }, [novedades]);
+  const imagenPosible = imagenGuardable(novedades);
+  const ponerImagen = async (id, url) => {
+    const { novedades: siguientes, aviso } = ponerImagenNovedad(novedadesAhora.current, id, url);
+    if (aviso) return aviso;
+    return (await guardar(siguientes)) ? "" : "No se ha podido guardar la imagen.";
+  };
+  const quitarImagen = async (n) => {
+    const { novedades: siguientes, aviso } = quitarImagenNovedad(novedadesAhora.current, n.id);
+    if (aviso) return aviso;
+    if (!(await guardar(siguientes))) return "No se ha podido quitar la imagen.";
+    borrarImagenEvento(rutaImagenNovedad(n.imagen));
+    return "";
   };
 
   // Copia el enlace del tablón Y abre el grupo de WhatsApp en un solo
@@ -633,6 +732,9 @@ function NovedadesCargadas({ data, ventana, soloTexto }) {
             onAlternar={() => alternarExpandida(n.id)}
             soloTexto={soloTexto}
             obtenerHistorialTexto={obtenerHistorialTexto}
+            imagenPosible={imagenPosible}
+            onPonerImagen={ponerImagen}
+            onQuitarImagen={quitarImagen}
           />
         ))}
         {novedades.length === 0 && (

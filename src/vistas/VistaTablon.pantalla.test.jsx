@@ -13,6 +13,7 @@ let valen = [];
 let quien = null;
 let cerradas = false;
 let fechas = {};
+let novedades = [];
 const servidor = {
   tablon_verificar_token: () => true,
   evento_publico: () => ({ nombre: "Las Bodas de todos", tablonSoloPersonal: soloPersonal, cancionesCerradas: cerradas, ...fechas }),
@@ -22,6 +23,7 @@ const servidor = {
   tablon_verificar_respuesta: (a) => valen.includes(a.p_respuesta),
   tablon_falta_anio: () => false,
   tablon_quien_soy: () => quien,
+  tablon_listar_novedades: () => novedades,
 };
 vi.mock("../supabaseClient", () => ({
   supabase: {
@@ -50,6 +52,7 @@ beforeEach(() => {
   quien = null;
   cerradas = false;
   fechas = {};
+  novedades = [];
   enlace("");
   try {
     localStorage.clear();
@@ -223,5 +226,34 @@ it("a quien invita el evento, «Recaudación» con el regalo en vez del visto", 
   quien = { ...ANA, alergias: "No", pagado: true, presente: false, invitaEvento: false };
   vista = await abrir();
   expect(ronda().querySelector("[data-regalo]")).toBeNull();
+  vista.desmontar();
+});
+
+// v107 (él: «al tocar … programa del evento, que se abra directamente la
+// imagen completa en la pantalla … Luego con su X para cerrar y que se quede
+// otra vez en el tablón»).
+it("una entrada con imagen se abre a pantalla entera al tocarla, y la X la cierra; las de texto, como siempre", async () => {
+  valen = [`${CLAVE} 1975`];
+  quien = ANA;
+  localStorage.setItem("tablon-respuesta-t1", `${CLAVE} 1975`);
+  novedades = [
+    { id: "n1", titulo: "Programa del evento", cuerpo: "", publicada: true, esNovedad: false, creadaEn: "2026-11-30T10:00:00Z", imagen: "https://x.test/novedad-n1.jpg" },
+    { id: "n2", titulo: "Cómo llegar", cuerpo: "En coche, por la TF-5.", publicada: true, esNovedad: false, creadaEn: "2026-11-29T10:00:00Z", imagen: null },
+  ];
+  const vista = await abrir();
+  const entrada = (titulo) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.includes(titulo));
+  expect(entrada("Programa del evento").querySelector("[data-icono-imagen]")).toBeTruthy();
+  expect(entrada("Cómo llegar").querySelector("[data-icono-imagen]")).toBeNull();
+
+  await act(async () => entrada("Programa del evento").click());
+  const imagen = document.body.querySelector("[data-imagen-noticia]");
+  expect(imagen.getAttribute("src")).toBe("https://x.test/novedad-n1.jpg");
+  await act(async () => document.body.querySelector('button[aria-label="Cerrar"]').click());
+  expect(document.body.querySelector("[data-imagen-noticia]")).toBeNull();
+  expect(texto()).toContain("Programa del evento");
+
+  await act(async () => entrada("Cómo llegar").click());
+  expect(texto()).toContain("En coche, por la TF-5.");
+  expect(document.body.querySelector("[data-imagen-noticia]")).toBeNull();
   vista.desmontar();
 });

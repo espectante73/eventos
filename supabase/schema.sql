@@ -343,7 +343,11 @@ CREATE TABLE public.novedades (
     cuerpo text DEFAULT ''::text NOT NULL,
     publicada boolean DEFAULT true NOT NULL,
     "creadaEn" timestamp with time zone DEFAULT now() NOT NULL,
-    "esNovedad" boolean DEFAULT false NOT NULL
+    "esNovedad" boolean DEFAULT false NOT NULL,
+    -- v107, él: «al tocar … programa del evento, que se abra directamente
+    -- la imagen completa en la pantalla». La dirección de la imagen en el
+    -- cajón `imagenes-evento` (lib/novedadImagen.js); vacía = de texto.
+    "imagen" text
 );
 
 -- Los gastos del evento.
@@ -2311,18 +2315,20 @@ begin
     return;
   end if;
 
-  insert into novedades ("id", "titulo", "cuerpo", "publicada", "creadaEn", "esNovedad")
+  insert into novedades ("id", "titulo", "cuerpo", "publicada", "creadaEn", "esNovedad", "imagen")
   select
     (f->>'id')::uuid, coalesce(f->>'titulo', ''), coalesce(f->>'cuerpo', ''),
     coalesce((f->>'publicada')::boolean, true),
     coalesce((f->>'creadaEn')::timestamptz, now()),
-    coalesce((f->>'esNovedad')::boolean, false)
+    coalesce((f->>'esNovedad')::boolean, false),
+    nullif(f->>'imagen', '')
   from jsonb_array_elements(p_filas) as f
   on conflict ("id") do update
     set "titulo" = excluded."titulo",
         "cuerpo" = excluded."cuerpo",
         "publicada" = excluded."publicada",
-        "esNovedad" = excluded."esNovedad";
+        "esNovedad" = excluded."esNovedad",
+        "imagen" = excluded."imagen";
 
   if p_ids is not null then
     delete from novedades n where not (n."id" = any(p_ids));

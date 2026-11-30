@@ -29,7 +29,7 @@ import { rondasTablon, pendientesDelTablon } from "../lib/rondasTablon";
 import { TeFaltaTablon } from "./TeFaltaTablon";
 import { subirFotoFiesta, eliminarFotoFiesta, verificarFotoFiesta, marcarFotoFamilia, qrMesaDeEsteMovil, olvidarQrMesa } from "../lib/fotosFiesta";
 import { TarjetaFotosFiesta } from "./TarjetaFotosFiesta";
-import { TarjetaNoticia, CabeceraNoticia, CuerpoZonas } from "./NoticiaTablon";
+import { TarjetaNoticia, CabeceraNoticia, CuerpoZonas, ImagenNoticia } from "./NoticiaTablon";
 import { RegistroTablon } from "./RegistroTablon";
 import { guardarCancionesTablon } from "../lib/cancionesTablon";
 import { pedirMuestras } from "../lib/escuchar";
@@ -115,6 +115,9 @@ export function VistaTablon({ token }) {
   // novedades, tenerlas todas desplegadas de golpe (o ir abriendo varias
   // sin plegar las anteriores) era un muro de texto imposible de leer.
   const [idAbierto, setIdAbierto] = useState(null);
+  // La entrada que es una imagen (v107), abierta a pantalla entera; al
+  // cerrarla, el tablón queda como estaba.
+  const [imagenAbierta, setImagenAbierta] = useState(null);
   // La nota de privacidad, al pie: cerrada hasta que alguien la pide.
   const [notaAbierta, setNotaAbierta] = useState(false);
   // «Te falta» (v87.2): sale una vez cada vez que se abre el tablón.
@@ -728,14 +731,16 @@ export function VistaTablon({ token }) {
         return (
           <TarjetaNoticia key={n.id}>
             {/* La fecha, debajo de la etiqueta (v103.5, CabeceraNoticia). */}
+            {/* Con imagen (v107), tocarla la abre a pantalla entera: nada
+                que desplegar. */}
             <button
-              onClick={() => alternar(n.id)}
+              onClick={() => (n.imagen ? setImagenAbierta(n) : alternar(n.id))}
               className="boton-3d w-full flex items-start justify-between gap-2 px-4 py-3 text-left"
             >
-              <CabeceraNoticia titulo={n.titulo} esNovedad={n.esNovedad} abierta={abierta} fecha={n.automatica ? "" : n.creadaEn} />
+              <CabeceraNoticia titulo={n.titulo} esNovedad={n.esNovedad} abierta={abierta} fecha={n.automatica ? "" : n.creadaEn} conImagen={Boolean(n.imagen)} />
             </button>
             {abierta && n.automatica && <CuerpoZonas datos={zonas} />}
-            {abierta && !n.automatica && (
+            {abierta && !n.automatica && !n.imagen && (
               <div
                 className="px-4 pt-3 pb-4 text-sm"
                 style={{
@@ -763,6 +768,7 @@ export function VistaTablon({ token }) {
           Todavía no hay ninguna novedad publicada.
         </p>
       )}
+      {imagenAbierta && <ImagenNoticia titulo={imagenAbierta.titulo} imagen={imagenAbierta.imagen} onCerrar={() => setImagenAbierta(null)} />}
     </div>
   );
 

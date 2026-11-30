@@ -3,7 +3,7 @@
 // Lo que se vigila aquí: si un guardado falla, la ventana lo DICE. La
 // lista vuelve a como estaba (persistNovedades lo hace sola), y sin aviso
 // lo escrito desaparecía sin explicación.
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { act } from "react";
 import { dibujarYSoltar, montar } from "../../pruebas/dibujar";
 import { VentanaNovedades } from "./VentanaNovedades";
@@ -192,5 +192,70 @@ describe("la casilla «Solo con el enlace personal»", () => {
     await abrirPie(marcada);
     expect(marcada.html).toContain("El enlace general solo dice: «Pídele a tu colaborador el acceso al tablón.»");
     marcada.desmontar();
+  });
+});
+
+// v107 (él: «al tocar … programa del evento, que se abra directamente la
+// imagen completa en la pantalla»): una entrada puede ser una imagen.
+describe("la imagen de una entrada", () => {
+  // El navegador de pruebas no lo trae; el campo que crece lo usa.
+  beforeAll(() => {
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      disconnect() {}
+    };
+  });
+  const conImagen = (imagen) => ({ ...data.novedades[0], titulo: "Programa del evento", imagen });
+  const desplegar = async (vista) => {
+    await act(async () => vista.contenedor.querySelector('button[aria-label="Desplegar para editar el texto"]').click());
+  };
+  const botonCon = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+
+  it("sin imagen: «Añadir» en su línea, y el texto como siempre", async () => {
+    const vista = montar(<VentanaNovedades data={{ ...data, novedades: [conImagen(null)] }} ventana={null} />);
+    await desplegar(vista);
+    const elegir = vista.contenedor.querySelector("[data-elegir-imagen]");
+    expect(elegir.disabled).toBe(false);
+    expect(elegir.closest("label").textContent).toContain("Añadir");
+    expect(vista.contenedor.querySelector("textarea")).toBeTruthy();
+    expect(vista.html).not.toContain("Falta subir el SQL de la versión 107");
+    vista.desmontar();
+  });
+
+  it("sin el SQL de la v107, apagada y lo dice", async () => {
+    const vista = montar(<VentanaNovedades data={data} ventana={null} />);
+    await desplegar(vista);
+    expect(vista.contenedor.querySelector("[data-elegir-imagen]").disabled).toBe(true);
+    expect(vista.html).toContain("Falta subir el SQL de la versión 107");
+    vista.desmontar();
+  });
+
+  it("con imagen: su miniatura la abre entera, sin texto que escribir, y quitarla pregunta y guarda", async () => {
+    const guardadas = [];
+    const vista = montar(
+      <VentanaNovedades data={{ ...data, novedades: [conImagen("https://x.test/novedad-n1.jpg")], persistNovedades: async (l) => (guardadas.push(l), true) }} ventana={null} />
+    );
+    await desplegar(vista);
+    expect(vista.contenedor.querySelector("textarea")).toBeNull();
+    expect(vista.contenedor.querySelector("[data-elegir-imagen]").closest("label").textContent).toContain("Cambiar");
+    await act(async () => vista.contenedor.querySelector("[data-miniatura-novedad]").click());
+    expect(document.body.querySelector("[data-imagen-noticia]").getAttribute("src")).toBe("https://x.test/novedad-n1.jpg");
+    await act(async () => document.body.querySelector('button[aria-label="Cerrar"]').click());
+    expect(document.body.querySelector("[data-imagen-noticia]")).toBeNull();
+
+    await act(async () => vista.contenedor.querySelector('button[aria-label="Quitar la imagen"]').click());
+    expect(document.body.textContent).toContain("¿Quitar la imagen?");
+    await act(async () => botonCon("Sí").click());
+    expect(guardadas.at(-1)[0].imagen).toBeNull();
+    vista.desmontar();
+  });
+
+  it("el colaborador de Novedades la ve, sin poder cambiarla", async () => {
+    const vista = montar(<VentanaNovedades data={{ ...data, novedades: [conImagen("https://x.test/novedad-n1.jpg")] }} ventana={null} soloTexto />);
+    await desplegar(vista);
+    expect(vista.contenedor.querySelector("[data-miniatura-novedad]")).toBeTruthy();
+    expect(vista.contenedor.querySelector("[data-elegir-imagen]")).toBeNull();
+    expect(vista.contenedor.querySelector('button[aria-label="Quitar la imagen"]')).toBeNull();
+    vista.desmontar();
   });
 });

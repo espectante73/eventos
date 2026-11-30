@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "107",
+    cambios: [
+      "Novedades: cada entrada tiene una línea «Imagen» con «Añadir» (o «Cambiar») y el círculo rojo para quitarla. La imagen se reduce sola y se guarda donde la portada; tocando su miniatura se ve entera.",
+      "Tablón: una entrada con imagen lleva el dibujo de una imagen en vez de la flecha, y al tocarla se abre la imagen entera a pantalla completa, con su X arriba para volver al tablón. Con imagen, el texto de esa entrada no se ve.",
+      "Necesita el SQL de la versión 107; hasta entonces, «Añadir» sale apagado y lo dice.",
+    ],
+  },
+  {
     version: "106.1",
     cambios: [
       "Equipo: en vez de dos botones, una sola franja como «Mostrar / Ocultar», en claro: «Colaborador / Acomodador», con la lista que se ve en negrita, y «Cambiar ⇄» del lado del pulgar; un toque pasa a la otra. Cuántos hay va en la cabecera de la tabla («3 acomodadores»).",
