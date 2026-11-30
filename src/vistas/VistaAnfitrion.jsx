@@ -262,6 +262,8 @@ export function VistaAnfitrion({ data, setRol, anfitrionToken, onCerrarSesion, e
     edadHasta: "",
     // «Faltan» / «Ya están» del marcador de llegada (v90.1).
     llegada: "",
+    // El número rojo del tablón (v105): solo quien aún no ha entrado.
+    tablon: "",
   });
 
   // ---------- Estado de cuentas (gastos) ----------

@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "105",
+    cambios: [
+      "El tablón, al momento: cuando tú o un colaborador guardan algo (abrir o cerrar las fotos, una novedad, un pago…), cada tablón abierto se pone al día en uno o dos segundos, sin esperar al minuto. Es un aviso sin datos («ha cambiado algo»); si alguna vez no llega, el tablón se pone al día al minuto, como antes.",
+      "Lista de invitados: el número rojo de la cabecera («Aún no han entrado al tablón») se toca y deja solo a esos, como «Faltan». Se quita tocándolo otra vez o con su X.",
+      "Con ese filtro puesto, en la fila de cada uno, en lugar del circulito rojo, el WhatsApp con su enlace personal ya escrito: lo mandas tú, una última vez. Queda apuntado el día («✓ 30 nov»). Quien entra, se pone en verde y sale del filtro.",
+      "El texto se cambia en Datos del evento → «Recordatorio del tablón», junto a los otros de WhatsApp. Empieza por «Te escribe el ANFITRIÓN…» y no habla del chat con el colaborador.",
+    ],
+  },
+  {
     version: "104.1",
     cambios: [
       "Para probar las opiniones sin dejar rastro: las que se den con el Modo Pruebas puesto quedan marcadas como prueba y se borran solas al salir de él (y las fotos se cierran, como todo Día del evento). Las de verdad no se tocan nunca. En Día del evento → «Opiniones», con el Modo Pruebas puesto, lo dice.",

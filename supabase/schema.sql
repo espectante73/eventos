@@ -100,6 +100,10 @@ CREATE TABLE public.evento (
     -- El «Aviso de pago» del anfitrión a quien no ha pagado (v89.1). Vacío =
     -- el de src/lib/avisoPago.js. Solo para él: evento_publico lo quita.
     "plantillaWhatsappAvisoPago" text,
+    -- El «Recordatorio del tablón» del anfitrión (v105): su enlace personal,
+    -- una última vez, a quien aún no ha entrado. Vacío = el de
+    -- src/lib/recordatorioTablon.js. Solo para él: evento_publico lo quita.
+    "plantillaWhatsappRecordatorioTablon" text,
     "enlaceGrupoWhatsapp" text DEFAULT ''::text NOT NULL,
     "cronogramaBloques" jsonb DEFAULT '[{"texto": "Recepción", "duracionMin": 15}, {"texto": "Cóctel", "duracionMin": 30}, {"texto": "Foto 1", "duracionMin": 15}, {"texto": "Mesas", "duracionMin": 15}, {"texto": "Cena", "duracionMin": 90}, {"texto": "Foto 2", "duracionMin": 15}, {"texto": "Postre", "duracionMin": 15}, {"texto": "Baile", "duracionMin": 135}, {"texto": "Final", "duracionMin": 15}]'::jsonb NOT NULL,
     "cronogramaHoraFin" text DEFAULT '23:45'::text NOT NULL,
@@ -250,6 +254,10 @@ CREATE TABLE public.invitados (
     -- él): la ventana dice «Avisado 17 nov». Es de cada persona, no de la
     -- familia (el aviso va a cada una). Sin "not null".
     "avisoPagoEn" timestamp with time zone,
+    -- Cuándo le abrió el anfitrión el WhatsApp del «Recordatorio del
+    -- tablón» (v105, él: «que desde ahí el anfitrión pueda enviarlo una
+    -- última vez»): su fila dice «✓ 30 nov». De cada persona. Sin "not null".
+    "enlaceTablonEn" timestamp with time zone,
     -- «Lo invita el evento» (v103, él: «su importe lo invita el evento… debe
     -- de salir el sello pagado porque sí está pagado pero no por ellos»). Lo
     -- marca el anfitrión en la Lista; la base lo deja pagado lo guarde quien
@@ -715,6 +723,10 @@ CREATE FUNCTION public.puede_usar_canal(p_canal text) RETURNS boolean
     when 'video-evento' then es_anfitrion() or colaborador_tiene_permiso('multimedia')
     -- Las llegadas del día: el anfitrión y los colaboradores.
     when 'asistencia-evento' then es_anfitrion()
+      or exists (select 1 from colaboradores c where c."authUserId" = auth.uid())
+    -- El timbre del tablón (v105): avisan el anfitrión y los colaboradores
+    -- al guardar. Oír, cualquiera (canal_tablon_oir, abajo).
+    when 'tablon-cambios' then es_anfitrion()
       or exists (select 1 from colaboradores c where c."authUserId" = auth.uid())
     else false
   end;
@@ -1273,7 +1285,7 @@ CREATE FUNCTION public.evento_publico() RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
-  select to_jsonb(e) - 'enlaceGrupoWhatsapp' - 'emailAnfitrion' - 'acomodaciones' - 'conceptosGastos' - 'catalogoCanciones' - 'cancionesFueraDj' - 'aPagar' - 'plantillaWhatsappAvisoPago' from evento e limit 1;
+  select to_jsonb(e) - 'enlaceGrupoWhatsapp' - 'emailAnfitrion' - 'acomodaciones' - 'conceptosGastos' - 'catalogoCanciones' - 'cancionesFueraDj' - 'aPagar' - 'plantillaWhatsappAvisoPago' - 'plantillaWhatsappRecordatorioTablon' from evento e limit 1;
 $$;
 
 -- El evento entero, para el anfitrión.
@@ -2149,7 +2161,7 @@ begin
     "cancion","alergias","observaciones","pagado","rolesTrabajo",
     "excluidoTablon","rolFamiliar","presente","excepcionesRevision","sinCancion","sinEmail",
     "conservarDatos","noAsiste","pagoPendienteHasta","plazosPago","telefono","avisoPagoEn",
-    "invitaEvento"
+    "invitaEvento","enlaceTablonEn"
   )
   select
     (f->>'id')::uuid, f->>'nombre', f->>'apellido', f->>'zona',
@@ -2172,7 +2184,8 @@ begin
     coalesce((f->>'plazosPago')::integer, 0),
     f->>'telefono',
     nullif(f->>'avisoPagoEn', '')::timestamptz,
-    (f->>'invitaEvento')::boolean
+    (f->>'invitaEvento')::boolean,
+    nullif(f->>'enlaceTablonEn', '')::timestamptz
   from jsonb_array_elements(p_filas) as f
   on conflict ("id") do update set
     "nombre"=excluded."nombre", "apellido"=excluded."apellido",
@@ -2198,7 +2211,9 @@ begin
     -- antes no lo conoce, y su guardado no puede borrarlo.
     "avisoPagoEn"=coalesce(excluded."avisoPagoEn", invitados."avisoPagoEn"),
     -- Y «Lo invita el evento» (v103): una pantalla de antes no lo conoce.
-    "invitaEvento"=coalesce(excluded."invitaEvento", invitados."invitaEvento");
+    "invitaEvento"=coalesce(excluded."invitaEvento", invitados."invitaEvento"),
+    -- Y el «Recordatorio del tablón» (v105), igual que el aviso de pago.
+    "enlaceTablonEn"=coalesce(excluded."enlaceTablonEn", invitados."enlaceTablonEn");
 
   -- Solo se borra si de verdad llega la lista de quién debe quedar: un
   -- p_ids nulo por error no puede vaciar la tabla.
@@ -4343,6 +4358,9 @@ begin
   if old."plantillaWhatsappAvisoPago" is distinct from new."plantillaWhatsappAvisoPago" then
     perform registrar_historial_texto('plantilla', null, 'plantillaWhatsappAvisoPago', coalesce(old."plantillaWhatsappAvisoPago", ''));
   end if;
+  if old."plantillaWhatsappRecordatorioTablon" is distinct from new."plantillaWhatsappRecordatorioTablon" then
+    perform registrar_historial_texto('plantilla', null, 'plantillaWhatsappRecordatorioTablon', coalesce(old."plantillaWhatsappRecordatorioTablon", ''));
+  end if;
   return new;
 end;
 $$;
@@ -4557,6 +4575,12 @@ CREATE POLICY og_imagen_solo_anfitrion_sube ON storage.objects FOR INSERT TO aut
 CREATE POLICY canales_leer ON realtime.messages FOR SELECT TO authenticated USING (((realtime.messages.extension = ANY (ARRAY['broadcast'::text, 'presence'::text])) AND public.puede_usar_canal((SELECT realtime.topic()))));
 
 CREATE POLICY canales_escribir ON realtime.messages FOR INSERT TO authenticated WITH CHECK (((realtime.messages.extension = ANY (ARRAY['broadcast'::text, 'presence'::text])) AND public.puede_usar_canal((SELECT realtime.topic()))));
+
+-- El timbre del tablón (v105, lib/canalTablon.js): lo oye cualquiera, también
+-- sin sesión (el tablón es `anon`), porque el aviso no lleva nada: solo «ha
+-- cambiado algo, vuelve a leer». Escribir en él, solo quien puede_usar_canal
+-- deja (canales_escribir): el anfitrión y los colaboradores.
+CREATE POLICY canal_tablon_oir ON realtime.messages FOR SELECT TO anon, authenticated USING (((realtime.messages.extension = 'broadcast'::text) AND ((SELECT realtime.topic()) = 'tablon-cambios'::text)));
 
 
 

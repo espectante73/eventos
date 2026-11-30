@@ -93,7 +93,9 @@ import {
   quitarExcepcion as desmarcarExcepcion,
   marcarResponsable as fijarResponsable,
 } from "../../lib/edicionInvitados";
-import { estadoTablon, contarTablon } from "../../lib/entradasTablon";
+import { estadoTablon, contarTablon, enElFiltroTablon, SIN_ENTRAR } from "../../lib/entradasTablon";
+import { mensajeRecordatorio, diaRecordatorio, marcarRecordatorio } from "../../lib/recordatorioTablon";
+import { BotonWhatsapp } from "../../components/Contacto";
 import { marcarInvitaEvento, preguntaInvitaEvento, faltaSqlInvitaEvento } from "../../lib/invitaEvento";
 import { VentanaNuevoInvitado } from "./VentanaNuevoInvitado";
 import { FORMULARIO_INVITADO } from "../../lib/iconosVentanas";
@@ -153,6 +155,33 @@ function CirculoTablon({ estado }) {
   return (
     <span className="ml-1.5 flex items-center">
       <Circulito color={estado.entro ? C.enVivo : sinTablon ? C.negro : C.peligro} titulo={titulo} />
+    </span>
+  );
+}
+
+// Con el número rojo puesto como filtro (él, v105), en lugar del circulito:
+// el WhatsApp con su enlace personal ya escrito, para mandárselo una última
+// vez (lib/recordatorioTablon.js), y el día en que se le mandó, si ya se
+// hizo («✓ 30 nov», corto como en el «Aviso de pago»). Sin enlace (sin la
+// dirección de la app), el circulito de siempre.
+function RecordatorioTablon({ g, evento, token, onAbrir }) {
+  const mensaje = mensajeRecordatorio(g, evento, token);
+  const dia = diaRecordatorio(g);
+  if (!mensaje) return <CirculoTablon estado={{ entro: false, sinTablon: false }} />;
+  return (
+    <span className="ml-1.5 flex items-center gap-1 flex-shrink-0" data-recordatorio-tablon>
+      <BotonWhatsapp telefono={g.telefono} nombre={nombreCompleto(g)} mensaje={mensaje} lado={28} onAbrir={onAbrir} />
+      {dia && (
+        <span
+          className="flex items-center gap-0.5 whitespace-nowrap"
+          title={`Enlace mandado el ${dia}`}
+          aria-label={`Enlace mandado el ${dia}`}
+          style={{ fontSize: T.pequeno, opacity: OP.secundario }}
+        >
+          <Check size={12} aria-hidden />
+          {dia}
+        </span>
+      )}
     </span>
   );
 }
@@ -253,6 +282,14 @@ export function SeccionInvitados({
   // Los avisos de las operaciones de lib/edicionInvitados.js: si traen
   // texto, es que NO se ha hecho el cambio (o se hizo con una salvedad).
   const avisarLista = (texto) => texto && preguntar({ titulo: "Lista de invitados", texto, soloAviso: true });
+  // El número rojo del tablón (v105): quitar su filtro, y apuntar a quién se
+  // le acaba de abrir el chat con su enlace (lib/recordatorioTablon.js).
+  const quitarFiltroTablon = () => setFiltros((f) => ({ ...f, tablon: "" }));
+  const apuntarRecordatorio = (id) => {
+    const r = marcarRecordatorio(invitados, id);
+    if (r.aviso) avisarLista(r.aviso);
+    else persistInvitados(r.invitados);
+  };
   const [mostrarImport, setMostrarImport] = useState(false);
   const [mostrarImportarTel, setMostrarImportarTel] = useState(false);
   const [mostrarAvisoPago, setMostrarAvisoPago] = useState(false);
@@ -671,6 +708,9 @@ export function SeccionInvitados({
   // Su filtro (v90.1) solo vale mientras se ve el marcador: si no, no
   // habría dónde quitarlo.
   const filtroLlegada = mostrarLlegada ? filtros.llegada : "";
+  // El del número rojo del tablón (v105), igual: solo con el recuento a la
+  // vista.
+  const filtroTablon = recuentoTablon ? filtros.tablon : "";
 
   const invitadosOrdenados = invitados
     .filter((g) => {
@@ -735,6 +775,8 @@ export function SeccionInvitados({
       if (!dentroDelTramo(g.anioNacimiento, evento, filtros.edadDesde, filtros.edadHasta)) return false;
       // «Faltan» / «Ya están» del marcador (v90.1): los mismos que cuenta.
       if (!enLaLlegada(g, evento, filtroLlegada)) return false;
+      // El número rojo del tablón (v105): los mismos que cuenta.
+      if (!enElFiltroTablon(g, entradasTablon, evento, filtroTablon)) return false;
       return true;
     })
     .slice()
@@ -1576,7 +1618,25 @@ export function SeccionInvitados({
               <RecuadroCifras
                 cifras={[
                   { value: recuentoTablon.entraron, punto: C.enVivo, titulo: "Han entrado al tablón" },
-                  { value: recuentoTablon.sinEntrar, punto: C.peligro, titulo: "Aún no han entrado al tablón, y podrían" },
+                  // El rojo, tocable (él, v105): deja en la Lista solo a
+                  // quien cuenta, y desde ahí el anfitrión les manda su
+                  // enlace una última vez (RecordatorioTablon).
+                  filtroTablon === SIN_ENTRAR
+                    ? {
+                        value: recuentoTablon.sinEntrar,
+                        punto: C.peligro,
+                        titulo: "Aún no han entrado al tablón: tócalo para ver a todos",
+                        resaltada: true,
+                        onClick: quitarFiltroTablon,
+                        onQuitar: quitarFiltroTablon,
+                        tituloQuitar: "Quitar el filtro «Aún no han entrado al tablón»",
+                      }
+                    : {
+                        value: recuentoTablon.sinEntrar,
+                        punto: C.peligro,
+                        titulo: "Aún no han entrado al tablón, y podrían: tócalo para ver solo a ellos",
+                        onClick: () => setFiltros((f) => ({ ...f, tablon: SIN_ENTRAR })),
+                      },
                   { value: recuentoTablon.sinTablon, punto: C.negro, titulo: "Sin tablón: no tienen teléfono, así que no pueden entrar" },
                 ]}
               />
@@ -1845,7 +1905,11 @@ export function SeccionInvitados({
                           <MarcaDj persona={g} />
                           {nombreCompleto(g)}
                         </span>
-                        <CirculoTablon estado={estadoTablon(g, entradasTablon, evento)} />
+                        {filtroTablon === SIN_ENTRAR && data.esAnfitrion ? (
+                          <RecordatorioTablon g={g} evento={evento} token={data.tokenTablon} onAbrir={() => apuntarRecordatorio(g.id)} />
+                        ) : (
+                          <CirculoTablon estado={estadoTablon(g, entradasTablon, evento)} />
+                        )}
                       </span>
                     )}
                   </span>

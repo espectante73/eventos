@@ -90,7 +90,7 @@ export function RecuadroCifras({ cifras }) {
     // Del ancho de sus cifras, sin partir los rótulos: si en la cabecera no
     // cabe (un móvil), se desliza de lado, como todo `extra` (v68.6).
     <div className="flex items-center gap-3 rounded px-2 py-1 w-max flex-shrink-0" style={{ border: `1px solid ${C.gold}` }}>
-      {cifras.map((s) => (s.onClick ? <CifraTocable key={s.label} s={s} /> : <Cifra key={s.label || s.titulo} s={s} />))}
+      {cifras.map((s) => (s.onClick ? <CifraTocable key={s.label || s.titulo} s={s} /> : <Cifra key={s.label || s.titulo} s={s} />))}
     </div>
   );
 }

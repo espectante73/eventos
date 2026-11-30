@@ -256,6 +256,13 @@ en la propuesta cuáles se han comprobado. Lo fuerza
      vigila `reglas-del-proyecto.test.js`);
    - "invitación enviada" y "foto familiar" son **por familia**: con
      alcance "un invitado" no aplican.
+5. **El tablón se pone al día al momento** (v105, él): cada guardado que
+   sale bien en `useLedgerData` llama a `avisarTablon()`, un aviso SIN
+   DATOS por el canal `tablon-cambios`; el tablón abierto lo oye y vuelve
+   a leer (`lib/canalTablon.js`). Lo oye cualquiera (`canal_tablon_oir`);
+   avisa solo quien `puede_usar_canal` deja. Un guardado nuevo fuera de
+   `useLedgerData` que cambie algo del tablón, que avise también. Si no
+   llega, queda el refresco de cada minuto.
 
 ## 1.4 El pulgar: la regla y cómo funciona
 

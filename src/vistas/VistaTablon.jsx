@@ -37,6 +37,7 @@ import { eventoDelCalendario, RUTA_CALENDARIO } from "../lib/calendario";
 import { tituloZonas } from "../lib/zonasTablon";
 import { preguntasDe, claveOpinionMovil, leerMiOpinion, guardarOpinion } from "../lib/encuesta";
 import { TarjetaOpinion, VentanaOpinion, ResultadoEncuesta } from "./OpinionTablon";
+import { useCambiosTablon } from "../lib/canalTablon";
 
 const BUCKET_MUSICA = "musica-ambiental";
 
@@ -386,6 +387,17 @@ export function VistaTablon({ token }) {
       window.removeEventListener("focus", refrescar);
     };
   }, [estado, refrescar]);
+
+  // Y al momento (v105, él: «cuando yo haga un cambio en la app, se
+  // actualice en el tablón inmediatamente»): el anfitrión o un colaborador
+  // guarda algo y el tablón abierto vuelve a leer (lib/canalTablon.js). Sin
+  // la pausa de `refrescar`: dos cambios seguidos traen dos avisos, y el
+  // segundo no puede perderse.
+  const leerAhora = useCallback(() => {
+    ultimaLecturaRef.current = Date.now();
+    cargarContenido();
+  }, [cargarContenido]);
+  useCambiosTablon(leerAhora, estado === "listo");
 
   const enviarRespuesta = async (e) => {
     e.preventDefault();

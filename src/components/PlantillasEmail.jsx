@@ -24,6 +24,7 @@ import { Boton } from "./Boton";
 import { IconoWhatsApp } from "./Contacto";
 import { PLANTILLAS_WHATSAPP, HUECOS_WHATSAPP } from "../lib/mensajesWhatsapp";
 import { AVISO_PAGO, CAMPO_AVISO_PAGO, HUECOS_AVISO_PAGO } from "../lib/avisoPago";
+import { RECORDATORIO_TABLON, CAMPO_RECORDATORIO_TABLON, HUECOS_RECORDATORIO_TABLON } from "../lib/recordatorioTablon";
 import { LineaAviso } from "./LineaAviso";
 
 // Las cuatro, con un título corto para la fila plegada (el largo de
@@ -201,6 +202,29 @@ export function PlantillasWhatsapp({ data }) {
           </>
         ) : (
           <LineaAviso className="text-xs">Falta subir el SQL de la versión 89.1.</LineaAviso>
+        )}
+      </SeccionPlegable>
+      {/* El «Recordatorio del tablón» del anfitrión (v105): sale en la Lista
+          con el número rojo puesto, en la fila de cada uno. */}
+      <SeccionPlegable icono={IconoWhatsApp} titulo="Recordatorio del tablón" resumen={resumenDe(evento[CAMPO_RECORDATORIO_TABLON] || RECORDATORIO_TABLON)}>
+        {CAMPO_RECORDATORIO_TABLON in evento ? (
+          <>
+            <TextoEditableEvento
+              label="Mensaje de WhatsApp"
+              valor={evento[CAMPO_RECORDATORIO_TABLON] || RECORDATORIO_TABLON}
+              campo={CAMPO_RECORDATORIO_TABLON}
+              sinFormato
+              filas={8}
+              obtenerHistorialTexto={obtenerHistorialTexto}
+              onCambio={(v) => persistEvento({ ...evento, [CAMPO_RECORDATORIO_TABLON]: v })}
+            />
+            <p className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
+              Del anfitrión a quien aún no ha entrado al tablón: en la Lista de invitados, tocando el número rojo de la cabecera, sale el WhatsApp en
+              la fila de cada uno. Los huecos {HUECOS_RECORDATORIO_TABLON.join(" ")} se rellenan solos; si borras {"{enlace}"}, el enlace va al final.
+            </p>
+          </>
+        ) : (
+          <LineaAviso className="text-xs">Falta subir el SQL de la versión 105.</LineaAviso>
         )}
       </SeccionPlegable>
     </div>

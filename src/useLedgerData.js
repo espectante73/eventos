@@ -13,6 +13,7 @@ import { datosCompletos } from "./lib/invitados";
 import { leerEvento } from "./lib/leerEvento";
 import { quitarNoConFoto, sinFotosDeFamilias, borrarFotosDelAlmacen } from "./lib/fotosAlmacen";
 import { claveInvitacion } from "./lib/mesas";
+import { avisarTablon, asegurarCanalTablon } from "./lib/canalTablon";
 
 const EVENTO_POR_DEFECTO = {
   nombre: "",
@@ -544,6 +545,14 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     };
   }, [rol, esTokenAnfitrion, cargarSeccion]);
 
+  // El tablón, al momento (v105, lib/canalTablon.js): quien guarda (el
+  // anfitrión o un colaborador) deja el canal unido desde que entra, para
+  // que el primer aviso no espere a conectarse. Cada guardado que sale bien
+  // avisa (`avisarTablon`), y los tablones abiertos vuelven a leer.
+  useEffect(() => {
+    if (rol) asegurarCanalTablon();
+  }, [rol]);
+
   const persistEvento = useCallback(async (next) => {
     const anterior = eventoRef.current;
     // Norma 12: solo lo cambiado. `anterior` es lo último que se leyó del
@@ -563,6 +572,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     setEvento(next);
     eventoRef.current = next;
     const { error } = await supabase.rpc("guardar_evento", { p_token: rol, p_fila: cambios });
+    if (!error) avisarTablon();
     if (error) {
       avisar("No se pudo guardar la configuración del evento. Se deshace el cambio en pantalla.", error);
       setEvento(anterior);
@@ -587,6 +597,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
       p_filas: cambiadas,
       p_numeros: next.map((m) => m.numero),
     });
+    if (!error) avisarTablon();
     if (error) {
       avisar("No se pudieron guardar las mesas. Se deshace el cambio en pantalla.", error);
       setMesas(anterior);
@@ -629,6 +640,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
       p_token: rol,
       p_filas: cambiadas,
     });
+    if (!error) avisarTablon();
     if (!error) {
       for (const f of cambiadas) {
         const { grupoFamiliar, ...resto } = f;
@@ -747,6 +759,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
       p_token: rol,
       p_filas: cambiadas,
     });
+    if (!error) avisarTablon();
     if (error) {
       avisar("No se pudo guardar el orden de la familia. Se deshace el cambio en pantalla.", error);
       setOrdenFamiliares(anterior);
@@ -769,6 +782,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
         p_filas: cambiadas,
         p_ids: next.map((c) => c.id),
       });
+      if (!error) avisarTablon();
       if (error) {
         avisar("No se pudieron guardar los colaboradores. Se deshace el cambio en pantalla.", error);
         setColaboradores(anterior);
@@ -943,6 +957,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
         p_token: rol,
         p_pregunta: pregunta,
       });
+      if (!error) avisarTablon();
       if (error) {
         // eslint-disable-next-line no-console
         console.error("No se pudo guardar la pregunta del tablón.", error);
@@ -1059,6 +1074,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
       const { error } = await supabase.rpc("anfitrion_activar_modo_pruebas", {
         p_token: rol,
       });
+      if (!error) avisarTablon();
       if (error) {
         avisar("No se pudo activar el Modo Pruebas.", error);
         return false;
@@ -1072,6 +1088,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
   const desactivarModoPruebas = useCallback(async () => {
     if (!esAnfitrion) return false;
     const { error } = await supabase.rpc("anfitrion_desactivar_modo_pruebas", { p_token: rol });
+    if (!error) avisarTablon();
     if (error) {
       avisar("No se pudo desactivar el Modo Pruebas.", error);
       return false;
@@ -1142,6 +1159,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
           p_filas: cambiadas,
           p_ids: next.map((g) => g.id),
         });
+        if (!error) avisarTablon();
         if (error) avisar("No se pudieron guardar los invitados.", error);
         else llegadasCambiadas.forEach((g) => avisarLlegada(g.id, Boolean(g.presente)));
         // Alguien cambió de código de familia: si era el último, la base ha
@@ -1215,6 +1233,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
           p_invitado_id: cambiado.id,
           p_presente: cambiado.presente,
         });
+        if (!error) avisarTablon();
         if (error || !data || data.length === 0) {
           avisar("No se pudo marcar la asistencia (¿sigue asignado a ti este invitado?). Se deshace el cambio en pantalla.", error);
           setInvitados(anterior);
@@ -1231,6 +1250,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
           p_invitado_id: cambiado.id,
           p_cancion: cambiado.cancion,
         });
+        if (!error) avisarTablon();
         if (error || !data || data.length === 0) {
           avisar("No se pudieron guardar las canciones (¿sigue asignado a ti este invitado?). Se deshace el cambio en pantalla.", error);
           setInvitados(anterior);
@@ -1242,6 +1262,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
           p_invitado_id: cambiado.id,
           p_pagado: cambiado.pagado,
         });
+        if (!error) avisarTablon();
         if (error || !data || data.length === 0) {
           avisar("No se pudo actualizar el pago (¿sigue asignado a ti este invitado?). Se deshace el cambio en pantalla.", error);
           setInvitados(anterior);
@@ -1253,6 +1274,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
           p_invitado_id: cambiado.id,
           p_cambios: cambiado,
         });
+        if (!error) avisarTablon();
         if (error || !data || data.length === 0) {
           avisar("No se pudieron guardar los datos: puede que ya esté pagado (sus datos quedan cerrados) o que ya no esté asignado a ti. Se deshace el cambio en pantalla.", error);
           setInvitados(anterior);
@@ -1311,6 +1333,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
         p_campo: campo,
         p_valor: valor,
       });
+      if (!error) avisarTablon();
       if (error || !data?.length) {
         avisar("No se pudo marcar a toda la familia: no se ha cambiado a nadie.", error);
         return false;
@@ -1345,6 +1368,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
         p_campo: campo,
         p_valor: valor,
       });
+      if (!error) avisarTablon();
       if (error || !data?.length) {
         avisar("No se pudo marcar a los elegidos: no se ha cambiado a nadie.", error);
         return false;
@@ -1381,6 +1405,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
         p_id: id,
         p_va: va,
       });
+      if (!error) avisarTablon();
       if (error || !data?.length) {
         avisar("No se pudo guardar la respuesta: no se ha cambiado nada.", error);
         return false;
@@ -1584,6 +1609,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
 
   const deshacerUltimaAccion = useCallback(async () => {
     const { error } = await supabase.rpc("anfitrion_deshacer", { p_token: rol });
+    if (!error) avisarTablon();
     if (error) {
       avisar("No se pudo deshacer.", error);
       return false;
@@ -1626,6 +1652,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
         p_invitado_ids: invitadoIds,
         p_categoria: categoria,
       });
+      if (!error) avisarTablon();
       if (error) {
         avisar("No se pudo ejecutar el reinicio.", error);
         return false;

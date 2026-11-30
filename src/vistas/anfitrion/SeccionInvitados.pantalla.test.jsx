@@ -63,6 +63,7 @@ const FILTROS_VACIOS = {
   edadDesde: "",
   edadHasta: "",
   llegada: "",
+  tablon: "",
 };
 
 function dibujar(filtros = {}) {
@@ -690,7 +691,7 @@ describe("el circulito del tablón", () => {
     const html = conEntradas({ g1: "2026-10-27T17:40:00Z" });
     // El puntito arriba, donde va el rótulo; la cifra, debajo.
     expect(html).toMatch(/aria-label="Han entrado al tablón"[^>]*><\/span>\u200b<\/div><div[^>]*>1</);
-    expect(html).toMatch(/aria-label="Aún no han entrado al tablón, y podrían"[^>]*><\/span>\u200b<\/div><div[^>]*>1</);
+    expect(html).toMatch(/aria-label="Aún no han entrado al tablón, y podrían: tócalo para ver solo a ellos"[^>]*><\/span>\u200b<\/div><div[^>]*>1</);
     expect(html).toMatch(/aria-label="Sin tablón: no tienen teléfono[^"]*"[^>]*><\/span>\u200b<\/div><div[^>]*>1</);
   });
 
@@ -977,6 +978,60 @@ describe("el filtro del marcador de llegada", () => {
     expect(vista.html).not.toContain("Abrante, Loly");
     vista.pulsar(document.body.querySelector('button[aria-label="Quitar el filtro «Ya están»"]'));
     expect(vista.html).toContain("Abrante, Loly");
+    vista.desmontar();
+  });
+});
+
+// v105 (él): «mejor que el número rojo filtre», «y que desde ahí el
+// anfitrión pueda enviarlo una última vez a cada uno de ellos».
+describe("el número rojo del tablón filtra, y desde ahí el WhatsApp", () => {
+  // Jacob entró; Omar, con teléfono, no (rojo); Lucía, sin teléfono (negro).
+  const conTablon = {
+    ...data,
+    esAnfitrion: true,
+    tokenTablon: "tok",
+    evento: { ...data.evento, urlPublica: "https://ejemplo.test" },
+    entradasTablon: { g1: "2026-10-27T17:40:00Z" },
+    invitados: data.invitados.map((g) =>
+      ["g1", "g2"].includes(g.id) ? { ...g, telefono: "+34600000000", claveTablon: `clave-${g.id}`, enlaceTablonEn: g.id === "g2" ? "2026-11-30T12:00:00Z" : null } : g
+    ),
+  };
+  function ConSusFiltros() {
+    const [filtros, setFiltros] = useState(FILTROS_VACIOS);
+    return (
+      <SeccionInvitados
+        data={conTablon}
+        asignarColaborador={() => null}
+        ocupacionMesa={() => 1}
+        panelFlotante={null}
+        setPanelFlotante={() => {}}
+        colaboradoresPendientes={[]}
+        filtros={filtros}
+        setFiltros={setFiltros}
+        onCerrar={() => {}}
+        fijo
+      />
+    );
+  }
+  const boton = (titulo) => document.body.querySelector(`button[title="${titulo}"]`);
+
+  it("tocándolo, solo los rojos, cada uno con su WhatsApp y el día en que se le mandó; otra vez, todos", () => {
+    const vista = montar(<ConSusFiltros />);
+    expect(vista.html).not.toContain("data-recordatorio-tablon");
+    vista.pulsar(boton("Aún no han entrado al tablón, y podrían: tócalo para ver solo a ellos"));
+    // Una sola fila: la de Omar (Jacob sigue nombrado, pero como su colaborador).
+    expect(vista.html.match(/data-recordatorio-tablon/g)).toHaveLength(1);
+    expect(vista.html).not.toContain('aria-label="Entró al tablón el ');
+    expect(vista.html).not.toContain("Pacheco, Lucía");
+    const whatsapp = document.body.querySelector('[data-recordatorio-tablon] a[aria-label="Escribir a Pacheco, Omar por WhatsApp"]');
+    expect(whatsapp).not.toBeNull();
+    expect(decodeURIComponent(whatsapp.getAttribute("href"))).toContain("yo=clave-g2");
+    expect(vista.html).toContain('aria-label="Enlace mandado el 30 nov"');
+    expect(vista.html).toContain('aria-label="Quitar el filtro «Aún no han entrado al tablón»"');
+    vista.pulsar(boton("Aún no han entrado al tablón: tócalo para ver a todos"));
+    expect(vista.html).toContain('aria-label="Entró al tablón el ');
+    expect(vista.html).toContain("Pacheco, Lucía");
+    expect(vista.html).not.toContain("data-recordatorio-tablon");
     vista.desmontar();
   });
 });

@@ -39,3 +39,14 @@ export function contarTablon(invitados, entradas, evento) {
   const sinTablon = estados.filter((e) => !e.entro && e.sinTablon).length;
   return { entraron, sinEntrar: estados.length - entraron - sinTablon, sinTablon };
 }
+
+// El número rojo de la cabecera filtra (él, v105: «mejor que el número rojo
+// filtre»): tocándolo, en la Lista quedan solo los del circulito rojo, los
+// mismos que cuenta. Desde ahí, el anfitrión les manda su enlace una última
+// vez (lib/recordatorioTablon.js).
+export const SIN_ENTRAR = "sinEntrar";
+export function enElFiltroTablon(g, entradas, evento, filtro) {
+  if (filtro !== SIN_ENTRAR) return true;
+  const e = estadoTablon(g, entradas, evento);
+  return Boolean(e) && !e.entro && !e.sinTablon;
+}
