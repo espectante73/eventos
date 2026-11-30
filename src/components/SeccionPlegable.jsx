@@ -10,6 +10,34 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { C, OP, R, T, DEDO, conAlfa } from "../theme";
 
+// La franja (él, v101.9: «este modelo guárdalo, lo usaremos más»): de otro
+// tono, con el rótulo dentro y, del lado del pulgar, lo que hace al tocarla
+// («Mostrar» / «Ocultar», «Cambiar»). Toda se toca; en espejo para zurdos
+// (1.4). Una sola pieza (norma 7) para la plegable del tablón, sobre el
+// verde, y la de «Equipo» (v106.1), sobre claro: `clara`, el tono A que él
+// eligió de un boceto (dorado claro, rótulo en tinta y la acción en dorado).
+export function Franja({ rotulo, accion, clara = false, onClick, ...resto }) {
+  const tono = clara
+    ? { fondo: conAlfa(C.gold, 0.18), rotulo: C.ink, accion: C.gold, peso: 600 }
+    : { fondo: conAlfa(C.goldClaro, 0.16), rotulo: `var(--etiqueta-campo, ${C.gold})`, accion: C.goldClaro };
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full flex items-center justify-between gap-2 text-left zurdo:flex-row-reverse"
+      style={{ background: tono.fondo, border: "none", borderRadius: R.caja, padding: "0 10px", minHeight: DEDO }}
+      {...resto}
+    >
+      <span className="uppercase text-xs truncate min-w-0" style={{ color: tono.rotulo, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: "0.06em" }}>
+        {rotulo}
+      </span>
+      <span className="flex items-center gap-1.5 flex-shrink-0 zurdo:flex-row-reverse" style={{ color: tono.accion, fontSize: T.normal, fontWeight: tono.peso }}>
+        {accion}
+      </span>
+    </button>
+  );
+}
+
 // `abierta` + `onAlternar`: modo CONTROLADO, para cuando quien la usa
 // necesita que solo haya una sección abierta a la vez (VistaColaborador,
 // 2026-09-17). Sin esos dos props se comporta como siempre, con su propio
@@ -38,27 +66,21 @@ export function SeccionPlegable({
   const abierta = controlada ? abiertaControlada : abiertaPropia;
   const setAbierta = controlada ? () => onAlternar?.() : setAbiertaPropia;
   if (franja) {
-    const rotulo = { color: `var(--etiqueta-campo, ${C.gold})`, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: "0.06em" };
     const Flecha = abierta ? ChevronUp : ChevronDown;
     return (
       <div>
-        {/* Toda la franja se toca; en espejo para quien elige la izquierda
-            (norma 1.4). */}
-        <button
+        <Franja
+          rotulo={titulo}
+          accion={
+            <>
+              {abierta ? "Ocultar" : "Mostrar"}
+              <Flecha size={20} strokeWidth={2.5} aria-hidden />
+            </>
+          }
           onClick={() => setAbierta((a) => !a)}
-          className="w-full flex items-center justify-between gap-2 text-left zurdo:flex-row-reverse"
-          style={{ background: conAlfa(C.goldClaro, 0.16), border: "none", borderRadius: R.caja, padding: "0 10px", minHeight: DEDO }}
           aria-expanded={abierta}
           data-franja-plegable
-        >
-          <span className="uppercase text-xs truncate min-w-0" style={rotulo}>
-            {titulo}
-          </span>
-          <span className="flex items-center gap-1.5 flex-shrink-0 zurdo:flex-row-reverse" style={{ color: C.goldClaro, fontSize: T.normal }}>
-            {abierta ? "Ocultar" : "Mostrar"}
-            <Flecha size={20} strokeWidth={2.5} aria-hidden />
-          </span>
-        </button>
+        />
         {abierta && <div className="pt-2">{children}</div>}
       </div>
     );

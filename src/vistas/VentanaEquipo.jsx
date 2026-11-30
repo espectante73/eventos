@@ -8,16 +8,19 @@
 //
 // Dos listas (él, v106: «que esa tabla la pueda filtrar por colaborador o
 // por acomodador y que se muestre una cosa u otra»), para el capitán de
-// acomodadores y para todos: arriba, «Colaboradores» y «Acomodadores», dos
-// botones iguales; se ve una u otra. En la de acomodadores, el capitán
-// marcado. Quien es las dos cosas sale en las dos (norma 16).
-import { useEffect, useState } from "react";
-import { C, OP, T, DEDO } from "../theme";
+// acomodadores y para todos; se ve una u otra. Arriba, la franja de
+// «Mostrar / Ocultar» con «Cambiar ⇄» (él, v106.1, tono A): dice las dos,
+// la elegida marcada, y un toque pasa a la otra. Cuántos hay, en la
+// cabecera de la tabla. En la de acomodadores, el capitán marcado. Quien es
+// las dos cosas sale en las dos (norma 16).
+import { Fragment, useEffect, useState } from "react";
+import { ArrowLeftRight } from "lucide-react";
+import { C, OP, T } from "../theme";
 import { supabase } from "../supabaseClient";
 import { VentanaFlotante } from "../components/VentanaFlotante";
 import { Cargando } from "../components/Cargando";
 import { LineaAviso } from "../components/LineaAviso";
-import { Boton } from "../components/Boton";
+import { Franja } from "../components/SeccionPlegable";
 import { nombreCompleto } from "../lib/formato";
 import { ordenarEquipo, equipoDesdeDatos, leerEquipo, equipoSinDj, acomodadoresDesdeDatos, leerAcomodadores } from "../lib/equipoColaboradores";
 
@@ -27,10 +30,12 @@ export const NOTA_EQUIPO =
 // Los anchos de las dos columnas, una sola vez (norma 6).
 const COLUMNAS = "minmax(0, 1fr) 7rem";
 
-// Las dos listas: su rótulo de botón, el de la columna y cómo se dice.
+// Las dos listas: su nombre (en singular en la franja, como él lo dijo:
+// «colaborador barra acomodador»; así cabe en el móvil) y cómo se dice
+// cuando son varios.
 const LISTAS = {
-  colaboradores: { boton: "Colaboradores", columna: "Colaborador", varios: "colaboradores" },
-  acomodadores: { boton: "Acomodadores", columna: "Acomodador", varios: "acomodadores" },
+  colaboradores: { columna: "Colaborador", varios: "colaboradores" },
+  acomodadores: { columna: "Acomodador", varios: "acomodadores" },
 };
 
 export function VentanaEquipo({ data, colaboradorId, onCerrar }) {
@@ -72,29 +77,38 @@ export function VentanaEquipo({ data, colaboradorId, onCerrar }) {
   const acomodadores = acomodadoresLeidos ? ordenarEquipo(acomodadoresLeidos) : null;
   const ordenado = lista === "acomodadores" ? acomodadores : colaboradores;
   const rotulos = LISTAS[lista];
-  const cuantos = { colaboradores: colaboradores?.length, acomodadores: acomodadores?.length };
+  const otra = lista === "acomodadores" ? "colaboradores" : "acomodadores";
   // El aviso, el de la lista que se ve.
   const aviso = lista === "acomodadores" ? avisoAcomodadores : avisoEquipo;
 
   return (
-    <VentanaFlotante clave="equipo" titulo="Equipo" onCerrar={onCerrar} ancho="min(420px, calc(100vw - 48px))">
-      {/* Una u otra (v106): dos botones iguales, del mismo ancho, con su
-          cuenta; el de la lista que se ve, marcado. Siempre a la vista: si
-          una lista no llega, se puede volver a la otra. */}
-      <div className="flex gap-2 mb-2" role="group" aria-label="Qué lista ver" data-listas-equipo>
-        {Object.entries(LISTAS).map(([clave, l]) => (
-          <Boton
-            key={clave}
-            variante={lista === clave ? "principal" : "secundario"}
-            aria-pressed={lista === clave}
-            onClick={() => setLista(clave)}
-            className="flex-1"
-            style={{ minHeight: DEDO }}
-          >
-            {l.boton}
-            {Number.isInteger(cuantos[clave]) ? ` · ${cuantos[clave]}` : ""}
-          </Boton>
-        ))}
+    <VentanaFlotante clave="equipo" titulo="Equipo" onCerrar={onCerrar} ancho="min(420px, calc(100vw - 32px))">
+      {/* Una u otra (v106.1): la franja dice las dos, la que se ve en
+          fuerte, y un toque pasa a la otra. Siempre a la vista: si una
+          lista no llega, se puede volver a la otra. */}
+      <div className="mb-2">
+        <Franja
+          clara
+          rotulo={Object.entries(LISTAS).map(([clave, l], i) => (
+            // Sin aire entre letras ni junto a la barra: con «Cambiar», las
+            // dos caben enteras en la franja de un móvil.
+            <Fragment key={clave}>
+              {i > 0 && <span className="mx-1">/</span>}
+              <span data-lista-equipo={clave} style={{ letterSpacing: 0, ...(lista === clave ? { fontWeight: 700 } : { opacity: OP.tenue }) }}>
+                {l.columna}
+              </span>
+            </Fragment>
+          ))}
+          accion={
+            <>
+              Cambiar
+              <ArrowLeftRight size={20} strokeWidth={2.5} aria-hidden />
+            </>
+          }
+          onClick={() => setLista(otra)}
+          aria-label={`Cambiar a ${LISTAS[otra].varios}`}
+          data-franja-equipo
+        />
       </div>
       {aviso && <LineaAviso className="text-xs mb-2">{aviso}</LineaAviso>}
       {!ordenado ? (
@@ -111,7 +125,10 @@ export function VentanaEquipo({ data, colaboradorId, onCerrar }) {
               className="grid uppercase"
               style={{ gridTemplateColumns: COLUMNAS, background: C.ink, color: C.goldClaro, fontFamily: "'IBM Plex Mono', monospace", fontSize: T.pequeno, letterSpacing: 1 }}
             >
-              <div className="px-3 py-1.5">{rotulos.columna}</div>
+              {/* Cuántos hay, aquí (v106.1): en la franja no caben en el móvil. */}
+              <div className="px-3 py-1.5" data-cuantos-equipo>
+                {ordenado.length === 1 ? `1 ${rotulos.columna}` : `${ordenado.length} ${rotulos.varios}`}
+              </div>
               <div className="px-3 py-1.5">Zona</div>
             </div>
             {ordenado.map((p, i) => (

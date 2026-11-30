@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "106.1",
+    cambios: [
+      "Equipo: en vez de dos botones, una sola franja como «Mostrar / Ocultar», en claro: «Colaborador / Acomodador», con la lista que se ve en negrita, y «Cambiar ⇄» del lado del pulgar; un toque pasa a la otra. Cuántos hay va en la cabecera de la tabla («3 acomodadores»).",
+    ],
+  },
+  {
     version: "106",
     cambios: [
       "Equipo: arriba, dos botones, «Colaboradores» y «Acomodadores», con cuántos hay; se ve una lista u otra. Acomodadores son los confirmados con la función «Acomodador» en la Lista; el capitán (el responsable de ese papel) sale marcado «(capitán)». Quien es las dos cosas sale en las dos. Lo ven todos los colaboradores.",
