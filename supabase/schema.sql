@@ -112,6 +112,16 @@ CREATE TABLE public.evento (
     "asistenciaAbierta" boolean DEFAULT false NOT NULL,
     -- La recogida de fotos de la fiesta, abierta (v67, «Día del evento»).
     "fotosFiestaAbierta" boolean DEFAULT false,
+    -- Hasta qué día (v104, él: «un par de días después del evento»),
+    -- «2026-12-13»; vacío = hasta cerrarla a mano. Vale también para las
+    -- opiniones. Lo decide fotos_fiesta_abiertas().
+    "fotosFiestaHasta" text,
+    -- «Tu opinión del evento» (v104): sus preguntas, [{ id, texto, tipo:
+    -- "estrellas" | "sino" }] (vacío = las de lib/encuesta.js), y el recuadro
+    -- que él publica en el tablón al cerrar ({ participan, de, porcentaje,
+    -- media }). Públicas: el tablón las necesita y no dicen nada de nadie.
+    "encuestaPreguntas" jsonb,
+    "encuestaResultado" jsonb,
     -- Cuánto suena la cortinilla por encima de la música, en puntos.
     -- La app la guarda desde la ventana de Música del evento.
     "cortinillaRealce" integer DEFAULT 15 NOT NULL,
@@ -498,6 +508,27 @@ CREATE TABLE public.fotos_fiesta_intentos (
     "acierto" boolean NOT NULL,
     "creadoEn" timestamp with time zone DEFAULT now() NOT NULL
 );
+
+-- «Tu opinión del evento» (v104), ANÓNIMA (él: «no quiero de ninguna forma
+-- poder ver esos nombres»): cada opinión SIN su autor ni su hora. Solo la
+-- cambia el móvil que tiene su clave (`claveMovil`, guardada cifrada).
+-- `opinaron`, aparte y sin unirla a ninguna opinión: una marca por persona
+-- (marca_opinion) para que nadie opine dos veces. Nunca añadir el autor ni
+-- la hora. Historia real: fuera del Deshacer.
+CREATE TABLE IF NOT EXISTS public.opiniones (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    "claveMovil" text NOT NULL UNIQUE,
+    respuestas jsonb DEFAULT '{}'::jsonb NOT NULL,
+    comentario text DEFAULT ''::text NOT NULL
+);
+ALTER TABLE public.opiniones ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.opiniones FROM anon, authenticated;
+
+CREATE TABLE IF NOT EXISTS public.opinaron (
+    marca text PRIMARY KEY
+);
+ALTER TABLE public.opinaron ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.opinaron FROM anon, authenticated;
 
 -- Foto de los datos antes de la última acción destructiva (reinicio o
 -- borrado), para el botón "Deshacer". Una sola fila: se guarda la última.
@@ -3397,6 +3428,31 @@ CREATE FUNCTION public.edad_en_evento(p_anio text) RETURNS integer
   end;
 $$;
 
+-- ¿Fotos y opiniones abiertas ahora? (v104) El botón de Día del evento Y,
+-- si tiene fecha, hasta el final de ese día en Canarias, donde se celebra.
+-- La app lo mira igual (fotosAbiertasAhora, lib/encuesta.js).
+CREATE FUNCTION public.fotos_fiesta_abiertas() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select coalesce((
+    select e."fotosFiestaAbierta"
+      and (coalesce(e."fotosFiestaHasta", '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+           or (now() at time zone 'Atlantic/Canary')::date <= e."fotosFiestaHasta"::date)
+    from evento e limit 1
+  ), false);
+$$;
+REVOKE EXECUTE ON FUNCTION public.fotos_fiesta_abiertas() FROM PUBLIC, anon, authenticated;
+
+-- La marca de quien ya opinó (v104): no es su id a la vista, y no se une a
+-- ninguna opinión.
+CREATE FUNCTION public.marca_opinion(p_invitado uuid) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  select md5('opinion:' || p_invitado::text);
+$$;
+REVOKE EXECUTE ON FUNCTION public.marca_opinion(uuid) FROM PUBLIC, anon, authenticated;
+
 -- ¿Este móvil ya confirmó que es este invitado? (v68.1)
 CREATE FUNCTION public.foto_fiesta_movil_verificado(p_invitado uuid, p_dispositivo text) RETURNS boolean
     LANGUAGE sql STABLE
@@ -3576,13 +3632,13 @@ declare
   v_yo invitados;
   v_edad integer;
 begin
-  select * into v_yo from tablon_invitado(p_token, p_respuesta);
+  v_yo := (select t from tablon_invitado(p_token, p_respuesta) t limit 1);
   if v_yo.id is null then
     return null;
   end if;
   v_edad := edad_en_evento(v_yo."anioNacimiento");
   return jsonb_build_object(
-    'abierta', coalesce((select "fotosFiestaAbierta" from evento limit 1), false),
+    'abierta', fotos_fiesta_abiertas(),
     'maximo', 2,
     -- Desde los 15 (él, v98; antes, 16): la edad del email (EDAD_EMAIL).
     'menor', coalesce(v_edad < 15, false),
@@ -3617,7 +3673,7 @@ begin
 end;
 $$;
 
--- Reserva el sitio de una foto antes de subirla (v68): recogida abierta,
+-- Reserva el sitio de una foto antes de subirla (v68): recogida abierta (con su fecha, v104),
 -- invitado reconocido, de 15 años o más (16 hasta la v98), con el móvil confirmado (v68.1) y
 -- con menos de 2 (contando las reservas de los últimos 15 minutos). Apunta
 -- el móvil que la sube.
@@ -3632,11 +3688,11 @@ declare
   v_id uuid := gen_random_uuid();
   v_ruta text;
 begin
-  select * into v_yo from tablon_invitado(p_token, p_respuesta);
+  v_yo := (select t from tablon_invitado(p_token, p_respuesta) t limit 1);
   if v_yo.id is null then
     return jsonb_build_object('error', 'nombre');
   end if;
-  if not coalesce((select "fotosFiestaAbierta" from evento limit 1), false) then
+  if not fotos_fiesta_abiertas() then
     return jsonb_build_object('error', 'cerrada');
   end if;
   if coalesce(edad_en_evento(v_yo."anioNacimiento") < 15, false) then
@@ -3769,6 +3825,94 @@ begin
     order by f."familia", f."creadaEn";
 end;
 $$;
+
+-- Su opinión, para el tablón (v104): si están abiertas, si esta persona ya
+-- opinó (desde cualquier móvil) y la suya, solo si este móvil tiene su clave.
+CREATE FUNCTION public.tablon_mi_opinion(p_token uuid, p_respuesta text, p_clave text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_yo invitados;
+  v_mia opiniones;
+begin
+  v_yo := (select t from tablon_invitado(p_token, p_respuesta) t limit 1);
+  if v_yo.id is null then
+    return null;
+  end if;
+  if length(coalesce(p_clave, '')) >= 32 then
+    v_mia := (select o from opiniones o where o."claveMovil" = md5(p_clave) limit 1);
+  end if;
+  return jsonb_build_object(
+    'abierta', fotos_fiesta_abiertas(),
+    'yaOpino', exists (select 1 from opinaron o where o.marca = marca_opinion(v_yo.id)),
+    'mia', case when v_mia.id is null then null
+      else jsonb_build_object('respuestas', v_mia.respuestas, 'comentario', v_mia.comentario) end
+  );
+end;
+$$;
+
+-- Guarda su opinión (v104), sin su nombre: con la clave de su móvil, la
+-- cambia; sin ella, la crea, si esa persona no opinó ya desde otro. La
+-- marca y la opinión se apuntan por separado, sin nada que las una.
+-- Devuelve 'ok' o el motivo: 'nombre', 'cerrada', 'otro' o 'no'.
+CREATE FUNCTION public.tablon_guardar_opinion(p_token uuid, p_respuesta text, p_clave text, p_respuestas jsonb, p_comentario text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_yo invitados;
+  v_marca text;
+  v_clave text;
+  v_comentario text := left(coalesce(p_comentario, ''), 500);
+begin
+  v_yo := (select t from tablon_invitado(p_token, p_respuesta) t limit 1);
+  if v_yo.id is null then
+    return 'nombre';
+  end if;
+  if not fotos_fiesta_abiertas() then
+    return 'cerrada';
+  end if;
+  if length(coalesce(p_clave, '')) < 32 or jsonb_typeof(p_respuestas) is distinct from 'object'
+     or length(p_respuestas::text) > 4000 then
+    return 'no';
+  end if;
+  v_clave := md5(p_clave);
+  update opiniones o set respuestas = p_respuestas, comentario = v_comentario
+  where o."claveMovil" = v_clave;
+  if found then
+    return 'ok';
+  end if;
+  v_marca := marca_opinion(v_yo.id);
+  -- Dos móviles con el mismo nombre a la vez: solo uno opina.
+  perform pg_advisory_xact_lock(hashtext(v_marca));
+  if exists (select 1 from opinaron o where o.marca = v_marca) then
+    return 'otro';
+  end if;
+  insert into opinaron (marca) values (v_marca);
+  insert into opiniones ("claveMovil", respuestas, comentario) values (v_clave, p_respuestas, v_comentario);
+  return 'ok';
+end;
+$$;
+
+-- Las opiniones, para el anfitrión (v104): sin nombres, sin hora y en
+-- desorden, para que el orden tampoco diga quién fue.
+CREATE FUNCTION public.anfitrion_opiniones(p_token uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    return null;
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('respuestas', o.respuestas, 'comentario', o.comentario) order by random())
+    from opiniones o
+  ), '[]'::jsonb);
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.anfitrion_opiniones(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_opiniones(uuid) TO authenticated;
 
 -- Para las políticas del cajón «fotos-fiesta» (v67): ¿esta ruta está
 -- reservada y sin subir, o quitada por su autor?

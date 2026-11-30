@@ -316,7 +316,7 @@ Lo vigila `supabase/schema.test.js`.
    exportar/restaurar de verdad habría que escribirlo desde cero, con
    todas las tablas y conservando los ids.
 5. **Quedan fuera a propósito**: `historial_texto`, `tablon_accesos`,
-   `fotos_fiesta` y `fotos_fiesta_intentos` (es historia real), `anfitriones`, `anfitrion_secreto` y `config_secretos`
+   `fotos_fiesta`, `fotos_fiesta_intentos`, `opiniones` y `opinaron` (es historia real), `anfitriones`, `anfitrion_secreto` y `config_secretos`
    (cuentas y llaves: vaciarlas dejaría a todos fuera) y `tablon_secreto`
    (la fila lleva también el token).
 6. **Restaurar sigue el orden de las claves foráneas**: mesas antes que
@@ -406,6 +406,12 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    para ponerla**: sirven para conocer su perfil musical y generacional y
    acercarse lo más posible. Lo pedido dura horas, el baile dos o tres, y
    van de los 7 a los 77 años. Ningún texto de la app promete que sonarán.
+7. **Las opiniones del evento son anónimas de verdad** (él: «no quiero de
+   ninguna forma poder ver esos nombres»): cada una se guarda sin autor ni
+   hora (`opiniones`) y, aparte, sin unirla a ninguna, una marca de quién
+   ya opinó (`opinaron`, `marca_opinion`) para que nadie repita. Nunca
+   añadir el autor, la hora ni una vista con nombres. Lo vigila
+   `supabase/schema.test.js`.
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo
 

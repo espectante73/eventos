@@ -13,9 +13,13 @@
 //
 // Las fotos se eligen FUERA de la app (él, v67.6): aquí solo se descargan
 // todas en un ZIP, en una sola carpeta (v85.5). Sin ventana para verlas.
+//
+// Las opiniones (v104) se abren y se cierran con las fotos, y las dos con
+// su fecha de cierre (él: «un par de días después del evento»): pasado ese
+// día, se cierran solas (fotosAbiertasAhora, igual que la base).
 import { useEffect, useState } from "react";
-import { DoorOpen, DoorClosed, Camera, CameraOff, Download, QrCode, Contact, Mail } from "lucide-react";
-import { C, OP, conAlfa } from "../../theme";
+import { DoorOpen, DoorClosed, Camera, CameraOff, Download, QrCode, Contact, Mail, MessageSquareText } from "lucide-react";
+import { C, OP, T, conAlfa, inputStyle } from "../../theme";
 import { VentanaFlotante } from "../../components/VentanaFlotante";
 import { Boton, EnlaceTexto } from "../../components/Boton";
 import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
@@ -30,6 +34,10 @@ import { ENVIO_BLOQUEADO } from "../../lib/invitados";
 import { VentanaTarjetasAcomodacion } from "./VentanaTarjetasAcomodacion";
 import { VentanaSobresMatrimonios } from "./VentanaSobresMatrimonios";
 import { VentanaTarjetasQr } from "./VentanaTarjetasQr";
+import { VentanaOpiniones } from "./VentanaOpiniones";
+import { useSeccion } from "../../lib/useSeccion";
+import { contarTablon } from "../../lib/entradasTablon";
+import { fotosAbiertasAhora, fechaCierrePasada, participacion } from "../../lib/encuesta";
 
 // «12 fotos» y «De 5 familias, en un ZIP.», contando cada familia una vez.
 // En dos líneas, como las demás filas: en una no cabía junto al botón.
@@ -98,7 +106,7 @@ function FilaAbrirCerrar({ fila, abierta, Icono, IconoCerrada, rotulo, estados =
 
 // `marcador` (desde VistaAnfitrion): { abierto, abrir, abrirAlAcreditar, cerrar }.
 export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
-  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerQrMesas, tokenTablon } = data;
+  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, obtenerQrMesas, tokenTablon } = data;
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
 
   // La acreditación (él, v70.8): las llegadas y el marcador grande, que
@@ -125,13 +133,16 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
     fijarLlegadas(true);
   };
 
-  const fotosAbiertas = Boolean(evento.fotosFiestaAbierta);
-  const fijarFotos = (abiertas) => persistEvento({ ...evento, fotosFiestaAbierta: abiertas });
+  // Abiertas: el botón y, si tiene fecha, hasta ese día. Reabrir con la
+  // fecha ya pasada la quita: si no, se volverían a cerrar en el acto.
+  const fotosAbiertas = fotosAbiertasAhora(evento);
+  const fijarFotos = (abiertas) =>
+    persistEvento({ ...evento, fotosFiestaAbierta: abiertas, ...(abiertas && fechaCierrePasada(evento) ? { fotosFiestaHasta: "" } : {}) });
   const alternarFotos = () =>
     fotosAbiertas
       ? preguntar({
           titulo: "¿Cerrar las fotos?",
-          texto: "Los invitados dejarán de poder subir fotos desde su tablón.",
+          texto: "Los invitados dejarán de poder subir fotos y opinar desde su tablón.",
           peligro: false,
           alConfirmar: () => fijarFotos(false),
         })
@@ -146,6 +157,22 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
       vigente = false;
     };
   }, [obtenerFotosFiesta, fotosAbiertas]);
+
+  // Las opiniones (v104): solo cuántas y, en su ventana, sin nombres. null
+  // sin el SQL de la v104. El recuento, el de los circulitos de la Lista.
+  useSeccion(data, "entradasTablon");
+  const recuento = contarTablon(invitados || [], data.entradasTablon, evento);
+  const [opiniones, setOpiniones] = useState(undefined);
+  const [verOpiniones, setVerOpiniones] = useState(false);
+  useEffect(() => {
+    let vigente = true;
+    obtenerOpiniones?.().then((lista) => vigente && setOpiniones(lista));
+    return () => {
+      vigente = false;
+    };
+  }, [obtenerOpiniones, fotosAbiertas, verOpiniones]);
+  const sinSql = opiniones === null || !("fotosFiestaHasta" in evento);
+  const cuentaOpiniones = participacion(opiniones?.length || 0, recuento?.entraron || 0);
 
   // Las tarjetas QR de las mesas (v67.7): una por mesa, con su número
   // (v92.9) y el QR de SU mesa: el enlace del tablón con el código secreto
@@ -231,41 +258,76 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
           rotulo="Fotos"
           onAlternar={alternarFotos}
         >
-          {fotosAbiertas ? "Dejar de permitir subir fotos." : "Permitir subir fotos."}
+          {fotosAbiertas ? "Dejar de permitir subir fotos y opinar." : "Permitir subir fotos y opinar."}
+          {/* Su fecha de cierre (v104): vacía, hasta cerrarlas a mano. */}
+          {!sinSql && (
+            <label className="flex items-center gap-1.5 mt-1">
+              <span className="whitespace-nowrap">Se cierran solas el</span>
+              <input
+                type="date"
+                data-fotos-hasta
+                value={evento.fotosFiestaHasta || ""}
+                onChange={(e) => persistEvento({ ...evento, fotosFiestaHasta: e.target.value })}
+                className="min-w-0"
+                style={{ ...inputStyle, fontSize: T.pequeno }}
+              />
+            </label>
+          )}
         </FilaAbrirCerrar>
         <Separador fila={4} />
-        <CeldaTexto fila={5} Icono={QrCode} titulo={<b>Tarjetas QR</b>}>
-          {tarjetasBloqueadas ? ENVIO_BLOQUEADO : "Una por mesa, con su número: 2 por folio."}
+        <CeldaTexto fila={5} Icono={MessageSquareText} titulo={<b>Opiniones{sinSql ? "" : ` · ${cuentaOpiniones.cuantos}`}</b>}>
+          {sinSql
+            ? "Falta subir el SQL de la versión 104."
+            : recuento
+              ? `De ${cuentaOpiniones.de} que entraron al tablón (${cuentaOpiniones.porcentaje} %). Sin nombres.`
+              : "Sin nombres."}
         </CeldaTexto>
-        <Boton onClick={verTarjetasQr} disabled={tarjetasBloqueadas} className={CELDA_BOTON} style={{ gridRow: 5 }}>
+        <Boton onClick={() => setVerOpiniones(true)} disabled={sinSql || !opiniones} className={CELDA_BOTON} style={{ gridRow: 5 }}>
           Ver
         </Boton>
         <Separador fila={6} />
-        <CeldaTexto fila={7} Icono={Contact} titulo={<b>Tarjetas de acomodación</b>}>
-          {tarjetasBloqueadas ? ENVIO_BLOQUEADO : "Una por invitado, con su nombre y su mesa."}
+        <CeldaTexto fila={7} Icono={QrCode} titulo={<b>Tarjetas QR</b>}>
+          {tarjetasBloqueadas ? ENVIO_BLOQUEADO : "Una por mesa, con su número: 2 por folio."}
         </CeldaTexto>
-        <Boton onClick={() => setVerTarjetasAcomodacion(true)} disabled={tarjetasBloqueadas} className={CELDA_BOTON} style={{ gridRow: 7 }}>
+        <Boton onClick={verTarjetasQr} disabled={tarjetasBloqueadas} className={CELDA_BOTON} style={{ gridRow: 7 }}>
           Ver
         </Boton>
         <Separador fila={8} />
-        <CeldaTexto fila={9} Icono={Mail} titulo={<b>Sobres de matrimonios</b>}>
+        <CeldaTexto fila={9} Icono={Contact} titulo={<b>Tarjetas de acomodación</b>}>
+          {tarjetasBloqueadas ? ENVIO_BLOQUEADO : "Una por invitado, con su nombre y su mesa."}
+        </CeldaTexto>
+        <Boton onClick={() => setVerTarjetasAcomodacion(true)} disabled={tarjetasBloqueadas} className={CELDA_BOTON} style={{ gridRow: 9 }}>
+          Ver
+        </Boton>
+        <Separador fila={10} />
+        <CeldaTexto fila={11} Icono={Mail} titulo={<b>Sobres de matrimonios</b>}>
           {tarjetasBloqueadas ? ENVIO_BLOQUEADO : "Uno por matrimonio, con sus nombres, su mesa y el logo."}
         </CeldaTexto>
-        <Boton onClick={() => setVerSobres(true)} disabled={tarjetasBloqueadas} className={CELDA_BOTON} style={{ gridRow: 9 }}>
+        <Boton onClick={() => setVerSobres(true)} disabled={tarjetasBloqueadas} className={CELDA_BOTON} style={{ gridRow: 11 }}>
           Ver
         </Boton>
         {fotos?.length > 0 && (
           <>
-            <Separador fila={10} />
-            <CeldaTexto fila={11} Icono={Download} titulo={<b>{cuentaFotosFiesta(fotos).titulo}</b>}>
+            <Separador fila={12} />
+            <CeldaTexto fila={13} Icono={Download} titulo={<b>{cuentaFotosFiesta(fotos).titulo}</b>}>
               {cuentaFotosFiesta(fotos).detalle}
             </CeldaTexto>
-            <Boton onClick={descargarFotos} disabled={descargando} className={CELDA_BOTON} style={{ gridRow: 11 }}>
+            <Boton onClick={descargarFotos} disabled={descargando} className={CELDA_BOTON} style={{ gridRow: 13 }}>
               {descargando ? "Preparando…" : "Descargar"}
             </Boton>
           </>
         )}
       </div>
+      {verOpiniones && opiniones && (
+        <VentanaOpiniones
+          evento={evento}
+          persistEvento={persistEvento}
+          opiniones={opiniones}
+          recuento={recuento}
+          abiertas={fotosAbiertas}
+          onCerrar={() => setVerOpiniones(false)}
+        />
+      )}
       {tarjetasQr && <VentanaTarjetasQr nombreEvento={evento.nombre} tarjetas={tarjetasQr} onCerrar={() => setTarjetasQr(null)} />}
       {verTarjetasAcomodacion && <VentanaTarjetasAcomodacion invitados={invitados || []} fecha={fechaImpresa(evento)} onCerrar={() => setVerTarjetasAcomodacion(false)} />}
       {verSobres && <VentanaSobresMatrimonios invitados={invitados || []} fechaEvento={evento.fecha} fecha={fechaImpresa(evento)} onCerrar={() => setVerSobres(false)} />}

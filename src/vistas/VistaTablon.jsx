@@ -35,6 +35,8 @@ import { guardarCancionesTablon } from "../lib/cancionesTablon";
 import { pedirMuestras } from "../lib/escuchar";
 import { eventoDelCalendario, RUTA_CALENDARIO } from "../lib/calendario";
 import { tituloZonas } from "../lib/zonasTablon";
+import { preguntasDe, claveOpinionMovil, leerMiOpinion, guardarOpinion } from "../lib/encuesta";
+import { TarjetaOpinion, VentanaOpinion, ResultadoEncuesta } from "./OpinionTablon";
 
 const BUCKET_MUSICA = "musica-ambiental";
 
@@ -101,6 +103,10 @@ export function VistaTablon({ token }) {
   // Sus fotos de la fiesta (tablon_fotos, v67.4-68): null si no
   // se le reconoce; con `abierta` falso, la tarjeta no sale.
   const [fotosFiesta, setFotosFiesta] = useState(null);
+  // «Tu opinión del evento» (v104), con las fotos abiertas: lo que da
+  // tablon_mi_opinion ({ abierta, yaOpino, mia }), o null.
+  const [opinion, setOpinion] = useState(null);
+  const [verOpinion, setVerOpinion] = useState(false);
   // El QR de su mesa (v93, él): el de la dirección si viene de escanearlo,
   // o el que ya leyó este móvil. Confirma el móvil para subir fotos solo.
   const [qrMesa] = useState(() => qrMesaDeEsteMovil(getQrMesaFromUrl()));
@@ -232,6 +238,13 @@ export function VistaTablon({ token }) {
         setEstado("bloqueado");
         return;
       }
+      // Su opinión (v104), solo con las fotos abiertas: la clave de este
+      // móvil va con su nombre (un móvil que comparte una pareja).
+      const nombre = quien?.nombre || respuestaVerificadaRef.current;
+      const miOpinion = fotos?.abierta
+        ? await leerMiOpinion(supabase, { token, respuesta: respuestaVerificadaRef.current, clave: claveOpinionMovil(token, nombre) })
+        : null;
+      setOpinion(miOpinion);
       setEvento(eventoLeido);
       // Con el año con el que entró (v70.1): el importe de su entrada en la guía.
       setYo({
@@ -445,7 +458,23 @@ export function VistaTablon({ token }) {
     setYo(null);
     setTeFaltaVisto(false);
     setFotosFiesta(null);
+    setOpinion(null);
+    setVerOpinion(false);
     setEstado("bloqueado");
+  };
+
+  // Guardar su opinión (v104), sin su nombre: la base solo apunta, aparte,
+  // que ya opinó.
+  const guardarMiOpinion = async ({ respuestas, comentario }) => {
+    const resultado = await guardarOpinion(supabase, {
+      token,
+      respuesta: respuestaVerificadaRef.current,
+      clave: claveOpinionMovil(token, yo?.nombre),
+      respuestas,
+      comentario,
+    });
+    if (!resultado.aviso) setOpinion((o) => ({ ...(o || {}), yaOpino: true, mia: { respuestas, comentario } }));
+    return resultado;
   };
 
   // Subir o eliminar una foto de la fiesta (lib/fotosFiesta.js) y volver a
@@ -773,6 +802,12 @@ export function VistaTablon({ token }) {
         {diaFotos && (
           <TarjetaFotosFiesta destacada estado={fotosFiesta} qrMesa={qrMesa} onSubir={subirFoto} onEliminar={eliminarFoto} onVerificar={verificarFoto} onMarcarFamilia={marcarFoto} />
         )}
+        {diaFotos && opinion?.abierta && <TarjetaOpinion estado={opinion} onAbrir={() => setVerOpinion(true)} />}
+        {verOpinion && opinion && (
+          <VentanaOpinion preguntas={preguntasDe(evento)} mia={opinion.mia} onGuardar={guardarMiOpinion} onCerrar={() => setVerOpinion(false)} />
+        )}
+        {/* El resultado que él publica al cerrar (v104): participación y opinión general. */}
+        {Number.isInteger(evento?.encuestaResultado?.participan) && <ResultadoEncuesta resultado={evento.encuestaResultado} />}
 
         {/* Plegado el día del evento (v85.5): lo básico, y se abre entero. */}
         {evento && verdePlegado && (

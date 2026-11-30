@@ -11,6 +11,7 @@ import { Field, TextInput } from "../../components/Formulario";
 import { VentanaFlotante } from "../../components/VentanaFlotante";
 import { SeccionPlegable } from "../../components/SeccionPlegable";
 import { PlantillasEmail, PlantillasWhatsapp, TextoEditableEvento } from "../../components/PlantillasEmail";
+import { EditorEncuesta } from "../../components/EditorEncuesta";
 import { NOTA_PRIVACIDAD_POR_DEFECTO, TITULO_NOTA_PRIVACIDAD } from "../../constants";
 import { emailValido } from "../../lib/validacion";
 import { euros } from "../../lib/formato";
@@ -402,6 +403,10 @@ export function VentanaConfigDatosEvento({ data, onCerrar }) {
             del texto. Solo el anfitrión: la base no deja guardarlos a
             nadie más. */}
         {data.esAnfitrion && <PlantillasWhatsapp data={data} />}
+
+        {/* Las preguntas de «Tu opinión del evento» (v104), con el resto del
+            texto: él las cambia sin tocar el código. Solo el anfitrión. */}
+        {data.esAnfitrion && <EditorEncuesta data={data} />}
 
         {/* La nota de privacidad del tablón. Aquí y no en Novedades:
             decisión del usuario (2026-09-21), porque la nota dice su

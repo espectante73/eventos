@@ -997,6 +997,13 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     return data || [];
   }, [rol]);
 
+  // Las opiniones del evento (v104), anónimas: [{ respuestas, comentario }],
+  // sin nombres ni hora. null sin el SQL de la v104 (o si falla).
+  const obtenerOpiniones = useCallback(async () => {
+    const { data, error } = await supabase.rpc("anfitrion_opiniones", { p_token: rol });
+    return error || !Array.isArray(data) ? null : data;
+  }, [rol]);
+
   // El código secreto del QR de cada mesa (v93), para sus tarjetas:
   // [{ numero, codigo }]. null si no se ha podido leer.
   const obtenerQrMesas = useCallback(async () => {
@@ -1739,6 +1746,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     obtenerHistorialTexto,
     obtenerZonasPrevia,
     obtenerFotosFiesta,
+    obtenerOpiniones,
     obtenerQrMesas,
     obtenerFamilia,
     marcarFamilia,

@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "104",
+    cambios: [
+      "«Tu opinión del evento», en el tablón: sale con las fotos de la fiesta y es anónima. Una ventana a pantalla entera con estrellas (de 1 a 5) o Sí / No por pregunta y un comentario de 500 caracteres; «Guardar» y «Cancelar». Solo «El evento en general» es obligatoria, y se puede cambiar desde el mismo móvil mientras esté abierta.",
+      "Anónima de verdad: la base guarda cada opinión sin nombre ni hora, y aparte, sin unirla a ninguna, una marca de quién ya opinó, para que nadie opine dos veces.",
+      "Día del evento: las fotos y las opiniones se abren y se cierran juntas, y ahora con fecha de cierre («Se cierran solas el…»): pasado ese día, se cierran solas. Vacía, como antes, hasta cerrarlas a mano.",
+      "Día del evento → «Opiniones»: cuántos han opinado de los que entraron al tablón, los que nunca entraron y los que no tienen tablón; la media de cada pregunta, los Sí y los No y los comentarios, sin nombres. Con las fotos cerradas, «Publicar en el tablón» enseña a todos la participación y la opinión general.",
+      "Las preguntas las cambias tú: Datos del evento → «Encuesta del evento», junto a los textos de email y WhatsApp.",
+    ],
+  },
+  {
     version: "103.5",
     cambios: [
       "En el tablón, la fecha de publicación de cada noticia va debajo de su etiqueta «NOVEDADES» o «FAQ», corta («28 nov»): se ve sin abrirla. Dentro ya no se repite. «De dónde venimos» no lleva fecha (no se publica un día concreto).",

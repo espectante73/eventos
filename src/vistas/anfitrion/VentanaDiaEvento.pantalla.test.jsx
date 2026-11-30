@@ -8,6 +8,8 @@ import { VentanaDiaEvento, cuentaFotosFiesta } from "./VentanaDiaEvento";
 const botones = (texto) => [...document.body.querySelectorAll("button")].filter((b) => b.textContent.trim() === texto);
 const boton = (texto) => botones(texto)[0];
 const sinFotos = () => Promise.resolve([]);
+// Desde la v104, el primer «Ver» es el de las Opiniones; el de las tarjetas QR, el segundo.
+const verQr = () => botones("Ver")[1];
 
 it("cerradas: dice «cerradas» y «Abrir» las abre sin preguntar", () => {
   const guardados = [];
@@ -44,6 +46,18 @@ it("las fotos: «Abrir» las abre; «Cerrar» pregunta antes", () => {
   vista.pulsar(botones("Abrir").at(-1));
   expect(guardados).toEqual([{ asistenciaAbierta: true, fotosFiestaAbierta: true }]);
   vista.desmontar();
+
+  // v104: con la fecha de cierre ya pasada, reabrir la quita (si no, se cerrarían en el acto).
+  const pasada = montar(
+    <VentanaDiaEvento
+      data={{ evento: { asistenciaAbierta: true, fotosFiestaAbierta: true, fotosFiestaHasta: "2020-01-01" }, persistEvento: (e) => guardados.push(e), obtenerFotosFiesta: sinFotos }}
+      onCerrar={() => {}}
+    />
+  );
+  expect(document.body.textContent).toContain("Fotos · cerradas");
+  pasada.pulsar(botones("Abrir").at(-1));
+  expect(guardados.at(-1)).toEqual({ asistenciaAbierta: true, fotosFiestaAbierta: true, fotosFiestaHasta: "" });
+  pasada.desmontar();
 
   const abiertas = montar(
     <VentanaDiaEvento
@@ -144,13 +158,13 @@ it("las tarjetas QR: bloqueadas hasta «Acomodación terminada»; sin ninguna me
   const sinTerminar = montar(<VentanaDiaEvento data={data({ acomodacionTerminada: false })} onCerrar={() => {}} />);
   await act(async () => {});
   expect(document.body.textContent).toContain("Bloqueado: falta marcar «Acomodación terminada» en Acomodación.");
-  expect(boton("Ver").disabled).toBe(true);
+  expect(verQr().disabled).toBe(true);
   sinTerminar.desmontar();
 
   const terminada = montar(<VentanaDiaEvento data={data({ acomodacionTerminada: true })} onCerrar={() => {}} />);
   await act(async () => {});
   expect(document.body.textContent).toContain("Una por mesa, con su número: 2 por folio.");
-  await act(async () => boton("Ver").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => verQr().dispatchEvent(new MouseEvent("click", { bubbles: true })));
   expect(pedidos).toHaveLength(1);
   expect(document.body.textContent).toContain("No hay ninguna mesa: créalas primero en Acomodación.");
   expect(document.body.querySelector("[data-botones-qr]")).toBeNull();
@@ -176,7 +190,7 @@ it("las tarjetas QR: «Ver», con mesas, abre la vista previa con una tarjeta po
     />
   );
   await act(async () => {});
-  await act(async () => boton("Ver").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => verQr().dispatchEvent(new MouseEvent("click", { bubbles: true })));
   // v101.7: «Descargar», en dos, PDF y PNG.
   expect(document.body.querySelector('[data-botones-qr] [data-descargar="pdf"]').textContent).toBe("PDF");
   expect(document.body.querySelector("[data-resumen-qr]").textContent).toBe("3 tarjetas, una por mesa, en 2 folios A4: 2 por folio.");

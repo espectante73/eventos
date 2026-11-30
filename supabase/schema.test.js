@@ -218,7 +218,7 @@ describe("las fotos de la fiesta", () => {
   it("reservar: invitado reconocido, recogida abierta, 16 o más y menos de 2 por persona, sin carreras", () => {
     const f = cuerpoDe("tablon_reservar_foto");
     expect(f).toContain("from tablon_invitado(p_token, p_respuesta)");
-    expect(f).toContain('"fotosFiestaAbierta"');
+    expect(f).toContain("if not fotos_fiesta_abiertas() then");
     expect(f).toContain("edad_en_evento(v_yo.\"anioNacimiento\") < 15");
     expect(f).toContain("hashtext('fotos_fiesta:' || v_yo.id)");
     expect(f).toMatch(/f\."invitadoId" = v_yo\.id and not f\."quitada"[\s\S]{0,120}\) >= 2 then/);
@@ -280,6 +280,36 @@ describe("las fotos de la fiesta", () => {
   });
 });
 
+// «Tu opinión del evento» (v104), anónima de verdad (él: «no quiero de
+// ninguna forma poder ver esos nombres»).
+describe("las opiniones, sin nombres", () => {
+  const tabla = (nombre) => {
+    const i = sql.indexOf(`CREATE TABLE IF NOT EXISTS public.${nombre} (`);
+    expect(i, `no encuentro la tabla ${nombre}`).toBeGreaterThan(-1);
+    return sql.slice(i, sql.indexOf(");", i));
+  };
+  it("la opinión no guarda quién ni cuándo; la marca de quién opinó, no su id", () => {
+    expect(tabla("opiniones")).not.toMatch(/invitado|quien|creada|creado|fecha|hora|timestamp/i);
+    expect(tabla("opinaron")).not.toMatch(/invitado|opinion|creada|creado|timestamp/i);
+    expect(cuerpoDe("marca_opinion")).toContain("md5('opinion:' || p_invitado::text)");
+  });
+  it("cerradas a todos; él las lee sin la clave del móvil y en desorden", () => {
+    for (const t of ["opiniones", "opinaron"]) expect(sql).toContain(`REVOKE ALL ON public.${t} FROM anon, authenticated;`);
+    const leer = cuerpoDe("anfitrion_opiniones");
+    expect(leer).not.toContain("claveMovil");
+    expect(leer).toContain("order by random()");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_opiniones(uuid) FROM PUBLIC, anon;");
+  });
+  it("guardar: invitado reconocido, abiertas, una por persona y sin unir la marca a la opinión", () => {
+    const f = cuerpoDe("tablon_guardar_opinion");
+    expect(f).toContain("from tablon_invitado(p_token, p_respuesta)");
+    expect(f).toContain("if not fotos_fiesta_abiertas() then");
+    expect(f).toContain("pg_advisory_xact_lock(hashtext(v_marca))");
+    expect(f).toContain("insert into opinaron (marca) values (v_marca);");
+    expect(f).toMatch(/insert into opiniones \("claveMovil", respuestas, comentario\)/);
+  });
+});
+
 describe("nada abierto a escritura anónima", () => {
   // 2026-09-06: cuatro tablas tenían `for all using (true) with check
   // (true)`. `evento` guarda las plantillas de los emails automáticos:
@@ -312,7 +342,7 @@ describe("la foto del Deshacer deja fuera lo que no se repone", () => {
   it("foto_de_datos no incluye ninguna", () => {
     const i = sql.indexOf("FUNCTION public.foto_de_datos");
     const cuerpo = sql.slice(i, sql.indexOf("$$;", sql.indexOf("AS $$", i)));
-    const dentro = ["historial_texto", "tablon_accesos", "fotos_fiesta", "fotos_fiesta_intentos", "anfitriones", "anfitrion_secreto", "config_secretos", "tablon_secreto"]
+    const dentro = ["historial_texto", "tablon_accesos", "fotos_fiesta", "fotos_fiesta_intentos", "opiniones", "opinaron", "anfitriones", "anfitrion_secreto", "config_secretos", "tablon_secreto"]
       .filter((t) => cuerpo.includes(t));
     expect(dentro).toEqual([]);
   });
@@ -818,13 +848,13 @@ describe("los avisos al anfitrión", () => {
 
   // 2026-11-02: el editor de Supabase tomó un «select … into total» por
   // crear una tabla, preguntó por RLS y cortó el SQL ahí (no entró nada).
-  // Lo nuevo se escribe `v := (select …)` o `for f in select … loop`; las 23
+  // Lo nuevo se escribe `v := (select …)` o `for f in select … loop`; las 21
   // de antes, si dan guerra al volver a pegarlas.
   it("ningún «select … into» nuevo", () => {
     const usos = sql
       .split("\n")
       .filter((l) => /\binto\s+[a-z_]/i.test(l) && !/\b(insert|merge)\s+into\b|\breturning\b/i.test(l) && !/^\s*--/.test(l));
-    expect(usos.length).toBeLessThanOrEqual(23);
+    expect(usos.length).toBeLessThanOrEqual(21);
   });
 
   it("«De dónde venimos»: una sola cuenta para el tablón y la vista previa, y cerrada (v83.9)", () => {
