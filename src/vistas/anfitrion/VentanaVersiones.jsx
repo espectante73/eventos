@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "107.1",
+    cambios: [
+      "Tablón (tras tu captura): la imagen de una entrada ya no se abre en una ventana del alto de la pantalla con dos franjas vacías arriba y abajo. La ventana mide lo que la imagen, que llega hasta el borde y sale algo más grande; la X, arriba como siempre.",
+    ],
+  },
+  {
     version: "107",
     cambios: [
       "Novedades: cada entrada tiene una línea «Imagen» con «Añadir» (o «Cambiar») y el círculo rojo para quitarla. La imagen se reduce sola y se guarda donde la portada; tocando su miniatura se ve entera.",

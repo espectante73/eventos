@@ -62,17 +62,27 @@ export function CuerpoZonas({ datos }) {
 
 // La imagen de una entrada, a pantalla entera (v107, él: «que se abra
 // directamente la imagen completa en la pantalla … Luego con su X para
-// cerrar y que se quede otra vez en el tablón»). Entera a la vista, sin
-// recortar: a lo ancho en el móvil, a lo alto en el ordenador. La misma
-// pieza en el tablón y en Novedades (norma 7).
+// cerrar y que se quede otra vez en el tablón»). Entera y sin recortar.
+// v107.1 (su captura): la ventana mide lo que la imagen, hasta el borde; a
+// pantalla entera fija, una imagen alargada dejaba dos franjas vacías.
+// Cabe a lo ancho en el móvil y a lo alto en el ordenador: el ancho, el de
+// la pantalla menos el margen del fondo (p-4); el alto, el máximo de la
+// ventana menos su cabecera y la barra de ventanas del móvil.
+// La misma pieza en el tablón y en Novedades (norma 7).
 export function ImagenNoticia({ titulo, imagen, onCerrar }) {
   return (
-    <ModalFlotante titulo={titulo || "(sin título)"} pantallaEntera onCerrar={onCerrar}>
+    <ModalFlotante titulo={titulo || "(sin título)"} ajustado sinMargen onCerrar={onCerrar}>
       <img
         src={imagen}
         alt={titulo || "Imagen"}
         data-imagen-noticia
-        style={{ flex: 1, minHeight: 0, width: "100%", objectFit: "contain", display: "block" }}
+        className="block rounded-b-lg"
+        style={{
+          width: "auto",
+          height: "auto",
+          maxWidth: "calc(100vw - 2rem)",
+          maxHeight: "calc(88dvh - 4rem - var(--hueco-barra-ventanas, 0px))",
+        }}
       />
     </ModalFlotante>
   );

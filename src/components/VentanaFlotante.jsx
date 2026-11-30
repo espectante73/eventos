@@ -35,7 +35,9 @@ const HUECO_ABAJO_MODAL = "calc(1rem + var(--hueco-barra-ventanas, 0px))";
 // se lleve lo que sobre con `flex: 1`.
 const ALTO_PANTALLA_ENTERA = "calc(100dvh - 1.5rem - var(--hueco-barra-ventanas, 0px))";
 
-export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, children, acciones, colorTitulo, ancho = 720, movible = false, extra, ajustado = false, cerrable = true, pantallaEntera = false }) {
+// `sinMargen` (v107.1): el cuerpo sin su margen, para lo que tiene que llegar
+// al borde de la ventana (la imagen de una entrada del tablón).
+export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, children, acciones, colorTitulo, ancho = 720, movible = false, extra, ajustado = false, cerrable = true, pantallaEntera = false, sinMargen = false }) {
   const hayCuerpo = Children.toArray(children).some((c) => c !== "");
   // Escape, en la ventana donde está este modal (realmDe): dentro de la
   // Lista de invitados es otra ventana del sistema (v80.1).
@@ -183,7 +185,7 @@ export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, chil
             cambios?»), sin cuerpo: dejaba una franja vacía (v61.3). */}
         {hayCuerpo && (
           <div
-            className="p-4 modal-flotante-cuerpo"
+            className={`${sinMargen ? "" : "p-4 "}modal-flotante-cuerpo`}
             style={{ flex: 1, overflowY: "auto", overscrollBehavior: "contain", ...(pantallaEntera ? { display: "flex", flexDirection: "column", minHeight: 0 } : {}) }}
           >
             {children}
