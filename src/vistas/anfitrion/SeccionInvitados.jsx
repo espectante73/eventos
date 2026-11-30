@@ -170,7 +170,13 @@ function RecordatorioTablon({ g, evento, token, onAbrir }) {
   const dia = diaRecordatorio(g);
   if (!mensaje) return <CirculoTablon estado={{ entro: false, sinTablon: false }} />;
   return (
-    <span className="ml-1.5 flex items-center gap-1 flex-shrink-0" data-recordatorio-tablon>
+    // Todos en una columna, al borde de la Lista del lado del pulgar (él,
+    // v105.3: «que los iconos quedaran alineados en vertical»); con la mano
+    // izquierda, al otro borde, delante del nombre (1.4).
+    <span
+      className="ml-auto pl-1.5 flex items-center gap-1 flex-shrink-0 zurdo:order-first zurdo:ml-0 zurdo:pl-0 zurdo:pr-1.5 zurdo:flex-row-reverse"
+      data-recordatorio-tablon
+    >
       <BotonWhatsapp telefono={g.telefono} nombre={nombreCompleto(g)} mensaje={mensaje} lado={28} onAbrir={onAbrir} />
       {dia && (
         <span

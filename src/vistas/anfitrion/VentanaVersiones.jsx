@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "105.3",
+    cambios: [
+      "Lista de invitados con el número rojo puesto: los iconos de WhatsApp, todos en una columna, al borde de la lista del lado del pulgar (a la derecha; con la mano izquierda, a la izquierda, delante del nombre). El día en que se mandó, pegado al icono.",
+    ],
+  },
+  {
     version: "105.2",
     cambios: [
       "Lista de invitados: con el número rojo del tablón puesto, solo se ve la columna del nombre, con su WhatsApp: nada más hace falta para mandar el enlace. Al quitar el filtro vuelven tus columnas como las tenías en «Columnas». Al ponerlo se quitan los filtros de las demás columnas, para que no falte nadie por algo que no se ve.",
