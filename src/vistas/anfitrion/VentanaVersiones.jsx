@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "107.3",
+    cambios: [
+      "«Tu opinión del evento»: justo bajo el título, un aviso rojo que no se mueve al desplazarse, en dos líneas: «ES ANÓNIMA: ni tu colaborador, ni el anfitrión, ni familia o amigos verán tus respuestas.» Sustituye a la frase gris que había arriba (la de la tarjeta del tablón se queda).",
+    ],
+  },
+  {
     version: "107.2",
     cambios: [
       "Tablón, en el móvil: la imagen de una entrada ocupa toda la pantalla, de arriba abajo, sin márgenes; mientras está abierta, el tablón de detrás no se mueve. La X, arriba, te devuelve a él como estaba. En el ordenador sigue en una ventana de su medida.",

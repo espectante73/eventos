@@ -2,7 +2,7 @@
 import { it, expect } from "vitest";
 import { act } from "react";
 import { montar } from "../pruebas/dibujar";
-import { TarjetaOpinion, VentanaOpinion, ResultadoEncuesta } from "./OpinionTablon";
+import { TarjetaOpinion, VentanaOpinion, ResultadoEncuesta, AVISO_ANONIMA } from "./OpinionTablon";
 import { preguntasDe, MAX_COMENTARIO } from "../lib/encuesta";
 
 const botones = (texto) => [...document.body.querySelectorAll("button")].filter((b) => b.textContent.trim() === texto);
@@ -87,5 +87,15 @@ it("el recuadro publicado: participación y opinión general", () => {
   expect(vista.contenedor.textContent).toContain("73 %");
   expect(vista.contenedor.textContent).toContain("58 de 80");
   expect(vista.contenedor.textContent).toContain("4,6");
+  vista.desmontar();
+});
+
+// v107.3 (él: «un banner rojo que no se mueva al hacer scroll»).
+it("la ventana lleva arriba, fuera de lo que se desplaza, el aviso rojo de que es anónima", () => {
+  const vista = montar(<VentanaOpinion preguntas={preguntasDe({})} mia={null} onGuardar={async () => ({ aviso: "" })} onCerrar={() => {}} />);
+  const aviso = document.body.querySelector("[data-aviso-anonima]");
+  expect(aviso.textContent).toBe(`ES ANÓNIMA: ${AVISO_ANONIMA}`);
+  expect(aviso.closest("[data-fijo-arriba]")).toBeTruthy();
+  expect(aviso.closest(".modal-flotante-cuerpo")).toBeNull();
   vista.desmontar();
 });

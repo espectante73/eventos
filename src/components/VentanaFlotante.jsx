@@ -41,8 +41,10 @@ const ALTO_PANTALLA_ENTERA = "calc(100dvh - 1.5rem - var(--hueco-barra-ventanas,
 // que ocupe toda la ventana del móvil»): toda la pantalla, sin margen ni
 // esquinas, y lo de detrás quieto mientras está abierta.
 const ALTO_LLENA = "calc(100dvh - var(--hueco-barra-ventanas, 0px))";
+// `fijoArriba` (v107.3, él: «un banner rojo que no se mueva al hacer
+// scroll»): lo que va justo bajo la cabecera y no se desplaza con el cuerpo.
 
-export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, children, acciones, colorTitulo, ancho = 720, movible = false, extra, ajustado = false, cerrable = true, pantallaEntera = false, sinMargen = false, llena = false }) {
+export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, children, acciones, colorTitulo, ancho = 720, movible = false, extra, ajustado = false, cerrable = true, pantallaEntera = false, sinMargen = false, llena = false, fijoArriba }) {
   const hayCuerpo = Children.toArray(children).some((c) => c !== "");
   // Escape, en la ventana donde está este modal (realmDe): dentro de la
   // Lista de invitados es otra ventana del sistema (v80.1).
@@ -203,6 +205,11 @@ export function ModalFlotante({ titulo, iconoTitulo: IconoTitulo, onCerrar, chil
             )}
           </div>
         </div>
+        {fijoArriba && (
+          <div data-fijo-arriba style={{ flexShrink: 0 }}>
+            {fijoArriba}
+          </div>
+        )}
         {/* Sin nada dentro (una pregunta sin texto, «¿Descartar los
             cambios?»), sin cuerpo: dejaba una franja vacía (v61.3). */}
         {hayCuerpo && (

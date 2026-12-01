@@ -13,7 +13,7 @@
 // cerrar: participación y opinión general. Una sola pieza para el tablón y
 // para la vista previa de Día del evento (norma 7).
 import { useState } from "react";
-import { MessageSquareHeart, Star } from "lucide-react";
+import { MessageSquareHeart, Star, EyeOff } from "lucide-react";
 import { C, OP, T, DEDO, inputStyle } from "../theme";
 import { ModalFlotante } from "../components/VentanaFlotante";
 import { Boton } from "../components/Boton";
@@ -25,6 +25,24 @@ import { MAX_COMENTARIO, ID_GENERAL, limpiarRespuestas, valorValido, mediaTexto 
 
 const estiloAyuda = { color: C.charcoal, opacity: OP.secundario };
 export const FRASE_ANONIMA = "Es anónima: nadie, tampoco el anfitrión, sabe quién la escribe.";
+
+// Arriba de la ventana, en rojo y quieta al desplazarse (v107.3, él: «un
+// banner rojo que no se mueva al hacer scroll que … destaque que su opinión
+// es anónima: ni tu colaborador, ni tu anfitrión, ni nadie de tu familia o
+// amigos podrá ver las respuestas de ningún invitado»; «no cabrá en una
+// línea, pero en dos sí»). El rojo y el aire, los del aviso del tablón
+// (AvisoNoCompartir, VistaTablon.jsx).
+export const AVISO_ANONIMA = "ni tu colaborador, ni el anfitrión, ni familia o amigos verán tus respuestas.";
+export function AvisoAnonima() {
+  return (
+    <div data-aviso-anonima className="flex items-start gap-2 px-3 py-2.5 text-sm" style={{ background: C.peligro, color: C.blanco, lineHeight: 1.4 }}>
+      <EyeOff size={17} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden />
+      <p>
+        <b style={{ letterSpacing: "0.01em" }}>ES ANÓNIMA:</b> {AVISO_ANONIMA}
+      </p>
+    </div>
+  );
+}
 
 // Cinco estrellas para tocar, en una sola pieza (como ElegirSiNo). Tocar la
 // que ya está elegida la quita (queda «sin valorar»: no cuenta en la media).
@@ -123,6 +141,7 @@ export function VentanaOpinion({ preguntas, mia, onGuardar, onCerrar }) {
     <ModalFlotante
       titulo="Tu opinión del evento"
       pantallaEntera
+      fijoArriba={<AvisoAnonima />}
       onCerrar={cerrar}
       acciones={
         // El aviso, encima de los botones: abajo, en el cuerpo, quedaba
@@ -141,17 +160,15 @@ export function VentanaOpinion({ preguntas, mia, onGuardar, onCerrar }) {
       }
     >
       <div className="max-w-lg w-full mx-auto" style={{ color: C.ink }}>
-        <p className="text-sm mb-2" style={estiloAyuda}>
-          {FRASE_ANONIMA}
-        </p>
-        {preguntas.map((p) =>
+        {/* La primera, sin raya arriba: encima ya está el aviso rojo. */}
+        {preguntas.map((p, i) =>
           p.tipo === "sino" ? (
-            <div key={p.id} data-pregunta={p.id} className="py-2.5" style={{ borderTop: `1px solid ${C.line}` }}>
+            <div key={p.id} data-pregunta={p.id} className="py-2.5" style={{ borderTop: i ? `1px solid ${C.line}` : "none" }}>
               <p className="text-sm mb-1.5">{p.texto}</p>
               <ElegirSiNo valor={respuestas[p.id]} onCambiar={(v) => responder(p.id, v)} etiqueta={p.texto} alto={DEDO} />
             </div>
           ) : (
-            <div key={p.id} data-pregunta={p.id} className="flex items-center justify-between gap-2 py-1" style={{ borderTop: `1px solid ${C.line}` }}>
+            <div key={p.id} data-pregunta={p.id} className="flex items-center justify-between gap-2 py-1" style={{ borderTop: i ? `1px solid ${C.line}` : "none" }}>
               <span className="text-sm min-w-0" style={p.id === ID_GENERAL ? { fontWeight: 600 } : undefined}>
                 {p.texto}
               </span>
