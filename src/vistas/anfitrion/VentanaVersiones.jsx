@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "108.3",
+    cambios: [
+      "Cronograma: «Acreditación» lleva ahora un QR (se acredita con el de la invitación) en vez de una puerta; la puerta queda para pasos como «Llegada» o «Recepción».",
+      "«Acomodación», una silla de respaldo ovalado como la de tu programa, en vez del sillón.",
+    ],
+  },
+  {
     version: "108.2",
     cambios: [
       "Cronograma: el icono de «Picoteo Cena» (y de cualquier paso de cena o comida) es ahora el de tu programa: tenedor, plato en el centro y cuchillo, en vez de los cubiertos cruzados. Los iconos tienen todos el mismo hueco, así que los nombres siguen empezando a la misma altura.",

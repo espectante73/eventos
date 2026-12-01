@@ -10,7 +10,7 @@
 //
 // Una sola pieza para la ventana Cronograma (y su impresión) y para lo que
 // ven los colaboradores y el DJ.
-import { DoorOpen, Martini, Armchair, CakeSlice, Music, Hand, Camera, Wine, Gift, Sparkles } from "lucide-react";
+import { QrCode, DoorOpen, Martini, CakeSlice, Music, Hand, Camera, Wine, Gift, Sparkles } from "lucide-react";
 import { C, OP, T, R } from "../theme";
 import { calcularHorasAbsolutas, horaFinCronograma, duracionCorta } from "../lib/horasCronograma";
 
@@ -28,12 +28,29 @@ export function PlatoConCubiertos({ size = 24, strokeWidth = 1.5, ...resto }) {
   );
 }
 
+// Una silla de respaldo ovalado (v108.3, él: «Acomodación mejor una silla
+// que un sillón de un sofá», la de su programa). Tampoco la trae la
+// colección: mismo trazo.
+export function Silla({ size = 24, strokeWidth = 1.5, ...resto }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...resto}>
+      <ellipse cx="12" cy="6.5" rx="4.25" ry="5" />
+      <path d="M8.6 9.5 8.2 13.5M15.4 9.5l.4 4" />
+      <rect x="5.5" y="13.5" width="13" height="3" rx="1.2" />
+      <path d="M7 16.5c0 2-.5 3.8-1.2 5.5M17 16.5c0 2 .5 3.8 1.2 5.5M10 16.5V20M14 16.5V20" />
+    </svg>
+  );
+}
+
 // El icono sale solo del nombre del paso (sin mayúsculas ni tildes); si
 // ninguno encaja, unos destellos.
 const ICONOS = [
-  [/acredit|recep|bienven|llegad|entrad/, DoorOpen],
+  // v108.3 (él: «Acreditación, un QR mejor que una puerta»): se acredita
+  // con el QR de la invitación.
+  [/acredit/, QrCode],
+  [/recep|bienven|llegad|entrad/, DoorOpen],
   [/coctel|aperitiv/, Martini],
-  [/acomod|mesa|sentar/, Armchair],
+  [/acomod|mesa|sentar/, Silla],
   [/picoteo|cena|comida|almuerzo/, PlatoConCubiertos],
   [/postre|tarta/, CakeSlice],
   [/baile|musica|disco/, Music],
