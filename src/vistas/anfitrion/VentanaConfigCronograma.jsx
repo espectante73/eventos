@@ -2,16 +2,16 @@
 // completo a la subida manual de imagen (versión anterior) -- a
 // petición del usuario, 2026-08-27: en vez de editar una foto en otra
 // aplicación cada vez que cambia un horario, aquí se editan los 9
-// bloques y la app dibuja sola la imagen a partir de esos datos (ver
-// lib/cronograma.js), siempre al día.
+// bloques y la app dibuja sola el cronograma a partir de esos datos,
+// siempre al día (en vertical desde v108.1: components/CronogramaVertical.jsx).
 //
 // Tercer ajuste, mismo día: en vez de escribir la hora exacta de cada
 // bloque (y tener que recalcular a mano todas las siguientes si cambia
 // una), cada bloque solo dice cuántos MINUTOS dura -- la hora de inicio
 // de cada uno se calcula sola sumando los minutos anteriores a la hora
-// de inicio del cronograma entero ("cronogramaHoraInicio"). La propia
-// imagen de abajo (que ya se regenera sola) es la que enseña las horas
-// resultantes de cada bloque, sin tener que ir mirando bloque a bloque.
+// de inicio del cronograma entero ("cronogramaHoraInicio"). El dibujo de
+// abajo (que ya se rehace solo) es el que enseña las horas resultantes de
+// cada bloque, sin tener que ir mirando bloque a bloque.
 //
 // 2026-08-29: pasa a ser una ventana de verdad del sistema operativo
 // (igual que Novedades/Logística, ver lib/usePopupWindow.js), no ya una
@@ -25,9 +25,9 @@ import { useState, useEffect } from "react";
 import { Printer, Plus, UserCog } from "lucide-react";
 import { C, inputStyle, OP } from "../../theme";
 import {
-  generarImagenCronograma,
   calcularHorasAbsolutas,
   horaFinCronograma,
+  duracionCorta,
   personasAsignables,
   estaAsignada,
   alternarPersonaAsignada,
@@ -36,6 +36,7 @@ import { Boton } from "../../components/Boton";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { SeccionPlegable } from "../../components/SeccionPlegable";
 import { TextInputEnVentanaAparte } from "../../components/Formulario";
+import { CronogramaVertical } from "../../components/CronogramaVertical";
 
 // Todas las horas del día en pasos de 5 minutos, en un único <select> --
 // a petición del usuario ("un único reloj, no dos relojes distintos").
@@ -58,14 +59,9 @@ const TODAS_LAS_HORAS = Array.from({ length: 24 * 12 }, (_, i) => {
 // es el baile, 135 minutos, y así sobra sitio de todos modos.
 const DURACIONES = Array.from({ length: 60 }, (_, i) => (i + 1) * 5);
 
-// "45 min", "1 h", "2 h 15 min" -- una lista de 300 números sueltos no
-// se lee; leída en horas y minutos, sí.
-function nombreDuracion(minutos) {
-  if (minutos < 60) return `${minutos} min`;
-  const h = Math.floor(minutos / 60);
-  const m = minutos % 60;
-  return m === 0 ? `${h} h` : `${h} h ${m} min`;
-}
+// Cada duración se lee en horas y minutos («45 min», «1 h», «2 h 15»):
+// una lista de 300 números sueltos no se lee. La misma forma que en el
+// dibujo (duracionCorta).
 
 export function VentanaConfigCronograma({ data, ventana }) {
   const { evento, persistEvento, colaboradores, invitados } = data;
@@ -79,7 +75,6 @@ export function VentanaConfigCronograma({ data, ventana }) {
   const invitadosConRol = invitados.filter((g) => Array.isArray(g.rolesTrabajo) && g.rolesTrabajo.length > 0);
   const responsablesRol = evento.rolesTrabajoResponsables || {};
   const horaInicio = evento.cronogramaHoraInicio || "18:00";
-  const [imagen, setImagen] = useState("");
   const [seleccionado, setSeleccionado] = useState(0);
   // "Quién lo atiende" plegado por defecto -- a petición del usuario,
   // 2026-08-29. Se repliega solo al cambiar de bloque, para que cada
@@ -95,13 +90,6 @@ export function VentanaConfigCronograma({ data, ventana }) {
     setConfirmandoQuitar(false);
   }, [seleccionado]);
 
-  // Se regenera sola cada vez que cambia algún dato -- no hace falta
-  // ningún botón de "actualizar imagen".
-  useEffect(() => {
-    if (bloques.length === 0) return;
-    setImagen(generarImagenCronograma(horaInicio, bloques));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- se compara por JSON.stringify más abajo para no recalcular en cada tecla de campos que no son estos
-  }, [horaInicio, JSON.stringify(bloques)]);
 
   const cambiarBloque = (indice, campo, valor) => {
     const siguiente = bloques.map((b, i) => (i === indice ? { ...b, [campo]: valor } : b));
@@ -309,11 +297,11 @@ export function VentanaConfigCronograma({ data, ventana }) {
                 cincos (por ejemplo de antes de esta lista) se sigue
                 viendo: no se le cambia el valor a nadie por la espalda. */}
             {!DURACIONES.includes(Number(bloqueActual.duracionMin)) && (
-              <option value="">{nombreDuracion(Number(bloqueActual.duracionMin) || 0)}</option>
+              <option value="">{duracionCorta(Number(bloqueActual.duracionMin) || 0)}</option>
             )}
             {DURACIONES.map((m) => (
               <option key={m} value={m}>
-                {nombreDuracion(m)}
+                {duracionCorta(m)}
               </option>
             ))}
           </select>
@@ -420,10 +408,12 @@ export function VentanaConfigCronograma({ data, ventana }) {
         </>
       )}
 
-      {imagen && (
+      {/* Se rehace solo con cada cambio: no hace falta ningún botón de
+          «actualizar». */}
+      {bloques.length > 0 && (
         <>
-          <div id="zona-imprimible-cronograma">
-            <img src={imagen} alt="Cronograma del día" className="w-full rounded mb-2" />
+          <div id="zona-imprimible-cronograma" className="mb-2">
+            <CronogramaVertical horaInicio={horaInicio} bloques={bloques} />
           </div>
           <Boton variante="secundario" onClick={imprimir}>
             <Printer size={14} /> Imprimir

@@ -485,12 +485,16 @@ label:has(> input[type="file"].sr-only:focus-visible) {
   }
   #zona-imprimible-mapa img { width: 100% !important; height: auto; }
 
+  /* El Cronograma, en vertical desde v108.1: una columna del ancho de un
+     móvil, centrada (a todo el ancho, las sombras verdes se estirarían). */
   #zona-imprimible-cronograma, #zona-imprimible-cronograma * { visibility: visible; }
   #zona-imprimible-cronograma {
     position: fixed;
     left: 0;
+    right: 0;
     top: 0;
-    width: 100%;
+    width: 420px;
+    margin: 0 auto;
     height: auto;
   }
   @page {

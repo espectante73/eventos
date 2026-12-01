@@ -27,7 +27,7 @@ import { subirFotoMatrimonio, useEnlaceFoto, CARPETA } from "../lib/fotosAlmacen
 import { usePopupWindow } from "../lib/usePopupWindow";
 import { useMotorInvitaciones } from "../lib/useMotorInvitaciones";
 import { PERMISOS, ETIQUETAS_PERMISOS, tienePermiso, esDeEdicion, esDeLaApp } from "../lib/permisos";
-import { generarImagenCronograma } from "../lib/cronograma";
+import { CronogramaVertical } from "../components/CronogramaVertical";
 import { C, R, T, OP, DORADO, conAlfa } from "../theme";
 import { URL_REPOSITORIO } from "../constants";
 import { Stamp, BarraCompacta, UserSolido } from "../components/Widgets";
@@ -1660,16 +1660,12 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
       />
 
       {/* Cronograma/logística del día -- se dibuja solo a partir de
-          evento.cronogramaBloques (ver lib/cronograma.js). Oculto por
+          evento.cronogramaBloques (CronogramaVertical; sin bloques, nada). Oculto por
           defecto, solo aparece aquí si el anfitrión ha marcado "Visible
           para colaboradores" en Configuración → Cronograma, o si este
           colaborador tiene el permiso «Ver el cronograma» (v102.1). */}
-      {(evento.cronogramaVisibleColaboradores || puedeVerCronograma) && Array.isArray(evento.cronogramaBloques) && evento.cronogramaBloques.length > 0 && (
-        <img
-          src={generarImagenCronograma(evento.cronogramaHoraInicio || "18:00", evento.cronogramaBloques)}
-          alt="Cronograma del día"
-          className="w-full rounded-lg"
-        />
+      {(evento.cronogramaVisibleColaboradores || puedeVerCronograma) && (
+        <CronogramaVertical horaInicio={evento.cronogramaHoraInicio || "18:00"} bloques={evento.cronogramaBloques} />
       )}
 
       {contabilidadAbierta && <VentanaContabilidadColaborador data={data} onCerrar={() => setContabilidadAbierta(false)} />}

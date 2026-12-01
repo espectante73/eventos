@@ -34,3 +34,12 @@ export function horaFinCronograma(horaInicio, bloques) {
   const total = bloques.reduce((s, b) => s + (Number(b.duracionMin) || 0), 0);
   return sumarMinutos(String(horaInicio).trim(), total);
 }
+
+// «25 min», «1 h», «1 h 30»: cuánto dura un paso, corto para que quepa en
+// la columna de las horas del Cronograma (y el mismo en su desplegable).
+export function duracionCorta(minutos) {
+  const m = Math.max(0, Math.round(Number(minutos) || 0));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  return m % 60 ? `${h} h ${m % 60}` : `${h} h`;
+}

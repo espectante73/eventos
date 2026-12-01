@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "108.1",
+    cambios: [
+      "El Cronograma, en vertical (tu idea, con el boceto aprobado): cada paso con su hora a la izquierda y lo que dura debajo, su número en el círculo de la encuesta unido por la línea dorada, su icono y su nombre. Debajo, una sombra verde de lo que dura, a escala con el paso más largo (Baile ocupa todo el ancho). Al final de la línea, el fin estimado.",
+      "Los iconos salen solos del nombre del paso (cubiertos para «Picoteo Cena», nota musical para «Baile»…); si un nombre no encaja con ninguno, unos destellos.",
+      "Sustituye a la imagen horizontal en la ventana Cronograma (también al imprimir: una columna centrada) y en lo que ven los colaboradores y el DJ. La cuadrícula de Multimedia no cambia. Las duraciones se escriben igual en todas partes: «25 min», «1 h 30».",
+    ],
+  },
+  {
     version: "108",
     cambios: [
       "«Tu opinión del evento», como en el boceto aprobado: arriba, «El programa», los pasos del Cronograma en su orden (números en círculo y una línea dorada). Tocar un paso abre sus 5 estrellas (uno abierto cada vez); los puntuados enseñan sus estrellas en pequeño, los demás «Puntuar».",

@@ -4,21 +4,13 @@
 // colaborador: el Cronograma porque es la que más se toca, y Cuentas
 // porque ahí hay dinero.
 //
-// ⚠️ El Cronograma dibuja su imagen en un `<canvas>`, que en estas
-// pruebas no existe de verdad. Se sustituye el dibujo por un hueco: lo
-// que pinta la imagen ya tiene sus propias pruebas en
-// `lib/cronograma.test.js` (el reparto proporcional), y aquí lo que se
-// comprueba es que la VENTANA se puede abrir.
+// El dibujo del Cronograma (CronogramaVertical) tiene sus propias pruebas;
+// aquí se comprueba que la VENTANA se puede abrir y lo lleva dentro.
 import { describe, it, expect, vi } from "vitest";
 import { act } from "react";
 import { dibujarYSoltar, montar } from "../../pruebas/dibujar";
 import { ROL_FAMILIAR } from "../../lib/rolFamiliar";
 import { euros, fechaCorta } from "../../lib/formato";
-
-vi.mock("../../lib/cronograma", async (original) => ({
-  ...(await original()),
-  generarImagenCronograma: () => "",
-}));
 
 // El acuse se dibuja en un <canvas>, que aquí no existe: lo que pinta ya
 // tiene sus pruebas (lib/acuseImagen.test.js). Aquí, la ventana.
@@ -73,6 +65,7 @@ describe("el Cronograma se puede dibujar", () => {
     expect(html).toContain("Inicio");
     // El fin estimado, al lado (v107.4): la suma de los bloques.
     expect(html).toContain("Fin estimado");
+    expect(html).toContain("data-cronograma-vertical");
   });
 
   it("recién estrenado, sin ningún bloque guardado", () => {
