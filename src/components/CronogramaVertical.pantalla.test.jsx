@@ -1,8 +1,8 @@
 // El Cronograma en vertical (v108.1), DIBUJADO de verdad.
 import { it, expect } from "vitest";
 import { montar } from "../pruebas/dibujar";
-import { CronogramaVertical, iconoDePaso, PlatoConCubiertos, Silla, ManoAdios } from "./CronogramaVertical";
-import { QrCode, DoorOpen, Music, Sparkles } from "lucide-react";
+import { CronogramaVertical, iconoDePaso, PlatoConCubiertos, Silla, ManoAdios, MovilQr } from "./CronogramaVertical";
+import { DoorOpen, Music, Sparkles } from "lucide-react";
 
 const bloques = [
   { texto: "Acreditación", duracionMin: 25 },
@@ -36,8 +36,8 @@ it("sin bloques, nada", () => {
 });
 
 it("el icono sale del nombre, sin mayúsculas ni tildes; si no encaja, destellos", () => {
-  // v108.3 (él): Acreditación, un QR; la puerta, para la llegada.
-  expect(iconoDePaso("ACREDITACIÓN")).toBe(QrCode);
+  // v108.3-108.5 (él): Acreditación, un móvil con un QR; la puerta, para la llegada.
+  expect(iconoDePaso("ACREDITACIÓN")).toBe(MovilQr);
   expect(iconoDePaso("Llegada")).toBe(DoorOpen);
   // v108.2 (él): tenedor, plato y cuchillo, el de su programa.
   expect(iconoDePaso("Picoteo Cena")).toBe(PlatoConCubiertos);

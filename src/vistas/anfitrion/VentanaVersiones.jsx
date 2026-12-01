@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "108.5",
+    cambios: [
+      "Cronograma: el icono de «Acreditación» es ahora un móvil en la mano con un QR en la pantalla, con sus tres recuadros y su cuadrito sólido dentro, como los de verdad. El de antes no parecía un QR.",
+    ],
+  },
+  {
     version: "108.4",
     cambios: [
       "Cronograma: «Despedida» lleva una mano fina, abierta y algo inclinada, diciendo adiós, con sus rayitas de movimiento y un corazón pequeño, como la de tu programa. Sustituye a la mano gruesa de antes.",

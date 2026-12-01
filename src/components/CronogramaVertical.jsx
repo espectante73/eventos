@@ -10,7 +10,7 @@
 //
 // Una sola pieza para la ventana Cronograma (y su impresión) y para lo que
 // ven los colaboradores y el DJ.
-import { QrCode, DoorOpen, Martini, CakeSlice, Music, Camera, Wine, Gift, Sparkles } from "lucide-react";
+import { DoorOpen, Martini, CakeSlice, Music, Camera, Wine, Gift, Sparkles } from "lucide-react";
 import { C, OP, T, R } from "../theme";
 import { calcularHorasAbsolutas, horaFinCronograma, duracionCorta } from "../lib/horasCronograma";
 
@@ -57,12 +57,41 @@ export function ManoAdios({ size = 24, strokeWidth = 1.5, ...resto }) {
   );
 }
 
+// Un móvil en la mano con un QR en la pantalla (v108.5, él: «el QR no lo
+// parece, tal vez le falta un recuadro alrededor y los recuadritos
+// sólidos»): los tres recuadros del QR con su cuadrito sólido dentro. Se
+// acredita así, con el QR de la invitación en el móvil. Ancho como el plato.
+const PUNTOS_QR = [
+  [8.8, 5], [13.4, 5], [8.8, 9.6], [11.2, 5.2], [11.2, 7.4], [12.6, 8.8],
+  [14.4, 9.4], [11.2, 10.2], [13.4, 10.6], [14.6, 12.2], [11.8, 12.4], [8.4, 12.6],
+];
+export function MovilQr({ size = 24, strokeWidth = 1.5, ...resto }) {
+  return (
+    <svg width={size * 1.25} height={size} viewBox="0 0 30 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...resto}>
+      <rect x="6" y="1.5" width="11" height="21" rx="2" />
+      <g strokeWidth={0.8}>
+        <rect x="8" y="4.2" width="2.6" height="2.6" rx=".3" />
+        <rect x="12.6" y="4.2" width="2.6" height="2.6" rx=".3" />
+        <rect x="8" y="8.8" width="2.6" height="2.6" rx=".3" />
+      </g>
+      <g fill="currentColor" stroke="none">
+        {PUNTOS_QR.map(([x, y]) => (
+          <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" />
+        ))}
+      </g>
+      <path d="M10.2 19.8h2.6" />
+      <path d="M6 7H4.7a1.3 1.3 0 0 0 0 2.6H6M6 9.6H4.7a1.3 1.3 0 0 0 0 2.6H6M6 12.2H4.7a1.3 1.3 0 0 0 0 2.6H6M6 14.8H4.7a1.3 1.3 0 0 0 0 2.6H6" />
+      <path d="M17 8c1.6.1 2.6 1.3 2.8 2.9l.4 2.6H28.5M17 20.5h11.5" />
+    </svg>
+  );
+}
+
 // El icono sale solo del nombre del paso (sin mayúsculas ni tildes); si
 // ninguno encaja, unos destellos.
 const ICONOS = [
   // v108.3 (él: «Acreditación, un QR mejor que una puerta»): se acredita
   // con el QR de la invitación.
-  [/acredit/, QrCode],
+  [/acredit/, MovilQr],
   [/recep|bienven|llegad|entrad/, DoorOpen],
   [/coctel|aperitiv/, Martini],
   [/acomod|mesa|sentar/, Silla],
