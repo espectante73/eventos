@@ -1,0 +1,33 @@
+// «Tiempo real», a mano el día del evento (v109.2, él: «al botón "día del
+// evento" debería tener un acceso directo de solamente "tiempo real"»).
+// El Cronograma vertical ya marcando, y nada más: sin las duraciones ni el
+// resto de ajustes de su ventana. Lo marcado es lo mismo que allí (una sola
+// pieza: CronogramaVertical y evento.cronogramaReales).
+//
+// Una ventana de la barra del móvil, como el marcador: se deja abierta
+// toda la noche y se vuelve a ella de un toque.
+import { VentanaFlotante } from "../../components/VentanaFlotante";
+import { CronogramaVertical } from "../../components/CronogramaVertical";
+import { marcasAbiertas } from "../../lib/tiemposReales";
+
+export function VentanaTiempoReal({ data, onCerrar }) {
+  const { evento } = data;
+  const hayPasos = Array.isArray(evento.cronogramaBloques) && evento.cronogramaBloques.length > 0;
+  return (
+    <VentanaFlotante clave="tiempoReal" titulo="Tiempo real" onCerrar={onCerrar} ancho="min(420px, calc(100vw - 48px))">
+      {hayPasos ? (
+        <CronogramaVertical
+          horaInicio={evento.cronogramaHoraInicio || "18:00"}
+          bloques={evento.cronogramaBloques}
+          reales={evento.cronogramaReales}
+          puedeMarcar
+          soloReal
+          abierto={marcasAbiertas(evento)}
+          onMarcar={data.marcarTiempoReal}
+        />
+      ) : (
+        <p className="text-sm">Todavía no hay pasos: créalos en Configuración → Cronograma.</p>
+      )}
+    </VentanaFlotante>
+  );
+}

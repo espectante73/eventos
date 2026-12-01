@@ -61,6 +61,8 @@ const NOMBRES_DEL_ANFITRION = {
   "nuevo-invitado": "Nuevo invitado",
   permisos: "Permisos",
   progreso: "Progreso",
+  // Se abre desde «Día del evento» (v109.2), como el marcador.
+  tiempoReal: "Tiempo real",
   versiones: "Versiones",
   "config-datos-evento": "Datos del evento",
   "config-modo-pruebas": "Modo pruebas",

@@ -183,7 +183,9 @@ function HoraReal({ iso, estimada }) {
 // `reales`: evento.cronogramaReales. `onMarcar(id, horaIso | null,
 // anterior)` devuelve { aviso } (vacío si se guardó). `abierto`: si hoy se
 // puede marcar (marcasAbiertas: el día del evento o en Modo Pruebas).
-export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = false, abierto = true, onMarcar }) {
+// `soloReal` (v109.2, la ventana «Tiempo real» de «Día del evento»): ya
+// marcando, sin el botón para apagarlo.
+export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = false, abierto = true, soloReal = false, onMarcar }) {
   const [activo, setActivo] = useState(false);
   const [aviso, setAviso] = useState("");
   const [guardando, setGuardando] = useState(null);
@@ -197,7 +199,7 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
   const total = minutos.reduce((s, m) => s + m, 0);
   const ids = idsDePasos(lista);
   const marcas = reales && typeof reales === "object" ? reales : {};
-  const enReal = puedeMarcar && activo;
+  const enReal = puedeMarcar && (activo || soloReal);
   const todos = [...ids, ID_FIN];
   const { ultimo, siguiente } = turnoDeMarcas(todos, marcas);
   const tocable = (k) => abierto && (marcas[todos[k]] ? k === ultimo : k === siguiente);
@@ -231,7 +233,7 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
     <div data-cronograma-vertical className="rounded-lg px-4 pt-3 pb-4" style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
       <div className="flex items-center justify-between gap-3 mb-2 zurdo:flex-row-reverse">
         <span style={{ fontFamily: "'Fraunces', serif", fontSize: T.titulo, fontWeight: 600 }}>Cronograma</span>
-        {puedeMarcar ? (
+        {puedeMarcar && !soloReal ? (
           <Boton variante={activo ? "principal" : "secundario"} tamano="pequeno" icono={Timer} aria-pressed={activo} onClick={() => setActivo(!activo)}>
             Tiempo real
           </Boton>

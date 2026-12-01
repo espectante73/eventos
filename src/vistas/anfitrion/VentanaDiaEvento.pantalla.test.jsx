@@ -8,8 +8,6 @@ import { VentanaDiaEvento, cuentaFotosFiesta } from "./VentanaDiaEvento";
 const botones = (texto) => [...document.body.querySelectorAll("button")].filter((b) => b.textContent.trim() === texto);
 const boton = (texto) => botones(texto)[0];
 const sinFotos = () => Promise.resolve([]);
-// Desde la v104, el primer «Ver» es el de las Opiniones; el de las tarjetas QR, el segundo.
-const verQr = () => botones("Ver")[1];
 
 it("cerradas: dice «cerradas» y «Abrir» las abre sin preguntar", () => {
   const guardados = [];
@@ -134,66 +132,41 @@ it("con la acreditación abierta y el marcador cerrado, «Ver marcador» lo abre
 });
 
 it("los «Abrir», iguales: rellenos", () => {
-  const vista = montar(<VentanaDiaEvento data={{ evento: {}, persistEvento: () => {}, obtenerFotosFiesta: sinFotos }} onCerrar={() => {}} />);
+  const evento = { cronogramaBloques: [{ texto: "Baile", duracionMin: 60 }] };
+  const vista = montar(<VentanaDiaEvento data={{ evento, persistEvento: () => {}, obtenerFotosFiesta: sinFotos }} onCerrar={() => {}} />);
   const fondos = botones("Abrir").map((b) => b.style.background);
-  expect(fondos).toHaveLength(2);
+  // Acreditación, Tiempo real (v109.2) y Fotos.
+  expect(fondos).toHaveLength(3);
   expect(new Set(fondos).size).toBe(1);
   vista.desmontar();
 });
 
-// v92.9 (él): una tarjeta QR por mesa, con su número. Sin mesas, lo dice.
-// v93 (él): solo con «Acomodación terminada»; cada QR, con el código de su mesa.
-it("las tarjetas QR: bloqueadas hasta «Acomodación terminada»; sin ninguna mesa, avisa de crearlas", async () => {
-  const pedidos = [];
-  const data = (evento) => ({
-    evento: { urlPublica: "https://nexuspoint.rsvp", ...evento },
-    tokenTablon: "0f8fad5b-d9cb-469f-a165-70867728950e",
-    persistEvento: () => {},
-    obtenerFotosFiesta: sinFotos,
-    obtenerQrMesas: async () => {
-      pedidos.push(1);
-      return [];
-    },
-  });
-  const sinTerminar = montar(<VentanaDiaEvento data={data({ acomodacionTerminada: false })} onCerrar={() => {}} />);
-  await act(async () => {});
-  expect(document.body.textContent).toContain("Bloqueado: falta marcar «Acomodación terminada» en Acomodación.");
-  expect(verQr().disabled).toBe(true);
-  sinTerminar.desmontar();
-
-  const terminada = montar(<VentanaDiaEvento data={data({ acomodacionTerminada: true })} onCerrar={() => {}} />);
-  await act(async () => {});
-  expect(document.body.textContent).toContain("Una por mesa, con su número: 2 por folio.");
-  await act(async () => verQr().dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  expect(pedidos).toHaveLength(1);
-  expect(document.body.textContent).toContain("No hay ninguna mesa: créalas primero en Acomodación.");
-  expect(document.body.querySelector("[data-botones-qr]")).toBeNull();
-  terminada.desmontar();
+// v109.2 (él): «Tiempo real», un acceso directo; abre su ventana.
+it("«Tiempo real»: cuántos pasos llevan su hora y «Abrir» abre su ventana", () => {
+  const abiertas = [];
+  const evento = {
+    cronogramaBloques: [{ texto: "Acreditación", duracionMin: 25 }, { texto: "Cóctel", duracionMin: 20 }],
+    cronogramaReales: { "paso:acreditacion": "2026-12-11T19:04:00Z", "paso:otro": "2026-12-11T19:10:00Z" },
+  };
+  const vista = montar(<VentanaDiaEvento data={{ evento, persistEvento: () => {}, obtenerFotosFiesta: sinFotos }} onCerrar={() => {}} abrirTiempoReal={() => abiertas.push(1)} />);
+  // Dos pasos y el fin; la marca de un paso que ya no está no cuenta.
+  expect(document.body.querySelector("[data-cuenta-tiempo-real]").textContent).toBe(" · 1 de 3");
+  vista.pulsar(botones("Abrir")[1]);
+  expect(abiertas).toEqual([1]);
+  vista.desmontar();
 });
 
-// v99.3 (él): «primero ver, después descargar», como las de debajo.
-it("las tarjetas QR: «Ver», con mesas, abre la vista previa con una tarjeta por mesa", async () => {
-  const vista = montar(
-    <VentanaDiaEvento
-      data={{
-        evento: { urlPublica: "https://nexuspoint.rsvp", acomodacionTerminada: true, nombre: "Las Bodas de todos." },
-        tokenTablon: "0f8fad5b-d9cb-469f-a165-70867728950e",
-        persistEvento: () => {},
-        obtenerFotosFiesta: sinFotos,
-        obtenerQrMesas: async () => [
-          { numero: 2, codigo: "bbbbbbbbbbbb" },
-          { numero: 1, codigo: "aaaaaaaaaaaa" },
-          { numero: 3, codigo: "cccccccccccc" },
-        ],
-      }}
-      onCerrar={() => {}}
-    />
-  );
-  await act(async () => {});
-  await act(async () => verQr().dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  // v101.7: «Descargar», en dos, PDF y PNG.
-  expect(document.body.querySelector('[data-botones-qr] [data-descargar="pdf"]').textContent).toBe("PDF");
-  expect(document.body.querySelector("[data-resumen-qr]").textContent).toBe("3 tarjetas, una por mesa, en 2 folios A4: 2 por folio.");
+it("«Tiempo real» sin Cronograma: apagado y dice dónde se crea", () => {
+  const vista = montar(<VentanaDiaEvento data={{ evento: {}, persistEvento: () => {}, obtenerFotosFiesta: sinFotos }} onCerrar={() => {}} abrirTiempoReal={() => {}} />);
+  expect(botones("Abrir")[1].disabled).toBe(true);
+  expect(document.body.textContent).toContain("Falta el Cronograma (en Configuración).");
+  vista.desmontar();
+});
+
+// Lo de imprimir se fue a Acomodación (v109.2): aquí ya no está.
+it("las tarjetas y los sobres ya no están aquí", () => {
+  const vista = montar(<VentanaDiaEvento data={{ evento: {}, persistEvento: () => {}, obtenerFotosFiesta: sinFotos }} onCerrar={() => {}} />);
+  for (const t of ["Tarjetas QR", "Tarjetas de acomodación", "Sobres de matrimonios"]) expect(document.body.textContent).not.toContain(t);
   vista.desmontar();
 });
 

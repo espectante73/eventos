@@ -164,3 +164,12 @@ it("si no se guarda, lo dice", async () => {
   expect(vista.contenedor.textContent).toContain("No tienes permiso para marcar tiempos reales.");
   vista.desmontar();
 });
+
+// v109.2 (él): la ventana «Tiempo real» de «Día del evento», ya marcando.
+it("solo tiempo real: los círculos de entrada, sin el botón para apagarlo", () => {
+  const vista = montar(<CronogramaVertical horaInicio="19:00" bloques={bloques} reales={reales} puedeMarcar soloReal onMarcar={async () => ({ aviso: "" })} />);
+  expect(botonTexto("Tiempo real")).toBeUndefined();
+  expect(vista.contenedor.querySelectorAll("[data-marca-real]")).toHaveLength(5);
+  expect(vista.contenedor.textContent).toContain("en total");
+  vista.desmontar();
+});

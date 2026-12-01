@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "109.2",
+    cambios: [
+      "«Día del evento» tiene una fila nueva, «Tiempo real», justo debajo de Acreditación: dice cuántos pasos llevan ya su hora («3 de 8») y «Abrir» abre una ventana con solo el Cronograma, ya marcando, sin las duraciones ni el resto de ajustes. Lo marcado es lo mismo que en la ventana del Cronograma. En el móvil va a la barra de ventanas, para dejarla abierta toda la noche.",
+      "Lo de imprimir se ha ido a Acomodación, porque se prepara antes del día: un botón «Imprimir», con su impresora, pegado a «Acomodación terminada», que es lo que lo desbloquea. Al tocarlo, Tarjetas QR, Tarjetas de acomodación y Sobres de matrimonios, cada una con su vista previa, como antes.",
+    ],
+  },
+  {
     version: "109.1",
     cambios: [
       "«Tiempo real» con límites, para que el registro sea fiable (lo pediste al ver Acomodación marcada antes que Acreditación y Cóctel sin marcar). Los pasos se marcan en orden: solo se puede tocar el siguiente; los de después, apagados. Si un paso no se hizo, se marca justo antes del siguiente.",

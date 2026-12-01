@@ -11,6 +11,7 @@
 // reales»; cada marca toca SOLO su paso (marcar_tiempo_real, norma 12),
 // así dos móviles marcando a la vez no se pisan.
 import { ZONA_EVENTO } from "./calendario.js";
+import { idsDePasos, ID_FIN } from "./horasCronograma.js";
 
 const MINUTO = 60 * 1000;
 
@@ -71,6 +72,14 @@ export function horaAnteriorALaPrevia(hora, previa) {
   const a = Date.parse(String(previa || ""));
   const b = Date.parse(String(hora || ""));
   return !Number.isNaN(a) && !Number.isNaN(b) && b < a;
+}
+
+// «3 de 8 marcados» (v109.2, en «Día del evento»): los pasos del
+// Cronograma y el fin; solo cuentan las marcas de pasos que existen.
+export function cuentaMarcas(bloques, reales) {
+  const ids = [...idsDePasos(Array.isArray(bloques) ? bloques : []), ID_FIN];
+  const de = Array.isArray(bloques) && bloques.length ? ids.length : 0;
+  return { marcados: de ? ids.filter((id) => reales?.[id]).length : 0, de };
 }
 
 // Solo el día del evento, hasta las 12 del día siguiente (hora de

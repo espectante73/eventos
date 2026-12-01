@@ -52,6 +52,8 @@ export const ETIQUETAS_VENTANAS = {
   diaEvento: "Día del evento",
   // Se abre desde «Día del evento», no desde «Abrir sección…» (él, v69.2).
   marcador: "Acreditación",
+  // También desde «Día del evento» (v109.2).
+  tiempoReal: "Tiempo real",
   configuracion: "Configuración",
   versiones: "Versiones",
   novedades: "Novedades",

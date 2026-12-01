@@ -47,6 +47,7 @@ import { MarcaDj } from "../../components/MarcaDj";
 import { esAparatoTactil } from "../../lib/mano";
 import { VentanaCambiarMesa } from "./VentanaCambiarMesa";
 import { VentanaVanJuntos, MarcaJuntos } from "./VentanaVanJuntos";
+import { ImprimirAcomodacion } from "./ImprimirAcomodacion";
 import { VentanaMesasLocal } from "./VentanaMesasLocal";
 import { faltaSqlMesasLocal, mesasLocalDe, usoDelLocal, subirSitio, anadirMesaDelLocal } from "../../lib/mesasLocal";
 import { nombreCompleto, fechaYHora } from "../../lib/formato";
@@ -679,6 +680,9 @@ export function VentanaMesas({ data, prueba, setPrueba, onCerrar, fijo }) {
             algo, el botón tiene que estar cerca»). */}
         <div className="flex items-center gap-2 flex-wrap mb-2 zurdo:flex-row-reverse">
           <AcomodacionTerminada evento={evento} invitados={invitados} hayPrueba={hayPrueba} persistEvento={persistEvento} preguntar={preguntar} />
+          {/* «Imprimir» (v109.2, él), pegado a lo que lo desbloquea: las
+              tarjetas QR, las de acomodación y los sobres. */}
+          <ImprimirAcomodacion data={data} preguntar={preguntar} rotulo={<RotuloBoton>Imprimir</RotuloBoton>} />
           <span className="flex-1" />
           {/* Los siete, del mismo ancho (norma 4), con su icono; en el móvil,
               solo el icono, los siete en una fila. «Vaciar mesas», con los

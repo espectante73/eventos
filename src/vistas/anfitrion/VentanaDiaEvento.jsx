@@ -17,8 +17,12 @@
 // Las opiniones (v104) se abren y se cierran con las fotos, y las dos con
 // su fecha de cierre (él: «un par de días después del evento»): pasado ese
 // día, se cierran solas (fotosAbiertasAhora, igual que la base).
+//
+// v109.2 (él): «Tiempo real» abre el Cronograma ya marcando, en su propia
+// ventana. Y lo de imprimir (tarjetas QR, de acomodación y sobres) se
+// fue a Acomodación (ImprimirAcomodacion.jsx): se prepara antes del día.
 import { useEffect, useState } from "react";
-import { DoorOpen, DoorClosed, Camera, CameraOff, Download, QrCode, Contact, Mail, MessageSquareText } from "lucide-react";
+import { DoorOpen, DoorClosed, Camera, CameraOff, Download, MessageSquareText, Timer } from "lucide-react";
 import { C, OP, T, conAlfa, inputStyle } from "../../theme";
 import { VentanaFlotante } from "../../components/VentanaFlotante";
 import { Boton, EnlaceTexto } from "../../components/Boton";
@@ -27,16 +31,10 @@ import { supabase } from "../../supabaseClient";
 import { crearZip } from "../../lib/zip";
 import { descargarBlob } from "../../lib/descargas";
 import { bajarFotosFiesta, archivoFotosEvento } from "../../lib/fotosFiesta";
-import { tarjetasDeMesas } from "../../lib/pdfTarjetasQr";
-import { fechaImpresa } from "../../lib/formato";
-import { construirEnlaceTablon, construirEnlaceMesa } from "../../lib/url";
-import { ENVIO_BLOQUEADO } from "../../lib/invitados";
-import { VentanaTarjetasAcomodacion } from "./VentanaTarjetasAcomodacion";
-import { VentanaSobresMatrimonios } from "./VentanaSobresMatrimonios";
-import { VentanaTarjetasQr } from "./VentanaTarjetasQr";
 import { VentanaOpiniones } from "./VentanaOpiniones";
 import { useSeccion } from "../../lib/useSeccion";
 import { contarTablon } from "../../lib/entradasTablon";
+import { cuentaMarcas } from "../../lib/tiemposReales";
 import { fotosAbiertasAhora, fechaCierrePasada, participacion } from "../../lib/encuesta";
 
 // «12 fotos» y «De 5 familias, en un ZIP.», contando cada familia una vez.
@@ -105,8 +103,9 @@ function FilaAbrirCerrar({ fila, abierta, Icono, IconoCerrada, rotulo, estados =
 }
 
 // `marcador` (desde VistaAnfitrion): { abierto, abrir, abrirAlAcreditar, cerrar }.
-export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
-  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, obtenerQrMesas, tokenTablon } = data;
+// `abrirTiempoReal`: abre la ventana «Tiempo real» (también de la barra).
+export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoReal }) {
+  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones } = data;
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
 
   // La acreditación (él, v70.8): las llegadas y el marcador grande, que
@@ -172,39 +171,9 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
     };
   }, [obtenerOpiniones, fotosAbiertas, verOpiniones]);
   const sinSql = opiniones === null || !("fotosFiestaHasta" in evento);
+  // Cuántos pasos llevan su hora real (v109.2).
+  const marcas = cuentaMarcas(evento.cronogramaBloques, evento.cronogramaReales);
   const cuentaOpiniones = participacion(opiniones?.length || 0, recuento?.entraron || 0);
-
-  // Las tarjetas QR de las mesas (v67.7): una por mesa, con su número
-  // (v92.9) y el QR de SU mesa: el enlace del tablón con el código secreto
-  // de la mesa (v93). Solo con «Acomodación terminada» (él, v93: las mesas
-  // aún pueden cambiar). «Ver» abre la vista previa, y desde ella se
-  // descarga (él, v99.3: «primero ver, después descargar», como las de
-  // debajo); si falta algo, lo dice aquí, antes de abrirla.
-  const tarjetasBloqueadas = !evento.acomodacionTerminada;
-  const [tarjetasQr, setTarjetasQr] = useState(null);
-  const verTarjetasQr = async () => {
-    if (!construirEnlaceTablon(evento.urlPublica, tokenTablon)) {
-      preguntar({ titulo: "Todavía no", texto: "Falta la dirección pública de la app, en Configuración.", soloAviso: true });
-      return;
-    }
-    const codigos = await obtenerQrMesas();
-    if (!codigos) {
-      preguntar({ titulo: "No se pudo", texto: "No se pudieron leer los códigos de las mesas. Prueba otra vez.", soloAviso: true });
-      return;
-    }
-    const tarjetas = tarjetasDeMesas(codigos, (numero, codigo) => construirEnlaceMesa(evento.urlPublica, tokenTablon, numero, codigo));
-    if (!tarjetas.length) {
-      preguntar({ titulo: "Todavía no", texto: "No hay ninguna mesa: créalas primero en Acomodación.", soloAviso: true });
-      return;
-    }
-    setTarjetasQr(tarjetas);
-  };
-
-  // Las tarjetas de acomodación (v97): una por invitado, con su mesa. Como las QR,
-  // con la acomodación terminada: antes, las mesas aún pueden cambiar.
-  const [verTarjetasAcomodacion, setVerTarjetasAcomodacion] = useState(false);
-  // Los sobres de los matrimonios (v98): también con el número de su mesa.
-  const [verSobres, setVerSobres] = useState(false);
 
   // Todas en un ZIP, y avisa al terminar (norma 9: pasa fuera de la pantalla).
   const [descargando, setDescargando] = useState(false);
@@ -250,8 +219,29 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
           )}
         </FilaAbrirCerrar>
         <Separador fila={2} />
-        <FilaAbrirCerrar
+        <CeldaTexto
           fila={3}
+          Icono={Timer}
+          titulo={
+            <>
+              <b>Tiempo real</b>
+              {marcas.de > 0 && (
+                <span data-cuenta-tiempo-real>
+                  {" · "}
+                  {marcas.marcados} de {marcas.de}
+                </span>
+              )}
+            </>
+          }
+        >
+          {marcas.de > 0 ? "Marcar cuándo empieza de verdad cada paso." : "Falta el Cronograma (en Configuración)."}
+        </CeldaTexto>
+        <Boton variante="principal" onClick={() => abrirTiempoReal?.()} disabled={!marcas.de} className={CELDA_BOTON} style={{ gridRow: 3 }}>
+          Abrir
+        </Boton>
+        <Separador fila={4} />
+        <FilaAbrirCerrar
+          fila={5}
           abierta={fotosAbiertas}
           Icono={Camera}
           IconoCerrada={CameraOff}
@@ -274,8 +264,8 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
             </label>
           )}
         </FilaAbrirCerrar>
-        <Separador fila={4} />
-        <CeldaTexto fila={5} Icono={MessageSquareText} titulo={<b>Opiniones{sinSql ? "" : ` · ${cuentaOpiniones.cuantos}`}</b>}>
+        <Separador fila={6} />
+        <CeldaTexto fila={7} Icono={MessageSquareText} titulo={<b>Opiniones{sinSql ? "" : ` · ${cuentaOpiniones.cuantos}`}</b>}>
           {sinSql
             ? "Falta subir el SQL de la versión 104."
             : recuento
@@ -284,37 +274,16 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
           {/* v104.1 (él): para probar, con el Modo Pruebas; al salir, se borran. */}
           {!sinSql && evento.modoPruebasActivo && <div data-opiniones-prueba>Modo Pruebas: las de ahora se borran al salir de él.</div>}
         </CeldaTexto>
-        <Boton onClick={() => setVerOpiniones(true)} disabled={sinSql || !opiniones} className={CELDA_BOTON} style={{ gridRow: 5 }}>
-          Ver
-        </Boton>
-        <Separador fila={6} />
-        <CeldaTexto fila={7} Icono={QrCode} titulo={<b>Tarjetas QR</b>}>
-          {tarjetasBloqueadas ? ENVIO_BLOQUEADO : "Una por mesa, con su número: 2 por folio."}
-        </CeldaTexto>
-        <Boton onClick={verTarjetasQr} disabled={tarjetasBloqueadas} className={CELDA_BOTON} style={{ gridRow: 7 }}>
-          Ver
-        </Boton>
-        <Separador fila={8} />
-        <CeldaTexto fila={9} Icono={Contact} titulo={<b>Tarjetas de acomodación</b>}>
-          {tarjetasBloqueadas ? ENVIO_BLOQUEADO : "Una por invitado, con su nombre y su mesa."}
-        </CeldaTexto>
-        <Boton onClick={() => setVerTarjetasAcomodacion(true)} disabled={tarjetasBloqueadas} className={CELDA_BOTON} style={{ gridRow: 9 }}>
-          Ver
-        </Boton>
-        <Separador fila={10} />
-        <CeldaTexto fila={11} Icono={Mail} titulo={<b>Sobres de matrimonios</b>}>
-          {tarjetasBloqueadas ? ENVIO_BLOQUEADO : "Uno por matrimonio, con sus nombres, su mesa y el logo."}
-        </CeldaTexto>
-        <Boton onClick={() => setVerSobres(true)} disabled={tarjetasBloqueadas} className={CELDA_BOTON} style={{ gridRow: 11 }}>
+        <Boton onClick={() => setVerOpiniones(true)} disabled={sinSql || !opiniones} className={CELDA_BOTON} style={{ gridRow: 7 }}>
           Ver
         </Boton>
         {fotos?.length > 0 && (
           <>
-            <Separador fila={12} />
-            <CeldaTexto fila={13} Icono={Download} titulo={<b>{cuentaFotosFiesta(fotos).titulo}</b>}>
+            <Separador fila={8} />
+            <CeldaTexto fila={9} Icono={Download} titulo={<b>{cuentaFotosFiesta(fotos).titulo}</b>}>
               {cuentaFotosFiesta(fotos).detalle}
             </CeldaTexto>
-            <Boton onClick={descargarFotos} disabled={descargando} className={CELDA_BOTON} style={{ gridRow: 13 }}>
+            <Boton onClick={descargarFotos} disabled={descargando} className={CELDA_BOTON} style={{ gridRow: 9 }}>
               {descargando ? "Preparando…" : "Descargar"}
             </Boton>
           </>
@@ -330,9 +299,6 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {} }) {
           onCerrar={() => setVerOpiniones(false)}
         />
       )}
-      {tarjetasQr && <VentanaTarjetasQr nombreEvento={evento.nombre} tarjetas={tarjetasQr} onCerrar={() => setTarjetasQr(null)} />}
-      {verTarjetasAcomodacion && <VentanaTarjetasAcomodacion invitados={invitados || []} fecha={fechaImpresa(evento)} onCerrar={() => setVerTarjetasAcomodacion(false)} />}
-      {verSobres && <VentanaSobresMatrimonios invitados={invitados || []} fechaEvento={evento.fecha} fecha={fechaImpresa(evento)} onCerrar={() => setVerSobres(false)} />}
       {ventanaPregunta}
     </VentanaFlotante>
   );

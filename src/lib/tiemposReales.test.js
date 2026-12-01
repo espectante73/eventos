@@ -1,6 +1,6 @@
 // «Tiempo real» del Cronograma (v109).
 import { describe, it, expect } from "vitest";
-import { horaDeReal, diferenciaMin, textoDiferencia, duracionRealMin, guardarTiempoReal, AVISOS_TIEMPO_REAL, turnoDeMarcas, horaAnteriorALaPrevia, marcasAbiertas } from "./tiemposReales";
+import { horaDeReal, diferenciaMin, textoDiferencia, duracionRealMin, guardarTiempoReal, AVISOS_TIEMPO_REAL, turnoDeMarcas, horaAnteriorALaPrevia, marcasAbiertas, cuentaMarcas } from "./tiemposReales";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
 
 describe("las horas", () => {
@@ -119,5 +119,17 @@ describe("guardar una marca", () => {
     expect((await guardarTiempoReal(base({ data: null, error: { code: "P0001", message: "No autorizado para marcar tiempos reales" } }).supabase, { paso: "fin", hora: null })).aviso).toBe(AVISOS_TIEMPO_REAL.sinPermiso);
     const sinRed = await guardarTiempoReal(base({ data: null, error: { code: "", message: "Failed to fetch" } }).supabase, { paso: "fin", hora: null });
     expect(sinRed).toEqual({ reales: null, aviso: AVISOS_TIEMPO_REAL.conexion });
+  });
+});
+
+describe("cuántos llevan su hora (v109.2)", () => {
+  const bloques = [{ texto: "Acreditación" }, { texto: "Cóctel" }];
+  it("los pasos y el fin; una marca de un paso que ya no está no cuenta", () => {
+    expect(cuentaMarcas(bloques, {})).toEqual({ marcados: 0, de: 3 });
+    expect(cuentaMarcas(bloques, { "paso:acreditacion": "x", "paso:viejo": "y", fin: "z" })).toEqual({ marcados: 2, de: 3 });
+  });
+  it("sin Cronograma, nada", () => {
+    expect(cuentaMarcas([], { fin: "z" })).toEqual({ marcados: 0, de: 0 });
+    expect(cuentaMarcas(undefined, null)).toEqual({ marcados: 0, de: 0 });
   });
 });

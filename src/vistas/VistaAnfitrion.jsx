@@ -40,6 +40,7 @@ import { PRUEBA_VACIA } from "../lib/repartoMesas";
 import { avisoFaltaRol } from "../lib/edicionInvitados";
 import { VentanaCuentas } from "./anfitrion/VentanaCuentas";
 import { VentanaDiaEvento } from "./anfitrion/VentanaDiaEvento";
+import { VentanaTiempoReal } from "./anfitrion/VentanaTiempoReal";
 import { VentanaMarcador } from "./anfitrion/VentanaMarcador";
 import { VentanaInvitaciones } from "./anfitrion/VentanaInvitaciones";
 import { SeccionInvitados } from "./anfitrion/SeccionInvitados";
@@ -493,7 +494,8 @@ export function VistaAnfitrion({ data, setRol, anfitrionToken, onCerrarSesion, e
       {ventana("cuentas", <VentanaCuentas data={data} onCerrar={() => cerrar("cuentas")} />)}
 
       {/* Día del evento: las llegadas y, después, las fotos (v66) */}
-      {ventana("diaEvento", <VentanaDiaEvento data={data} onCerrar={() => cerrar("diaEvento")} marcador={marcador} />)}
+      {ventana("diaEvento", <VentanaDiaEvento data={data} onCerrar={() => cerrar("diaEvento")} marcador={marcador} abrirTiempoReal={() => abrir("tiempoReal")} />)}
+      {ventana("tiempoReal", <VentanaTiempoReal data={data} onCerrar={() => cerrar("tiempoReal")} />)}
       {ventana("marcador", <VentanaMarcador data={data} onCerrar={() => cerrar("marcador")} />)}
 
       {/* Configuración ya no tiene ventana propia: se abre directo desde el

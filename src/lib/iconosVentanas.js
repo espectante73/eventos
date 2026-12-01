@@ -25,6 +25,7 @@ import {
   Trash2,
   Clock3,
   Send,
+  Timer,
 } from "lucide-react";
 import { IconoMovilQr } from "../components/IconoMovilQr";
 import { ETIQUETA_FORMULARIO_INVITADO } from "./menuAnfitrion";
@@ -67,4 +68,6 @@ export const ICONOS_VENTANAS = {
   "config-modo-pruebas": FlaskConical,
   "config-zona-reinicio": RotateCcw,
   "config-zona-peligro": Trash2,
+  // «Tiempo real» (v109.2): el cronómetro, el mismo de su botón en el Cronograma.
+  tiempoReal: Timer,
 };
