@@ -69,7 +69,10 @@ describe("el Cronograma se puede dibujar", () => {
     dibujarYSoltar(<VentanaConfigCronograma data={{ ...data, ...extra }} ventana={null} />);
 
   it("con sus bloques", () => {
-    expect(dibujar()).toContain("Inicio del cronograma");
+    const html = dibujar();
+    expect(html).toContain("Inicio");
+    // El fin estimado, al lado (v107.4): la suma de los bloques.
+    expect(html).toContain("Fin estimado");
   });
 
   it("recién estrenado, sin ningún bloque guardado", () => {

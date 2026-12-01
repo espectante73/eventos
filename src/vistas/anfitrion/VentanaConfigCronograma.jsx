@@ -27,6 +27,7 @@ import { C, inputStyle, OP } from "../../theme";
 import {
   generarImagenCronograma,
   calcularHorasAbsolutas,
+  horaFinCronograma,
   personasAsignables,
   estaAsignada,
   alternarPersonaAsignada,
@@ -151,6 +152,7 @@ export function VentanaConfigCronograma({ data, ventana }) {
 
   const bloqueActual = bloques[seleccionado];
   const horasAbsolutas = calcularHorasAbsolutas(horaInicio, bloques);
+  const horaFin = horaFinCronograma(horaInicio, bloques);
   // Sin elegir todavía vale INTERNO: es el caso normal, y así al
   // desplegar "¿Quién lo atiende?" se ve la lista. Antes, en un bloque
   // recién creado, debajo de los dos botones no aparecía nada (él,
@@ -212,9 +214,12 @@ export function VentanaConfigCronograma({ data, ventana }) {
           sirve para elegir Y para leer cuál es) con los minutos justo al
           lado en la misma fila -- renombrar un bloque ya no se hace
           desde aquí. */}
-      <div className="flex items-center justify-between gap-3 mb-2">
+      {/* El fin, al lado y sin poder escribirlo (v107.4, él: «hora de fin
+          unificada, es estimado»): sale de sumar los minutos, y es el
+          mismo que se apunta en el calendario de los invitados. */}
+      <div className="flex items-center gap-2 mb-2">
         <span className="text-sm" style={{ color: C.charcoal, opacity: OP.secundario }}>
-          Inicio del cronograma
+          Inicio
         </span>
         <select
           value={horaInicio}
@@ -227,6 +232,12 @@ export function VentanaConfigCronograma({ data, ventana }) {
             </option>
           ))}
         </select>
+        {horaFin && (
+          <span className="text-sm ml-auto whitespace-nowrap" data-fin-estimado style={{ color: C.charcoal }}>
+            <span style={{ opacity: OP.secundario }}>Fin estimado </span>
+            <b className="tabular-nums">{horaFin}</b>
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-2 mb-2">

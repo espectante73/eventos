@@ -17,29 +17,12 @@
 // todos los que van después, sin tocarlos a mano.
 import { C } from "../theme";
 import { mismaPersona, fichaDelColaborador } from "./edicionInvitados";
+import { calcularHorasAbsolutas } from "./horasCronograma";
 
 
-function sumarMinutos(horaBase, minutos) {
-  const [h, m] = String(horaBase || "0:00").split(":").map(Number);
-  let total = ((h || 0) * 60 + (m || 0) + minutos) % (24 * 60);
-  if (total < 0) total += 24 * 60;
-  const hh = Math.floor(total / 60);
-  const mm = total % 60;
-  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
-}
-
-// Hora absoluta de INICIO de cada bloque -- nunca se escribe a mano, se
-// calcula sola sumando las duraciones de todos los bloques anteriores a
-// la hora de inicio del cronograma entero.
-export function calcularHorasAbsolutas(horaInicio, bloques) {
-  const horas = [];
-  let acumulado = 0;
-  bloques.forEach((b) => {
-    horas.push(sumarMinutos(horaInicio, acumulado));
-    acumulado += Number(b.duracionMin) || 0;
-  });
-  return horas;
-}
+// Las horas (inicio de cada bloque y fin estimado), en su propio archivo:
+// también las usa el calendario, en el servidor.
+export { calcularHorasAbsolutas, horaFinCronograma } from "./horasCronograma";
 
 // ---------- Quién puede atender un bloque ----------
 //

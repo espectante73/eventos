@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   calcularHorasAbsolutas,
+  horaFinCronograma,
   repartirEnFilas,
   personasAsignables,
   estaAsignada,
@@ -48,6 +49,19 @@ describe("calcularHorasAbsolutas", () => {
       { duracionMin: 10, texto: "Siguiente" },
     ];
     expect(calcularHorasAbsolutas("10:00", conHueco)).toEqual(["10:00", "10:00"]);
+  });
+});
+
+describe("horaFinCronograma: el fin estimado, el único", () => {
+  it("es el inicio más todos los minutos, también pasada la medianoche", () => {
+    expect(horaFinCronograma("18:00", bloques)).toBe("23:45");
+    expect(horaFinCronograma("19:00", [{ duracionMin: 330 }])).toBe("00:30");
+  });
+
+  it("sin bloques o sin hora de inicio, no hay fin", () => {
+    expect(horaFinCronograma("19:00", [])).toBe("");
+    expect(horaFinCronograma("", bloques)).toBe("");
+    expect(horaFinCronograma("19:00", undefined)).toBe("");
   });
 });
 

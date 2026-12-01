@@ -12,10 +12,13 @@
 // apuntar (la misma condición, en la base, para el botón del email).
 // Lo ya añadido no se actualiza solo si luego cambia algo.
 //
-// Empieza a la hora del evento (la que ven los invitados) y acaba a la del
-// fin del cronograma; sin ella, 5 horas después. Las horas son de las
+// Empieza a la hora del evento (la que ven los invitados) y acaba en el fin
+// estimado del Cronograma (su inicio más los minutos de todos los bloques,
+// v107.4); sin cronograma, 5 horas después. Las horas son de las
 // Canarias (el evento es en Icod): un móvil de la Península lo ve una hora
 // más tarde, como de verdad es allí.
+import { horaFinCronograma } from "./horasCronograma.js";
+
 export const RUTA_CALENDARIO = "/api/calendario";
 export const ZONA_EVENTO = "Atlantic/Canary";
 const HORAS_SIN_FIN = 5;
@@ -52,8 +55,8 @@ export function eventoDelCalendario(evento) {
   const hora = String(evento.hora || "").trim();
   if (!HORA.test(hora)) return { ...base, todoElDia: true, fecha };
   const inicio = utcDeHoraLocal(fecha, hora);
-  const horaFin = String(evento.cronogramaHoraFin || "").trim();
-  let fin = HORA.test(horaFin) ? utcDeHoraLocal(fecha, horaFin) : inicio + HORAS_SIN_FIN * 3600 * 1000;
+  const horaFin = horaFinCronograma(evento.cronogramaHoraInicio, evento.cronogramaBloques);
+  let fin = horaFin ? utcDeHoraLocal(fecha, horaFin) : inicio + HORAS_SIN_FIN * 3600 * 1000;
   // Un fin «antes» que el inicio es de madrugada: al día siguiente.
   if (fin <= inicio) fin += 24 * 3600 * 1000;
   return { ...base, todoElDia: false, inicio, fin };

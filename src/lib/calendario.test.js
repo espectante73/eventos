@@ -8,10 +8,13 @@ it("la hora de Canarias, en UTC: igual en invierno, una menos en verano", () => 
   expect(new Date(utcDeHoraLocal("2026-07-11", "19:00")).toISOString()).toBe("2026-07-11T18:00:00.000Z");
 });
 
-it("un fin de madrugada es del día siguiente; sin fin, 5 horas", () => {
+it("acaba en el fin estimado del Cronograma (de madrugada, al día siguiente); sin cronograma, 5 horas", () => {
   const base = { fecha: "2026-12-11", hora: "19:00" };
-  expect(new Date(eventoDelCalendario({ ...base, cronogramaHoraFin: "02:00" }).fin).toISOString()).toBe("2026-12-12T02:00:00.000Z");
-  expect(new Date(eventoDelCalendario(base).fin).toISOString()).toBe("2026-12-12T00:00:00.000Z");
+  const cronograma = { cronogramaHoraInicio: "19:00", cronogramaBloques: [{ duracionMin: 90 }, { duracionMin: 240 }] };
+  expect(new Date(eventoDelCalendario({ ...base, ...cronograma }).fin).toISOString()).toBe("2026-12-12T00:30:00.000Z");
+  expect(new Date(eventoDelCalendario({ ...base, cronogramaHoraInicio: "19:00", cronogramaBloques: [{ duracionMin: 120 }] }).fin).toISOString()).toBe("2026-12-11T21:00:00.000Z");
+  // La vieja «hora de fin» escrita aparte ya no cuenta: solo hay una.
+  expect(new Date(eventoDelCalendario({ ...base, cronogramaHoraFin: "02:00" }).fin).toISOString()).toBe("2026-12-12T00:00:00.000Z");
 });
 
 it("sin hora, el día entero", () => {

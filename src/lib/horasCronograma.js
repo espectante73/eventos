@@ -1,0 +1,36 @@
+// Las horas del cronograma, sin nada más: las usan la app y la ruta del
+// calendario (api/_calendario.js), que corre en el servidor y no puede
+// cargar el resto de lib/cronograma.js. Por eso aquí no se importa nada.
+//
+// Cada bloque solo guarda cuántos MINUTOS dura: la hora de cada uno se
+// calcula sola sumando las duraciones anteriores a la hora de inicio.
+
+export function sumarMinutos(horaBase, minutos) {
+  const [h, m] = String(horaBase || "0:00").split(":").map(Number);
+  let total = ((h || 0) * 60 + (m || 0) + minutos) % (24 * 60);
+  if (total < 0) total += 24 * 60;
+  const hh = Math.floor(total / 60);
+  const mm = total % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+// Hora absoluta de INICIO de cada bloque -- nunca se escribe a mano.
+export function calcularHorasAbsolutas(horaInicio, bloques) {
+  const horas = [];
+  let acumulado = 0;
+  (bloques || []).forEach((b) => {
+    horas.push(sumarMinutos(horaInicio, acumulado));
+    acumulado += Number(b.duracionMin) || 0;
+  });
+  return horas;
+}
+
+// El FIN ESTIMADO del evento (v107.4, él: «hora de fin unificada, es
+// estimado»): el inicio más todos los minutos de los bloques. Es la única
+// hora de fin: la usan el Cronograma, el calendario de los invitados y la
+// encuesta. "" si no hay cronograma.
+export function horaFinCronograma(horaInicio, bloques) {
+  if (!/^\d{1,2}:\d{2}$/.test(String(horaInicio || "").trim()) || !(bloques || []).length) return "";
+  const total = bloques.reduce((s, b) => s + (Number(b.duracionMin) || 0), 0);
+  return sumarMinutos(String(horaInicio).trim(), total);
+}
