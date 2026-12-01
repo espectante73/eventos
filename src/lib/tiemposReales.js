@@ -51,20 +51,95 @@ export function duracionRealMin(desde, hasta) {
   return Math.round((b - a) / MINUTO);
 }
 
+// En orden (v109.1, él: «si marco un tiempo posterior se queda desmarcado
+// el anterior … ¿no debería de tener límites establecidos para que el
+// registro sea confiable?»). `ids`: los de los pasos y, al final, ID_FIN.
+// Se puede marcar solo el que va justo detrás de la ÚLTIMA marca, y quitar
+// solo esa última (un «deshacer» hacia atrás). Un paso que no se hizo se
+// marca justo antes del siguiente: dura 0, que es lo que pasó.
+export function turnoDeMarcas(ids, marcas) {
+  let ultimo = -1;
+  (ids || []).forEach((id, i) => {
+    if (marcas?.[id]) ultimo = i;
+  });
+  return { ultimo, siguiente: ultimo + 1 < (ids || []).length ? ultimo + 1 : -1 };
+}
+
+// Una marca no puede ser anterior a la del paso de antes: pasaría con dos
+// móviles, si el reloj de uno va atrasado.
+export function horaAnteriorALaPrevia(hora, previa) {
+  const a = Date.parse(String(previa || ""));
+  const b = Date.parse(String(hora || ""));
+  return !Number.isNaN(a) && !Number.isNaN(b) && b < a;
+}
+
+// Solo el día del evento, hasta las 12 del día siguiente (hora de
+// Canarias), o en Modo Pruebas (v109.1). Lo mismo que mira
+// marcar_tiempo_real en la base: aquí, para apagar los círculos y decirlo.
+const HORAS_DESPUES = 12;
+const diaEnCanarias = (ms) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_EVENTO, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms));
+const horaEnCanarias = (ms) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: ZONA_EVENTO, hour: "2-digit", hourCycle: "h23" }).format(new Date(ms)));
+
+export function marcasAbiertas(evento, ahora = Date.now()) {
+  if (evento?.modoPruebasActivo) return true;
+  const fecha = String(evento?.fecha || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
+  const hoy = diaEnCanarias(ahora);
+  if (hoy === fecha) return true;
+  const manana = diaEnCanarias(Date.parse(`${fecha}T12:00:00Z`) + 24 * 60 * MINUTO);
+  return hoy === manana && horaEnCanarias(ahora) < HORAS_DESPUES;
+}
+
+// La marca más reciente: { id, hora } (o nulls).
+function ultimaMarca(reales) {
+  let id = null;
+  let hora = null;
+  Object.entries(reales || {}).forEach(([k, v]) => {
+    const ms = Date.parse(String(v || ""));
+    if (!Number.isNaN(ms) && (hora === null || ms > Date.parse(hora))) {
+      id = k;
+      hora = v;
+    }
+  });
+  return { id, hora };
+}
+
 export const AVISOS_TIEMPO_REAL = {
-  sinSql: "Falta subir el SQL de la versión 109: hasta entonces, no se guarda.",
+  sinSql: "Falta subir el SQL de la versión 109.1: hasta entonces, no se guarda.",
   sinPermiso: "No tienes permiso para marcar tiempos reales.",
   conexion: "No se ha podido guardar. Comprueba la conexión y vuelve a tocarlo.",
+  fueraDeDia: "Los tiempos reales se marcan solo el día del evento (o en Modo Pruebas).",
+  aLaVez: "Otra persona acaba de marcar o quitar un paso: ya lo tienes al día; vuelve a mirarlo. No se ha cambiado nada.",
+  antes: (previa) => `La hora de este móvil es anterior a la del paso de antes (${previa}): revisa la hora del móvil. No se ha marcado.`,
 };
 
 // Marca (con la hora del móvil) o quita (hora null) la de un paso.
-// { reales, aviso }: con aviso, no se guardó y `reales` es null.
-export async function guardarTiempoReal(supabase, { paso, hora }) {
-  const { data, error } = await supabase.rpc("marcar_tiempo_real", { p_paso: paso, p_hora: hora || null });
+// `anterior`: la última marca que ve este móvil (null si no hay ninguna):
+// la base solo marca si sigue siendo la última (v109.1).
+// { reales, aviso }: con aviso, no se guardó; `reales` trae lo que hay de
+// verdad (null si ni se llegó a la base).
+export async function guardarTiempoReal(supabase, { paso, hora, anterior = null }) {
+  const { data, error } = await supabase.rpc("marcar_tiempo_real", { p_paso: paso, p_hora: hora || null, p_anterior: anterior || null });
   if (error) {
     const codigo = String(error.code || "");
-    const aviso = codigo === "PGRST202" ? AVISOS_TIEMPO_REAL.sinSql : /autorizado/i.test(error.message || "") || codigo === "42501" ? AVISOS_TIEMPO_REAL.sinPermiso : AVISOS_TIEMPO_REAL.conexion;
+    const mensaje = String(error.message || "");
+    const aviso =
+      codigo === "PGRST202"
+        ? AVISOS_TIEMPO_REAL.sinSql
+        : /autorizado/i.test(mensaje) || codigo === "42501"
+          ? AVISOS_TIEMPO_REAL.sinPermiso
+          : /fuera del d[ií]a/i.test(mensaje)
+            ? AVISOS_TIEMPO_REAL.fueraDeDia
+            : AVISOS_TIEMPO_REAL.conexion;
     return { reales: null, aviso };
   }
-  return { reales: data && typeof data === "object" ? data : {}, aviso: "" };
+  // Desde la v109.1 la base devuelve { reales, motivo }; antes, las marcas
+  // a secas (ningún paso se llama «reales»).
+  const objeto = data && typeof data === "object" ? data : {};
+  const conMotivo = Object.prototype.hasOwnProperty.call(objeto, "reales");
+  const reales = conMotivo ? (objeto.reales && typeof objeto.reales === "object" ? objeto.reales : {}) : objeto;
+  const motivo = conMotivo ? String(objeto.motivo || "") : "";
+  if (!motivo) return { reales, aviso: "" };
+  if (motivo === "antes") return { reales, aviso: AVISOS_TIEMPO_REAL.antes(horaDeReal(ultimaMarca(reales).hora)) };
+  return { reales, aviso: AVISOS_TIEMPO_REAL.aLaVez };
 }

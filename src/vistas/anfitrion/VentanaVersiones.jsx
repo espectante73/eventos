@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "109.1",
+    cambios: [
+      "«Tiempo real» con límites, para que el registro sea fiable (lo pediste al ver Acomodación marcada antes que Acreditación y Cóctel sin marcar). Los pasos se marcan en orden: solo se puede tocar el siguiente; los de después, apagados. Si un paso no se hizo, se marca justo antes del siguiente.",
+      "Para corregir, solo se quita la última marca (pregunta antes), como un deshacer hacia atrás. Y nunca una hora anterior a la del paso de antes: si el reloj de un móvil va atrasado, lo dice y no marca.",
+      "La base lo frena también: si dos personas marcan a la vez, vale la primera y la otra ve al momento lo que hay. Solo se marca el día del evento, hasta las 12 del día siguiente (hora de Canarias), o con el Modo Pruebas puesto; fuera de eso, los círculos quietos y lo dice.",
+      "Necesita el SQL de la versión 109.1: hasta subirlo, al marcar avisa de que falta.",
+    ],
+  },
+  {
     version: "109",
     cambios: [
       "«Tiempo real» en el Cronograma (tu idea, con el boceto aprobado): un botón en su cabecera. Con él puesto, el círculo de cada paso se toca cuando ese paso empieza de verdad y apunta la hora del móvil, sin preguntar. Tocar uno ya marcado pregunta «¿Quitar la hora real?».",

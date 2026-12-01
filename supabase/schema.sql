@@ -1611,16 +1611,31 @@ $_$;
 
 -- «Tiempo real» del Cronograma (v109, él): marca (o quita, con la hora
 -- vacía) la hora a la que empieza de verdad UN paso, la del móvil de quien
--- marca. Solo ese paso (norma 12): dos móviles marcando a la vez no se
--- pisan, y guardar_evento no la toca si no cambió. Marca el anfitrión o un
--- colaborador con el permiso «Marcar tiempos reales»; en Modo Pruebas, solo
--- el anfitrión, y lo marcado se va al salir (se repone `evento`).
-CREATE FUNCTION public.marcar_tiempo_real(p_paso text, p_hora timestamp with time zone) RETURNS jsonb
+-- marca. Solo ese paso (norma 12): guardar_evento no la toca si no cambió.
+-- Marca el anfitrión o un colaborador con el permiso «Marcar tiempos
+-- reales»; en Modo Pruebas, solo el anfitrión, y lo marcado se va al salir
+-- (se repone `evento`).
+-- Con límites (v109.1, él: «¿no debería de tener límites establecidos para
+-- que el registro sea confiable?»):
+--   · solo el día del evento, hasta las 12 del día siguiente (hora de
+--     Canarias), o en Modo Pruebas;
+--   · en orden: se marca solo si `p_anterior` (la última marca que ve ese
+--     móvil) sigue siendo la última de verdad, y nunca con una hora
+--     anterior a ella; se quita solo la última;
+--   · dos móviles a la vez: vale el primero (la fila se bloquea mientras).
+-- Devuelve { reales, motivo }: motivo vacío si se guardó; si no
+-- («ya_marcado», «orden», «antes»), `reales` trae lo que hay para ponerse
+-- al día.
+CREATE FUNCTION public.marcar_tiempo_real(p_paso text, p_hora timestamp with time zone, p_anterior text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
 declare
+  v_fecha text;
+  v_ahora timestamp;
   v_reales jsonb;
+  v_ultimo text;
+  v_ultima timestamp with time zone;
 begin
   if not es_anfitrion() and not colaborador_tiene_permiso('tiempos_reales') then
     raise exception 'No autorizado para marcar tiempos reales';
@@ -1628,18 +1643,52 @@ begin
   if p_paso is null or length(p_paso) > 200 or not (p_paso = 'fin' or left(p_paso, 5) = 'paso:') then
     raise exception 'Paso no válido';
   end if;
-  update evento e set "cronogramaReales" = case
-      when p_hora is null then coalesce(e."cronogramaReales", '{}'::jsonb) - p_paso
-      else coalesce(e."cronogramaReales", '{}'::jsonb) || jsonb_build_object(p_paso, p_hora)
-    end
-  where true
-  returning e."cronogramaReales" into v_reales;
-  return coalesce(v_reales, '{}'::jsonb);
+
+  -- Una marca cada vez: dos móviles a la vez, el segundo espera y ve la
+  -- del primero.
+  perform 1 from evento where true for update;
+  v_fecha := (select e."fecha" from evento e limit 1);
+  v_reales := (select coalesce(e."cronogramaReales", '{}'::jsonb) from evento e limit 1);
+  v_ahora := now() at time zone 'Atlantic/Canary';
+  if not modo_pruebas_activo() and not (
+       coalesce(v_fecha, '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+       and v_ahora >= v_fecha::date
+       and v_ahora < v_fecha::date + interval '1 day 12 hours') then
+    raise exception 'Fuera del día del evento';
+  end if;
+
+  -- La última marca (la más tardía) y su hora.
+  v_ultimo := (select r.key from jsonb_each_text(v_reales) r order by r.value::timestamp with time zone desc limit 1);
+  v_ultima := (select max(r.value::timestamp with time zone) from jsonb_each_text(v_reales) r);
+
+  if p_hora is null then
+    if not (v_reales ? p_paso) then
+      return jsonb_build_object('reales', v_reales, 'motivo', '');
+    end if;
+    if p_paso is distinct from v_ultimo then
+      return jsonb_build_object('reales', v_reales, 'motivo', 'orden');
+    end if;
+    v_reales := v_reales - p_paso;
+  else
+    if v_reales ? p_paso then
+      return jsonb_build_object('reales', v_reales, 'motivo', 'ya_marcado');
+    end if;
+    if p_anterior is distinct from v_ultimo then
+      return jsonb_build_object('reales', v_reales, 'motivo', 'orden');
+    end if;
+    if v_ultima is not null and p_hora < v_ultima then
+      return jsonb_build_object('reales', v_reales, 'motivo', 'antes');
+    end if;
+    v_reales := v_reales || jsonb_build_object(p_paso, p_hora);
+  end if;
+
+  update evento set "cronogramaReales" = v_reales where true;
+  return jsonb_build_object('reales', v_reales, 'motivo', '');
 end;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.marcar_tiempo_real(text, timestamp with time zone) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.marcar_tiempo_real(text, timestamp with time zone) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.marcar_tiempo_real(text, timestamp with time zone, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.marcar_tiempo_real(text, timestamp with time zone, text) TO authenticated;
 
 -- Guarda las fotos de familia.
 CREATE FUNCTION public.guardar_fotos_familiares(p_token uuid, p_filas jsonb) RETURNS void

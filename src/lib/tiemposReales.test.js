@@ -1,6 +1,6 @@
 // «Tiempo real» del Cronograma (v109).
 import { describe, it, expect } from "vitest";
-import { horaDeReal, diferenciaMin, textoDiferencia, duracionRealMin, guardarTiempoReal, AVISOS_TIEMPO_REAL } from "./tiemposReales";
+import { horaDeReal, diferenciaMin, textoDiferencia, duracionRealMin, guardarTiempoReal, AVISOS_TIEMPO_REAL, turnoDeMarcas, horaAnteriorALaPrevia, marcasAbiertas } from "./tiemposReales";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
 
 describe("las horas", () => {
@@ -35,23 +35,83 @@ describe("cada paso, su id", () => {
   });
 });
 
+describe("en orden (v109.1)", () => {
+  const ids = ["paso:a", "paso:b", "paso:c", "fin"];
+  it("toca el de detrás de la última marca; con todo marcado, ninguno", () => {
+    expect(turnoDeMarcas(ids, {})).toEqual({ ultimo: -1, siguiente: 0 });
+    expect(turnoDeMarcas(ids, { "paso:a": "x" })).toEqual({ ultimo: 0, siguiente: 1 });
+    expect(turnoDeMarcas(ids, { "paso:a": "x", "paso:c": "y" })).toEqual({ ultimo: 2, siguiente: 3 });
+    expect(turnoDeMarcas(ids, { "paso:a": 1, "paso:b": 1, "paso:c": 1, fin: 1 })).toEqual({ ultimo: 3, siguiente: -1 });
+  });
+  it("una hora anterior a la de antes no vale", () => {
+    expect(horaAnteriorALaPrevia("2026-12-11T19:03:00Z", "2026-12-11T19:04:00Z")).toBe(true);
+    expect(horaAnteriorALaPrevia("2026-12-11T19:04:00Z", "2026-12-11T19:04:00Z")).toBe(false);
+    expect(horaAnteriorALaPrevia("2026-12-11T19:05:00Z", null)).toBe(false);
+  });
+});
+
+describe("solo el día del evento (v109.1)", () => {
+  const evento = { fecha: "2026-12-11" };
+  const en = (iso) => Date.parse(iso);
+  it("todo el día del evento y hasta las 12 del siguiente, hora de Canarias", () => {
+    expect(marcasAbiertas(evento, en("2026-12-11T00:00:00Z"))).toBe(true);
+    expect(marcasAbiertas(evento, en("2026-12-11T23:59:00Z"))).toBe(true);
+    expect(marcasAbiertas(evento, en("2026-12-12T11:59:00Z"))).toBe(true);
+    expect(marcasAbiertas(evento, en("2026-12-12T12:00:00Z"))).toBe(false);
+    expect(marcasAbiertas(evento, en("2026-12-10T23:59:00Z"))).toBe(false);
+    expect(marcasAbiertas(evento, en("2026-12-01T15:54:00Z"))).toBe(false);
+  });
+  it("en verano, Canarias va una hora por delante", () => {
+    expect(marcasAbiertas({ fecha: "2027-07-10" }, en("2027-07-09T23:30:00Z"))).toBe(true);
+    expect(marcasAbiertas({ fecha: "2027-07-10" }, en("2027-07-11T11:30:00Z"))).toBe(false);
+  });
+  it("en Modo Pruebas, siempre; sin fecha, nunca", () => {
+    expect(marcasAbiertas({ ...evento, modoPruebasActivo: true }, en("2026-12-01T15:54:00Z"))).toBe(true);
+    expect(marcasAbiertas({ fecha: "" }, en("2026-12-11T20:00:00Z"))).toBe(false);
+    expect(marcasAbiertas(null)).toBe(false);
+  });
+});
+
 describe("guardar una marca", () => {
   const base = (respuesta) => {
     const llamadas = [];
     return { llamadas, supabase: { rpc: async (f, p) => (llamadas.push([f, p]), respuesta) } };
   };
 
-  it("manda solo su paso y devuelve las horas guardadas", async () => {
-    const { supabase, llamadas } = base({ data: { "paso:coctel": "2026-12-11T19:31:00+00:00" }, error: null });
-    const r = await guardarTiempoReal(supabase, { paso: "paso:coctel", hora: "2026-12-11T19:31:00.000Z" });
-    expect(llamadas).toEqual([["marcar_tiempo_real", { p_paso: "paso:coctel", p_hora: "2026-12-11T19:31:00.000Z" }]]);
-    expect(r).toEqual({ reales: { "paso:coctel": "2026-12-11T19:31:00+00:00" }, aviso: "" });
+  it("manda solo su paso, con la última marca que ve, y devuelve las horas guardadas", async () => {
+    const guardadas = { "paso:acreditacion": "2026-12-11T19:04:00+00:00", "paso:coctel": "2026-12-11T19:31:00+00:00" };
+    const { supabase, llamadas } = base({ data: { reales: guardadas, motivo: "" }, error: null });
+    const r = await guardarTiempoReal(supabase, { paso: "paso:coctel", hora: "2026-12-11T19:31:00.000Z", anterior: "paso:acreditacion" });
+    expect(llamadas).toEqual([["marcar_tiempo_real", { p_paso: "paso:coctel", p_hora: "2026-12-11T19:31:00.000Z", p_anterior: "paso:acreditacion" }]]);
+    expect(r).toEqual({ reales: guardadas, aviso: "" });
+  });
+
+  it("la base de la v109 (las marcas a secas) también se entiende", async () => {
+    const { supabase } = base({ data: { "paso:coctel": "2026-12-11T19:31:00+00:00" }, error: null });
+    expect(await guardarTiempoReal(supabase, { paso: "paso:coctel", hora: "2026-12-11T19:31:00.000Z" })).toEqual({ reales: { "paso:coctel": "2026-12-11T19:31:00+00:00" }, aviso: "" });
   });
 
   it("quitarla es mandar la hora vacía", async () => {
-    const { supabase, llamadas } = base({ data: {}, error: null });
+    const { supabase, llamadas } = base({ data: { reales: {}, motivo: "" }, error: null });
     await guardarTiempoReal(supabase, { paso: "fin", hora: null });
-    expect(llamadas[0][1]).toEqual({ p_paso: "fin", p_hora: null });
+    expect(llamadas[0][1]).toEqual({ p_paso: "fin", p_hora: null, p_anterior: null });
+  });
+
+  // v109.1: la base frena lo que llega fuera de orden (dos móviles a la
+  // vez) y devuelve lo que hay, para ponerse al día ya.
+  it("otra persona a la vez: se dice y trae lo que hay de verdad", async () => {
+    const hay = { "paso:acreditacion": "2026-12-11T19:04:00+00:00", "paso:coctel": "2026-12-11T19:30:00+00:00" };
+    for (const motivo of ["ya_marcado", "orden"]) {
+      const r = await guardarTiempoReal(base({ data: { reales: hay, motivo }, error: null }).supabase, { paso: "paso:coctel", hora: "2026-12-11T19:31:00.000Z", anterior: "paso:acreditacion" });
+      expect(r).toEqual({ reales: hay, aviso: AVISOS_TIEMPO_REAL.aLaVez });
+    }
+    const antes = await guardarTiempoReal(base({ data: { reales: hay, motivo: "antes" }, error: null }).supabase, { paso: "paso:acomodacion", hora: "2026-12-11T19:20:00.000Z", anterior: "paso:coctel" });
+    expect(antes.aviso).toBe(AVISOS_TIEMPO_REAL.antes("19:30"));
+  });
+
+  it("fuera del día del evento, se dice", async () => {
+    const r = await guardarTiempoReal(base({ data: null, error: { code: "P0001", message: "Fuera del día del evento" } }).supabase, { paso: "fin", hora: null });
+    expect(r).toEqual({ reales: null, aviso: AVISOS_TIEMPO_REAL.fueraDeDia });
   });
 
   it("sin el SQL, sin permiso o sin conexión, se dice y no cambia nada", async () => {

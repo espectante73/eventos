@@ -585,9 +585,11 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
   // un paso (o null para quitarla). Solo ese paso, con su propia función
   // de la base (norma 12); lo guardado se pone aquí y en la referencia,
   // para que el siguiente persistEvento no lo tome por un cambio.
-  const marcarTiempoReal = useCallback(async (paso, hora) => {
-    const { reales, aviso } = await guardarTiempoReal(supabase, { paso, hora });
-    if (!aviso) {
+  const marcarTiempoReal = useCallback(async (paso, hora, anterior) => {
+    const { reales, aviso } = await guardarTiempoReal(supabase, { paso, hora, anterior });
+    // Con aviso de otra persona marcando a la vez, la base trae lo que hay:
+    // se pone al día ya, sin esperar a la próxima recarga.
+    if (reales) {
       const next = { ...eventoRef.current, cronogramaReales: reales };
       eventoRef.current = next;
       setEvento(next);

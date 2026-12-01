@@ -37,6 +37,7 @@ import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { SeccionPlegable } from "../../components/SeccionPlegable";
 import { TextInputEnVentanaAparte } from "../../components/Formulario";
 import { CronogramaVertical } from "../../components/CronogramaVertical";
+import { marcasAbiertas } from "../../lib/tiemposReales";
 
 // Todas las horas del día en pasos de 5 minutos, en un único <select> --
 // a petición del usuario ("un único reloj, no dos relojes distintos").
@@ -414,7 +415,7 @@ export function VentanaConfigCronograma({ data, ventana }) {
         <>
           <div id="zona-imprimible-cronograma" className="mb-2">
             {/* Con «Tiempo real» (v109): el anfitrión siempre puede marcar. */}
-            <CronogramaVertical horaInicio={horaInicio} bloques={bloques} reales={evento.cronogramaReales} puedeMarcar onMarcar={data.marcarTiempoReal} />
+            <CronogramaVertical horaInicio={horaInicio} bloques={bloques} reales={evento.cronogramaReales} puedeMarcar abierto={marcasAbiertas(evento)} onMarcar={data.marcarTiempoReal} />
           </div>
           <Boton variante="secundario" onClick={imprimir}>
             <Printer size={14} /> Imprimir

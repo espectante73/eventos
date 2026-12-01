@@ -21,7 +21,7 @@ import { useState } from "react";
 import { DoorOpen, Martini, CakeSlice, Music, Camera, Wine, Gift, Sparkles, Check, Timer } from "lucide-react";
 import { C, OP, T, R, DEDO } from "../theme";
 import { calcularHorasAbsolutas, horaFinCronograma, duracionCorta, idsDePasos, ID_FIN } from "../lib/horasCronograma";
-import { horaDeReal, diferenciaMin, textoDiferencia, duracionRealMin } from "../lib/tiemposReales";
+import { horaDeReal, diferenciaMin, textoDiferencia, duracionRealMin, turnoDeMarcas, horaAnteriorALaPrevia, AVISOS_TIEMPO_REAL } from "../lib/tiemposReales";
 import { Boton } from "./Boton";
 import { LineaAviso } from "./LineaAviso";
 import { usePreguntaSeguridad } from "./PreguntaSeguridad";
@@ -137,22 +137,24 @@ const estiloHora = { width: HORA, color: C.gold, fontFamily: "'Fraunces', serif"
 const estiloNumero = { fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: T.normal };
 
 // El círculo de un paso con «Tiempo real» puesto: discontinuo sin marcar,
-// dorado y con su ✓ marcado. Se ve de 30 y se acierta en 44 (DEDO).
-function CirculoMarca({ marcado, nombre, ocupado, onTocar }) {
+// dorado y con su ✓ marcado. Se ve de 30 y se acierta en 44 (DEDO). Solo se
+// toca el que toca (v109.1): el siguiente sin marcar, o la última marca para
+// quitarla; los demás, quietos, y los que aún no tocan, apagados.
+function CirculoMarca({ marcado, tocable, nombre, ocupado, onTocar }) {
   return (
     <button
       type="button"
       data-marca-real={marcado ? "si" : "no"}
       aria-pressed={marcado}
       aria-label={marcado ? `Quitar la hora real de ${nombre}` : `Empieza ahora: ${nombre}`}
-      disabled={ocupado}
+      disabled={ocupado || !tocable}
       onClick={onTocar}
       className="flex items-center justify-center flex-shrink-0"
       style={{ width: DEDO, height: DEDO, margin: -(DEDO - CIRCULO) / 2 }}
     >
       <span
         className="flex items-center justify-center"
-        style={{ width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: marcado ? C.gold : C.blanco, border: `2px ${marcado ? "solid" : "dashed"} ${C.gold}`, color: C.blanco, opacity: ocupado ? OP.tenue : 1 }}
+        style={{ width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: marcado ? C.gold : C.blanco, border: `2px ${marcado ? "solid" : "dashed"} ${C.gold}`, color: C.blanco, opacity: ocupado ? OP.tenue : !marcado && !tocable ? OP.apagado : 1 }}
       >
         {marcado && <Check size={18} strokeWidth={3} aria-hidden />}
       </span>
@@ -178,9 +180,10 @@ function HoraReal({ iso, estimada }) {
   );
 }
 
-// `reales`: evento.cronogramaReales. `onMarcar(id, horaIso | null)` devuelve
-// { aviso } (vacío si se guardó).
-export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = false, onMarcar }) {
+// `reales`: evento.cronogramaReales. `onMarcar(id, horaIso | null,
+// anterior)` devuelve { aviso } (vacío si se guardó). `abierto`: si hoy se
+// puede marcar (marcasAbiertas: el día del evento o en Modo Pruebas).
+export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = false, abierto = true, onMarcar }) {
   const [activo, setActivo] = useState(false);
   const [aviso, setAviso] = useState("");
   const [guardando, setGuardando] = useState(null);
@@ -195,22 +198,33 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
   const ids = idsDePasos(lista);
   const marcas = reales && typeof reales === "object" ? reales : {};
   const enReal = puedeMarcar && activo;
+  const todos = [...ids, ID_FIN];
+  const { ultimo, siguiente } = turnoDeMarcas(todos, marcas);
+  const tocable = (k) => abierto && (marcas[todos[k]] ? k === ultimo : k === siguiente);
 
   const marcar = async (id, hora) => {
     setGuardando(id);
     setAviso("");
-    const { aviso: motivo } = (await onMarcar?.(id, hora)) || {};
+    const { aviso: motivo } = (await onMarcar?.(id, hora, ultimo >= 0 ? todos[ultimo] : null)) || {};
     setGuardando(null);
     if (motivo) setAviso(motivo);
   };
   // Marcar, sin preguntar: en pleno evento, un toque. Quitar, preguntando.
-  const tocar = (id, nombre) => {
-    if (guardando) return;
+  // Solo el que toca (turnoDeMarcas), y nunca antes que la marca de antes.
+  const tocar = (k, nombre) => {
+    const id = todos[k];
+    if (guardando || !tocable(k)) return;
     if (marcas[id]) {
       preguntar({ titulo: "¿Quitar la hora real?", texto: `${nombre}: ${horaDeReal(marcas[id])}`, alConfirmar: () => marcar(id, null) });
-    } else {
-      marcar(id, new Date().toISOString());
+      return;
     }
+    const hora = new Date().toISOString();
+    const previa = ultimo >= 0 ? marcas[todos[ultimo]] : null;
+    if (horaAnteriorALaPrevia(hora, previa)) {
+      setAviso(AVISOS_TIEMPO_REAL.antes(horaDeReal(previa)));
+      return;
+    }
+    marcar(id, hora);
   };
 
   return (
@@ -242,7 +256,7 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
                 </span>
                 <span className="flex items-center justify-center flex-shrink-0" style={{ marginLeft: HUECO, width: CIRCULO }}>
                   {enReal ? (
-                    <CirculoMarca marcado={Boolean(marcas[ids[i]])} nombre={b.texto} ocupado={guardando === ids[i]} onTocar={() => tocar(ids[i], b.texto)} />
+                    <CirculoMarca marcado={Boolean(marcas[ids[i]])} tocable={tocable(i)} nombre={b.texto} ocupado={guardando === ids[i]} onTocar={() => tocar(i, b.texto)} />
                   ) : (
                     <span
                       className="flex items-center justify-center flex-shrink-0"
@@ -293,7 +307,7 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
           {enReal ? (
             <>
               <span className="flex items-center justify-center flex-shrink-0" style={{ marginLeft: HUECO, width: CIRCULO }}>
-                <CirculoMarca marcado={Boolean(marcas[ID_FIN])} nombre="el fin" ocupado={guardando === ID_FIN} onTocar={() => tocar(ID_FIN, "Fin")} />
+                <CirculoMarca marcado={Boolean(marcas[ID_FIN])} tocable={tocable(todos.length - 1)} nombre="el fin" ocupado={guardando === ID_FIN} onTocar={() => tocar(todos.length - 1, "Fin")} />
               </span>
               <span style={{ marginLeft: 10, fontSize: T.normal, fontStyle: "italic", color: C.charcoal, opacity: OP.secundario }}>Fin real</span>
               {marcas[ID_FIN] && <HoraReal iso={marcas[ID_FIN]} estimada={fin} />}
@@ -308,14 +322,21 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
       </div>
       {enReal && (
         <>
+          {!abierto && (
+            <p data-marcas-cerradas className="text-sm mt-2" style={{ color: C.charcoal }}>
+              {AVISOS_TIEMPO_REAL.fueraDeDia}
+            </p>
+          )}
           {aviso && <LineaAviso className="text-sm mt-2">{aviso}</LineaAviso>}
           <details className="mt-3 text-xs" style={{ color: C.charcoal }}>
             <summary className="cursor-pointer" style={{ opacity: OP.secundario }}>
               Cómo se marca
             </summary>
             <p className="mt-1" style={{ opacity: OP.secundario }}>
-              Toca el círculo de cada paso cuando empiece de verdad: se apunta la hora de tu móvil. Tocar uno marcado lo quita (pregunta antes). Al
-              final, «Fin real», para saber lo que duró el último paso. La línea dorada es lo que duró de verdad; la sombra verde, lo que se estimó.
+              Toca el círculo de cada paso cuando empiece de verdad: se apunta la hora de tu móvil. Van en orden: solo se puede marcar el siguiente
+              (si un paso no se hizo, márcalo justo antes del siguiente). Para corregir, se quita la última marca (pregunta antes). Al final, «Fin
+              real», para saber lo que duró el último paso. La línea dorada es lo que duró de verdad; la sombra verde, lo que se estimó. Se marca
+              solo el día del evento (hasta las 12 del día siguiente) o en Modo Pruebas; si dos personas marcan a la vez, vale la primera.
             </p>
           </details>
         </>

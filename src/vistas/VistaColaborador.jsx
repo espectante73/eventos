@@ -28,6 +28,7 @@ import { usePopupWindow } from "../lib/usePopupWindow";
 import { useMotorInvitaciones } from "../lib/useMotorInvitaciones";
 import { PERMISOS, ETIQUETAS_PERMISOS, tienePermiso, esDeEdicion, esDeLaApp } from "../lib/permisos";
 import { CronogramaVertical } from "../components/CronogramaVertical";
+import { marcasAbiertas } from "../lib/tiemposReales";
 import { C, R, T, OP, DORADO, conAlfa } from "../theme";
 import { URL_REPOSITORIO } from "../constants";
 import { Stamp, BarraCompacta, UserSolido } from "../components/Widgets";
@@ -1673,6 +1674,9 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
           bloques={evento.cronogramaBloques}
           reales={evento.cronogramaReales}
           puedeMarcar={puedeMarcarTiempos}
+          // El colaborador, solo el día del evento: en Modo Pruebas la base
+          // no le deja (colaborador_tiene_permiso).
+          abierto={marcasAbiertas({ fecha: evento.fecha })}
           onMarcar={data.marcarTiempoReal}
         />
       )}
