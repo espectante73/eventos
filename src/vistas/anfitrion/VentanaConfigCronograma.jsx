@@ -413,7 +413,8 @@ export function VentanaConfigCronograma({ data, ventana }) {
       {bloques.length > 0 && (
         <>
           <div id="zona-imprimible-cronograma" className="mb-2">
-            <CronogramaVertical horaInicio={horaInicio} bloques={bloques} />
+            {/* Con «Tiempo real» (v109): el anfitrión siempre puede marcar. */}
+            <CronogramaVertical horaInicio={horaInicio} bloques={bloques} reales={evento.cronogramaReales} puedeMarcar onMarcar={data.marcarTiempoReal} />
           </div>
           <Boton variante="secundario" onClick={imprimir}>
             <Printer size={14} /> Imprimir

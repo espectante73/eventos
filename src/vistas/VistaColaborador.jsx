@@ -1274,6 +1274,8 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
   const puedeVerContabilidad = tienePermiso(colaborador, PERMISOS.CONTABILIDAD_VER);
   // El cronograma, solo para quien tenga el permiso (v102.1: el DJ).
   const puedeVerCronograma = tienePermiso(colaborador, PERMISOS.CRONOGRAMA_VER);
+  // Marcar los tiempos reales en el cronograma (v109): con él, también lo ve.
+  const puedeMarcarTiempos = tienePermiso(colaborador, PERMISOS.TIEMPOS_REALES);
   const [contabilidadAbierta, setContabilidadAbierta] = useState(false);
   // La lista y lo nuevo en ella (v92): lo usan el aviso rojo del inicio y la
   // ventana. Mirarla es tenerla abierta; ver el aviso no cuenta.
@@ -1663,9 +1665,16 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
           evento.cronogramaBloques (CronogramaVertical; sin bloques, nada). Oculto por
           defecto, solo aparece aquí si el anfitrión ha marcado "Visible
           para colaboradores" en Configuración → Cronograma, o si este
-          colaborador tiene el permiso «Ver el cronograma» (v102.1). */}
-      {(evento.cronogramaVisibleColaboradores || puedeVerCronograma) && (
-        <CronogramaVertical horaInicio={evento.cronogramaHoraInicio || "18:00"} bloques={evento.cronogramaBloques} />
+          colaborador tiene el permiso «Ver el cronograma» (v102.1) o el de
+          «Marcar tiempos reales» (v109, con su botón «Tiempo real»). */}
+      {(evento.cronogramaVisibleColaboradores || puedeVerCronograma || puedeMarcarTiempos) && (
+        <CronogramaVertical
+          horaInicio={evento.cronogramaHoraInicio || "18:00"}
+          bloques={evento.cronogramaBloques}
+          reales={evento.cronogramaReales}
+          puedeMarcar={puedeMarcarTiempos}
+          onMarcar={data.marcarTiempoReal}
+        />
       )}
 
       {contabilidadAbierta && <VentanaContabilidadColaborador data={data} onCerrar={() => setContabilidadAbierta(false)} />}

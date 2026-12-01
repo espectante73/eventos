@@ -43,3 +43,29 @@ export function duracionCorta(minutos) {
   const h = Math.floor(m / 60);
   return m % 60 ? `${h} h ${m % 60}` : `${h} h`;
 }
+
+// ---- Cómo se nombra cada paso (para la encuesta y los tiempos reales) ----
+// Los bloques no tienen id: un paso se reconoce por su NOMBRE, sin
+// mayúsculas ni tildes («paso:picoteo cena»). Renombrar un paso deja sin
+// contar lo guardado con el nombre viejo.
+export const PREFIJO_PASO = "paso:";
+export const ID_FIN = "fin";
+const normalizarPaso = (texto) =>
+  String(texto || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+export const idDePaso = (texto) => `${PREFIJO_PASO}${normalizarPaso(texto)}`;
+
+// Los ids de todos los bloques, en orden. Dos con el mismo nombre no
+// comparten su hora real: el segundo lleva «#2».
+export function idsDePasos(bloques) {
+  const vistos = {};
+  return (bloques || []).map((b) => {
+    const id = idDePaso(b?.texto);
+    vistos[id] = (vistos[id] || 0) + 1;
+    return vistos[id] > 1 ? `${id}#${vistos[id]}` : id;
+  });
+}

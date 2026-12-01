@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "109",
+    cambios: [
+      "«Tiempo real» en el Cronograma (tu idea, con el boceto aprobado): un botón en su cabecera. Con él puesto, el círculo de cada paso se toca cuando ese paso empieza de verdad y apunta la hora del móvil, sin preguntar. Tocar uno ya marcado pregunta «¿Quitar la hora real?».",
+      "A la derecha de cada paso marcado, la hora real y cuánto se ha retrasado (en rojo) o adelantado. Bajo la sombra verde (lo estimado), una línea dorada con lo que duró de verdad, que se sabe al marcar el paso siguiente. Al final, «Fin real», para saber lo que duró el último.",
+      "Lo puedes marcar tú y los colaboradores a los que des el permiso nuevo «Marcar tiempos reales» (Permisos → El día del evento); ellos, en su Cronograma. Cada marca guarda solo su paso: dos móviles a la vez no se pisan. Lo marcado con el Modo Pruebas puesto se borra al salir de él.",
+      "Necesita el SQL de la versión 109: hasta subirlo, al marcar avisa de que falta.",
+    ],
+  },
+  {
     version: "108.5",
     cambios: [
       "Cronograma: el icono de «Acreditación» es ahora un móvil en la mano con un QR en la pantalla, con sus tres recuadros y su cuadrito sólido dentro, como los de verdad. El de antes no parecía un QR.",

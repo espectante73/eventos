@@ -32,6 +32,8 @@ describe("los dos tipos de permiso", () => {
     // v95.1 (él: «no aparece el banner de permisos que tienen los demás»):
     // repasar la contabilidad solo mira, pero es una responsabilidad.
     expect(esDeLaApp(PERMISOS.CONTABILIDAD_VER)).toBe(true);
+    // v109: marcar los tiempos reales en pleno evento, también.
+    expect(esDeLaApp(PERMISOS.TIEMPOS_REALES)).toBe(true);
     expect(esDeLaApp(PERMISOS.NOVEDADES_EDITAR)).toBe(false);
   });
 

@@ -970,6 +970,13 @@ it("con el permiso «Ver el cronograma», el cronograma del día en su inicio; s
   };
   expect(ver(["cronograma_ver"])).toBe(true);
   expect(ver([])).toBe(false);
+  // v109: con «Marcar tiempos reales» también lo ve, con su botón «Tiempo real».
+  expect(ver(["tiempos_reales"])).toBe(true);
+  const conBoton = montar(
+    <VistaColaborador data={{ ...data, evento: conCronograma, colaboradores: [{ ...colaboradores[0], permisos: ["tiempos_reales"] }] }} colaboradorId="c1" esAnfitrionOriginal={false} setRol={() => {}} anfitrionToken={null} onCerrarSesion={() => {}} />
+  );
+  expect([...document.body.querySelectorAll("[data-cronograma-vertical] button")].some((b) => b.textContent.trim() === "Tiempo real")).toBe(true);
+  conBoton.desmontar();
 });
 
 // v92 (él): «si hay cambios, un aviso al DJ en rojo "canciones nuevas o

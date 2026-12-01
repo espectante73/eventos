@@ -10,9 +10,21 @@
 //
 // Una sola pieza para la ventana Cronograma (y su impresión) y para lo que
 // ven los colaboradores y el DJ.
-import { DoorOpen, Martini, CakeSlice, Music, Camera, Wine, Gift, Sparkles } from "lucide-react";
-import { C, OP, T, R } from "../theme";
-import { calcularHorasAbsolutas, horaFinCronograma, duracionCorta } from "../lib/horasCronograma";
+//
+// «Tiempo real» (v109, boceto aprobado por él): quien puede marcar
+// (`puedeMarcar`: el anfitrión o el permiso «Marcar tiempos reales") tiene
+// el botón en la cabecera. Con él puesto, el círculo de cada paso se toca
+// cuando ese paso empieza de verdad y apunta la hora del móvil
+// (lib/tiemposReales.js); a la derecha, la hora real y cuánto se desvía; bajo
+// la sombra verde, una línea dorada con lo que duró. Al final, «Fin real».
+import { useState } from "react";
+import { DoorOpen, Martini, CakeSlice, Music, Camera, Wine, Gift, Sparkles, Check, Timer } from "lucide-react";
+import { C, OP, T, R, DEDO } from "../theme";
+import { calcularHorasAbsolutas, horaFinCronograma, duracionCorta, idsDePasos, ID_FIN } from "../lib/horasCronograma";
+import { horaDeReal, diferenciaMin, textoDiferencia, duracionRealMin } from "../lib/tiemposReales";
+import { Boton } from "./Boton";
+import { LineaAviso } from "./LineaAviso";
+import { usePreguntaSeguridad } from "./PreguntaSeguridad";
 
 // Tenedor, plato y cuchillo (v108.2, él: «me gustaba el anterior, dos
 // cubiertos con el plato en el centro», el de su programa). La colección de
@@ -122,8 +134,57 @@ const HUECO = 8;
 const FILA = 40;
 const SOMBRA = 12;
 const estiloHora = { width: HORA, color: C.gold, fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: T.normal };
+const estiloNumero = { fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: T.normal };
 
-export function CronogramaVertical({ horaInicio, bloques }) {
+// El círculo de un paso con «Tiempo real» puesto: discontinuo sin marcar,
+// dorado y con su ✓ marcado. Se ve de 30 y se acierta en 44 (DEDO).
+function CirculoMarca({ marcado, nombre, ocupado, onTocar }) {
+  return (
+    <button
+      type="button"
+      data-marca-real={marcado ? "si" : "no"}
+      aria-pressed={marcado}
+      aria-label={marcado ? `Quitar la hora real de ${nombre}` : `Empieza ahora: ${nombre}`}
+      disabled={ocupado}
+      onClick={onTocar}
+      className="flex items-center justify-center flex-shrink-0"
+      style={{ width: DEDO, height: DEDO, margin: -(DEDO - CIRCULO) / 2 }}
+    >
+      <span
+        className="flex items-center justify-center"
+        style={{ width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: marcado ? C.gold : C.blanco, border: `2px ${marcado ? "solid" : "dashed"} ${C.gold}`, color: C.blanco, opacity: ocupado ? OP.tenue : 1 }}
+      >
+        {marcado && <Check size={18} strokeWidth={3} aria-hidden />}
+      </span>
+    </button>
+  );
+}
+
+// A la derecha de un paso marcado: la hora real y cuánto se desvía de la
+// estimada (en rojo si va tarde).
+function HoraReal({ iso, estimada }) {
+  const hora = horaDeReal(iso);
+  if (!hora) return null;
+  const d = diferenciaMin(hora, estimada);
+  return (
+    <span data-hora-real className="flex flex-col items-end flex-shrink-0 ml-auto pl-2" style={{ lineHeight: 1.15 }}>
+      <b className="tabular-nums" style={{ fontSize: T.normal, color: C.ink }}>
+        {hora}
+      </b>
+      <span className="whitespace-nowrap" style={{ fontSize: T.micro, color: d > 0 ? C.peligro : C.ink }}>
+        {textoDiferencia(d)}
+      </span>
+    </span>
+  );
+}
+
+// `reales`: evento.cronogramaReales. `onMarcar(id, horaIso | null)` devuelve
+// { aviso } (vacío si se guardó).
+export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = false, onMarcar }) {
+  const [activo, setActivo] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const [guardando, setGuardando] = useState(null);
+  const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
   const lista = Array.isArray(bloques) ? bloques : [];
   if (!lista.length) return null;
   const minutos = lista.map((b) => Math.max(0, Number(b.duracionMin) || 0));
@@ -131,30 +192,65 @@ export function CronogramaVertical({ horaInicio, bloques }) {
   const fin = horaFinCronograma(horaInicio, lista);
   const mayor = Math.max(1, ...minutos);
   const total = minutos.reduce((s, m) => s + m, 0);
+  const ids = idsDePasos(lista);
+  const marcas = reales && typeof reales === "object" ? reales : {};
+  const enReal = puedeMarcar && activo;
+
+  const marcar = async (id, hora) => {
+    setGuardando(id);
+    setAviso("");
+    const { aviso: motivo } = (await onMarcar?.(id, hora)) || {};
+    setGuardando(null);
+    if (motivo) setAviso(motivo);
+  };
+  // Marcar, sin preguntar: en pleno evento, un toque. Quitar, preguntando.
+  const tocar = (id, nombre) => {
+    if (guardando) return;
+    if (marcas[id]) {
+      preguntar({ titulo: "¿Quitar la hora real?", texto: `${nombre}: ${horaDeReal(marcas[id])}`, alConfirmar: () => marcar(id, null) });
+    } else {
+      marcar(id, new Date().toISOString());
+    }
+  };
+
   return (
     <div data-cronograma-vertical className="rounded-lg px-4 pt-3 pb-4" style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
-      <div className="flex items-baseline justify-between gap-3 mb-2">
+      <div className="flex items-center justify-between gap-3 mb-2 zurdo:flex-row-reverse">
         <span style={{ fontFamily: "'Fraunces', serif", fontSize: T.titulo, fontWeight: 600 }}>Cronograma</span>
-        <span className="uppercase text-xs whitespace-nowrap" style={{ color: C.gold, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: "0.06em" }}>
-          {duracionCorta(total)} en total
-        </span>
+        {puedeMarcar ? (
+          <Boton variante={activo ? "principal" : "secundario"} tamano="pequeno" icono={Timer} aria-pressed={activo} onClick={() => setActivo(!activo)}>
+            Tiempo real
+          </Boton>
+        ) : (
+          <span className="uppercase text-xs whitespace-nowrap" style={{ color: C.gold, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: "0.06em" }}>
+            {duracionCorta(total)} en total
+          </span>
+        )}
       </div>
       <div className="relative">
         {/* La línea dorada que une los pasos, hasta el fin. */}
-        <span aria-hidden className="absolute" style={{ left: HORA + HUECO + CIRCULO / 2 - 1, top: FILA / 2, bottom: SOMBRA / 2 + 4, width: 2, background: C.gold, opacity: OP.secundario }} />
+        <span aria-hidden className="absolute" style={{ left: HORA + HUECO + CIRCULO / 2 - 1, top: FILA / 2, bottom: enReal ? FILA / 2 : SOMBRA / 2 + 4, width: 2, background: C.gold, opacity: OP.secundario }} />
         {lista.map((b, i) => {
           const Icono = iconoDePaso(b.texto);
+          const siguiente = i < lista.length - 1 ? ids[i + 1] : ID_FIN;
+          const duro = enReal ? duracionRealMin(marcas[ids[i]], marcas[siguiente]) : null;
           return (
             <div key={i} data-paso-cronograma={i} className="relative" style={{ paddingBottom: 10 }}>
               <div className="flex items-center" style={{ minHeight: FILA }}>
                 <span className="tabular-nums text-right flex-shrink-0" style={estiloHora}>
                   {horas[i]}
                 </span>
-                <span
-                  className="flex items-center justify-center flex-shrink-0"
-                  style={{ marginLeft: HUECO, width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: C.ink, color: C.paper, border: `2px solid ${C.gold}`, fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: T.normal }}
-                >
-                  {i + 1}
+                <span className="flex items-center justify-center flex-shrink-0" style={{ marginLeft: HUECO, width: CIRCULO }}>
+                  {enReal ? (
+                    <CirculoMarca marcado={Boolean(marcas[ids[i]])} nombre={b.texto} ocupado={guardando === ids[i]} onTocar={() => tocar(ids[i], b.texto)} />
+                  ) : (
+                    <span
+                      className="flex items-center justify-center flex-shrink-0"
+                      style={{ width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: C.ink, color: C.paper, border: `2px solid ${C.gold}`, ...estiloNumero }}
+                    >
+                      {i + 1}
+                    </span>
+                  )}
                 </span>
                 <span className="flex items-center justify-center flex-shrink-0" style={{ width: ICONO, marginLeft: 10 }}>
                   <Icono size={24} strokeWidth={1.5} style={{ color: C.gold }} aria-hidden />
@@ -162,10 +258,11 @@ export function CronogramaVertical({ horaInicio, bloques }) {
                 <span className="min-w-0 truncate" style={{ marginLeft: 10, fontFamily: "'Fraunces', serif", fontSize: T.destacado }}>
                   {b.texto}
                 </span>
+                {enReal && marcas[ids[i]] && <HoraReal iso={marcas[ids[i]]} estimada={horas[i]} />}
               </div>
               {/* La sombra verde: lo que dura, a escala con el paso más largo. */}
-              <div className="flex items-center" style={{ height: SOMBRA + 2 }}>
-                <span className="text-right flex-shrink-0 whitespace-nowrap" style={{ width: HORA, fontSize: T.pequeno, color: C.charcoal, opacity: OP.secundario }}>
+              <div className="flex items-center" style={{ minHeight: SOMBRA + 2 }}>
+                <span className="text-right flex-shrink-0 whitespace-nowrap self-start" style={{ width: HORA, fontSize: T.pequeno, color: C.charcoal, opacity: OP.secundario }}>
                   {duracionCorta(minutos[i])}
                 </span>
                 <span className="flex-1 min-w-0" style={{ marginLeft: HUECO + CIRCULO + 10 + (ICONO - 24) / 2 }}>
@@ -174,20 +271,56 @@ export function CronogramaVertical({ horaInicio, bloques }) {
                     className="block"
                     style={{ width: `${(100 * minutos[i]) / mayor}%`, minWidth: 6, height: SOMBRA, borderRadius: R.caja, background: C.ink, opacity: OP.tenue }}
                   />
+                  {/* Lo que duró de verdad, a la misma escala (sin pasar del ancho). */}
+                  {duro !== null && (
+                    <span data-duracion-real className="flex items-center gap-1.5 mt-1">
+                      <span className="block flex-shrink-0" style={{ width: `${Math.min(100, (100 * duro) / mayor)}%`, maxWidth: "75%", minWidth: 6, height: 4, borderRadius: R.caja, background: C.gold }} />
+                      <span className="whitespace-nowrap" style={{ fontSize: T.micro, color: C.gold }}>
+                        real {duracionCorta(duro)}
+                      </span>
+                    </span>
+                  )}
                 </span>
               </div>
             </div>
           );
         })}
-        {/* El fin estimado, al final de la línea. */}
-        <div className="flex items-center" style={{ minHeight: 20 }} data-fin-cronograma>
+        {/* El fin: estimado; con «Tiempo real», también el de verdad. */}
+        <div className="flex items-center" style={{ minHeight: enReal ? FILA : 20 }} data-fin-cronograma>
           <span className="tabular-nums text-right flex-shrink-0" style={estiloHora}>
             {fin}
           </span>
-          <span aria-hidden className="flex-shrink-0" style={{ marginLeft: HUECO + CIRCULO / 2 - 6, width: 12, height: 12, borderRadius: R.redondo, background: C.gold }} />
-          <span style={{ marginLeft: CIRCULO / 2 + 6, fontSize: T.normal, fontStyle: "italic", color: C.charcoal, opacity: OP.secundario }}>Fin estimado</span>
+          {enReal ? (
+            <>
+              <span className="flex items-center justify-center flex-shrink-0" style={{ marginLeft: HUECO, width: CIRCULO }}>
+                <CirculoMarca marcado={Boolean(marcas[ID_FIN])} nombre="el fin" ocupado={guardando === ID_FIN} onTocar={() => tocar(ID_FIN, "Fin")} />
+              </span>
+              <span style={{ marginLeft: 10, fontSize: T.normal, fontStyle: "italic", color: C.charcoal, opacity: OP.secundario }}>Fin real</span>
+              {marcas[ID_FIN] && <HoraReal iso={marcas[ID_FIN]} estimada={fin} />}
+            </>
+          ) : (
+            <>
+              <span aria-hidden className="flex-shrink-0" style={{ marginLeft: HUECO + CIRCULO / 2 - 6, width: 12, height: 12, borderRadius: R.redondo, background: C.gold }} />
+              <span style={{ marginLeft: CIRCULO / 2 + 6, fontSize: T.normal, fontStyle: "italic", color: C.charcoal, opacity: OP.secundario }}>Fin estimado</span>
+            </>
+          )}
         </div>
       </div>
+      {enReal && (
+        <>
+          {aviso && <LineaAviso className="text-sm mt-2">{aviso}</LineaAviso>}
+          <details className="mt-3 text-xs" style={{ color: C.charcoal }}>
+            <summary className="cursor-pointer" style={{ opacity: OP.secundario }}>
+              Cómo se marca
+            </summary>
+            <p className="mt-1" style={{ opacity: OP.secundario }}>
+              Toca el círculo de cada paso cuando empiece de verdad: se apunta la hora de tu móvil. Tocar uno marcado lo quita (pregunta antes). Al
+              final, «Fin real», para saber lo que duró el último paso. La línea dorada es lo que duró de verdad; la sombra verde, lo que se estimó.
+            </p>
+          </details>
+        </>
+      )}
+      {ventanaPregunta}
     </div>
   );
 }

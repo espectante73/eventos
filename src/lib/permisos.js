@@ -58,6 +58,11 @@ export const PERMISOS = {
   // pero solo para quien lo tenga. Solo de pantalla, como el mapa: el
   // cronograma ya llega con el evento, no hay nada que comprobar en la base.
   CRONOGRAMA_VER: "cronograma_ver",
+  // «Tiempo real» del Cronograma (v109, él: «que sea una opción para
+  // asignar»): marcar la hora a la que empieza de verdad cada paso. Enseña
+  // el Cronograma con su botón «Tiempo real»; lo comprueba la base
+  // (marcar_tiempo_real).
+  TIEMPOS_REALES: "tiempos_reales",
 };
 
 // Etiquetas legibles, para VentanaPermisos.jsx -- un objeto en vez de un
@@ -75,6 +80,7 @@ export const ETIQUETAS_PERMISOS = {
   [PERMISOS.CANCIONES_DJ]: "Canciones para bailar (ver la lista del DJ)",
   [PERMISOS.CONTABILIDAD_VER]: "Ver la contabilidad (solo cifras, para repasarla)",
   [PERMISOS.CRONOGRAMA_VER]: "Ver el cronograma (el horario del día)",
+  [PERMISOS.TIEMPOS_REALES]: "Marcar tiempos reales (cuándo empieza de verdad cada paso)",
 };
 
 // Cómo se ENSEÑAN en Permisos: por zona de la app, con su título (él,
@@ -88,7 +94,7 @@ export const GRUPOS_PERMISOS = [
   { titulo: "Invitaciones y entrada", claves: [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.ACREDITAR_ENTRADA] },
   { titulo: "Música", claves: [PERMISOS.MULTIMEDIA, PERMISOS.CANCIONES_DJ] },
   { titulo: "Contabilidad", claves: [PERMISOS.CONTABILIDAD_VER] },
-  { titulo: "El día del evento", claves: [PERMISOS.CRONOGRAMA_VER] },
+  { titulo: "El día del evento", claves: [PERMISOS.CRONOGRAMA_VER, PERMISOS.TIEMPOS_REALES] },
   { titulo: "Cómo está hecha la app", claves: [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER] },
 ];
 
@@ -120,7 +126,7 @@ export function ordenarPermisos(claves = []) {
 // cada uno con su frase. Al añadir un permiso nuevo hay que meterlo en una
 // de las tres; si no, el test permisos.test.js se pone en rojo.
 export const PERMISOS_DE_EDICION = [PERMISOS.NOVEDADES_EDITAR, PERMISOS.DATOS_EVENTO_EDITAR];
-export const PERMISOS_EN_LA_APP = [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.MULTIMEDIA, PERMISOS.ACREDITAR_ENTRADA, PERMISOS.CONTABILIDAD_VER];
+export const PERMISOS_EN_LA_APP = [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.MULTIMEDIA, PERMISOS.ACREDITAR_ENTRADA, PERMISOS.CONTABILIDAD_VER, PERMISOS.TIEMPOS_REALES];
 export const PERMISOS_DE_VISTA = [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER, PERMISOS.CANCIONES_DJ, PERMISOS.CRONOGRAMA_VER];
 
 export const esDeEdicion = (clave) => PERMISOS_DE_EDICION.includes(clave);

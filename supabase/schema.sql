@@ -108,6 +108,10 @@ CREATE TABLE public.evento (
     "cronogramaBloques" jsonb DEFAULT '[{"texto": "Recepción", "duracionMin": 15}, {"texto": "Cóctel", "duracionMin": 30}, {"texto": "Foto 1", "duracionMin": 15}, {"texto": "Mesas", "duracionMin": 15}, {"texto": "Cena", "duracionMin": 90}, {"texto": "Foto 2", "duracionMin": 15}, {"texto": "Postre", "duracionMin": 15}, {"texto": "Baile", "duracionMin": 135}, {"texto": "Final", "duracionMin": 15}]'::jsonb NOT NULL,
     "cronogramaHoraFin" text DEFAULT '23:45'::text NOT NULL,
     "cronogramaHoraInicio" text DEFAULT '18:00'::text NOT NULL,
+    -- «Tiempo real» del Cronograma (v109): la hora a la que empieza DE VERDAD
+    -- cada paso, { "<id del paso>": hora ISO } (lib/tiemposReales.js). Solo
+    -- la escribe marcar_tiempo_real, paso a paso. Sin «not null» (1.7.7).
+    "cronogramaReales" jsonb,
     "rolesTrabajoResponsables" jsonb DEFAULT '{}'::jsonb NOT NULL,
     "imprimirFecha" boolean DEFAULT true NOT NULL,
     "imprimirHora" boolean DEFAULT true NOT NULL,
@@ -1604,6 +1608,38 @@ begin
   execute format('update evento set %s where "id" = true', v_sets) using p_fila;
 end;
 $_$;
+
+-- «Tiempo real» del Cronograma (v109, él): marca (o quita, con la hora
+-- vacía) la hora a la que empieza de verdad UN paso, la del móvil de quien
+-- marca. Solo ese paso (norma 12): dos móviles marcando a la vez no se
+-- pisan, y guardar_evento no la toca si no cambió. Marca el anfitrión o un
+-- colaborador con el permiso «Marcar tiempos reales»; en Modo Pruebas, solo
+-- el anfitrión, y lo marcado se va al salir (se repone `evento`).
+CREATE FUNCTION public.marcar_tiempo_real(p_paso text, p_hora timestamp with time zone) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_reales jsonb;
+begin
+  if not es_anfitrion() and not colaborador_tiene_permiso('tiempos_reales') then
+    raise exception 'No autorizado para marcar tiempos reales';
+  end if;
+  if p_paso is null or length(p_paso) > 200 or not (p_paso = 'fin' or left(p_paso, 5) = 'paso:') then
+    raise exception 'Paso no válido';
+  end if;
+  update evento e set "cronogramaReales" = case
+      when p_hora is null then coalesce(e."cronogramaReales", '{}'::jsonb) - p_paso
+      else coalesce(e."cronogramaReales", '{}'::jsonb) || jsonb_build_object(p_paso, p_hora)
+    end
+  where true
+  returning e."cronogramaReales" into v_reales;
+  return coalesce(v_reales, '{}'::jsonb);
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.marcar_tiempo_real(text, timestamp with time zone) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.marcar_tiempo_real(text, timestamp with time zone) TO authenticated;
 
 -- Guarda las fotos de familia.
 CREATE FUNCTION public.guardar_fotos_familiares(p_token uuid, p_filas jsonb) RETURNS void

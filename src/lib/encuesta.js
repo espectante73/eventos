@@ -11,6 +11,7 @@
 // una con estrellas (de 1 a 5) o con Sí / No. «El evento en general»
 // (id "general") no se quita: es la del recuadro que él publica al cerrar.
 import { fechaCorta } from "./formato";
+import { PREFIJO_PASO, idDePaso } from "./horasCronograma";
 
 export const MAX_COMENTARIO = 500;
 export const ID_GENERAL = "general";
@@ -36,18 +37,10 @@ const tipoValido = (t) => TIPOS_PREGUNTA.some((x) => x.tipo === t);
 // estrellas») ----
 // Arriba de la encuesta, los pasos del Cronograma en su orden, cada uno con
 // estrellas. Salen solos de él: cambiar el Cronograma cambia la encuesta.
-// Los bloques no tienen id, así que la respuesta cuelga de su NOMBRE (sin
-// mayúsculas ni tildes): renombrar un paso deja sin contar lo que se
-// opinó del nombre viejo. Por eso, el Cronograma, cerrado antes de abrirla.
-export const PREFIJO_PASO = "paso:";
-const normalizarPaso = (texto) =>
-  String(texto || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-export const idDePaso = (texto) => `${PREFIJO_PASO}${normalizarPaso(texto)}`;
+// La respuesta cuelga del NOMBRE del paso (idDePaso, el mismo que los
+// tiempos reales): renombrar un paso deja sin contar lo que se opinó del
+// nombre viejo. Por eso, el Cronograma, cerrado antes de abrirla.
+export { PREFIJO_PASO, idDePaso };
 export const esPaso = (pregunta) => String(pregunta?.id || "").startsWith(PREFIJO_PASO);
 
 export function pasosDelPrograma(evento) {

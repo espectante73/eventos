@@ -14,6 +14,7 @@ import { leerEvento } from "./lib/leerEvento";
 import { quitarNoConFoto, sinFotosDeFamilias, borrarFotosDelAlmacen } from "./lib/fotosAlmacen";
 import { claveInvitacion } from "./lib/mesas";
 import { avisarTablon, asegurarCanalTablon } from "./lib/canalTablon";
+import { guardarTiempoReal } from "./lib/tiemposReales";
 
 const EVENTO_POR_DEFECTO = {
   nombre: "",
@@ -579,6 +580,20 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
       eventoRef.current = anterior;
     }
   }, [rol]);
+
+  // «Tiempo real» del Cronograma (v109): la hora a la que empieza de verdad
+  // un paso (o null para quitarla). Solo ese paso, con su propia función
+  // de la base (norma 12); lo guardado se pone aquí y en la referencia,
+  // para que el siguiente persistEvento no lo tome por un cambio.
+  const marcarTiempoReal = useCallback(async (paso, hora) => {
+    const { reales, aviso } = await guardarTiempoReal(supabase, { paso, hora });
+    if (!aviso) {
+      const next = { ...eventoRef.current, cronogramaReales: reales };
+      eventoRef.current = next;
+      setEvento(next);
+    }
+    return { aviso };
+  }, []);
 
   // Antes eran dos llamadas seguidas (borrar las quitadas + guardar el
   // resto), que podían quedarse a medias si fallaba la segunda. Ahora es
@@ -1722,6 +1737,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     abrirSeccion,
     esAnfitrion,
     persistEvento,
+    marcarTiempoReal,
     persistColaboradores,
     persistInvitados,
     persistMesas,
