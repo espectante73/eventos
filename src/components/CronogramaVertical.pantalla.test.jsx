@@ -1,7 +1,7 @@
 // El Cronograma en vertical (v108.1), DIBUJADO de verdad.
 import { it, expect } from "vitest";
 import { montar } from "../pruebas/dibujar";
-import { CronogramaVertical, iconoDePaso, PlatoConCubiertos, Silla } from "./CronogramaVertical";
+import { CronogramaVertical, iconoDePaso, PlatoConCubiertos, Silla, ManoAdios } from "./CronogramaVertical";
 import { QrCode, DoorOpen, Music, Sparkles } from "lucide-react";
 
 const bloques = [
@@ -44,5 +44,7 @@ it("el icono sale del nombre, sin mayúsculas ni tildes; si no encaja, destellos
   expect(iconoDePaso("Baile")).toBe(Music);
   // v108.3 (él): una silla, no un sillón.
   expect(iconoDePaso("Acomodación")).toBe(Silla);
+  // v108.4 (él): una mano fina que dice adiós, con un corazón.
+  expect(iconoDePaso("Despedida")).toBe(ManoAdios);
   expect(iconoDePaso("Bloque nuevo")).toBe(Sparkles);
 });

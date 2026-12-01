@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "108.4",
+    cambios: [
+      "Cronograma: «Despedida» lleva una mano fina, abierta y algo inclinada, diciendo adiós, con sus rayitas de movimiento y un corazón pequeño, como la de tu programa. Sustituye a la mano gruesa de antes.",
+    ],
+  },
+  {
     version: "108.3",
     cambios: [
       "Cronograma: «Acreditación» lleva ahora un QR (se acredita con el de la invitación) en vez de una puerta; la puerta queda para pasos como «Llegada» o «Recepción».",

@@ -10,7 +10,7 @@
 //
 // Una sola pieza para la ventana Cronograma (y su impresión) y para lo que
 // ven los colaboradores y el DJ.
-import { QrCode, DoorOpen, Martini, CakeSlice, Music, Hand, Camera, Wine, Gift, Sparkles } from "lucide-react";
+import { QrCode, DoorOpen, Martini, CakeSlice, Music, Camera, Wine, Gift, Sparkles } from "lucide-react";
 import { C, OP, T, R } from "../theme";
 import { calcularHorasAbsolutas, horaFinCronograma, duracionCorta } from "../lib/horasCronograma";
 
@@ -42,6 +42,21 @@ export function Silla({ size = 24, strokeWidth = 1.5, ...resto }) {
   );
 }
 
+// Una mano que dice adiós, fina, con su movimiento y un corazón (v108.4,
+// él: «la mano de despedida es muy gruesa o bruta, mejor algo más dulce que
+// transmita cariño», la de su programa). Ancha como el plato.
+export function ManoAdios({ size = 24, strokeWidth = 1.5, ...resto }) {
+  return (
+    <svg width={size * 1.25} height={size} viewBox="0 0 30 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...resto}>
+      <g transform="translate(4 0.6) rotate(15 12 12)">
+        <path d="M8.4 21.5C7.6 20 7 19 6.5 17.6L3.4 12.2a1.2 1.2 0 0 1 2-1.3l1.2 1.7V4.5a1 1 0 0 1 2 0V11h.6V3.2a1 1 0 0 1 2 0V11h.6V4.2a1 1 0 0 1 2 0V11h.6V7a1 1 0 0 1 2 0v8.5c0 2.6-.5 4.4-1 6" />
+      </g>
+      <path d="M6.6 5.2c-1.1.9-1.7 2.1-1.8 3.5M4.6 3.4c-1.7 1.4-2.6 3.3-2.8 5.3M24.6 14.4c.2 1.4-.2 2.7-1 3.7M26.9 13.8c.3 2-.3 3.9-1.5 5.3" />
+      <path d="M26.3 7c-1.9-1.3-2.6-2.3-2.6-3.2a1.3 1.3 0 0 1 2.6-.3 1.3 1.3 0 0 1 2.6.3c0 .9-.7 1.9-2.6 3.2z" fill="currentColor" strokeWidth={strokeWidth * 0.6} />
+    </svg>
+  );
+}
+
 // El icono sale solo del nombre del paso (sin mayúsculas ni tildes); si
 // ninguno encaja, unos destellos.
 const ICONOS = [
@@ -54,7 +69,7 @@ const ICONOS = [
   [/picoteo|cena|comida|almuerzo/, PlatoConCubiertos],
   [/postre|tarta/, CakeSlice],
   [/baile|musica|disco/, Music],
-  [/despedida|final|adios/, Hand],
+  [/despedida|final|adios/, ManoAdios],
   [/foto/, Camera],
   [/brindis/, Wine],
   [/regalo/, Gift],
