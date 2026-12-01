@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "108",
+    cambios: [
+      "«Tu opinión del evento», como en el boceto aprobado: arriba, «El programa», los pasos del Cronograma en su orden (números en círculo y una línea dorada). Tocar un paso abre sus 5 estrellas (uno abierto cada vez); los puntuados enseñan sus estrellas en pequeño, los demás «Puntuar».",
+      "Debajo, «Y además»: Fotos de aniversario, las dos de Sí / No, «El evento en general» (la única obligatoria) y el comentario. Las antiguas Cóctel, Bienvenida, Recepción, Cena, Postre y Baile ya no están: ahora son los pasos.",
+      "Los pasos salen solos del Cronograma: si cambias un nombre allí, cambia en la encuesta (lo opinado con el nombre viejo deja de contar, así que mejor tenerlo cerrado antes de abrirla). En Opiniones salen primero, con su media.",
+    ],
+  },
+  {
     version: "107.4",
     cambios: [
       "Una sola hora de fin, estimada: el inicio del Cronograma más los minutos de todos sus bloques. Se ve en Cronograma, en la misma línea que «Inicio» («Fin estimado 00:30»), y es la que se apunta en «Añadir a mi calendario» (antes ponía 23:45, una hora escrita aparte que no se veía en ningún sitio). Para acabar a las 00:00, basta con quitar minutos a algún bloque.",

@@ -39,12 +39,12 @@ it("las de partida; la general, sin quitar y con estrellas; añadir, antes de el
   expect(lista.at(-1).id).toBe(ID_GENERAL);
   expect(lista.at(-2)).toMatchObject({ texto: "", tipo: "estrellas" });
 
-  const cena = vista.contenedor.querySelector('[data-editar-pregunta="cena"] textarea');
+  const fotos = vista.contenedor.querySelector('[data-editar-pregunta="aniversario"] textarea');
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(cena, "La cena");
-    cena.dispatchEvent(new Event("input", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(fotos, "Las fotos de aniversario");
+    fotos.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(async () => cena.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
-  expect(guardados.at(-1).encuestaPreguntas.find((p) => p.id === "cena").texto).toBe("La cena");
+  await act(async () => fotos.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  expect(guardados.at(-1).encuestaPreguntas.find((p) => p.id === "aniversario").texto).toBe("Las fotos de aniversario");
   vista.desmontar();
 });

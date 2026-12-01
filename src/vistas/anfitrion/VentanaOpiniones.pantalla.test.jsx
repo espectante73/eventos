@@ -3,21 +3,28 @@
 import { it, expect } from "vitest";
 import { montar } from "../../pruebas/dibujar";
 import { VentanaOpiniones } from "./VentanaOpiniones";
+import { idDePaso } from "../../lib/encuesta";
 
 const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+// Los pasos del programa salen del Cronograma (v108) y van los primeros.
+const CENA = idDePaso("Picoteo Cena");
+const evento = { cronogramaBloques: [{ texto: "Picoteo Cena", duracionMin: 90 }] };
 const opiniones = [
-  { respuestas: { cena: 5, invitacion: true, general: 5 }, comentario: "Precioso" },
-  { respuestas: { cena: 3, invitacion: false, general: 4 }, comentario: "" },
+  { respuestas: { [CENA]: 5, invitacion: true, general: 5 }, comentario: "Precioso" },
+  { respuestas: { [CENA]: 3, invitacion: false, general: 4 }, comentario: "" },
 ];
 const recuento = { entraron: 8, sinEntrar: 5, sinTablon: 3 };
 
 it("las cifras: de los que entraron, aparte los que nunca entraron y los que no tienen tablón", () => {
-  const vista = montar(<VentanaOpiniones evento={{}} persistEvento={() => {}} opiniones={opiniones} recuento={recuento} abiertas onCerrar={() => {}} />);
+  const vista = montar(<VentanaOpiniones evento={evento} persistEvento={() => {}} opiniones={opiniones} recuento={recuento} abiertas onCerrar={() => {}} />);
   const texto = document.body.textContent;
   expect(document.body.querySelector("[data-participacion]").textContent).toContain("Han opinado 2 de 8 que entraron al tablón: 25 %");
   expect(texto).toContain("Nunca entraron al tablón: 5");
   expect(texto).toContain("Sin tablón (sin teléfono): 3");
-  expect(document.body.querySelector('[data-resumen="cena"]').textContent).toContain("4,0");
+  const filas = [...document.body.querySelectorAll("[data-resumen]")];
+  expect(filas[0].dataset.resumen).toBe(CENA);
+  expect(filas[0].textContent).toContain("Picoteo Cena");
+  expect(filas[0].textContent).toContain("4,0");
   expect(document.body.querySelector('[data-resumen="invitacion"]').textContent).toContain("Sí 1 · No 1");
   expect([...document.body.querySelectorAll("[data-comentario]")].map((c) => c.textContent)).toEqual(["Precioso"]);
   // Abiertas, todavía no se publica.

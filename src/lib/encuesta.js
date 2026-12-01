@@ -6,8 +6,9 @@
 // (`opinaron`) para que nadie opine dos veces. El móvil se queda con una
 // clave suya para poder cambiar su opinión mientras esté abierta.
 //
-// Las preguntas las edita él (Datos del evento → «Encuesta del evento»):
-// cada una con estrellas (de 1 a 5) o con Sí / No. «El evento en general»
+// Arriba, los pasos del programa, que salen del Cronograma (v108). Las demás
+// preguntas las edita él (Datos del evento → «Encuesta del evento»): cada
+// una con estrellas (de 1 a 5) o con Sí / No. «El evento en general»
 // (id "general") no se quita: es la del recuadro que él publica al cerrar.
 import { fechaCorta } from "./formato";
 
@@ -18,15 +19,10 @@ export const TIPOS_PREGUNTA = [
   { tipo: "sino", nombre: "Sí / No" },
 ];
 
-// Las de partida, las que él dijo (v104): los momentos de la noche, las fotos
-// de aniversario, sus dos preguntas de opinión y, al final, el evento.
+// Las de partida, las que él dijo (v104): las fotos de aniversario, sus dos
+// preguntas de opinión y, al final, el evento. Los momentos de la noche ya no
+// van aquí: son los pasos del Cronograma (pasosDelPrograma, v108).
 export const PREGUNTAS_POR_DEFECTO = [
-  { id: "coctel", texto: "Cóctel", tipo: "estrellas" },
-  { id: "bienvenida", texto: "Bienvenida", tipo: "estrellas" },
-  { id: "recepcion", texto: "Recepción", tipo: "estrellas" },
-  { id: "cena", texto: "Cena", tipo: "estrellas" },
-  { id: "postre", texto: "Postre", tipo: "estrellas" },
-  { id: "baile", texto: "Baile", tipo: "estrellas" },
   { id: "aniversario", texto: "Fotos de aniversario", tipo: "estrellas" },
   { id: "invitacion", texto: "¿Te gustó recibir la invitación en persona, de manos del anfitrión?", tipo: "sino" },
   { id: "confidencia", texto: "¿Te pareció práctico que se pidiera guardarlo en confidencia?", tipo: "sino" },
@@ -35,13 +31,46 @@ export const PREGUNTAS_POR_DEFECTO = [
 
 const tipoValido = (t) => TIPOS_PREGUNTA.some((x) => x.tipo === t);
 
-// Las que valen: las suyas, si las ha guardado; si no, las de partida. Sin
-// texto no se pregunta. «El evento en general» está siempre, la última.
+// ---- El programa (v108, él: «usamos el orden del programa»; «lo imagino
+// pulsando en la palabra del programa … y abriéndose la opción de las
+// estrellas») ----
+// Arriba de la encuesta, los pasos del Cronograma en su orden, cada uno con
+// estrellas. Salen solos de él: cambiar el Cronograma cambia la encuesta.
+// Los bloques no tienen id, así que la respuesta cuelga de su NOMBRE (sin
+// mayúsculas ni tildes): renombrar un paso deja sin contar lo que se
+// opinó del nombre viejo. Por eso, el Cronograma, cerrado antes de abrirla.
+export const PREFIJO_PASO = "paso:";
+const normalizarPaso = (texto) =>
+  String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+export const idDePaso = (texto) => `${PREFIJO_PASO}${normalizarPaso(texto)}`;
+export const esPaso = (pregunta) => String(pregunta?.id || "").startsWith(PREFIJO_PASO);
+
+export function pasosDelPrograma(evento) {
+  const vistos = new Set();
+  const pasos = [];
+  for (const b of Array.isArray(evento?.cronogramaBloques) ? evento.cronogramaBloques : []) {
+    const texto = String(b?.texto || "").trim();
+    const id = idDePaso(texto);
+    if (!texto || vistos.has(id)) continue;
+    vistos.add(id);
+    pasos.push({ id, texto, tipo: "estrellas" });
+  }
+  return pasos;
+}
+
+// Las que valen: primero los pasos del programa; luego las suyas, si las ha
+// guardado (si no, las de partida). Sin texto no se pregunta. «El evento en
+// general» está siempre, la última.
 export function preguntasDe(evento) {
   const suyas = Array.isArray(evento?.encuestaPreguntas) ? evento.encuestaPreguntas : PREGUNTAS_POR_DEFECTO;
-  const validas = suyas.filter((p) => p && p.id && String(p.texto || "").trim() && tipoValido(p.tipo));
+  const validas = suyas.filter((p) => p && p.id && !esPaso(p) && String(p.texto || "").trim() && tipoValido(p.tipo));
   const general = validas.find((p) => p.id === ID_GENERAL) || PREGUNTAS_POR_DEFECTO.find((p) => p.id === ID_GENERAL);
-  return [...validas.filter((p) => p.id !== ID_GENERAL), { ...general, tipo: "estrellas" }];
+  return [...pasosDelPrograma(evento), ...validas.filter((p) => p.id !== ID_GENERAL), { ...general, tipo: "estrellas" }];
 }
 
 // Una pregunta nueva, vacía, con su id para siempre (las respuestas cuelgan

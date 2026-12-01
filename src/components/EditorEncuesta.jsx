@@ -1,7 +1,8 @@
 // «Encuesta del evento» (él, v104): las preguntas de «Tu opinión del evento»
 // del tablón, aquí con el resto del texto de la app (él: «en vez de estar
 // recurriendo a ti para programarlo todo»). Una pregunta por línea: su
-// texto, si va con estrellas o con Sí / No, y quitarla. «El evento en
+// texto, si va con estrellas o con Sí / No, y quitarla. Los pasos del
+// programa no están aquí: salen del Cronograma (v108). «El evento en
 // general» no se quita ni cambia de tipo: es la del recuadro que se publica.
 // Cada texto se guarda al salir del campo (trampa 2.4). Solo el anfitrión:
 // la base no deja guardarlo a nadie más (guardar_evento).
@@ -80,7 +81,7 @@ export function EditorEncuesta({ data }) {
         <div className="flex flex-col gap-1.5">
           <p className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
             Las preguntas de «Tu opinión del evento», en el tablón: salen con las fotos (Día del evento) y son
-            anónimas. Con estrellas (de 1 a 5) o con Sí / No; al final, un comentario de {MAX_COMENTARIO} caracteres como mucho.
+            anónimas. Arriba van solos los pasos del Cronograma, en su orden y con estrellas; aquí, las demás. Con estrellas (de 1 a 5) o con Sí / No; al final, un comentario de {MAX_COMENTARIO} caracteres como mucho.
             «El evento en general» no se quita: es la del recuadro que publicas al cerrar. Se guarda al salir del campo.
           </p>
           {lista.map((p) => (

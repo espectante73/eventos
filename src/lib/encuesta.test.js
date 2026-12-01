@@ -4,6 +4,9 @@ import {
   PREGUNTAS_POR_DEFECTO,
   ID_GENERAL,
   preguntasDe,
+  pasosDelPrograma,
+  idDePaso,
+  esPaso,
   limpiarRespuestas,
   resumirOpiniones,
   participacion,
@@ -44,6 +47,36 @@ describe("las preguntas", () => {
     ]);
     // Si la quitara alguien a mano en la base, vuelve la de partida.
     expect(preguntasDe({ encuestaPreguntas: [{ id: "a", texto: "Cena", tipo: "estrellas" }] }).at(-1).texto).toBe("El evento en general");
+  });
+
+  it("arriba, los pasos del Cronograma en su orden, con estrellas; y la general, la última", () => {
+    const evento = {
+      cronogramaBloques: [
+        { texto: "Acreditación", duracionMin: 25 },
+        { texto: "Picoteo Cena", duracionMin: 90 },
+        { texto: "  ", duracionMin: 5 },
+        { texto: "picoteo  cena", duracionMin: 10 },
+        { texto: "Baile", duracionMin: 150 },
+      ],
+    };
+    const pasos = pasosDelPrograma(evento);
+    // Sin nombre no se pregunta, y el mismo nombre dos veces, una sola.
+    expect(pasos.map((p) => p.texto)).toEqual(["Acreditación", "Picoteo Cena", "Baile"]);
+    expect(pasos.every((p) => p.tipo === "estrellas" && esPaso(p))).toBe(true);
+    const todas = preguntasDe(evento);
+    expect(todas.map((p) => p.id)).toEqual([...pasos.map((p) => p.id), ...PREGUNTAS_POR_DEFECTO.map((p) => p.id)]);
+    expect(todas.at(-1).id).toBe(ID_GENERAL);
+  });
+
+  it("la respuesta de un paso cuelga de su nombre, sin mayúsculas ni tildes", () => {
+    expect(idDePaso("Acreditación")).toBe(idDePaso("  acreditacion "));
+    expect(idDePaso("Cóctel")).not.toBe(idDePaso("Postre"));
+    // Una pregunta suya no puede hacerse pasar por un paso.
+    expect(preguntasDe({ encuestaPreguntas: [{ id: idDePaso("Baile"), texto: "Baile", tipo: "estrellas" }] }).some(esPaso)).toBe(false);
+  });
+
+  it("los momentos de la noche ya no van en las de partida: son los pasos", () => {
+    expect(PREGUNTAS_POR_DEFECTO.map((p) => p.id)).toEqual(["aniversario", "invitacion", "confidencia", ID_GENERAL]);
   });
 
   it("solo se mandan respuestas válidas a preguntas que existen", () => {

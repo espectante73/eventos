@@ -3,11 +3,17 @@ import { it, expect } from "vitest";
 import { act } from "react";
 import { montar } from "../pruebas/dibujar";
 import { TarjetaOpinion, VentanaOpinion, ResultadoEncuesta, AVISO_ANONIMA } from "./OpinionTablon";
-import { preguntasDe, MAX_COMENTARIO } from "../lib/encuesta";
+import { preguntasDe, idDePaso, MAX_COMENTARIO } from "../lib/encuesta";
 
 const botones = (texto) => [...document.body.querySelectorAll("button")].filter((b) => b.textContent.trim() === texto);
 const boton = (texto) => botones(texto)[0];
 const estrella = (pregunta, n) => document.body.querySelector(`[data-pregunta="${pregunta}"] [aria-label^="${n} estrella"]`);
+
+// Los pasos del programa salen del Cronograma (v108).
+const EVENTO = { cronogramaBloques: [{ texto: "Cóctel", duracionMin: 20 }, { texto: "Baile", duracionMin: 150 }] };
+const COCTEL = idDePaso("Cóctel");
+const BAILE = idDePaso("Baile");
+const filaPaso = (id) => document.body.querySelector(`[data-pregunta="${id}"] button[aria-expanded]`);
 
 it("la tarjeta: «Opinar», «Cambiar» o, desde otro móvil, solo las gracias", () => {
   const nueva = montar(<TarjetaOpinion estado={{ yaOpino: false, mia: null }} onAbrir={() => {}} />);
@@ -28,7 +34,7 @@ it("la ventana: sin «El evento en general» no guarda; con ella, manda solo lo 
   let cerrada = false;
   const vista = montar(
     <VentanaOpinion
-      preguntas={preguntasDe({})}
+      preguntas={preguntasDe(EVENTO)}
       mia={null}
       onGuardar={async (o) => {
         guardadas.push(o);
@@ -37,12 +43,23 @@ it("la ventana: sin «El evento en general» no guarda; con ella, manda solo lo 
       onCerrar={() => (cerrada = true)}
     />
   );
-  vista.pulsar(estrella("cena", 4));
-  expect(estrella("cena", 4).getAttribute("aria-checked")).toBe("true");
+  // Los pasos, en su orden y plegados: sus estrellas salen al tocarlos.
+  const pasos = [...document.body.querySelectorAll("[data-programa-opinion] [data-pregunta]")];
+  expect(pasos.map((p) => p.dataset.pregunta)).toEqual([COCTEL, BAILE]);
+  expect(estrella(COCTEL, 4)).toBeNull();
+  expect(filaPaso(COCTEL).textContent).toContain("Puntuar");
+  vista.pulsar(filaPaso(COCTEL));
+  vista.pulsar(estrella(COCTEL, 4));
+  expect(estrella(COCTEL, 4).getAttribute("aria-checked")).toBe("true");
   // Tocar la elegida la quita.
-  vista.pulsar(estrella("cena", 4));
-  expect(estrella("cena", 4).getAttribute("aria-checked")).toBe("false");
-  vista.pulsar(estrella("cena", 5));
+  vista.pulsar(estrella(COCTEL, 4));
+  expect(estrella(COCTEL, 4).getAttribute("aria-checked")).toBe("false");
+  vista.pulsar(estrella(COCTEL, 5));
+  // Uno abierto cada vez: al abrir otro, el anterior se cierra con sus estrellas en pequeño.
+  vista.pulsar(filaPaso(BAILE));
+  expect(estrella(COCTEL, 5)).toBeNull();
+  expect(filaPaso(COCTEL).querySelector('[aria-label="5 de 5"]')).toBeTruthy();
+  expect(estrella(BAILE, 1)).toBeTruthy();
   // Sí / No, con la pieza de la app.
   vista.pulsar(document.body.querySelector('[data-pregunta="invitacion"] [role="radio"]'));
   await act(async () => boton("Guardar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -51,7 +68,7 @@ it("la ventana: sin «El evento en general» no guarda; con ella, manda solo lo 
 
   vista.pulsar(estrella("general", 5));
   await act(async () => boton("Guardar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
-  expect(guardadas).toEqual([{ respuestas: { cena: 5, invitacion: true, general: 5 }, comentario: "" }]);
+  expect(guardadas).toEqual([{ respuestas: { [COCTEL]: 5, invitacion: true, general: 5 }, comentario: "" }]);
   expect(cerrada).toBe(true);
   expect(document.body.querySelector("[data-cuenta-comentario]").textContent).toBe(`0 / ${MAX_COMENTARIO}`);
   vista.desmontar();
@@ -73,7 +90,7 @@ it("la ventana: con cambios, cerrar pregunta antes; el aviso de la base se queda
   expect(document.body.textContent).toContain("Las opiniones ya están cerradas.");
   expect(cerrada).toBe(false);
 
-  vista.pulsar(estrella("baile", 2));
+  vista.pulsar(estrella("aniversario", 2));
   vista.pulsar(boton("Cancelar"));
   expect(document.body.textContent).toContain("¿Descartar los cambios?");
   expect(cerrada).toBe(false);

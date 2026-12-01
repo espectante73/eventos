@@ -3,9 +3,11 @@
 // ANÓNIMA: la base guarda cada opinión sin su autor (lib/encuesta.js).
 //
 // La tarjeta abre una ventana a pantalla entera (él: «que ocupe toda la
-// pantalla del móvil, con su X para cerrar y su botón para guardar»): cada
-// pregunta con estrellas (de 1 a 5) o con Sí / No, y un comentario de 500
-// caracteres como mucho. Acaba en «Guardar» y «Cancelar» (norma 5); con
+// pantalla del móvil, con su X para cerrar y su botón para guardar»).
+// Arriba, el programa (v108): los pasos del Cronograma como una línea de
+// tiempo; tocar uno abre sus estrellas (uno abierto cada vez, norma 5).
+// Luego «Y además»: el resto de preguntas, con estrellas (de 1 a 5) o con
+// Sí / No, y un comentario de 500 caracteres como mucho. Acaba en «Guardar» y «Cancelar» (norma 5); con
 // cambios sin guardar, cerrar pregunta antes (norma 9). Para guardar, solo
 // «El evento en general» es obligatoria.
 //
@@ -13,15 +15,15 @@
 // cerrar: participación y opinión general. Una sola pieza para el tablón y
 // para la vista previa de Día del evento (norma 7).
 import { useState } from "react";
-import { MessageSquareHeart, Star, EyeOff } from "lucide-react";
-import { C, OP, T, DEDO, inputStyle } from "../theme";
+import { MessageSquareHeart, Star, EyeOff, ChevronDown } from "lucide-react";
+import { C, OP, T, R, DEDO, inputStyle } from "../theme";
 import { ModalFlotante } from "../components/VentanaFlotante";
 import { Boton } from "../components/Boton";
 import { ElegirSiNo } from "../components/Formulario";
 import { LineaAviso } from "../components/LineaAviso";
 import { usePreguntaSeguridad } from "../components/PreguntaSeguridad";
 import { PREGUNTA_DESCARTAR } from "../lib/cambiosSinGuardar";
-import { MAX_COMENTARIO, ID_GENERAL, limpiarRespuestas, valorValido, mediaTexto } from "../lib/encuesta";
+import { MAX_COMENTARIO, ID_GENERAL, limpiarRespuestas, valorValido, mediaTexto, esPaso } from "../lib/encuesta";
 
 const estiloAyuda = { color: C.charcoal, opacity: OP.secundario };
 export const FRASE_ANONIMA = "Es anónima: nadie, tampoco el anfitrión, sabe quién la escribe.";
@@ -73,6 +75,78 @@ export function EstrellasOpinion({ valor, onCambiar, etiqueta }) {
   );
 }
 
+// Los rótulos de los dos grupos («El programa», «Y además»).
+const estiloRotulo = { color: C.gold, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: "0.08em" };
+
+// Las estrellas ya puestas, en pequeño, en la fila del paso cerrado.
+function EstrellasPuestas({ valor }) {
+  return (
+    <span className="flex items-center gap-0.5 flex-shrink-0" aria-label={`${valor} de 5`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star key={n} size={13} fill={n <= valor ? C.gold : "none"} style={{ color: C.gold }} aria-hidden />
+      ))}
+    </span>
+  );
+}
+
+// El programa (v108, boceto aprobado por él): cada paso, su número en un
+// círculo oscuro con aro dorado, unidos por una línea dorada; el nombre en
+// Fraunces; a la derecha, sus estrellas o «Puntuar».
+const CIRCULO = 30;
+function ProgramaOpinion({ pasos, respuestas, onResponder }) {
+  const [abierto, setAbierto] = useState(null);
+  return (
+    <div data-programa-opinion>
+      <p className="uppercase text-xs mb-2" style={estiloRotulo}>
+        El programa · toca cada paso
+      </p>
+      {pasos.map((p, i) => {
+        const valor = respuestas[p.id];
+        const esAbierto = abierto === p.id;
+        return (
+          <div key={p.id} data-pregunta={p.id} className="relative">
+            {i < pasos.length - 1 && (
+              <span
+                aria-hidden
+                className="absolute"
+                style={{ left: CIRCULO / 2 - 1, top: DEDO / 2 + CIRCULO / 2, bottom: CIRCULO / 2 - DEDO / 2, width: 2, background: C.gold, opacity: OP.secundario }}
+              />
+            )}
+            <button
+              type="button"
+              aria-expanded={esAbierto}
+              onClick={() => setAbierto(esAbierto ? null : p.id)}
+              className="w-full flex items-center gap-3 text-left relative"
+              style={{ minHeight: DEDO }}
+            >
+              <span
+                className="flex items-center justify-center flex-shrink-0"
+                style={{ width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: C.ink, color: C.paper, border: `2px solid ${C.gold}`, fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: T.normal }}
+              >
+                {i + 1}
+              </span>
+              <span className="flex-1 min-w-0" style={{ fontFamily: "'Fraunces', serif", fontSize: T.destacado, color: C.ink, fontWeight: esAbierto ? 600 : 500 }}>
+                {p.texto}
+              </span>
+              {valorValido(p, valor) ? (
+                <EstrellasPuestas valor={valor} />
+              ) : (
+                !esAbierto && <span style={{ fontSize: T.pequeno, color: C.gold }}>Puntuar</span>
+              )}
+              <ChevronDown size={16} aria-hidden style={{ color: C.gold, flexShrink: 0, transform: esAbierto ? "rotate(180deg)" : "none" }} />
+            </button>
+            {esAbierto && (
+              <div className="flex justify-center pb-1" style={{ paddingLeft: CIRCULO + 12 }}>
+                <EstrellasOpinion valor={valor} onCambiar={(v) => onResponder(p.id, v)} etiqueta={p.texto} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 // La tarjeta del tablón. `estado`: lo que da tablon_mi_opinion ({ yaOpino,
 // mia }). Desde otro móvil no se cambia: la base no sabe de quién es cada una.
 export function TarjetaOpinion({ estado, onAbrir }) {
@@ -112,6 +186,8 @@ export function VentanaOpinion({ preguntas, mia, onGuardar, onCerrar }) {
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState("");
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
+  const pasos = preguntas.filter(esPaso);
+  const resto = preguntas.filter((p) => !esPaso(p));
 
   const responder = (id, v) => {
     setCambiada(true);
@@ -160,8 +236,17 @@ export function VentanaOpinion({ preguntas, mia, onGuardar, onCerrar }) {
       }
     >
       <div className="max-w-lg w-full mx-auto" style={{ color: C.ink }}>
-        {/* La primera, sin raya arriba: encima ya está el aviso rojo. */}
-        {preguntas.map((p, i) =>
+        {pasos.length > 0 && (
+          <>
+            <ProgramaOpinion pasos={pasos} respuestas={respuestas} onResponder={responder} />
+            <p className="uppercase text-xs mt-4 mb-1" style={estiloRotulo}>
+              Y además
+            </p>
+          </>
+        )}
+        {/* La primera, sin raya arriba: encima ya está el aviso rojo (o el
+            rótulo «Y además»). */}
+        {resto.map((p, i) =>
           p.tipo === "sino" ? (
             <div key={p.id} data-pregunta={p.id} className="py-2.5" style={{ borderTop: i ? `1px solid ${C.line}` : "none" }}>
               <p className="text-sm mb-1.5">{p.texto}</p>
