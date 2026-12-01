@@ -10,9 +10,23 @@
 //
 // Una sola pieza para la ventana Cronograma (y su impresión) y para lo que
 // ven los colaboradores y el DJ.
-import { DoorOpen, Martini, Armchair, UtensilsCrossed, CakeSlice, Music, Hand, Camera, Wine, Gift, Sparkles } from "lucide-react";
+import { DoorOpen, Martini, Armchair, CakeSlice, Music, Hand, Camera, Wine, Gift, Sparkles } from "lucide-react";
 import { C, OP, T, R } from "../theme";
 import { calcularHorasAbsolutas, horaFinCronograma, duracionCorta } from "../lib/horasCronograma";
+
+// Tenedor, plato y cuchillo (v108.2, él: «me gustaba el anterior, dos
+// cubiertos con el plato en el centro», el de su programa). La colección de
+// iconos no lo trae: dibujado con su mismo trazo, algo más ancho que alto.
+export function PlatoConCubiertos({ size = 24, strokeWidth = 1.5, ...resto }) {
+  return (
+    <svg width={size * 1.25} height={size} viewBox="0 0 30 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" {...resto}>
+      <path d="M3 3v4.5a1.75 1.75 0 0 0 3.5 0V3M4.75 3v4M4.75 9.25V21" />
+      <circle cx="15" cy="12" r="7.5" />
+      <circle cx="15" cy="12" r="5" />
+      <path d="M27 3c-1.6 1.2-2.5 3.5-2.5 6.5V12H27M27 3v18" />
+    </svg>
+  );
+}
 
 // El icono sale solo del nombre del paso (sin mayúsculas ni tildes); si
 // ninguno encaja, unos destellos.
@@ -20,7 +34,7 @@ const ICONOS = [
   [/acredit|recep|bienven|llegad|entrad/, DoorOpen],
   [/coctel|aperitiv/, Martini],
   [/acomod|mesa|sentar/, Armchair],
-  [/picoteo|cena|comida|almuerzo/, UtensilsCrossed],
+  [/picoteo|cena|comida|almuerzo/, PlatoConCubiertos],
   [/postre|tarta/, CakeSlice],
   [/baile|musica|disco/, Music],
   [/despedida|final|adios/, Hand],
@@ -39,6 +53,9 @@ export function iconoDePaso(texto) {
 }
 
 const HORA = 44;
+// El hueco del icono, del ancho del plato con cubiertos: así los nombres
+// empiezan todos a la misma altura.
+const ICONO = 30;
 const CIRCULO = 30;
 const HUECO = 8;
 const FILA = 40;
@@ -78,7 +95,9 @@ export function CronogramaVertical({ horaInicio, bloques }) {
                 >
                   {i + 1}
                 </span>
-                <Icono size={24} strokeWidth={1.5} style={{ color: C.gold, marginLeft: 12, flexShrink: 0 }} aria-hidden />
+                <span className="flex items-center justify-center flex-shrink-0" style={{ width: ICONO, marginLeft: 10 }}>
+                  <Icono size={24} strokeWidth={1.5} style={{ color: C.gold }} aria-hidden />
+                </span>
                 <span className="min-w-0 truncate" style={{ marginLeft: 10, fontFamily: "'Fraunces', serif", fontSize: T.destacado }}>
                   {b.texto}
                 </span>
@@ -88,7 +107,7 @@ export function CronogramaVertical({ horaInicio, bloques }) {
                 <span className="text-right flex-shrink-0 whitespace-nowrap" style={{ width: HORA, fontSize: T.pequeno, color: C.charcoal, opacity: OP.secundario }}>
                   {duracionCorta(minutos[i])}
                 </span>
-                <span className="flex-1 min-w-0" style={{ marginLeft: HUECO + CIRCULO + 12 }}>
+                <span className="flex-1 min-w-0" style={{ marginLeft: HUECO + CIRCULO + 10 + (ICONO - 24) / 2 }}>
                   <span
                     data-sombra
                     className="block"

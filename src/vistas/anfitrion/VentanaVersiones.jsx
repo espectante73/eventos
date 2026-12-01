@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "108.2",
+    cambios: [
+      "Cronograma: el icono de «Picoteo Cena» (y de cualquier paso de cena o comida) es ahora el de tu programa: tenedor, plato en el centro y cuchillo, en vez de los cubiertos cruzados. Los iconos tienen todos el mismo hueco, así que los nombres siguen empezando a la misma altura.",
+    ],
+  },
+  {
     version: "108.1",
     cambios: [
       "El Cronograma, en vertical (tu idea, con el boceto aprobado): cada paso con su hora a la izquierda y lo que dura debajo, su número en el círculo de la encuesta unido por la línea dorada, su icono y su nombre. Debajo, una sombra verde de lo que dura, a escala con el paso más largo (Baile ocupa todo el ancho). Al final de la línea, el fin estimado.",
