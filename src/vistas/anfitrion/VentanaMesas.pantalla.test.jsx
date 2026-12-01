@@ -51,7 +51,9 @@ function dibujar({ conMesas = mesas, lista = invitados, evento = {}, orden } = {
   const columna = (t) => vista.contenedor.querySelector(`[data-columna="${t}"]`);
   // Sin las mitades del Sí/No de «Acomodación terminada»: el «Sí» que se
   // busca es el de la pregunta.
-  const boton = (t) => [...document.body.querySelectorAll('button:not([role="radio"])')].find((b) => b.textContent.trim() === t || b.title === t);
+  // Por su rótulo o por su título: desde la v109.2 «Asignar», «Vaciar» y
+  // «Añadir» se abrevian, y su título dice el nombre entero («Vaciar mesas: …»).
+  const boton = (t) => [...document.body.querySelectorAll('button:not([role="radio"])')].find((b) => b.textContent.trim() === t || b.title === t || b.title.startsWith(`${t}:`));
   const enMesa = (n, t) => [...columna(`Mesa ${n}`).querySelectorAll("button")].find((b) => b.textContent.trim() === t || b.title === t);
   return { vista, guardados, mesasGuardadas, eventos, ordenes, familia, columna, boton, enMesa };
 }

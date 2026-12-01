@@ -680,25 +680,26 @@ export function VentanaMesas({ data, prueba, setPrueba, onCerrar, fijo }) {
             algo, el botón tiene que estar cerca»). */}
         <div className="flex items-center gap-2 flex-wrap mb-2 zurdo:flex-row-reverse">
           <AcomodacionTerminada evento={evento} invitados={invitados} hayPrueba={hayPrueba} persistEvento={persistEvento} preguntar={preguntar} />
-          {/* «Imprimir» (v109.2, él), pegado a lo que lo desbloquea: las
-              tarjetas QR, las de acomodación y los sobres. */}
-          <ImprimirAcomodacion data={data} preguntar={preguntar} rotulo={<RotuloBoton>Imprimir</RotuloBoton>} />
           <span className="flex-1" />
-          {/* Los siete, del mismo ancho (norma 4), con su icono; en el móvil,
-              solo el icono, los siete en una fila. «Vaciar mesas», con los
-              demás (él, v101.4; antes, encima de «Sin mesa»). */}
-          <div className="grid grid-cols-7 gap-1 sm:gap-2 w-full sm:w-auto">
+          {/* Los ocho, del mismo ancho (norma 4), con su icono; en el móvil,
+              solo el icono, los ocho en una fila. «Vaciar mesas», con los
+              demás (él, v101.4; antes, encima de «Sin mesa»). «Imprimir»
+              (v109.2), aquí y no junto a «Acomodación terminada»: allí, en
+              el móvil, caía a una línea propia. Con ocho, en el Mac no
+              cabían junto al candado (norma 4: si no cabe, se abrevia):
+              «Asignar», «Vaciar» y «Añadir»; su `titulo`, entero. */}
+          <div className="grid grid-cols-8 gap-1 sm:gap-2 w-full sm:w-auto">
             <Boton variante="secundario" tamano="estrecho" icono={IconoPlano} aria-pressed={verPlano} titulo={verPlano ? "Ver las mesas" : "Plano de mesas"} onClick={() => setVerPlano((v) => !v)}>
               <RotuloBoton>{verPlano ? "Mesas" : "Plano"}</RotuloBoton>
             </Boton>
             <Boton variante="secundario" tamano="estrecho" icono={WandSparkles} titulo="Auto-asignar: propone un reparto de todas las familias, también las que aún no han confirmado (nunca los «No asiste»), en la prueba: se repasa y se aplica" disabled={verPlano} onClick={autoAsignar}>
-              <RotuloBoton>Auto-asignar</RotuloBoton>
+              <RotuloBoton>Asignar</RotuloBoton>
             </Boton>
             <Boton variante="secundario" tamano="estrecho" icono={Eraser} titulo="Vaciar mesas: deja todas las mesas vacías, en la prueba; las mesas se quedan" disabled={sentados === 0 || verPlano} onClick={vaciarTodas}>
-              <RotuloBoton>Vaciar mesas</RotuloBoton>
+              <RotuloBoton>Vaciar</RotuloBoton>
             </Boton>
             <Boton variante="secundario" tamano="estrecho" icono={Plus} titulo="Añadir mesa" onClick={anadirMesa}>
-              <RotuloBoton>Añadir mesa</RotuloBoton>
+              <RotuloBoton>Añadir</RotuloBoton>
             </Boton>
             {/* Las memorias, en el desplegable de toda la app (él, v75). */}
             <MenuFlotante
@@ -729,6 +730,8 @@ export function VentanaMesas({ data, prueba, setPrueba, onCerrar, fijo }) {
             >
               <RotuloBoton>Van juntos</RotuloBoton>
             </Boton>
+            {/* Las tarjetas QR, las de acomodación y los sobres (v109.2, él). */}
+            <ImprimirAcomodacion data={data} preguntar={preguntar} rotulo={<RotuloBoton>Imprimir</RotuloBoton>} />
             {/* La configuración de la sección, su ruedita (como «Precios del local»). */}
             <Boton
               variante="secundario"

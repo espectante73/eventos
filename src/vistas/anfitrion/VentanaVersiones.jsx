@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "109.3",
+    cambios: [
+      "Acomodación: «Imprimir» pasa a la fila de botones, justo antes de la ruedita. Junto a «Acomodación terminada», en el móvil caía a una línea propia; ahora son ocho iconos en una sola fila.",
+      "En el Mac, con ocho botones no cabían en la misma línea que «Acomodación terminada»: tres rótulos se acortan (si no cabe, se abrevia): «Asignar» (antes «Auto-asignar»), «Vaciar» (antes «Vaciar mesas») y «Añadir» (antes «Añadir mesa»). Al pasar el ratón por encima siguen diciendo el nombre entero.",
+    ],
+  },
+  {
     version: "109.2",
     cambios: [
       "«Día del evento» tiene una fila nueva, «Tiempo real», justo debajo de Acreditación: dice cuántos pasos llevan ya su hora («3 de 8») y «Abrir» abre una ventana con solo el Cronograma, ya marcando, sin las duraciones ni el resto de ajustes. Lo marcado es lo mismo que en la ventana del Cronograma. En el móvil va a la barra de ventanas, para dejarla abierta toda la noche.",

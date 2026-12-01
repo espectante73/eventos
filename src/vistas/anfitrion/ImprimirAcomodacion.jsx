@@ -3,8 +3,9 @@
 // parte de la organización del evento, más bien en acomodación»). Vivían
 // en «Día del evento»; se TRASLADAN aquí, no se copian (norma 7).
 //
-// Un botón con la impresora, pegado a «Acomodación terminada» porque
-// depende de ella: apagado hasta marcarla (las mesas aún pueden cambiar).
+// Un botón con la impresora, con los demás de Acomodación (en el móvil, en
+// su fila de iconos): apagado hasta marcar «Acomodación terminada» (las
+// mesas aún pueden cambiar).
 // Al tocarlo, el desplegable de la app (como «Memorias») con las tres; cada
 // una abre su vista previa, y desde ella se descarga (él, v99.3: «primero
 // ver, después descargar»).
@@ -73,6 +74,7 @@ export function ImprimirAcomodacion({ data, preguntar, rotulo }) {
             tamano="estrecho"
             icono={Printer}
             data-imprimir
+            className="w-full"
             disabled={bloqueado}
             titulo={bloqueado ? TITULO_IMPRIMIR_BLOQUEADO : "Imprimir: tarjetas QR, tarjetas de acomodación y sobres de matrimonios"}
             onClick={toggle}
