@@ -28,6 +28,7 @@ import { EncabezadoOrdenable } from "../../components/Widgets";
 import { Boton } from "../../components/Boton";
 import { useSeccion } from "../../lib/useSeccion";
 import { Cargando } from "../../components/Cargando";
+import { conSaltosDeLinea } from "../../lib/textoEnriquecido";
 
 const ETIQUETA_TIPO_AVISO = {
   asignados: "Asignados",
@@ -410,7 +411,8 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
             className="p-4 rounded text-sm mb-4"
             style={{ background: C.paperDark, border: `1px solid ${C.line}` }}
             dangerouslySetInnerHTML={{
-              __html: (evento.plantillaAsignacion || "").replace(
+              // Con sus saltos de línea, como sale en el email (v109.4).
+              __html: conSaltosDeLinea(evento.plantillaAsignacion).replace(
                 "{colaborador}",
                 avisoPreview.nombre
               ),

@@ -47,6 +47,7 @@ import { SeccionInvitados } from "./anfitrion/SeccionInvitados";
 import { Boton } from "../components/Boton";
 import { ResumenAvisosAsignacion } from "./anfitrion/ResumenAvisosAsignacion";
 import { ocupacion } from "../lib/mesas";
+import { conSaltosDeLinea } from "../lib/textoEnriquecido";
 
 // Versiones es casi todo texto (el historial de cambios) y es de lo que
 // menos se abre: se descarga al pulsarla, no al entrar (2026-09-18).
@@ -572,7 +573,8 @@ export function VistaAnfitrion({ data, setRol, anfitrionToken, onCerrarSesion, e
           <div
             className="p-4 rounded text-sm"
             style={{ background: C.paperDark, border: `1px solid ${C.line}` }}
-            dangerouslySetInnerHTML={{ __html: evento.plantillaInvitacionFamilia || "" }}
+            // Con sus saltos de línea, como saldrá en el email (v109.4).
+            dangerouslySetInnerHTML={{ __html: conSaltosDeLinea(evento.plantillaInvitacionFamilia) }}
           />
         </ModalFlotante>
       )}

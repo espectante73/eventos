@@ -137,9 +137,9 @@ export function PlantillasEmail({ data }) {
     <div className="flex flex-col gap-2">
       <p className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
         Texto de los avisos automáticos por email. Usa <code>{"{colaborador}"}</code> donde
-        quieras que aparezca ese nombre — se rellena solo al enviar. Admite HTML sencillo, o
-        usa los botones de formato de cada campo. Se guarda al salir del campo, no mientras
-        escribes.
+        quieras que aparezca ese nombre — se rellena solo al enviar. Cada Intro es un salto de
+        línea. Admite HTML sencillo, o usa los botones de formato de cada campo. Se guarda al
+        salir del campo, no mientras escribes.
       </p>
       {PLANTILLAS.map((p) => (
         <SeccionPlegable key={p.campo} icono={Mail} titulo={p.titulo} resumen={resumenDe(evento[p.campo])}>

@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "109.4",
+    cambios: [
+      "Los textos de los emails respetan el Intro (lo pediste: «quiero que todos los textos editables sí tengan salto con Intro», como Novedades). Antes, al ser HTML, un Intro era un espacio más y todo salía seguido: hacía falta escribir <br>. Ahora cada Intro es un salto de línea, y dos dejan una línea en blanco.",
+      "Vale para la invitación a la familia (en su vista previa y en el email) y para los tres avisos automáticos: al colaborador, datos completos y pagos completos. Los <br> que ya tengas escritos se quedan como están: no salen dobles.",
+      "Los tres avisos automáticos los monta la base: necesitan el SQL de la versión 109.4. La invitación ya funciona sin él.",
+    ],
+  },
+  {
     version: "109.3",
     cambios: [
       "Acomodación: «Imprimir» pasa a la fila de botones, justo antes de la ruedita. Junto a «Acomodación terminada», en el móvil caía a una línea propia; ahora son ocho iconos en una sola fila.",

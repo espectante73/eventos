@@ -21,3 +21,20 @@ export function envolverSeleccion(textarea, valor, tag, onCambio) {
     textarea.setSelectionRange(nuevoInicio, nuevoInicio + seleccion.length);
   });
 }
+
+// Los saltos de línea de un texto con HTML sencillo (v109.4, él: «editar
+// el texto de la invitación, el salto de línea no lo veo»). En HTML un
+// Intro es un espacio más: sin `<br>`, el email y su vista previa salen en
+// un solo párrafo. Cada Intro pasa a `<br>`, salvo justo detrás de algo
+// que ya salta (un `<br>` escrito a mano, `</p>`, `</div>`…): así no
+// salen dos. Los del final, fuera.
+const YA_SALTA = /<\/?(?:br|p|div|li|ul|ol|h[1-6]|tr|table)\b[^>]*>\s*$/i;
+export function conSaltosDeLinea(html) {
+  const lineas = String(html ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\s+$/, "")
+    .split("\n");
+  // Lo que mira es la línea de antes tal como se escribió: una vacía
+  // (dos Intro seguidos) también salta.
+  return lineas.reduce((salida, linea, i) => (i === 0 ? linea : salida + (YA_SALTA.test(lineas[i - 1]) ? "\n" : "<br>\n") + linea), "");
+}

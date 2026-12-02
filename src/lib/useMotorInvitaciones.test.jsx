@@ -40,6 +40,16 @@ describe("a quién llega la invitación", () => {
     expect(r).toEqual({ enviados: ["a@a.com"], fallidos: ["mal@a.com"] });
     vista.desmontar();
   });
+  // v109.4 (él): «el salto de línea no lo veo».
+  it("cada Intro del texto llega como salto de línea", async () => {
+    const cuerpos = [];
+    const { visto, vista } = motorCon({ enviarInvitacionFamilia: async (c, asunto, html) => (cuerpos.push(html), true) });
+    await act(async () => {
+      await visto.enviarATodos(["a@a.com"], "Hola,\n\nAquí tienes tu invitación.", "QUJD");
+    });
+    expect(cuerpos).toEqual(["Hola,<br>\n<br>\nAquí tienes tu invitación."]);
+    vista.desmontar();
+  });
 });
 
 describe("«Acomodación terminada» (v90.7): hasta marcarla, no sale ninguna", () => {

@@ -1221,3 +1221,19 @@ describe("el calendario en la invitación", () => {
     expect(c.indexOf("Ubicación del evento")).toBeLessThan(c.indexOf("Añadir a mi calendario"));
   });
 });
+
+// v109.4 (él): «todos los textos editables sí tengan salto con Intro».
+// Los tres emails que monta la base pasan su plantilla por
+// con_saltos_de_linea, la misma regla que conSaltosDeLinea de la app.
+describe("los saltos de línea de las plantillas de email", () => {
+  it("los tres avisos automáticos los respetan", () => {
+    expect(cuerpoDe("anfitrion_avisar_colaborador")).toContain('con_saltos_de_linea((select "plantillaAsignacion" from evento limit 1))');
+    expect(cuerpoDe("colaborador_confirmar_datos_completos")).toContain('con_saltos_de_linea((select "plantillaDatosCompletados" from evento limit 1))');
+    expect(cuerpoDe("colaborador_confirmar_pagos_completos")).toContain('con_saltos_de_linea((select "plantillaPagoRegistrado" from evento limit 1))');
+  });
+
+  it("las mismas etiquetas que ya saltan que en la app, y nadie de fuera la llama", () => {
+    expect(cuerpoDe("con_saltos_de_linea")).toContain("</?(br|p|div|li|ul|ol|h[1-6]|tr|table)\\y[^>]*>\\s*$");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.con_saltos_de_linea(text) FROM PUBLIC, anon, authenticated;");
+  });
+});

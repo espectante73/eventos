@@ -1846,6 +1846,38 @@ begin
 end;
 $$;
 
+-- Los saltos de línea de una plantilla de email (v109.4, él: «quiero que
+-- todos los textos editables sí tengan salto con Intro»). En HTML un Intro
+-- es un espacio más: cada uno pasa a <br>, salvo justo detrás de algo que
+-- ya salta (un <br> escrito a mano, </p>, </div>…), y los del final, fuera.
+-- La misma regla que conSaltosDeLinea (src/lib/textoEnriquecido.js), que
+-- la usa la invitación, enviada desde la app.
+CREATE FUNCTION public.con_saltos_de_linea(p_texto text) RETURNS text
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_lineas text[];
+  v_salida text;
+begin
+  v_lineas := string_to_array(
+    regexp_replace(replace(replace(coalesce(p_texto, ''), E'\r\n', E'\n'), E'\r', E'\n'), '\s+$', ''),
+    E'\n'
+  );
+  if coalesce(array_length(v_lineas, 1), 0) = 0 then
+    return '';
+  end if;
+  v_salida := v_lineas[1];
+  for i in 2 .. array_length(v_lineas, 1) loop
+    v_salida := v_salida ||
+      case when v_lineas[i - 1] ~* '</?(br|p|div|li|ul|ol|h[1-6]|tr|table)\y[^>]*>\s*$' then E'\n' else E'<br>\n' end ||
+      v_lineas[i];
+  end loop;
+  return v_salida;
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.con_saltos_de_linea(text) FROM PUBLIC, anon, authenticated;
+
 -- Manda a un colaborador el aviso de los invitados que se le han asignado.
 CREATE FUNCTION public.anfitrion_avisar_colaborador(p_token uuid, p_colaborador_id uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1886,7 +1918,7 @@ begin
     case when nuevos is not null then 'Tus invitados asignados' else 'Recordatorio: faltan datos de tus invitados' end,
     case
       when nuevos is not null then
-        replace((select "plantillaAsignacion" from evento limit 1), '{colaborador}', v_nombre) ||
+        replace(con_saltos_de_linea((select "plantillaAsignacion" from evento limit 1)), '{colaborador}', v_nombre) ||
         '<p><b>Invitados nuevos asignados:</b></p><ul>' || nuevos || '</ul>'
       else 'Hola ' || v_nombre || ',<br>'
     end ||
@@ -2676,7 +2708,7 @@ begin
       (select "emailAnfitrion" from evento limit 1),
       'Datos completados',
       replace(
-        (select "plantillaDatosCompletados" from evento limit 1),
+        con_saltos_de_linea((select "plantillaDatosCompletados" from evento limit 1)),
         '{colaborador}', coalesce((select "nombre" from colaboradores where "id" = p_colaborador_id), '')
       ) || '<br><br><small>Aviso automático de la app de invitados del evento.</small>',
       p_tipo := 'datos'
@@ -2709,7 +2741,7 @@ begin
       (select "emailAnfitrion" from evento limit 1),
       'Pagos completos',
       replace(
-        (select "plantillaPagoRegistrado" from evento limit 1),
+        con_saltos_de_linea((select "plantillaPagoRegistrado" from evento limit 1)),
         '{colaborador}', coalesce((select "nombre" from colaboradores where "id" = p_colaborador_id), '')
       ) || '<br><br><small>Aviso automático de la app de invitados del evento.</small>',
       p_tipo := 'datos'

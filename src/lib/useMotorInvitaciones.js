@@ -15,6 +15,7 @@ import { requisitosActivos } from "./modoPruebas";
 import { avisoEnPantalla } from "./avisos";
 import { matrizQr } from "./matrizQr";
 import { construirEnlaceAcreditar } from "./url";
+import { conSaltosDeLinea } from "./textoEnriquecido";
 
 export function useMotorInvitaciones(data) {
   const { evento, colaboradores, invitados, ordenFamiliares, persistOrdenFamiliares, enviarInvitacionFamilia, codigoQrFamilia } = data;
@@ -129,12 +130,14 @@ export function useMotorInvitaciones(data) {
 
   // El mismo correo a cada uno, de uno en uno. Una familia con alguno que
   // haya salido cuenta como enviada; los que no, se dicen.
+  // Cada Intro del texto, un salto de línea en el email (v109.4).
   const enviarATodos = async (correos, html, base64) => {
     const enviados = [];
     const fallidos = [];
     if (envioBloqueado) return { enviados, fallidos: [...correos] };
+    const cuerpo = conSaltosDeLinea(html);
     for (const correo of correos) {
-      if (await enviarInvitacionFamilia(correo, `Tu invitación — ${evento.nombre || "evento"}`, html, base64)) enviados.push(correo);
+      if (await enviarInvitacionFamilia(correo, `Tu invitación — ${evento.nombre || "evento"}`, cuerpo, base64)) enviados.push(correo);
       else fallidos.push(correo);
     }
     return { enviados, fallidos };
