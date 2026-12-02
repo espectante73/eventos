@@ -475,6 +475,8 @@ y se prueba una subida real antes de darla por buena. Lo vigila
 ⚠️ **Nunca con un `useEffect`**: se inicializa una vez al montar
 (`useState(prop)`) y se guarda al salir del campo o con «Guardar». Si no, el propio
 guardado repinta la ventana y borra lo que se está escribiendo al lado.
+⚠️ **Y también al cerrar** (`useGuardarAlCerrar`): en el móvil, cerrar la
+ventana no saca del campo y lo escrito se perdía.
 
 ### 2.5 Un matrimonio comparte año y foto de boda
 

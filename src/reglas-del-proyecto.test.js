@@ -655,3 +655,16 @@ describe("la app, solo en claro", () => {
     expect(ventana).toContain('metaColor.content = "light only";');
   });
 });
+
+// v109.5 (él: «lo cambié en el móvil, cerré y no cambió»): lo que se guarda
+// al salir del campo (onBlur) se perdía al cerrar la ventana en el móvil,
+// que cierra sin sacar al campo. Todo campo que guarde al salir guarda
+// también al cerrar (`useGuardarAlCerrar`).
+describe("lo escrito se guarda también al cerrar", () => {
+  it("todo archivo que guarda con onBlur usa useGuardarAlCerrar", () => {
+    for (const f of archivos) {
+      const t = sinComentarios(leer(f));
+      if (/onBlur=/.test(t)) expect(t, f).toMatch(/useGuardarAlCerrar\(/);
+    }
+  });
+});

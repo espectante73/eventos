@@ -16,6 +16,7 @@ import { VentanaFlotante } from "../../components/VentanaFlotante";
 import { Boton } from "../../components/Boton";
 import { LineaAviso } from "../../components/LineaAviso";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
+import { useGuardarAlCerrar } from "../../lib/useGuardarAlCerrar";
 
 // Los anchos, una sola vez (norma 6): Fecha (lo que ocupa el calendario),
 // Concepto (lo que sobre), Importe y el botón de la fila.
@@ -68,8 +69,10 @@ function CeldaFecha({ valor, onCambio, estilo }) {
 // (`campo`): ahí se escribe.
 export function CeldaImporte({ valor, onGuardar, etiqueta = "Importe", campo = false, placeholder }) {
   const [texto, setTexto] = useState(null);
+  const guardarSiCambio = () => texto !== null && texto.trim() !== valor && onGuardar(texto.trim());
+  useGuardarAlCerrar(guardarSiCambio);
   const guardar = () => {
-    if (texto !== null && texto.trim() !== valor) onGuardar(texto.trim());
+    guardarSiCambio();
     setTexto(null);
   };
   return (
@@ -322,13 +325,15 @@ export function VentanaConceptos({ data, onCerrar }) {
 // repetido), vuelve a enseñar el que había.
 function CeldaEscrita({ valor, onGuardar, style, ...resto }) {
   const [texto, setTexto] = useState(null);
+  const guardarSiCambio = () => texto !== null && texto.trim() !== valor && onGuardar(texto);
+  useGuardarAlCerrar(guardarSiCambio);
   return (
     <input
       {...resto}
       value={texto ?? valor}
       onChange={(e) => setTexto(e.target.value)}
       onBlur={() => {
-        if (texto !== null && texto.trim() !== valor) onGuardar(texto);
+        guardarSiCambio();
         setTexto(null);
       }}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}

@@ -13,6 +13,7 @@
 // compartido, en vez de duplicarse en los dos sitios.
 import { useRef } from "react";
 import { useAltoAutomatico } from "../lib/useAltoAutomatico";
+import { useGuardarAlCerrar } from "../lib/useGuardarAlCerrar";
 import { Bold, Italic, Underline, Undo2, Mail } from "lucide-react";
 import { C, inputStyle, T, OP } from "../theme";
 import { Field } from "./Formulario";
@@ -81,6 +82,10 @@ export function TextoEditableEvento({ label, valor, onCambio, campo, obtenerHist
   const { valor: texto, cambiar: setTexto, deshacer, puedeDeshacer, fijarValor: fijarTexto } = useDeshacer(valor || "");
   const ref = useRef(null);
   useAltoAutomatico(ref, texto);
+  // Al salir del campo y también al cerrar (v109.5): en el móvil, cerrar
+  // la ventana no saca al campo de la escritura.
+  const guardarSiCambio = () => texto !== (valor || "") && onCambio(texto);
+  useGuardarAlCerrar(guardarSiCambio);
 
   // onMouseDown con preventDefault: sin esto, pulsar el botón le quita el
   // foco al textarea ANTES de que se dispare el click (se pierde la
@@ -117,7 +122,7 @@ export function TextoEditableEvento({ label, valor, onCambio, campo, obtenerHist
         ref={ref}
         value={texto}
         onChange={(e) => setTexto(e.target.value)}
-        onBlur={() => texto !== (valor || "") && onCambio(texto)}
+        onBlur={guardarSiCambio}
         rows={filas}
         className="w-full"
         style={{

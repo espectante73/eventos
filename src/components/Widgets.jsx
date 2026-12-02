@@ -6,6 +6,7 @@
 import { useState, useEffect } from "react";
 import { User, X } from "lucide-react";
 import { C, inputStyle, R, T, S, OP, conAlfa } from "../theme";
+import { useGuardarAlCerrar } from "../lib/useGuardarAlCerrar";
 
 // "Icono de usuario sólido" (relleno) para distinguir al Anfitrión de
 // cada colaborador (icono de contorno normal, el mismo User sin
@@ -360,6 +361,9 @@ export function EncabezadoOrdenable({ columna, orden, onClick, children, claro, 
 export function GrupoFamiliarInput({ value, onCommit, ...resto }) {
   const [v, setV] = useState(value);
   useEffect(() => setV(value), [value]);
+  // También al cerrar (v109.5), si quedó algo escrito sin guardar: en el
+  // móvil, cerrar la ventana no saca al campo de la escritura.
+  useGuardarAlCerrar(() => v !== value && onCommit(v, () => {}));
   return (
     <input
       {...resto}

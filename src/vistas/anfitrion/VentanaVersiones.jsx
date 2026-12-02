@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "109.5",
+    cambios: [
+      "Lo escrito ya no se pierde al cerrar (lo contaste: «lo cambié en el móvil, cerré y no cambió»). Los textos se guardaban al salir del campo; en el móvil, tocar la X de la ventana no saca del campo, así que se cerraba sin guardar. Ahora se guarda también al cerrar, al plegar y al cambiar de app.",
+      "Pasaba en varios sitios, todos arreglados: las plantillas de email (invitación incluida), los mensajes de WhatsApp, el aviso de pago y la nota de privacidad; Novedades (título, texto, «De dónde venimos» y el enlace del grupo); las preguntas de la encuesta; Gastos (importe y concepto); y los campos de la Lista y los emails de Invitaciones y del Equipo.",
+      "Sin SQL. Una prueba vigila que ningún campo nuevo que guarde al salir se quede sin guardar al cerrar.",
+    ],
+  },
+  {
     version: "109.4",
     cambios: [
       "Los textos de los emails respetan el Intro (lo pediste: «quiero que todos los textos editables sí tengan salto con Intro», como Novedades). Antes, al ser HTML, un Intro era un espacio más y todo salía seguido: hacía falta escribir <br>. Ahora cada Intro es un salto de línea, y dos dejan una línea en blanco.",

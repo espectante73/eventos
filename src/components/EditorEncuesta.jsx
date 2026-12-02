@@ -16,6 +16,7 @@ import { Boton } from "./Boton";
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "./PreguntaSeguridad";
 import { LineaAviso } from "./LineaAviso";
 import { TIPOS_PREGUNTA, ID_GENERAL, MAX_COMENTARIO, preguntasParaEditar, cambiarPregunta, quitarPregunta, anadirPregunta } from "../lib/encuesta";
+import { useGuardarAlCerrar } from "../lib/useGuardarAlCerrar";
 
 const ANCHO_TIPO = 112;
 
@@ -25,6 +26,8 @@ function FilaPregunta({ pregunta, onCambiar, onQuitar }) {
   const [texto, setTexto] = useState(pregunta.texto);
   const ref = useRef(null);
   useAltoAutomatico(ref, texto);
+  const guardarSiCambio = () => texto.trim() !== pregunta.texto && onCambiar({ texto: texto.trim() });
+  useGuardarAlCerrar(guardarSiCambio);
   const general = pregunta.id === ID_GENERAL;
   return (
     <div className="flex items-start gap-1.5" data-editar-pregunta={pregunta.id}>
@@ -35,7 +38,7 @@ function FilaPregunta({ pregunta, onCambiar, onQuitar }) {
         placeholder="Escribe la pregunta"
         aria-label="Pregunta"
         onChange={(e) => setTexto(e.target.value.replace(/\n/g, " "))}
-        onBlur={() => texto.trim() !== pregunta.texto && onCambiar({ texto: texto.trim() })}
+        onBlur={guardarSiCambio}
         className="flex-1 min-w-0"
         style={{ ...inputStyle, resize: "none", overflow: "hidden" }}
       />

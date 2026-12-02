@@ -33,6 +33,7 @@ import { guardarImagenEvento, borrarImagenEvento } from "../../lib/imagenesEvent
 import { nombreImagenNovedad, imagenGuardable, ponerImagenNovedad, quitarImagenNovedad, rutaImagenNovedad, AVISO_SIN_SQL_IMAGEN } from "../../lib/novedadImagen";
 import { ImagenNoticia } from "../NoticiaTablon";
 import { TarjetaNoticia, CabeceraNoticia, CuerpoZonas } from "../NoticiaTablon";
+import { useGuardarAlCerrar } from "../../lib/useGuardarAlCerrar";
 
 // Añade "prefijo" al principio de cada línea tocada por la selección
 // actual (o solo la línea del cursor, si no hay nada seleccionado) --
@@ -129,6 +130,10 @@ function NovedadCard({ n, onCambiar, onEliminar, expandida, onAlternar, soloText
   const { valor: cuerpo, cambiar: setCuerpo, deshacer, puedeDeshacer, fijarValor: fijarCuerpo } = useDeshacer(n.cuerpo);
   const cuerpoRef = useRef(null);
   useAltoAutomatico(cuerpoRef, cuerpo, expandida);
+  // Título y texto juntos, al salir de cualquiera de los dos y también al
+  // cerrar (v109.5: en el móvil, cerrar no saca al campo de la escritura).
+  const guardarSiCambio = () => (titulo !== n.titulo || cuerpo !== n.cuerpo) && onCambiar({ ...n, titulo, cuerpo });
+  useGuardarAlCerrar(guardarSiCambio);
 
   // onMouseDown con preventDefault: sin esto, pulsar el botón le quita el
   // foco al textarea ANTES de que se dispare el click (se pierde la
@@ -179,7 +184,7 @@ function NovedadCard({ n, onCambiar, onEliminar, expandida, onAlternar, soloText
         <input
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
-          onBlur={() => titulo !== n.titulo && onCambiar({ ...n, titulo })}
+          onBlur={guardarSiCambio}
           placeholder="Título de la novedad"
           className="flex-1"
           style={{ ...inputStyle, fontFamily: "'Fraunces', serif", fontWeight: 600 }}
@@ -251,7 +256,7 @@ function NovedadCard({ n, onCambiar, onEliminar, expandida, onAlternar, soloText
             value={cuerpo}
             onChange={(e) => setCuerpo(e.target.value)}
             onKeyDown={manejarTeclado}
-            onBlur={() => cuerpo !== n.cuerpo && onCambiar({ ...n, cuerpo })}
+            onBlur={guardarSiCambio}
             rows={3}
             placeholder="Texto de la novedad — Tab sangra, el botón de lista añade viñetas, selecciona texto y usa los botones para darle formato"
             className="w-full"
@@ -342,8 +347,10 @@ function VistaPreviaZonas({ obtener, titulo }) {
 }
 
 function NovedadZonas({ evento, persistEvento, expandida, onAlternar, soloTexto, obtenerZonasPrevia }) {
-  // Se inicializa al montar y se guarda al salir del campo (norma 2.4).
+  // Se inicializa al montar y se guarda al salir del campo (norma 2.4) o al cerrar.
   const [titulo, setTitulo] = useState(tituloZonas(evento));
+  const guardarTituloSiCambio = () => !soloTexto && titulo !== tituloZonas(evento) && persistEvento({ ...evento, zonasTablonTitulo: titulo });
+  useGuardarAlCerrar(guardarTituloSiCambio);
   const publicada = Boolean(evento.zonasTablon);
   // La zona «DJ» se enseña o no en el tablón con su casilla (v84.1, él). Solo
   // afecta a esta noticia. La vista previa se relee ya guardada.
@@ -369,7 +376,7 @@ function NovedadZonas({ evento, persistEvento, expandida, onAlternar, soloTexto,
         <input
           value={titulo}
           onChange={(e) => setTitulo(e.target.value)}
-          onBlur={() => titulo !== tituloZonas(evento) && persistEvento({ ...evento, zonasTablonTitulo: titulo })}
+          onBlur={guardarTituloSiCambio}
           readOnly={soloTexto}
           placeholder={TITULO_ZONAS}
           aria-label="Título de la noticia de las zonas"
@@ -544,6 +551,10 @@ function NovedadesCargadas({ data, ventana, soloTexto }) {
     const ok = await persistPreguntaTablon(pregunta);
     setErrorPregunta(ok ? "" : "No se ha podido guardar — vuelve a intentarlo.");
   };
+  const guardarEnlaceSiCambio = () => enlaceWhatsapp !== (evento.enlaceGrupoWhatsapp || "") && persistEvento({ ...evento, enlaceGrupoWhatsapp: enlaceWhatsapp });
+  // También al cerrar (v109.5), no solo al salir del campo.
+  useGuardarAlCerrar(guardarPregunta);
+  useGuardarAlCerrar(guardarEnlaceSiCambio);
 
   const enlace = construirEnlaceTablon(evento.urlPublica, tokenTablon);
 
@@ -816,10 +827,7 @@ function NovedadesCargadas({ data, ventana, soloTexto }) {
           <input
             value={enlaceWhatsapp}
             onChange={(e) => setEnlaceWhatsapp(e.target.value)}
-            onBlur={() =>
-              enlaceWhatsapp !== (evento.enlaceGrupoWhatsapp || "") &&
-              persistEvento({ ...evento, enlaceGrupoWhatsapp: enlaceWhatsapp })
-            }
+            onBlur={guardarEnlaceSiCambio}
             placeholder="Enlace de invitación al grupo de WhatsApp"
             title="WhatsApp → grupo → Info del grupo → Invitar mediante enlace"
             className="flex-1"
