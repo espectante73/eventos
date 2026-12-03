@@ -7,7 +7,7 @@
 // La prueba es un BORRADOR de solo las mesas que cambian, { idInvitado:
 // mesa }, nunca una copia de la Lista: si mientras tanto un colaborador
 // confirma a alguien, al aplicar no se le pisa (norma 12).
-import { asignarMesaConSuFamilia, autoAsignarMesas, claveFamiliaMesa, claveInvitacion, mesaFija, ocupacion, seSientaEnMesa } from "./mesas";
+import { asignarMesaConSuFamilia, autoAsignarMesas, claveFamiliaMesa, claveInvitacion, marcarSinSitioPropio, mesaFija, ocupacion, seSientaEnMesa, sinSitioPropio } from "./mesas";
 import { listaConY, nombreCompleto } from "./formato";
 import { uid } from "./id";
 import { tieneAlergiaReal, esDj } from "./invitados";
@@ -43,7 +43,18 @@ export function familiasParaRepartir(vista, { conSinConfirmar = false, ordenFami
     const representante = [...miembros].sort((a, b) => puesto(a) - puesto(b) || nombreCompleto(a).localeCompare(nombreCompleto(b), "es"))[0];
     const sinConfirmar = miembros.filter((g) => !g.confirmado).length;
     const conAlergia = miembros.filter(tieneAlergiaReal);
-    return { clave, representante, nombre: nombreCompleto(representante), cuantos: miembros.length, sinConfirmar, conAlergia, mesa: representante.mesa ?? null, fija: mesaFija(representante, ordenFamiliares) };
+    return {
+      clave,
+      representante,
+      nombre: nombreCompleto(representante),
+      cuantos: miembros.length,
+      sinConfirmar,
+      conAlergia,
+      mesa: representante.mesa ?? null,
+      fija: mesaFija(representante, ordenFamiliares),
+      // Cenan en sitios de otros (v110.9).
+      sinSitio: miembros.some(sinSitioPropio),
+    };
   });
 }
 
@@ -58,13 +69,36 @@ export function moverFamilia(invitados, borrador, idRepresentante, numero, mesas
   if (desde != null && desde !== numero && mesaBloqueada(mesas, desde)) {
     return { borrador, aviso: `La mesa ${desde} está bloqueada: nadie sale de ella. Desmarca «Bloqueada» para cambiarla.` };
   }
-  const { invitados: tras, aviso } = asignarMesaConSuFamilia(vista, idRepresentante, numero, mesas, {
+  const { invitados: tras, aviso, faltaSitio } = asignarMesaConSuFamilia(vista, idRepresentante, numero, mesas, {
     comoSeLlama: representante && `de ${nombreCompleto(representante)}`,
     conSinConfirmar,
     ordenFamiliares,
   });
-  if (aviso) return { borrador, aviso };
+  if (aviso) return { borrador, aviso, faltaSitio: Boolean(faltaSitio) };
   return { borrador: borradorDesde(invitados, tras), aviso: "" };
+}
+
+// Soltar una familia en una mesa (o en «Sin mesa»), con «sin sitio propio»
+// (v110.9). `sinSitio`: él ha dicho que sí, que cenan en sitios de otros de
+// esa mesa: se marca la familia y se sienta sin ocupar sitio. Una familia ya
+// marcada que se lleva a otra mesa donde cabe, o a «Sin mesa», recupera su
+// sitio (la marca solo tiene sentido en la mesa que no tenía hueco).
+// Devuelve lo de moverFamilia y `invitados`: la Lista con la marca cambiada
+// (la misma si no cambia), que se guarda aparte del borrador.
+export function soltarFamilia(invitados, borrador, idRepresentante, numero, mesas, opciones = {}, { sinSitio = false } = {}) {
+  const representante = conBorrador(invitados, borrador).find((g) => g.id === idRepresentante);
+  if (sinSitio) {
+    const marcada = marcarSinSitioPropio(invitados, idRepresentante, true);
+    const r = moverFamilia(marcada, borrador, idRepresentante, numero, mesas, opciones);
+    return { ...r, invitados: r.aviso ? invitados : marcada };
+  }
+  if (sinSitioPropio(representante)) {
+    const conSitio = marcarSinSitioPropio(invitados, idRepresentante, false);
+    const r = moverFamilia(conSitio, borrador, idRepresentante, numero, mesas, opciones);
+    if (numero == null || !r.aviso) return { ...r, invitados: r.aviso ? invitados : conSitio };
+    return { ...moverFamilia(invitados, borrador, idRepresentante, numero, mesas, opciones), invitados };
+  }
+  return { ...moverFamilia(invitados, borrador, idRepresentante, numero, mesas, opciones), invitados };
 }
 
 // Una mesa bloqueada (él, v101: «los invitados que sí o sí tienen que ir en
@@ -198,7 +232,9 @@ export function anchoColumnas(familias, { medirNombre, medirCifra, icono, fijo, 
     const dj = esDj(f.representante);
     const nombre = medirNombre(f.nombre, dj) + (dj ? icono : 0);
     // `junto`: el número de su grupo de «Van juntos» (v101.1), con su cadena.
-    const resto = medirCifra(cifraFamilia(f)) + (f.fija ? icono : 0) + (f.conAlergia?.length ? icono : 0) + (f.junto ? icono + medirCifra(String(f.junto)) : 0);
+    // `sinSitio`, su reloj (v110.9).
+    const resto =
+      medirCifra(cifraFamilia(f)) + (f.fija ? icono : 0) + (f.sinSitio ? icono : 0) + (f.conAlergia?.length ? icono : 0) + (f.junto ? icono + medirCifra(String(f.junto)) : 0);
     mayor = Math.max(mayor, Math.ceil(nombre + resto + fijo));
   }
   return mayor;
@@ -313,6 +349,7 @@ export function familiasQueCambian(invitados, borrador = {}) {
 }
 
 export { ocupacion };
+export { sinSitioEnMesa } from "./mesas";
 
 // ---------- Las memorias: «Acomodación 1, 2 y 3» (él, v75) ----------
 //

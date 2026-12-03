@@ -53,9 +53,29 @@ export function seSientaEnMesa(g, conSinConfirmar = false) {
   return Boolean(g.confirmado) || (!g.noAsiste && (conSinConfirmar || g.mesa != null));
 }
 
+// «Sin sitio propio» (v110.9, él: la familia Muñoz llega tarde y cena en los
+// sitios de los anfitriones, en la mesa 13, mientras ellos bailan): se
+// sientan en esa mesa sin ocupar sitio. Su invitación lleva la mesa, pero no
+// cuentan en sus sitios ni llevan tarjeta. La marca va en cada persona y se
+// pone a toda la familia a la vez (marcarSinSitioPropio), como la mesa.
+export const sinSitioPropio = (g) => g?.sinSitioPropio === true;
+
 // Los sitios ocupados de una mesa.
 export function ocupacion(invitados, numero) {
-  return invitados.filter((g) => g.mesa === numero && seSientaEnMesa(g)).length;
+  return invitados.filter((g) => g.mesa === numero && seSientaEnMesa(g) && !sinSitioPropio(g)).length;
+}
+
+// Los que se sientan en esa mesa sin sitio propio: el «+2» de su cabecera.
+export function sinSitioEnMesa(invitados, numero) {
+  return invitados.filter((g) => g.mesa === numero && seSientaEnMesa(g) && sinSitioPropio(g)).length;
+}
+
+// Poner o quitar «sin sitio propio» a la familia de `id`: la lista nueva.
+export function marcarSinSitioPropio(invitados, id, valor) {
+  const g = invitados.find((x) => x.id === id);
+  if (!g) return invitados;
+  const clave = claveFamiliaMesa(g);
+  return invitados.map((x) => (claveFamiliaMesa(x) === clave && sinSitioPropio(x) !== valor ? { ...x, sinSitioPropio: valor } : x));
 }
 
 // Pone (o quita, con numero = null) la mesa a un invitado Y a toda su
@@ -94,7 +114,7 @@ export function asignarMesaConSuFamilia(invitados, id, numero, mesas, { comoSeLl
   // Con los suyos que ya tienen sitio reservado, aunque no hayan confirmado:
   // si se quedaran en la mesa de antes, la familia se partiría.
   const sentados = familia.filter((x) => seSientaEnMesa(x, conSinConfirmar));
-  const entran = sentados.filter((x) => x.mesa !== numero).length;
+  const entran = sentados.filter((x) => x.mesa !== numero && !sinSitioPropio(x)).length;
   const mesa = mesas.find((m) => m.numero === numero);
   if (mesa && ocupacion(invitados, numero) + entran > mesa.capacidad) {
     const libres = Math.max(mesa.capacidad - ocupacion(invitados, numero), 0);
@@ -104,6 +124,8 @@ export function asignarMesaConSuFamilia(invitados, id, numero, mesas, { comoSeLl
       aviso:
         `La familia ${comoSeLlama || nombreFamilia(g)} son ${sentados.length} y en la mesa ${numero} ${quedan}. ` +
         "Una familia no se separa: sube la capacidad de la mesa o elige otra.",
+      // No cabe: Acomodación pregunta si cenan en sitios de otros (v110.9).
+      faltaSitio: true,
     };
   }
 

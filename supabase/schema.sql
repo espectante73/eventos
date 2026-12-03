@@ -269,7 +269,11 @@ CREATE TABLE public.invitados (
     -- Contabilidad no están en «Entra» y el local lleva su propio apunte.
     -- El DJ también (v103.2, él: «todos los que son invitados por el evento
     -- registrados igual»): antes iba a 0 € por su zona. Sin "not null".
-    "invitaEvento" boolean
+    "invitaEvento" boolean,
+    -- «Sin sitio propio» (v110.9, él: la familia que llega tarde cena en los
+    -- sitios de los anfitriones mientras bailan): sentados en esa mesa sin
+    -- ocupar sitio. Se marca en Acomodación, a toda la familia. Sin "not null".
+    "sinSitioPropio" boolean
 );
 
 -- Quién ayuda a recoger datos y qué permisos tiene cada uno.
@@ -2473,7 +2477,7 @@ begin
     "cancion","alergias","observaciones","pagado","rolesTrabajo",
     "excluidoTablon","rolFamiliar","presente","excepcionesRevision","sinCancion","sinEmail",
     "conservarDatos","noAsiste","pagoPendienteHasta","plazosPago","telefono","avisoPagoEn",
-    "invitaEvento","enlaceTablonEn"
+    "invitaEvento","enlaceTablonEn","sinSitioPropio"
   )
   select
     (f->>'id')::uuid, f->>'nombre', f->>'apellido', f->>'zona',
@@ -2497,7 +2501,8 @@ begin
     f->>'telefono',
     nullif(f->>'avisoPagoEn', '')::timestamptz,
     (f->>'invitaEvento')::boolean,
-    nullif(f->>'enlaceTablonEn', '')::timestamptz
+    nullif(f->>'enlaceTablonEn', '')::timestamptz,
+    (f->>'sinSitioPropio')::boolean
   from jsonb_array_elements(p_filas) as f
   on conflict ("id") do update set
     "nombre"=excluded."nombre", "apellido"=excluded."apellido",
@@ -2525,7 +2530,9 @@ begin
     -- Y «Lo invita el evento» (v103): una pantalla de antes no lo conoce.
     "invitaEvento"=coalesce(excluded."invitaEvento", invitados."invitaEvento"),
     -- Y el «Recordatorio del tablón» (v105), igual que el aviso de pago.
-    "enlaceTablonEn"=coalesce(excluded."enlaceTablonEn", invitados."enlaceTablonEn");
+    "enlaceTablonEn"=coalesce(excluded."enlaceTablonEn", invitados."enlaceTablonEn"),
+    -- Y «Sin sitio propio» (v110.9): una pantalla de antes no lo conoce.
+    "sinSitioPropio"=coalesce(excluded."sinSitioPropio", invitados."sinSitioPropio");
 
   -- Solo se borra si de verdad llega la lista de quién debe quedar: un
   -- p_ids nulo por error no puede vaciar la tabla.

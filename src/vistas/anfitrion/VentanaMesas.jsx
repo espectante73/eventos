@@ -32,7 +32,7 @@
 // sitios, plano y quién se sienta dónde). Cargar una la pone como prueba,
 // mesas incluidas: mientras está cargada, también las mesas son prueba.
 import { useLayoutEffect, useRef, useState } from "react";
-import { Check, AlertTriangle, Lock, LockOpen, Plus, Minus, Bookmark, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Link2, Settings, WandSparkles, Eraser, Map as IconoPlano } from "lucide-react";
+import { Check, AlertTriangle, Clock, Lock, LockOpen, Plus, Minus, Bookmark, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Link2, Settings, WandSparkles, Eraser, Map as IconoPlano } from "lucide-react";
 import { C, OP, R, T } from "../../theme";
 import { VentanaFlotante } from "../../components/VentanaFlotante";
 import { Boton } from "../../components/Boton";
@@ -57,7 +57,7 @@ import {
   conBorrador,
   borradorDesde,
   familiasParaRepartir,
-  moverFamilia,
+  soltarFamilia,
   moverMesa,
   fijosEnMesa,
   vaciarMesaEnBorrador,
@@ -66,6 +66,7 @@ import {
   aplicarBorrador,
   familiasQueCambian,
   ocupacion,
+  sinSitioEnMesa,
   MEMORIAS,
   PRUEBA_VACIA,
   memoriaDesde,
@@ -146,6 +147,12 @@ function Familia({ familia, cogida, onCoger }) {
       </span>
       <span className="flex items-center gap-1.5 flex-shrink-0">
         {familia.fija && <Lock size={13} aria-label="Mesa fija: invitación enviada" />}
+        {/* Cenan en sitios de otros de su mesa (v110.9): no ocupan sitio. */}
+        {familia.sinSitio && (
+          <span title="Llegan más tarde y cenan en los sitios de otros de esta mesa: no ocupan sitio" aria-label="Sin sitio propio" data-sin-sitio-familia>
+            <Clock size={13} aria-hidden />
+          </span>
+        )}
         {/* «Van juntos» (v101.1): la cadena con el número de su grupo. */}
         {familia.junto && <MarcaJuntos numero={familia.junto} />}
         {/* Alergias o intolerancias: en la familia que las tiene, no en la
@@ -329,12 +336,38 @@ export function VentanaMesas({ data, prueba, setPrueba, onCerrar, fijo }) {
   };
 
   // ---------- La prueba ----------
-  const soltar = (idRepresentante, numero) => {
+  // `sinSitio`: ya ha dicho que sí, que cenan en sitios de otros (v110.9).
+  const soltar = (idRepresentante, numero, sinSitio = false) => {
     setCogida(null);
     limpiarAvisos();
-    const { borrador: siguiente, aviso: motivo } = moverFamilia(invitados, borrador, idRepresentante, numero, mesas, { conSinConfirmar, ordenFamiliares });
-    setAviso(motivo);
-    if (!motivo) setBorrador(siguiente);
+    const r = soltarFamilia(invitados, borrador, idRepresentante, numero, mesas, { conSinConfirmar, ordenFamiliares }, { sinSitio });
+    // No cabe: ¿cenan en los sitios de otros de esa mesa? (él, v110.9: la
+    // familia que llega tarde y cena en los sitios de los anfitriones
+    // mientras bailan). Si no, el aviso de siempre.
+    // Sin la columna en la base (falta subir el SQL de la v110.9), la marca
+    // no se guardaría: el aviso de siempre, y por qué no se pregunta.
+    const haySqlSinSitio = invitados.some((g) => Object.hasOwn(g, "sinSitioPropio"));
+    if (r.faltaSitio && !sinSitio && numero != null && !haySqlSinSitio) {
+      setAviso(`${r.aviso} (Para sentarlos en sitios de otros, falta subir el SQL de la v110.9.)`);
+      return;
+    }
+    if (r.faltaSitio && !sinSitio && numero != null) {
+      const familia = familias.find((f) => f.representante.id === idRepresentante);
+      preguntar({
+        titulo: `¿Cenan en los sitios de otros de la mesa ${numero}?`,
+        texto:
+          `En la mesa ${numero} no queda sitio para la familia de ${familia?.nombre || "esta familia"}. ` +
+          "Si llegan más tarde y cenan en los sitios de otros de esa mesa (los anfitriones, mientras bailan), se sientan ahí sin ocupar sitio: su invitación lleva la mesa y no llevan tarjeta.",
+        peligro: false,
+        alConfirmar: () => soltar(idRepresentante, numero, true),
+        alCancelar: () => setAviso(r.aviso),
+      });
+      return;
+    }
+    setAviso(r.aviso);
+    if (r.aviso) return;
+    if (r.invitados !== invitados) persistInvitados(r.invitados);
+    setBorrador(r.borrador);
   };
   // Una mesa soltada sobre otra (v83): ocupa su lugar y todas se renumeran.
   const soltarMesa = (desde, hasta) => {
@@ -497,7 +530,8 @@ export function VentanaMesas({ data, prueba, setPrueba, onCerrar, fijo }) {
 
   // Con ratón, la cabecera entera se arrastra (él, v83); en el móvil, no.
   const arrastrarMesas = !esAparatoTactil();
-  const cabeceraMesa = (m, ocupados) => {
+  // `sinSitio`: los que cenan en sitios de otros (v110.9), el «+2».
+  const cabeceraMesa = (m, ocupados, sinSitio = 0) => {
     const fijos = fijosEnMesa(vista, m.numero, ordenFamiliares);
     const bloqueada = mesaBloqueada(mesas, m.numero);
     return (
@@ -525,10 +559,11 @@ export function VentanaMesas({ data, prueba, setPrueba, onCerrar, fijo }) {
               <Boton variante="secundario" oscuro tamano="pequeno" icono={Plus} titulo="Un sitio más" onClick={() => subirUnSitio(m.numero)} />
               <span
                 className="px-1 rounded"
-                title={`${ocupados} sentados de ${m.capacidad} sitios`}
+                title={`${ocupados} sentados de ${m.capacidad} sitios${sinSitio ? `; y ${sinSitio} que cenan en sitios de otros al llegar` : ""}`}
                 style={{ ...CIFRA, ...(ocupados > m.capacidad ? { background: C.peligro, color: C.blanco } : {}) }}
               >
                 {ocupados}/{m.capacidad}
+                {sinSitio > 0 && <span data-sin-sitio={sinSitio}> +{sinSitio}</span>}
               </span>
               <Boton
                 variante="secundario"
@@ -803,7 +838,7 @@ export function VentanaMesas({ data, prueba, setPrueba, onCerrar, fijo }) {
                   <Columna
                     key={m.numero}
                     nombre={`Mesa ${m.numero}`}
-                    cabecera={cabeceraMesa(m, ocupados)}
+                    cabecera={cabeceraMesa(m, ocupados, sinSitioEnMesa(vista, m.numero))}
                     llena={ocupados > m.capacidad ? C.peligro : ocupados === m.capacidad ? C.gold : null}
                     familias={familias.filter((f) => f.mesa === m.numero).sort(porNombre)}
                     cogida={cogida}

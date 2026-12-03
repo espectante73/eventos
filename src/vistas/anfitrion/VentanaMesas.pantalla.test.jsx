@@ -9,7 +9,8 @@ import { VentanaMesas } from "./VentanaMesas";
 import { ROL_FAMILIAR } from "../../lib/rolFamiliar";
 import { PRUEBA_VACIA } from "../../lib/repartoMesas";
 
-const g = (id, apellido, nombre, rol, extra = {}) => ({ id, apellido, nombre, grupoFamiliar: `${apellido}01`, rolFamiliar: rol, confirmado: true, mesa: null, ...extra });
+// `sinSitioPropio: null`: la columna, como llega de la base con el SQL v110.9.
+const g = (id, apellido, nombre, rol, extra = {}) => ({ id, apellido, nombre, grupoFamiliar: `${apellido}01`, rolFamiliar: rol, confirmado: true, mesa: null, sinSitioPropio: null, ...extra });
 const invitados = [
   g("1", "García", "Isaias", ROL_FAMILIAR.ESPOSO),
   g("2", "García", "Ana", ROL_FAMILIAR.ESPOSA),
@@ -118,9 +119,12 @@ it("tocar la familia y luego la mesa la mueve, solo en la prueba; «Aplicar» la
 });
 
 it("no deja sentar a más de los que caben: se queda donde estaba y dice cuántos sitios quedan", () => {
-  const { vista, familia, columna } = dibujar();
+  const { vista, familia, columna, boton } = dibujar();
   vista.pulsar(familia("García, Isaias"));
   vista.pulsar(columna("Mesa 6"));
+  // Antes pregunta si cenan en sitios de otros (v110.9); con «No», lo de siempre.
+  expect(document.body.textContent).toContain("¿Cenan en los sitios de otros de la mesa 6?");
+  vista.pulsar(boton("No"));
   expect(columna("Sin mesa").contains(familia("García, Isaias"))).toBe(true);
   expect(document.body.textContent).toContain("solo queda 1 sitio");
   vista.desmontar();
@@ -645,4 +649,34 @@ describe("«Mesas del local» (v101.2)", () => {
     expect(cabecera()).toContain("Libres de 9falta 1");
     vista.desmontar();
   });
+});
+
+// v110.9 (él: la familia Muñoz llega tarde y cena en los sitios de los
+// anfitriones, en la mesa 13, mientras ellos bailan).
+it("en una mesa llena, «Sí, cenan en sitios de otros»: se sientan sin ocupar sitio, con su reloj y el «+2»", () => {
+  const { vista, familia, columna, boton, guardados } = dibujar();
+  vista.pulsar(familia("García, Isaias"));
+  vista.pulsar(columna("Mesa 6"));
+  vista.pulsar(boton("Sí"));
+  // La marca, a toda la familia y guardada en la Lista.
+  expect(guardados.at(-1).filter((x) => x.sinSitioPropio).map((x) => x.id).sort()).toEqual(["1", "2"]);
+  vista.desmontar();
+
+  // Con la marca ya en la Lista: en la mesa 6, sin ocupar sitio.
+  const marcados = invitados.map((x) => (x.apellido === "García" ? { ...x, sinSitioPropio: true, mesa: 6 } : x));
+  const otra = dibujar({ lista: marcados });
+  expect(otra.columna("Mesa 6").contains(otra.familia("García, Isaias"))).toBe(true);
+  expect(otra.familia("García, Isaias").querySelector("[data-sin-sitio-familia]")).toBeTruthy();
+  expect(otra.columna("Mesa 6").querySelector("[data-cabecera-mesa]").textContent).toContain("1/2 +2");
+  otra.vista.desmontar();
+});
+
+it("sin el SQL v110.9 no pregunta (la marca no se guardaría): lo de siempre y por qué", () => {
+  const sinColumna = invitados.map(({ sinSitioPropio, ...resto }) => (void sinSitioPropio, resto));
+  const { vista, familia, columna } = dibujar({ lista: sinColumna });
+  vista.pulsar(familia("García, Isaias"));
+  vista.pulsar(columna("Mesa 6"));
+  expect(document.body.textContent).not.toContain("¿Cenan en los sitios de otros");
+  expect(document.body.textContent).toContain("falta subir el SQL de la v110.9");
+  vista.desmontar();
 });

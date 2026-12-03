@@ -530,3 +530,12 @@ describe("«Suelta», para el rotulista: cada tarjeta, su archivo", () => {
     expect(suelta.textos.some((x) => x.t.startsWith("Muestra de los"))).toBe(true);
   });
 });
+
+// v110.9: quien cena en sitios de otros no lleva tarjeta (esos sitios ya
+// tienen las suyas), ni cuenta como «sin mesa».
+it("sin sitio propio, sin tarjeta", () => {
+  const g = (id, extra) => ({ id, nombre: id, apellido: "X", grupoFamiliar: id, confirmado: true, mesa: 13, ...extra });
+  const { tarjetas, sinMesa } = tarjetasDeAcomodacion([g("a"), g("m", { sinSitioPropio: true })]);
+  expect(tarjetas.map((t) => t.id)).toEqual(["a"]);
+  expect(sinMesa).toBe(0);
+});

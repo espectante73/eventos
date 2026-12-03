@@ -1,7 +1,7 @@
 // v74 (él): probar el reparto moviendo familias enteras; que no deje sentar
 // a más de los que caben; y nada se guarda hasta «Aplicar a la Lista».
 import { describe, it, expect } from "vitest";
-import { conBorrador, familiasParaRepartir, moverFamilia, aplicarBorrador, familiasQueCambian, ocupacion, memoriaDesde, conMemoria, cargarMemoria, vaciarTodasEnBorrador, autoAsignarEnBorrador, moverMesa, vaciarMesaEnBorrador, fijosEnMesa, quitarMesaRenumerando, cifraFamilia, anchoColumnas, mesaBloqueada, conBloqueo, gruposJuntos, juntarFamilias, separarJuntos, grupoJuntos } from "./repartoMesas";
+import { conBorrador, familiasParaRepartir, moverFamilia, aplicarBorrador, familiasQueCambian, ocupacion, memoriaDesde, conMemoria, cargarMemoria, vaciarTodasEnBorrador, autoAsignarEnBorrador, moverMesa, vaciarMesaEnBorrador, fijosEnMesa, quitarMesaRenumerando, cifraFamilia, anchoColumnas, mesaBloqueada, conBloqueo, gruposJuntos, juntarFamilias, separarJuntos, grupoJuntos, soltarFamilia } from "./repartoMesas";
 import { ROL_FAMILIAR } from "./rolFamiliar";
 
 const g = (id, apellido, nombre, rol, extra = {}) => ({ id, apellido, nombre, grupoFamiliar: `${apellido}01`, rolFamiliar: rol, confirmado: true, mesa: null, ...extra });
@@ -442,5 +442,28 @@ describe("«Van juntos» (v101.1)", () => {
   it("separar deja a cada una por su cuenta, sin tocar lo demás", () => {
     const orden = { García01: { orden: ["1"], vanJuntos: "b" }, Pérez01: { vanJuntos: "b" }, Otra01: { vanJuntos: "c" } };
     expect(separarJuntos(orden, "b")).toEqual({ García01: { orden: ["1"], vanJuntos: null }, Pérez01: { vanJuntos: null }, Otra01: { vanJuntos: "c" } });
+  });
+});
+
+// v110.9: soltar con «sin sitio propio».
+describe("soltar una familia que cena en sitios de otros", () => {
+  const p = (id, apellido, extra = {}) => ({ id, apellido, nombre: id, grupoFamiliar: `${apellido}01`, confirmado: true, mesa: null, ...extra });
+  const lista = [p("a", "Anfitrion", { mesa: 13 }), p("b", "Anfitrion", { mesa: 13 }), p("m1", "Muñoz"), p("m2", "Muñoz")];
+  const mesas = [{ numero: 13, capacidad: 2 }, { numero: 7, capacidad: 9 }];
+
+  it("si no cabe, lo dice para preguntar; con el sí, marca y sienta", () => {
+    expect(soltarFamilia(lista, {}, "m1", 13, mesas).faltaSitio).toBe(true);
+    const r = soltarFamilia(lista, {}, "m1", 13, mesas, {}, { sinSitio: true });
+    expect(r.aviso).toBe("");
+    expect(r.borrador).toEqual({ m1: 13, m2: 13 });
+    expect(r.invitados.filter((g) => g.sinSitioPropio).map((g) => g.id)).toEqual(["m1", "m2"]);
+  });
+
+  it("llevada a otra mesa donde cabe, o a «Sin mesa», recupera su sitio", () => {
+    const marcados = lista.map((g) => (g.apellido === "Muñoz" ? { ...g, sinSitioPropio: true, mesa: 13 } : g));
+    const a7 = soltarFamilia(marcados, {}, "m1", 7, mesas);
+    expect(a7.borrador).toEqual({ m1: 7, m2: 7 });
+    expect(a7.invitados.some((g) => g.sinSitioPropio)).toBe(false);
+    expect(soltarFamilia(marcados, {}, "m1", null, mesas).invitados.some((g) => g.sinSitioPropio)).toBe(false);
   });
 });

@@ -807,7 +807,8 @@ describe("lo invita el evento", () => {
   });
 
   it("puede ir vacío: reponer una foto del Deshacer de antes no falla", () => {
-    expect(sql).toMatch(/"invitaEvento" boolean\n\);/);
+    // Sin "not null" (desde la v110.9 ya no es la última columna).
+    expect(sql).toMatch(/"invitaEvento" boolean,?\n/);
   });
 });
 
@@ -895,6 +896,12 @@ describe("los avisos al anfitrión", () => {
   it("las respuestas de pg_net se leen en su tabla, nunca con http_collect_response", () => {
     const llamadas = sql.split("\n").filter((l) => !/^\s*--/.test(l) && /http_collect_response\(/.test(l));
     expect(llamadas).toEqual([]);
+  });
+
+  // v110.9: «Sin sitio propio», guardado y sin que una pantalla de antes lo borre.
+  it("«sin sitio propio»: su columna, y el guardado lo conserva si no llega", () => {
+    expect(sql).toMatch(/"sinSitioPropio" boolean\n\);/);
+    expect(sql).toContain('"sinSitioPropio"=coalesce(excluded."sinSitioPropio", invitados."sinSitioPropio")');
   });
 
   // v110.7: Invitaciones mira la última invitación a cada email de cada

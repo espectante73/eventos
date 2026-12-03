@@ -30,7 +30,7 @@
 // las órdenes de jsPDF, y la vista previa le pasa un lienzo que entiende
 // esas mismas órdenes (PdfEnLienzo). Lo que se ve es lo que se descarga.
 import { C } from "../theme";
-import { claveFamiliaMesa } from "./mesas";
+import { claveFamiliaMesa, sinSitioPropio } from "./mesas";
 import { ROL_FAMILIAR } from "./rolFamiliar";
 import { PdfEnLienzo, PUNTOS_POR_MM, crearCanvas, cargarImagen } from "./pdfEnLienzo";
 import { bytesDePdf, conCeros, nombreDeArchivo, paginaEnPng, zipDeArchivos } from "./archivosImprenta";
@@ -126,8 +126,10 @@ const letraFamilia = (i) => (i < 26 ? String.fromCharCode(65 + i) : `${String.fr
 // los bebés), mesa por mesa; dentro de cada mesa, familia por familia, con
 // su letra; dentro de la familia, el matrimonio primero. `sinMesa`: los
 // confirmados que se quedan sin tarjeta por no tener mesa todavía.
+// Quien cena en sitios de otros (v110.9, sinSitioPropio) no lleva: esos
+// sitios ya tienen las suyas.
 export function tarjetasDeAcomodacion(invitados = []) {
-  const vienen = invitados.filter((g) => g.confirmado && !g.noAsiste);
+  const vienen = invitados.filter((g) => g.confirmado && !g.noAsiste && !sinSitioPropio(g));
   const conMesa = vienen.filter((g) => g.mesa != null && g.mesa !== "");
   const mesas = [...new Set(conMesa.map((g) => g.mesa))].sort(comparar);
   const tarjetas = [];

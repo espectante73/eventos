@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110.9",
+    cambios: [
+      "Acomodación: al soltar una familia en una mesa llena, pregunta «¿Cenan en los sitios de otros de la mesa?». Con «Sí», se sienta ahí sin ocupar sitio: es la familia que llega tarde y cena en los sitios de los anfitriones mientras bailan.",
+      "Se ve con un reloj en la familia y, en la mesa, «10/10 +2». Su invitación lleva esa mesa y no llevan tarjeta de acomodación (esos sitios ya tienen las suyas). Llevada a otra mesa con sitio, o a «Sin mesa», recupera el suyo.",
+      "Necesita el SQL v110.9.",
+    ],
+  },
+  {
     version: "110.8",
     cambios: [
       "Invitaciones: al abrir una familia, junto al porqué de un email que falló, el botón «Solo a este». Abre la vista previa de siempre con solo ese email; los demás de la familia no reciben otra.",

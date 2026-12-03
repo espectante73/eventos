@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { asignarMesaConSuFamilia, confirmarConSuFamilia, claveFamiliaMesa, textoCambioMesa } from "./mesas";
+import { asignarMesaConSuFamilia, confirmarConSuFamilia, claveFamiliaMesa, textoCambioMesa, ocupacion, sinSitioEnMesa, marcarSinSitioPropio } from "./mesas";
 
 // La regla del usuario: una familia no se separa nunca.
 const persona = (id, extra) => ({ id, nombre: id, apellido: "Abreu", grupoFamiliar: "Abreu01", confirmado: true, mesa: null, ...extra });
@@ -83,5 +83,29 @@ describe("el aviso de la invitación nueva (v83.1)", () => {
   it("«su mesa» a una familia y «tu mesa» a quien viene solo", () => {
     expect(textoCambioMesa(5, false)).toBe("Por cuestiones organizativas hemos tenido que cambiar su mesa asignada. Ahora su mesa asignada es la 5.");
     expect(textoCambioMesa(5, true)).toBe("Por cuestiones organizativas hemos tenido que cambiar tu mesa asignada. Ahora tu mesa asignada es la 5.");
+  });
+});
+
+// v110.9 (él: la familia que llega tarde cena en los sitios de los
+// anfitriones mientras bailan): sentados en la mesa sin ocupar sitio.
+describe("sin sitio propio", () => {
+  const p = (id, apellido, extra = {}) => ({ id, apellido, nombre: id, grupoFamiliar: `${apellido}01`, confirmado: true, mesa: null, ...extra });
+  const lista = [p("a", "Anfitrion", { mesa: 13 }), p("b", "Anfitrion", { mesa: 13 }), p("m1", "Muñoz"), p("m2", "Muñoz"), p("x", "Otro")];
+  const mesas = [{ numero: 13, capacidad: 2 }];
+
+  it("la marca va a toda la familia; quitarla, también", () => {
+    const marcada = marcarSinSitioPropio(lista, "m1", true);
+    expect(marcada.filter((g) => g.sinSitioPropio).map((g) => g.id)).toEqual(["m1", "m2"]);
+    expect(marcarSinSitioPropio(marcada, "m2", false).some((g) => g.sinSitioPropio)).toBe(false);
+  });
+
+  it("en la mesa llena no caben; con la marca, se sientan sin ocupar sitio", () => {
+    const r = asignarMesaConSuFamilia(lista, "m1", 13, mesas);
+    expect(r.faltaSitio).toBe(true);
+    const sentados = asignarMesaConSuFamilia(marcarSinSitioPropio(lista, "m1", true), "m1", 13, mesas);
+    expect(sentados.aviso).toBe("");
+    expect(sentados.invitados.filter((g) => g.mesa === 13)).toHaveLength(4);
+    expect(ocupacion(sentados.invitados, 13)).toBe(2);
+    expect(sinSitioEnMesa(sentados.invitados, 13)).toBe(2);
   });
 });
