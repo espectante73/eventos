@@ -30,7 +30,8 @@ const COLUMNAS = "110px 28px 80px 1fr 1fr";
 
 // `listos`: el historial llega al abrir la ventana (v72.3). `consultaEntregas`,
 // lo que dijo la base al preguntar a Resend ('llave': no deja saberlo).
-export function HistorialEmails({ avisosEnviados, listos, consultaEntregas }) {
+// `abierta` + `onAlternar`: la ventana lleva un apartado abierto a la vez.
+export function HistorialEmails({ avisosEnviados, listos, consultaEntregas, abierta, onAlternar }) {
   const [tipo, setTipo] = useState("todos");
   const [grupo, setGrupo] = useState("");
   const [orden, setOrden] = useState({ columna: "fecha", direccion: "desc" });
@@ -52,7 +53,7 @@ export function HistorialEmails({ avisosEnviados, listos, consultaEntregas }) {
     });
 
   return (
-    <SeccionPlegable icono={Mail} titulo="Emails enviados" resumen={listos ? `${avisosEnviados.length} en total` : "Cargando…"}>
+    <SeccionPlegable icono={Mail} titulo="Emails enviados" resumen={listos ? `${avisosEnviados.length} en total` : "Cargando…"} abierta={abierta} onAlternar={onAlternar}>
       {!listos ? (
         <Cargando />
       ) : (

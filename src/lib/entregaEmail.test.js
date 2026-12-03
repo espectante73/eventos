@@ -1,6 +1,6 @@
 // ¿Llegó el email? (v110, él).
 import { describe, it, expect } from "vitest";
-import { estadoEntrega, entregaDeInvitacion, fallidoDeEmail, noLlego, grupoEntrega, grupoDeFamilia, TEXTO_ENTREGA } from "./entregaEmail";
+import { estadoEntrega, entregaDeInvitacion, fallidoDeEmail, noLlego, grupoEntrega, grupoDeFamilia, textoFamilia, TEXTO_ENTREGA } from "./entregaEmail";
 
 describe("el estado de un email", () => {
   it("lo que dice Resend manda; antes, si lo aceptó", () => {
@@ -78,4 +78,17 @@ describe("la invitación de una familia", () => {
     expect(entregaDeInvitacion([inv("otro@correo.es", "bounced", "2026-12-03T10:00")], ["ana@correo.es"])).toBeNull();
     expect(entregaDeInvitacion([], [])).toBeNull();
   });
+});
+
+// v110.5 (él: «por qué no pasa»): el porqué, en la pastilla de la familia.
+it("la pastilla de la familia dice el porqué", () => {
+  const inv = (para, entrega, exito = true) => ({ destinatario: para, entrega, exito, tipo: "invitacion", creadoEn: "2026-12-03T10:00" });
+  const de = (avisos, correos) => textoFamilia(entregaDeInvitacion(avisos, correos));
+  expect(de([inv("a@x.es", "bounced")], ["a@x.es"])).toBe("Rebotó");
+  expect(de([inv("a@x.es", null, false)], ["a@x.es"])).toBe("No salió");
+  expect(de([inv("a@x.es", "bounced"), inv("b@x.es", null, false)], ["a@x.es", "b@x.es"])).toBe("No llegó");
+  expect(de([inv("a@x.es", "bounced"), inv("b@x.es", "delivered")], ["a@x.es", "b@x.es"])).toBe("1 falló");
+  expect(de([inv("a@x.es", "delivered")], ["a@x.es"])).toBe("Llegó");
+  expect(de([inv("a@x.es", "sent")], ["a@x.es"])).toBe("Enviada");
+  expect(textoFamilia(null)).toBe("Enviada");
 });

@@ -31,7 +31,7 @@ import { avisoEnPantalla } from "../../lib/avisos";
 import { LineaAviso } from "../../components/LineaAviso";
 import { colaboradoresSinDj } from "../../lib/equipoColaboradores";
 import { useSeccion } from "../../lib/useSeccion";
-import { entregaDeInvitacion, fallidoDeEmail, grupoDeFamilia, QUE_HACER, AVISO_LLAVE } from "../../lib/entregaEmail";
+import { entregaDeInvitacion, fallidoDeEmail, grupoDeFamilia, textoFamilia, QUE_HACER, AVISO_LLAVE } from "../../lib/entregaEmail";
 import { MarcaEntrega, COLOR_GRUPO } from "../../components/MarcaEntrega";
 
 // La columna del nombre en el orden de la invitación: cabe «Apellido, Nombre»
@@ -226,6 +226,34 @@ export function VentanaInvitaciones({
   const sinEmailPendientes = familiasListasParaInvitacion.filter((f) => sinInvitacion(f) && sinEmail(f)).length;
   const queSeImprime = IMPRIMIBLES.filter((x) => evento[x.campo] !== false).map((x) => x.etiqueta);
 
+  // Las cifras de arriba filtran (v110.5, él: «necesito un botón que me
+  // muestre lo que necesito», sin bajar a buscarlo). Como «Faltan / Ya
+  // están» de la Lista: tocar una abre «Enviar» con solo esas; otra vez, o
+  // su X, todas. «No listas» abre su apartado.
+  const [filtroCifra, setFiltroCifra] = useState("");
+  const FILTRO_CIFRA = {
+    faltan: sinInvitacion,
+    enviadas: (f) => !sinInvitacion(f),
+    sinEmail: (f) => sinInvitacion(f) && sinEmail(f),
+  };
+  const familiasEnLista = filtroCifra ? familiasParaMostrarInvitacion.filter(FILTRO_CIFRA[filtroCifra]) : familiasParaMostrarInvitacion;
+  const cifraQueFiltra = (clave, cifra) => {
+    const puesta = clave === "noListas" ? seccionAbierta === "noListas" : filtroCifra === clave;
+    const quitar = () => (clave === "noListas" ? setSeccionAbierta(null) : setFiltroCifra(""));
+    const poner = () => {
+      if (clave === "noListas") return setSeccionAbierta("noListas");
+      setFiltroCifra(clave);
+      setSeccionAbierta("enviar");
+    };
+    return {
+      ...cifra,
+      onClick: puesta ? quitar : poner,
+      resaltada: puesta,
+      titulo: puesta ? "Ver todas" : `Ver solo: ${cifra.titulo || cifra.label}`,
+      ...(puesta ? { onQuitar: quitar, tituloQuitar: `Quitar el filtro «${cifra.label}»` } : {}),
+    };
+  };
+
   return (
     <>
       <VentanaFlotante
@@ -240,10 +268,10 @@ export function VentanaInvitaciones({
               // Faltan + Enviadas + No listas = las familias de la Lista (él,
               // v90.8: «no me cuadran los números»). Las cuatro, aunque en el
               // móvil la última se vea deslizando (él lo eligió así).
-              { label: "Faltan", value: faltan, alerta: faltan > 0, titulo: "Familias listas sin invitación: sin enviar, o no les llegó" },
-              { label: "Enviadas", value: enviadas },
-              { label: "Sin email", value: sinEmailPendientes, alerta: sinEmailPendientes > 0, titulo: "Familias sin enviar que no tienen ningún email" },
-              { label: "No listas", value: familiasNoListas.length, titulo: "Familias sin confirmados, o con alguno sin pagar o sin mesa" },
+              cifraQueFiltra("faltan", { label: "Faltan", value: faltan, alerta: faltan > 0, titulo: "familias listas sin invitación: sin enviar, o no les llegó" }),
+              cifraQueFiltra("enviadas", { label: "Enviadas", value: enviadas }),
+              cifraQueFiltra("sinEmail", { label: "Sin email", value: sinEmailPendientes, alerta: sinEmailPendientes > 0, titulo: "familias sin enviar que no tienen ningún email" }),
+              cifraQueFiltra("noListas", { label: "No listas", value: familiasNoListas.length, titulo: "familias sin confirmados, o con alguno sin pagar o sin mesa" }),
             ]}
           />
         }
@@ -299,9 +327,9 @@ export function VentanaInvitaciones({
                 </Boton>
               )}
             </div>
-            {familiasParaMostrarInvitacion.length > 0 ? (
+            {familiasEnLista.length > 0 ? (
               <div className="rounded overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
-                {familiasParaMostrarInvitacion.map((familia, i) => {
+                {familiasEnLista.map((familia, i) => {
                   const abierta = familiaAbierta === familia.clave;
                   const fondo = i % 2 ? C.paperDark : C.blanco;
                   const generando = descargando === familia.clave;
@@ -337,8 +365,7 @@ export function VentanaInvitaciones({
                               style={{ background: COLOR_GRUPO.noLlego, color: C.blanco }}
                               title={`No llegó a ${entrega.fallidos.join(", ")}: corrige el email (toca la familia) y reenvíala.`}
                             >
-                              <X size={12} />{" "}
-                              {entrega.estado === "noLlego" ? "No llegó" : `${entrega.fallidos.length} ${entrega.fallidos.length === 1 ? "falló" : "fallaron"}`}
+                              <X size={12} /> {textoFamilia(entrega)}
                             </span>
                           ) : (
                             <span
@@ -353,7 +380,7 @@ export function VentanaInvitaciones({
                                 .filter(Boolean)
                                 .join(" · ")}
                             >
-                              {entrega?.estado === "llego" ? <CheckCheck size={12} /> : <Check size={12} />} {entrega?.estado === "llego" ? "Llegó" : "Enviada"}
+                              {entrega?.estado === "llego" ? <CheckCheck size={12} /> : <Check size={12} />} {textoFamilia(entrega)}
                             </span>
                           )
                         ) : (
@@ -441,7 +468,9 @@ export function VentanaInvitaciones({
               </div>
             ) : (
               <p className="text-sm italic" style={{ color: C.charcoal, opacity: OP.secundario }}>
-                {colaboradorInvitacionSel
+                {filtroCifra && familiasParaMostrarInvitacion.length > 0
+                  ? "Ninguna así."
+                  : colaboradorInvitacionSel
                   ? "Este colaborador no tiene ninguna familia con el pago y la mesa completos todavía."
                   : "Todavía ninguna familia tiene el pago completo y la mesa asignada para todos sus confirmados."}
               </p>

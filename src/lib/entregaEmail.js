@@ -99,6 +99,20 @@ export function entregaDeInvitacion(avisos, correos) {
   return { estado, fallidos, porEmail };
 }
 
+// Lo que dice la pastilla de la familia en Invitaciones (v110.5, él: «por
+// qué no pasa»): el porqué en una palabra. Si no llegó a ninguno, por qué:
+// rebotó (el email está mal) o no salió (el límite de 100 al día); si a
+// unos sí y a otros no, cuántos fallaron (a cuál y por qué, al abrirla).
+export function textoFamilia(entrega) {
+  if (!entrega) return "Enviada";
+  if (entrega.estado === "noLlego") {
+    const causas = new Set(entrega.fallidos.map((para) => entrega.porEmail[para]));
+    return causas.size > 1 ? "No llegó" : causas.has("reboto") ? "Rebotó" : "No salió";
+  }
+  if (entrega.estado === "parcial") return `${entrega.fallidos.length} ${entrega.fallidos.length === 1 ? "falló" : "fallaron"}`;
+  return entrega.estado === "llego" ? "Llegó" : "Enviada";
+}
+
 // El estado de la invitación a ese email, si no llegó; null si llegó o no
 // se sabe. Para marcarlo junto a su campo.
 export function fallidoDeEmail(entrega, email) {

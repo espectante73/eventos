@@ -180,7 +180,8 @@ it("¿llegó?: «No llegó» en rojo, vuelve a «Faltan» y la marca junto al em
   vista.pulsar(boton("Enviar"));
   const pastilla = () => vista.contenedor.querySelector("[data-entrega-familia]");
   expect(pastilla().dataset.entregaFamilia).toBe("noLlego");
-  expect(pastilla().textContent).toContain("No llegó");
+  // v110.5: el porqué en la pastilla: no salió (el límite).
+  expect(pastilla().textContent).toContain("No salió");
   expect(pastilla().title).toContain("ana@correo.es");
   vista.pulsar(boton("Alonso"));
   expect(vista.contenedor.querySelector('[data-entrega="rechazado"]')).toBeTruthy();
@@ -208,5 +209,30 @@ it("si la llave de Resend no deja consultar, «Enviar» lo dice", () => {
   const { vista, boton } = dibujar({ consultaEntregas: "llave" });
   vista.pulsar(boton("Enviar"));
   expect(vista.contenedor.textContent).toContain("la llave de Resend tiene que ser «Full access»");
+  vista.desmontar();
+});
+
+// v110.5 (él: «necesito un botón que me muestre lo que necesito», sin bajar):
+// las cifras de arriba filtran la lista de «Enviar».
+it("tocar «Faltan» o «Enviadas» deja solo esas familias; otra vez, todas", () => {
+  const { vista, boton } = dibujar();
+  const familias = () => [...vista.contenedor.querySelectorAll("button[aria-expanded]")].map((b) => b.textContent.split("·")[0].trim());
+  vista.pulsar(boton("Faltan"));
+  // Abre «Enviar» solo: no hay que buscarlo.
+  expect(familias()).toEqual(["Cabrera"]);
+  vista.pulsar(boton("Enviadas"));
+  expect(familias()).toEqual(["Alonso"]);
+  vista.pulsar(boton("Enviadas"));
+  expect(familias().sort()).toEqual(["Alonso", "Cabrera"]);
+  // «No listas» abre su apartado.
+  vista.pulsar(boton("No listas"));
+  expect(vista.contenedor.textContent).toContain("Sin pagar 2");
+  vista.desmontar();
+});
+
+it("la pastilla dice por qué no llegó: rebotó", () => {
+  const { vista, boton } = dibujar({ avisosEnviados: [{ id: "1", tipo: "invitacion", destinatario: "ana@correo.es", exito: true, entrega: "bounced", creadoEn: "2026-12-03T10:00:00Z" }] });
+  vista.pulsar(boton("Faltan"));
+  expect(vista.contenedor.querySelector("[data-entrega-familia]").textContent).toContain("Rebotó");
   vista.desmontar();
 });

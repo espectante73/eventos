@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110.5",
+    cambios: [
+      "Invitaciones: las cifras de arriba (Faltan, Enviadas, Sin email, No listas) son ahora botones. Tocar una abre «Enviar» con solo esas familias, sin bajar a buscarlas; otra vez, o su X, todas.",
+      "Cada familia dice el porqué: «Rebotó» (el email está mal: corrígelo y reenvíala), «No salió» (pasado el límite de 100 al día: reenvíala mañana), «1 falló» (a cuál, al abrirla), «Enviada» (aún sin saber) o «Llegó». Rojo, dorado y verde.",
+      "Datos de colaboradores: los colaboradores van plegados, como «Emails enviados»; un apartado abierto a la vez.",
+    ],
+  },
+  {
     version: "110.4",
     cambios: [
       "¿Llegó el email?, en tres colores: verde llegó, dorado aún sin saber, rojo no llegó. En «Emails enviados» y en las familias de Invitaciones (si falló a alguno de la familia, también rojo).",

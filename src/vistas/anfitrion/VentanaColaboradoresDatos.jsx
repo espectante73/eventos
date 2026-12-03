@@ -15,7 +15,7 @@
 // historial viven ahora aquí; lo de invitaciones se quedó donde ya
 // estaba y Avisos desapareció del menú.
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { C, OP } from "../../theme";
 import { uid } from "../../lib/id";
 import { colaboradorDesdeFicha } from "../../lib/equipoColaboradores";
@@ -48,6 +48,9 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
   // El historial de emails llega al abrir la ventana (v72.3); lo demás ya está.
   const avisosListos = useSeccion(data, "avisos");
   const [nuevoColab, setNuevoColab] = useState({ invitadoId: "" });
+  // Un apartado abierto a la vez (norma 5): añadir, colaboradores o emails.
+  const [seccionAbierta, setSeccionAbierta] = useState(null);
+  const alternar = (id) => setSeccionAbierta((s) => (s === id ? null : id));
 
   // ---------- Aviso a un colaborador (antes, ventana "Avisos") ----------
   // Antes de mandarlo se enseña el mensaje exacto que se va a enviar y se
@@ -158,7 +161,8 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
         <SeccionPlegable
           icono={Plus}
           titulo="Añadir colaborador"
-          resumen={`${colaboradores.length} en total`}
+          abierta={seccionAbierta === "anadir"}
+          onAlternar={() => alternar("anadir")}
         >
           <p className="text-xs mb-2 pt-1" style={{ color: C.charcoal, opacity: OP.secundario }}>
             Los colaboradores son también invitados del evento: búscalo por apellido o nombre
@@ -181,7 +185,17 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
 
       </div>
 
-      <div className="grid sm:grid-cols-2 gap-3">
+      {/* Plegados también los colaboradores (v110.5, él: «igual que está
+          plegado Emails enviados, debería estar plegado colaboradores, y
+          así no hay que bajar hasta abajo»). Uno abierto a la vez (norma 5). */}
+      <SeccionPlegable
+        icono={Users}
+        titulo="Colaboradores"
+        resumen={`${colaboradores.length} en total`}
+        abierta={seccionAbierta === "colaboradores"}
+        onAlternar={() => alternar("colaboradores")}
+      >
+      <div className="grid sm:grid-cols-2 gap-3 pt-1">
         {colaboradores.map((c) => {
           const pendientes = invitados.filter(
             (g) =>
@@ -213,10 +227,17 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
           </p>
         )}
       </div>
+      </SeccionPlegable>
 
       {/* Historial de emails: registro, no gestión -- plegado. */}
       <div className="mt-3">
-        <HistorialEmails avisosEnviados={avisosEnviados} listos={avisosListos} consultaEntregas={consultaEntregas} />
+        <HistorialEmails
+          avisosEnviados={avisosEnviados}
+          listos={avisosListos}
+          consultaEntregas={consultaEntregas}
+          abierta={seccionAbierta === "emails"}
+          onAlternar={() => alternar("emails")}
+        />
       </div>
     </VentanaFlotante>
 
