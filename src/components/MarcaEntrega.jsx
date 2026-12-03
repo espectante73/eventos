@@ -6,7 +6,7 @@ import { Check, CheckCheck, X, Clock, TriangleAlert, CircleHelp } from "lucide-r
 import { C } from "../theme";
 import { estadoEntrega, grupoEntrega, TEXTO_ENTREGA } from "../lib/entregaEmail";
 
-const ICONO = { llego: CheckCheck, spam: TriangleAlert, reboto: X, rechazado: X, retrasado: Clock, enCamino: Check, sinConfirmar: CircleHelp };
+const ICONO = { llego: CheckCheck, spam: TriangleAlert, reboto: X, rechazado: X, sinEnviar: X, retrasado: Clock, enCamino: Check, sinConfirmar: CircleHelp };
 // El color de cada grupo, y su marca en el filtro de «Emails enviados» y en
 // la pastilla de la familia en Invitaciones.
 export const COLOR_GRUPO = { llego: C.verdeBien, sinSaber: C.gold, noLlego: C.peligro };

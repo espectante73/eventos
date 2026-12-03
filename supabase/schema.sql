@@ -2653,15 +2653,19 @@ SET default_tablespace = '';
 
 SET default_table_access_method = heap;
 
--- Lista los emails enviados y si salieron bien.
+-- Lista los emails enviados y si salieron bien: TODAS las invitaciones
+-- (v110.7: Invitaciones mira la última a cada email de cada familia; con
+-- solo los 200 últimos, las antiguas se quedaban fuera al reenviar) y los
+-- 200 últimos de lo demás.
 CREATE FUNCTION public.anfitrion_listar_avisos_enviados(p_token uuid) RETURNS SETOF public.avisos_enviados
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
-  select * from avisos_enviados
+  select a.* from avisos_enviados a
   where p_token = (select "token" from anfitrion_secreto limit 1)
-  order by "creadoEn" desc
-  limit 200;
+    and (a.tipo = 'invitacion'
+         or a.id in (select o.id from avisos_enviados o where o.tipo <> 'invitacion' order by o."creadoEn" desc limit 200))
+  order by a."creadoEn" desc;
 $$;
 
 -- Lista los colaboradores.

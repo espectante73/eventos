@@ -897,6 +897,15 @@ describe("los avisos al anfitrión", () => {
     expect(llamadas).toEqual([]);
   });
 
+  // v110.7: Invitaciones mira la última invitación a cada email de cada
+  // familia; con solo los 200 últimos emails, al reenviar se perdían las
+  // antiguas y la familia salía «sin reenviar».
+  it("la lista de emails trae todas las invitaciones, no solo los 200 últimos", () => {
+    const cuerpo = sql.slice(sql.indexOf("FUNCTION public.anfitrion_listar_avisos_enviados"), sql.indexOf("-- Lista los colaboradores."));
+    expect(cuerpo).toContain("a.tipo = 'invitacion'");
+    expect(cuerpo).not.toMatch(/order by "creadoEn" desc\s+limit 200;/);
+  });
+
   // v109.6 (él: «es Gatell y la app la envía como Fernández»): el apellido de
   // la familia, el de la primera persona confirmada en el orden de la
   // invitación, como familiasDelEvento; no el primero por orden alfabético.

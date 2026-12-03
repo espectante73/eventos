@@ -29,7 +29,11 @@ const NO_LISTAS = [
   },
 ];
 
-function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, envioBloqueado = false, avisosEnviados = [], consultaEntregas = null } = {}) {
+// Alonso está enviada: su invitación, apuntada (v110.7: un email suyo sin
+// ninguna cuenta como «sin reenviar»).
+const INVITACION_ALONSO = { id: "base", tipo: "invitacion", destinatario: "ana@correo.es", exito: true, entrega: null, creadoEn: "2026-12-01T10:00:00Z" };
+
+function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, envioBloqueado = false, avisosEnviados = [INVITACION_ALONSO], consultaEntregas = null } = {}) {
   const guardados = { invitados: [], eventos: [] };
   function Prueba() {
     const [invitados, setInvitados] = useState(INVITADOS);
@@ -255,5 +259,17 @@ it("«Falló» recoge las que rebotaron (también en Faltan)", () => {
   const familias = () => [...vista.contenedor.querySelectorAll("button[aria-expanded]")].map((b) => b.textContent.split("·")[0].trim());
   vista.pulsar(boton("Falló"));
   expect(familias()).toEqual(["Alonso"]);
+  vista.desmontar();
+});
+
+// v110.7 (él: «al corregir el email se me pone verde, dando a entender que
+// llegó, pero yo no lo he reenviado»).
+it("corregido el email y sin reenviar, no sale verde: «Sin reenviar», y vuelve a Faltan", () => {
+  const { vista, boton } = dibujar({ avisosEnviados: [{ id: "1", tipo: "invitacion", destinatario: "ana@mal.es", exito: true, entrega: "bounced", creadoEn: "2026-12-03T10:00:00Z" }] });
+  vista.pulsar(boton("Faltan"));
+  const pastilla = vista.contenedor.querySelector("[data-entrega-familia]");
+  expect(pastilla.textContent).toContain("Sin reenviar");
+  vista.pulsar(boton("Alonso"));
+  expect(vista.contenedor.textContent).toContain("aún no se le ha enviado (email corregido o nuevo). Reenvíala.");
   vista.desmontar();
 });

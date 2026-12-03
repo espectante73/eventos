@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110.7",
+    cambios: [
+      "Arreglado: al corregir un email, la familia se ponía verde (como si hubiera llegado) aunque no se hubiera reenviado. Solo se miraban los emails a los que ya se había enviado; el corregido, sin ninguna, no contaba.",
+      "Ahora un email de la familia al que aún no ha salido la invitación cuenta como no llegado: «Sin reenviar» si era el único, «1 falló» si a los demás sí les llegó, y al abrirla lo dice junto a ese email. La familia sale en rojo (Falló) y, si no le llegó a nadie, vuelve a Faltan.",
+      "La lista de emails traía solo los 200 últimos: con los reenvíos, las invitaciones antiguas se habrían quedado fuera. Ahora trae todas las invitaciones (SQL v110.7).",
+    ],
+  },
+  {
     version: "110.6",
     cambios: [
       "Invitaciones: arriba, junto a Faltan y Enviadas, los tres colores de las pastillas con su cifra: Llegó (verde), Sin saber (dorado) y Falló (rojo: rebotó, no salió o falló a alguno). Tocar uno deja solo esas familias; otra vez, todas.",
