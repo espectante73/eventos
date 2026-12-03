@@ -13,7 +13,7 @@ export { PaginaMusica } from "./PaginaMusica";
 export { PaginaPantalla } from "./PaginaPantalla";
 import { nombreCompleto } from "../lib/formato";
 import { useMotorInvitaciones } from "../lib/useMotorInvitaciones";
-import { C } from "../theme";
+import { C, OP } from "../theme";
 import { ModalFlotante } from "../components/VentanaFlotante";
 import { Portada } from "../components/Portada";
 import { CapaBarra, VENTANAS_DEL_ANFITRION } from "../components/BarraVentanas";
@@ -540,6 +540,12 @@ export function VistaAnfitrion({ data, setRol, anfitrionToken, onCerrarSesion, e
           </p>
           <p className="text-sm mb-3" style={{ color: C.ink }}>
             {previewInvitacion.destinatarios.filter(Boolean).join(", ") || "El anfitrión (Modo Pruebas)"}
+            {/* «Solo a este» (v110.7): que se vea que no se repite a todos. */}
+            {previewInvitacion.solo && (
+              <span className="block text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
+                Solo a este email: los demás de la familia no reciben otra.
+              </span>
+            )}
           </p>
           {/* Arriba, debajo de los emails (él, v91.9: abajo la barra de
               ventanas del móvil los tapaba), y del lado del pulgar que cada

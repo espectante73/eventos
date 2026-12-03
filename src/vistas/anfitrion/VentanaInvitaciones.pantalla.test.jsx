@@ -34,7 +34,7 @@ const NO_LISTAS = [
 const INVITACION_ALONSO = { id: "base", tipo: "invitacion", destinatario: "ana@correo.es", exito: true, entrega: null, creadoEn: "2026-12-01T10:00:00Z" };
 
 function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, envioBloqueado = false, avisosEnviados = [INVITACION_ALONSO], consultaEntregas = null } = {}) {
-  const guardados = { invitados: [], eventos: [] };
+  const guardados = { invitados: [], eventos: [], previews: [] };
   function Prueba() {
     const [invitados, setInvitados] = useState(INVITADOS);
     const [ev, setEv] = useState(evento);
@@ -67,7 +67,7 @@ function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, env
         enviarATodos={async () => ({ enviados: [], fallidos: [] })}
         descargando={null}
         setDescargando={() => {}}
-        abrirPreviewInvitacion={() => {}}
+        abrirPreviewInvitacion={(f, soloA) => guardados.previews.push([f.clave, soloA])}
         generarImagenParaFamilia={async () => null}
         modoCalibracion={false}
         setModoCalibracion={() => {}}
@@ -271,5 +271,23 @@ it("corregido el email y sin reenviar, no sale verde: «Sin reenviar», y vuelve
   expect(pastilla.textContent).toContain("Sin reenviar");
   vista.pulsar(boton("Alonso"));
   expect(vista.contenedor.textContent).toContain("aún no se le ha enviado (email corregido o nuevo). Reenvíala.");
+  vista.desmontar();
+});
+
+// v110.7 (él: «debe permitirme enviar solamente al miembro de la familia que
+// tenía mal el email»).
+it("«Solo a este»: con el email corregido, la envía solo a ese; si rebotó, primero se corrige", () => {
+  let { vista, boton, guardados } = dibujar({ avisosEnviados: [{ id: "1", tipo: "invitacion", destinatario: "ana@mal.es", exito: true, entrega: "bounced", creadoEn: "2026-12-03T10:00:00Z" }] });
+  vista.pulsar(boton("Faltan"));
+  vista.pulsar(boton("Alonso"));
+  vista.pulsar(boton("Solo a este"));
+  expect(guardados.previews).toEqual([["Alonso01", "ana@correo.es"]]);
+  vista.desmontar();
+
+  // Rebotó y aún sin corregir: no se ofrece reenviar al mismo email.
+  ({ vista, boton } = dibujar({ avisosEnviados: [{ id: "1", tipo: "invitacion", destinatario: "ana@correo.es", exito: true, entrega: "bounced", creadoEn: "2026-12-03T10:00:00Z" }] }));
+  vista.pulsar(boton("Faltan"));
+  vista.pulsar(boton("Alonso"));
+  expect(boton("Solo a este")).toBeUndefined();
   vista.desmontar();
 });

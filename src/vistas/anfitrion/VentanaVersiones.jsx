@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110.8",
+    cambios: [
+      "Invitaciones: al abrir una familia, junto al porqué de un email que falló, el botón «Solo a este». Abre la vista previa de siempre con solo ese email; los demás de la familia no reciben otra.",
+      "Sale con el email ya corregido (sin reenviar) o si no salió por el límite de 100 al día. Si rebotó, primero se corrige el email y entonces aparece.",
+    ],
+  },
+  {
     version: "110.7",
     cambios: [
       "Arreglado: al corregir un email, la familia se ponía verde (como si hubiera llegado) aunque no se hubiera reenviado. Solo se miraban los emails a los que ya se había enviado; el corregido, sin ninguna, no contaba.",

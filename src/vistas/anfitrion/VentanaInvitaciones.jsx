@@ -424,6 +424,7 @@ export function VentanaInvitaciones({
                             // edita solo en Colaboradores (igual que en su propio
                             // formulario de datos): aquí se ve, sin poder cambiarlo.
                             const colaboradorVinculado = comoColaborador(m, colaboradores);
+                            const emailDe = colaboradorVinculado ? colaboradorVinculado.email : m.email;
                             return (
                               <div key={m.id} className="flex items-center gap-2 text-xs" style={{ height: ALTO_FILA_NOMBRE, borderTop: `1px solid ${C.line}` }}>
                                 {/* «Apellido, Nombre» (norma 15), con ancho fijo: las
@@ -461,18 +462,36 @@ export function VentanaInvitaciones({
                                     />
                                   )}
                                 </div>
-                                {fallidoDeEmail(entrega, colaboradorVinculado ? colaboradorVinculado.email : m.email) && (
-                                  <MarcaEntrega estado={fallidoDeEmail(entrega, colaboradorVinculado ? colaboradorVinculado.email : m.email)} />
-                                )}
+                                {fallidoDeEmail(entrega, emailDe) && <MarcaEntrega estado={fallidoDeEmail(entrega, emailDe)} />}
+
                               </div>
                             );
                           })}
                           {/* Por qué no llegó, escrito (v110.1): en el móvil, el
                               texto de la marca no sale al tocarla. */}
                           {entrega?.fallidos.map((email) => (
-                            <LineaAviso key={email} className="text-xs pt-1">
-                              {email}: {QUE_HACER[entrega.porEmail[email]]}
-                            </LineaAviso>
+                            <div key={email} className="flex items-start gap-2 pt-1 zurdo:flex-row-reverse">
+                              <LineaAviso className="text-xs flex-1 min-w-0">
+                                {email}: {QUE_HACER[entrega.porEmail[email]]}
+                              </LineaAviso>
+                              {/* Solo a él (v110.7, él: «enviar solamente al miembro
+                                  que tenía mal el email»), pegado a su porqué: con el
+                                  email corregido, o si no salió por el límite. Si
+                                  rebotó, antes se corrige (y entonces sale). */}
+                              {["sinEnviar", "rechazado"].includes(entrega.porEmail[email]) && (
+                                <Boton
+                                  tamano="pequeno"
+                                  variante="principal"
+                                  icono={Send}
+                                  titulo={envioBloqueado ? ENVIO_BLOQUEADO : `Enviar la invitación solo a ${email}`}
+                                  onClick={() => abrirPreviewInvitacion(familia, email)}
+                                  disabled={generando || envioBloqueado}
+                                  className="flex-shrink-0"
+                                >
+                                  Solo a este
+                                </Boton>
+                              )}
+                            </div>
                           ))}
                           <p className="text-xs pt-1" style={{ color: C.charcoal, opacity: OP.secundario }}>
                             Las flechas cambian el orden de los nombres en la invitación; la familia lleva el apellido del primero. El email se guarda en la ficha de cada uno.

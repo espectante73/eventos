@@ -96,15 +96,18 @@ export function useMotorInvitaciones(data) {
     return generarInvitacionImagen(evento, familia.apellido, nombres, mesaTexto, mostrarCuadricula, nombreColaborador, qr);
   };
 
-  const [previewInvitacion, setPreviewInvitacion] = useState(null); // { familia, dataUrl, destinatarios } | null
+  const [previewInvitacion, setPreviewInvitacion] = useState(null); // { familia, dataUrl, destinatarios, solo } | null
   const [enviandoInvitacion, setEnviandoInvitacion] = useState(false);
 
-  const abrirPreviewInvitacion = async (familia) => {
+  // `soloA` (v110.7, él: «enviar solamente al miembro de la familia que
+  // tenía mal el email»): uno de sus emails; los demás no reciben otra.
+  const abrirPreviewInvitacion = async (familia, soloA) => {
     if (envioBloqueado) {
       avisoEnPantalla(ENVIO_BLOQUEADO, "Envío de invitaciones");
       return;
     }
-    const destinatarios = destinatariosConEmail(familia);
+    const igual = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+    const destinatarios = soloA ? destinatariosConEmail(familia).filter((e) => e && igual(e, soloA)) : destinatariosConEmail(familia);
     // En Modo Pruebas el correo va al anfitrión, así que se prueba igual.
     if (!destinatarios.length) {
       avisoEnPantalla(
@@ -125,7 +128,7 @@ export function useMotorInvitaciones(data) {
       );
       return;
     }
-    setPreviewInvitacion({ familia, dataUrl, destinatarios });
+    setPreviewInvitacion({ familia, dataUrl, destinatarios, solo: Boolean(soloA) });
   };
 
   // El mismo correo a cada uno, de uno en uno. Una familia con alguno que
