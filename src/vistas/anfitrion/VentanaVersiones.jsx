@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "109.6",
+    cambios: [
+      "El apellido de la familia en la invitación (lo viste: «es Gatell y la app la envía como Fernández»). Se tomaba el de la primera persona de la familia en la Lista, que va por orden alfabético: una Fernández iba delante de los Gatell, y a veces incluso alguien que no viene. Ahora es el de la primera persona que nombra la invitación.",
+      "Ese orden lo eliges tú con las flechas de Invitaciones: quien pongas primero da el apellido («Gatell: Jordi, Rosa y Nil»). Lo mismo en la lista de acomodadores y en «De dónde venimos» del tablón.",
+      "«De dónde venimos» lo monta la base: necesita el SQL de la versión 109.6. La invitación ya funciona sin él.",
+    ],
+  },
+  {
     version: "109.5",
     cambios: [
       "Lo escrito ya no se pierde al cerrar (lo contaste: «lo cambié en el móvil, cerré y no cambió»). Los textos se guardaban al salir del campo; en el móvil, tocar la X de la ventana no saca del campo, así que se cerraba sin guardar. Ahora se guarda también al cerrar, al plegar y al cambiar de app.",

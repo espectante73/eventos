@@ -26,6 +26,31 @@ describe("la etiqueta de la familia, la misma que la invitación", () => {
     expect(fariña.confirmados.map((m) => m.nombre)).toEqual(["Pablo", "Benito", "Meritxell"]);
   });
 
+  // v109.6 (él): «es Gatell y la app la envía como Fernández». La Lista va
+  // por orden alfabético y la Fernández de la familia iba delante.
+  it("el apellido, el de la primera persona que nombra la invitación", () => {
+    const gatell = [
+      inv("g0", "Rosa", "Fernández", "Gatell01", 3),
+      inv("g1", "Jordi", "Gatell", "Gatell01", 3),
+      inv("g2", "Nil", "Gatell", "Gatell01", 3),
+    ];
+    // Sin orden puesto, la primera de la Lista.
+    expect(familiasDelEvento(gatell)[0].apellido).toBe("Fernández");
+    // Con las flechas, Jordi delante: «Gatell: Jordi, Rosa y Nil».
+    const [familia] = familiasDelEvento(gatell, { Gatell01: { orden: ["g1"] } });
+    expect(lineaFamilia(familia.apellido, familia.confirmados.map((m) => m.nombre))).toBe("Gatell: Jordi, Rosa y Nil");
+  });
+
+  it("quien no viene no da el apellido: solo los que nombra la invitación", () => {
+    const gatell = [
+      inv("g0", "Rosa", "Fernández", "Gatell01", null, { confirmado: false, noAsiste: true }),
+      inv("g1", "Jordi", "Gatell", "Gatell01", 3),
+    ];
+    expect(familiasDelEvento(gatell)[0].apellido).toBe("Gatell");
+    // Nadie confirmado aún: el primero de la Lista; sin apellido, la clave.
+    expect(familiasDelEvento([inv("x", "Ana", "", "Ana01", null, { confirmado: false })])[0].apellido).toBe("Ana01");
+  });
+
   it("mesas sin repetir y cuántos son", () => {
     const ruiz = familiasDelEvento(invitados).find((f) => f.clave === "Ruiz01");
     expect(mesasYCantidad(ruiz)).toEqual({ mesas: [5, 2], cantidad: 2 });

@@ -3719,9 +3719,10 @@ $$;
 -- invitación: «Abreu: Luis y Ana». Solo el nombre de pila y el apellido de la
 -- familia: nada más de la ficha. Familia, apellido y orden, los de la
 -- invitación (lib/familiasInvitacion.js, familiasDelEvento): la clave es
--- grupoFamiliar, o el apellido, o la ficha; el apellido, el primero de sus
--- miembros en el orden de la Lista; los nombres, en el orden que él puso
--- (orden_familias) y luego los demás.
+-- grupoFamiliar, o el apellido, o la ficha; el apellido, el de la primera
+-- persona confirmada en el orden de la invitación (v109.6, él: «es Gatell
+-- y la app la envía como Fernández»: iba el primero por orden alfabético);
+-- los nombres, en el orden que él puso (orden_familias) y luego los demás.
 CREATE FUNCTION public.resumen_zonas() RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
@@ -3732,8 +3733,13 @@ CREATE FUNCTION public.resumen_zonas() RETURNS jsonb
   ),
   apellidos as (
     select f.clave,
-      (array_agg(trim(f."apellido") order by f."apellido", f."nombre") filter (where trim(f."apellido") <> ''))[1] as apellido
+      coalesce(
+        (array_agg(trim(f."apellido") order by array_position(o."orden", f.id::text) nulls last, f."apellido", f."nombre")
+          filter (where f."confirmado" and trim(f."apellido") <> ''))[1],
+        (array_agg(trim(f."apellido") order by f."apellido", f."nombre") filter (where trim(f."apellido") <> ''))[1]
+      ) as apellido
     from familias f
+    left join orden_familias o on o."grupoFamiliar" = f.clave
     group by f.clave
   ),
   vienen as (

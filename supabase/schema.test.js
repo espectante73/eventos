@@ -875,6 +875,15 @@ describe("los avisos al anfitrión", () => {
     expect(sql).toMatch(/REVOKE EXECUTE ON FUNCTION public\.resumen_zonas\(\) FROM PUBLIC, anon, authenticated/);
   });
 
+  // v109.6 (él: «es Gatell y la app la envía como Fernández»): el apellido de
+  // la familia, el de la primera persona confirmada en el orden de la
+  // invitación, como familiasDelEvento; no el primero por orden alfabético.
+  it("«De dónde venimos»: el apellido de la familia, el de la invitación", () => {
+    const cuerpo = cuerpoDe("resumen_zonas");
+    expect(cuerpo).toContain('order by array_position(o."orden", f.id::text) nulls last, f."apellido", f."nombre")');
+    expect(cuerpo).toContain('filter (where f."confirmado" and trim(f."apellido") <> \'\'))[1]');
+  });
+
   it("los pasos hechos y los impagos también le avisan", () => {
     for (const f of ["colaborador_confirmar_datos_completos", "colaborador_confirmar_pagos_completos"]) expect(cuerpoDe(f)).toContain("avisar_anfitrion('pasos'");
     expect(cuerpoDe("colaborador_responder_impago")).toContain("avisar_anfitrion('impago'");

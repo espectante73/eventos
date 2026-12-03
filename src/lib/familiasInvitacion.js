@@ -49,9 +49,15 @@ export function familiasDelEvento(invitados, ordenFamiliares = {}, evento) {
       miembros.filter((m) => m.confirmado),
       ordenFamiliares?.[clave]?.orden
     );
+    // El apellido de la familia, el de la PRIMERA persona que nombra la
+    // invitación (las flechas de Invitaciones lo cambian). Antes, el del
+    // primero de la Lista, que va por orden alfabético: en la familia
+    // Gatell, una Fernández iba delante y la invitación decía «Fernández»
+    // (él, v109.6). No el grupo familiar: puede ser un código («Luis03»).
+    const nombrado = confirmados.find((m) => String(m.apellido || "").trim()) || miembros.find((m) => String(m.apellido || "").trim());
     return {
       clave,
-      apellido: miembros[0].apellido || clave,
+      apellido: nombrado?.apellido || clave,
       confirmados,
       invitacionEnviada: Boolean(ordenFamiliares?.[clave]?.invitacionEnviada),
       invitacionEnviadaEn: ordenFamiliares?.[clave]?.invitacionEnviadaEn || null,

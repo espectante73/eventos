@@ -386,7 +386,7 @@ export function VentanaInvitaciones({
                             );
                           })}
                           <p className="text-xs pt-1" style={{ color: C.charcoal, opacity: OP.secundario }}>
-                            Las flechas cambian el orden de los nombres en la invitación. El email se guarda en la ficha de cada uno.
+                            Las flechas cambian el orden de los nombres en la invitación; la familia lleva el apellido del primero. El email se guarda en la ficha de cada uno.
                           </p>
                         </div>
                       )}
