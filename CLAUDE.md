@@ -324,8 +324,8 @@ Lo vigila `supabase/schema.test.js`.
    todas las tablas y conservando los ids.
 5. **Quedan fuera a propósito**: `historial_texto`, `tablon_accesos`,
    `fotos_fiesta`, `fotos_fiesta_intentos`, `opiniones` y `opinaron` (es historia real), `anfitriones`, `anfitrion_secreto` y `config_secretos`
-   (cuentas y llaves: vaciarlas dejaría a todos fuera) y `tablon_secreto`
-   (la fila lleva también el token).
+   (cuentas y llaves: vaciarlas dejaría a todos fuera), `tablon_secreto`
+   (la fila lleva también el token) y `consulta_entregas` (técnica).
 6. **Restaurar sigue el orden de las claves foráneas**: mesas antes que
    invitados; invitados sin colaborador y enganchados al final. Una tabla o
    una clave nueva obliga a repasar `restaurar_foto`.
@@ -341,9 +341,10 @@ Lo vigila `supabase/schema.test.js`.
 2. **Su enlace lleva a la Site URL** (Authentication → URL Configuration),
    que tiene que ser `https://nexuspoint.rsvp`. Se comprueba desde fuera:
    un `/auth/v1/verify` con un token falso redirige a ella.
-3. **Un aviso que no llega:** antes de tocar el código, mirar "Avisos
-   enviados", los logs de Resend y el botón "Probar" junto al email del
-   colaborador.
+3. **Un aviso que no llega:** antes de tocar el código, mirar "Emails
+   enviados" (✓✓ llegó, ✗ rebotó: la base se lo pregunta a Resend, y
+   necesita una llave «Full access»), los logs de Resend y el botón
+   "Probar" junto al email del colaborador.
 
 ## 1.9 Backup automático de la base de datos
 

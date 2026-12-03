@@ -42,6 +42,17 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110",
+    cambios: [
+      "¿Llegó el email? (lo pediste: «quiero una comprobación de que el email llegó»). Hasta ahora la app solo sabía si Resend lo había aceptado, no si llegaba: una dirección mal escrita salía igual con ✓. Ahora la base le pregunta a Resend cómo acabó cada envío.",
+      "En «Emails enviados» (Colaboradores → Datos Colab.), como en WhatsApp: ✓ salió, ✓✓ llegó, ✗ rebotó (la dirección está mal o no existe); el reloj, retrasado (buzón lleno, por ejemplo). Tocando la marca, lo dice entero.",
+      "En Invitaciones, cada familia enviada dice «Llegó»; en rojo, «No llegó» si no le llegó a ninguno de sus emails, y en dorado si falló alguno. Tocando la familia, la marca sale junto al email que falló. Cuenta la última enviada a cada email.",
+      "El límite de Resend gratis: 100 emails al día, y se vuelve a empezar a medianoche. Lo que pasa de ahí, Resend lo rechaza y no lo reintenta; la app lo daba por enviado. Ahora esas familias salen en «No llegó» y vuelven a «Faltan», así que «Enviar a…» se las vuelve a mandar solo a ellas.",
+      "«Llegó» es que el correo de esa persona la aceptó: puede estar en spam, y si la ha leído no se sabe. Se pregunta mientras una de esas dos ventanas está abierta (cada minuto) y vale también para lo enviado estos días.",
+      "Necesita el SQL de la versión 110. Si la llave de Resend solo deja enviar, la ventana lo dice: habría que crear otra «Full access» en Resend.",
+    ],
+  },
+  {
     version: "109.6",
     cambios: [
       "El apellido de la familia en la invitación (lo viste: «es Gatell y la app la envía como Fernández»). Se tomaba el de la primera persona de la familia en la Lista, que va por orden alfabético: una Fernández iba delante de los Gatell, y a veces incluso alguien que no viene. Ahora es el de la primera persona que nombra la invitación.",

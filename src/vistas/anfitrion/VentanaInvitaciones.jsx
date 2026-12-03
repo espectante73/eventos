@@ -13,7 +13,7 @@
 // generarImagenParaFamilia y modoCalibracion tampoco son exclusivos de
 // esta ventana por el mismo motivo.
 import { useState, useEffect, useRef } from "react";
-import { Check, Image as ImageIcon, ChevronUp, ChevronDown, ChevronRight, Download, Send, Printer, Grid3x3, FolderOpen, Hourglass } from "lucide-react";
+import { Check, CheckCheck, X, Image as ImageIcon, ChevronUp, ChevronDown, ChevronRight, Download, Send, Printer, Grid3x3, FolderOpen, Hourglass } from "lucide-react";
 import { C, T, OP } from "../../theme";
 import { resolverColaborador, comoColaborador, ENVIO_BLOQUEADO } from "../../lib/invitados";
 import { nombreCompleto } from "../../lib/formato";
@@ -30,6 +30,9 @@ import { usePreguntaSeguridad, BotonQuitar } from "../../components/PreguntaSegu
 import { avisoEnPantalla } from "../../lib/avisos";
 import { LineaAviso } from "../../components/LineaAviso";
 import { colaboradoresSinDj } from "../../lib/equipoColaboradores";
+import { useSeccion } from "../../lib/useSeccion";
+import { entregaDeInvitacion, fallidoDeEmail } from "../../lib/entregaEmail";
+import { MarcaEntrega } from "../../components/MarcaEntrega";
 
 // La columna del nombre en el orden de la invitación: cabe «Apellido, Nombre»
 // normal en un móvil; uno muy largo se recorta y se lee entero al pasar.
@@ -76,6 +79,9 @@ export function VentanaInvitaciones({
 }) {
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
   const { evento, colaboradores, invitados, persistEvento, persistInvitados } = data;
+  // ¿Llegó cada invitación? (v110): el historial de emails, y la base le
+  // pregunta a Resend mientras la ventana está abierta.
+  useSeccion(data, "avisos");
 
   const [nombreCarpetaInvitaciones, setNombreCarpetaInvitaciones] = useState(null);
   const [subiendoPlantillaInvitacion, setSubiendoPlantillaInvitacion] = useState(false);
@@ -159,12 +165,17 @@ export function VentanaInvitaciones({
       )
     : familiasListasParaInvitacion;
 
-  // El envío por bloque solo manda a las que todavía no se les envió nada
-  // (para no repetir sin querer) — las ya enviadas se pueden reenviar a
-  // mano, una a una, con el botón individual de cada tarjeta.
-  const familiasPendientesDeEnviar = familiasParaMostrarInvitacion.filter(
-    (f) => !f.invitacionEnviada
-  );
+  // ¿Llegó? (v110): la última invitación a cada email de la familia.
+  const entregaDe = (f) => (f.invitacionEnviada ? entregaDeInvitacion(data.avisosEnviados, destinatariosConEmail(f)) : null);
+  // Sin invitación: no se le envió, o no le llegó a ninguno de sus emails
+  // (él, v110: pasado el límite de 100 al día, Resend rechazó el resto y
+  // salían como enviadas).
+  const sinInvitacion = (f) => !f.invitacionEnviada || entregaDe(f)?.estado === "noLlego";
+
+  // El envío por bloque solo manda a las que no tienen la invitación (para
+  // no repetir sin querer) — las ya enviadas se pueden reenviar a mano, una
+  // a una, con el botón individual de cada tarjeta.
+  const familiasPendientesDeEnviar = familiasParaMostrarInvitacion.filter(sinInvitacion);
 
   const confirmarEnvioLoteInvitaciones = async () => {
     setEnviandoLoteInvitaciones(true);
@@ -210,9 +221,9 @@ export function VentanaInvitaciones({
   const [familiaAbierta, setFamiliaAbierta] = useState(null);
 
   const sinEmail = (familia) => destinatariosConEmail(familia).filter(Boolean).length === 0;
-  const faltan = familiasListasParaInvitacion.filter((f) => !f.invitacionEnviada).length;
+  const faltan = familiasListasParaInvitacion.filter(sinInvitacion).length;
   const enviadas = familiasListasParaInvitacion.length - faltan;
-  const sinEmailPendientes = familiasListasParaInvitacion.filter((f) => !f.invitacionEnviada && sinEmail(f)).length;
+  const sinEmailPendientes = familiasListasParaInvitacion.filter((f) => sinInvitacion(f) && sinEmail(f)).length;
   const queSeImprime = IMPRIMIBLES.filter((x) => evento[x.campo] !== false).map((x) => x.etiqueta);
 
   return (
@@ -229,7 +240,7 @@ export function VentanaInvitaciones({
               // Faltan + Enviadas + No listas = las familias de la Lista (él,
               // v90.8: «no me cuadran los números»). Las cuatro, aunque en el
               // móvil la última se vea deslizando (él lo eligió así).
-              { label: "Faltan", value: faltan, alerta: faltan > 0, titulo: "Familias listas y sin invitación enviada" },
+              { label: "Faltan", value: faltan, alerta: faltan > 0, titulo: "Familias listas sin invitación: sin enviar, o no les llegó" },
               { label: "Enviadas", value: enviadas },
               { label: "Sin email", value: sinEmailPendientes, alerta: sinEmailPendientes > 0, titulo: "Familias sin enviar que no tienen ningún email" },
               { label: "No listas", value: familiasNoListas.length, titulo: "Familias sin confirmados, o con alguno sin pagar o sin mesa" },
@@ -293,6 +304,7 @@ export function VentanaInvitaciones({
                   const abierta = familiaAbierta === familia.clave;
                   const fondo = i % 2 ? C.paperDark : C.blanco;
                   const generando = descargando === familia.clave;
+                  const entrega = entregaDe(familia);
                   return (
                     <div key={familia.clave} style={{ background: fondo }}>
                       {/* Una línea por familia, todas del mismo alto (norma 6). */}
@@ -314,13 +326,33 @@ export function VentanaInvitaciones({
                           </span>
                         </button>
                         {familia.invitacionEnviada ? (
-                          <span
-                            className="flex items-center gap-1 text-xs px-2 py-0.5 rounded flex-shrink-0"
-                            style={{ background: C.ink, color: C.goldClaro }}
-                            title={familia.invitacionEnviadaEn ? new Date(familia.invitacionEnviadaEn).toLocaleString("es-ES") : undefined}
-                          >
-                            <Check size={12} /> Enviada
-                          </span>
+                          // ¿Llegó? (v110): «No llegó» en rojo (vuelve a «Faltan»);
+                          // si falló a alguno, en dorado; con a qué email, al tocar.
+                          entrega?.estado === "noLlego" || entrega?.estado === "parcial" ? (
+                            <span
+                              data-entrega-familia={entrega.estado}
+                              className="flex items-center gap-1 text-xs px-2 py-0.5 rounded flex-shrink-0 whitespace-nowrap"
+                              style={entrega.estado === "noLlego" ? { background: C.peligro, color: C.blanco } : { background: C.champanClaro, color: C.champanTinta }}
+                              title={`No llegó a ${entrega.fallidos.join(", ")}: corrige el email (toca la familia) y reenvíala.`}
+                            >
+                              <X size={12} />{" "}
+                              {entrega.estado === "noLlego" ? "No llegó" : `${entrega.fallidos.length} ${entrega.fallidos.length === 1 ? "falló" : "fallaron"}`}
+                            </span>
+                          ) : (
+                            <span
+                              data-entrega-familia={entrega?.estado === "llego" ? "llego" : "enviada"}
+                              className="flex items-center gap-1 text-xs px-2 py-0.5 rounded flex-shrink-0"
+                              style={{ background: C.ink, color: C.goldClaro }}
+                              title={[
+                                familia.invitacionEnviadaEn && new Date(familia.invitacionEnviadaEn).toLocaleString("es-ES"),
+                                entrega?.estado === "llego" ? "Llegó a todos sus emails (puede estar en spam)" : "Aún sin saber si llegó",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            >
+                              {entrega?.estado === "llego" ? <CheckCheck size={12} /> : <Check size={12} />} {entrega?.estado === "llego" ? "Llegó" : "Enviada"}
+                            </span>
+                          )
                         ) : (
                           sinEmail(familia) && (
                             <span className="text-xs flex-shrink-0" style={{ color: C.wax }}>
@@ -382,6 +414,9 @@ export function VentanaInvitaciones({
                                     />
                                   )}
                                 </div>
+                                {fallidoDeEmail(entrega, colaboradorVinculado ? colaboradorVinculado.email : m.email) && (
+                                  <MarcaEntrega estado={fallidoDeEmail(entrega, colaboradorVinculado ? colaboradorVinculado.email : m.email)} />
+                                )}
                               </div>
                             );
                           })}

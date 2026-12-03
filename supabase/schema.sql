@@ -380,7 +380,13 @@ CREATE TABLE public.avisos_enviados (
     "creadoEn" timestamp with time zone DEFAULT now() NOT NULL,
     tipo text DEFAULT 'asignados'::text NOT NULL,
     exito boolean,
-    "requestId" bigint
+    "requestId" bigint,
+    -- ¿Llegó? (v110, él: «quiero una comprobación de que el email llegó»):
+    -- el id del envío en Resend y su último evento (delivered, bounced…),
+    -- que apunta anfitrion_actualizar_estado_avisos. Sin "not null" (1.7,
+    -- regla 7).
+    "resendId" text,
+    entrega text
 );
 
 ALTER TABLE public.avisos_enviados ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
@@ -474,6 +480,25 @@ CREATE TABLE IF NOT EXISTS public.qr_mesas (
 );
 ALTER TABLE public.qr_mesas ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.qr_mesas FROM anon, authenticated;
+
+-- La consulta a Resend en camino (v110): pg_net solo manda la petición al
+-- terminar la transacción, así que la respuesta se recoge en la llamada
+-- siguiente (anfitrion_actualizar_estado_avisos). Una sola fila. `despuesDe`,
+-- por dónde sigue la lista de envíos (la página siguiente); `falloLlave`, si
+-- Resend dijo que la llave no deja consultar (solo enviar); `inicioRonda`,
+-- cuándo empezó la vuelta por todas sus páginas. Técnica: fuera de la foto
+-- del Deshacer, y cerrada.
+CREATE TABLE IF NOT EXISTS public.consulta_entregas (
+    id boolean DEFAULT true NOT NULL PRIMARY KEY,
+    "requestId" bigint,
+    "pedidaEn" timestamp with time zone,
+    "despuesDe" text,
+    "falloLlave" boolean,
+    "inicioRonda" timestamp with time zone,
+    CONSTRAINT consulta_entregas_id_check CHECK (id)
+);
+ALTER TABLE public.consulta_entregas ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.consulta_entregas FROM anon, authenticated;
 
 -- Quién ha entrado al tablón y desde qué dispositivo, para detectar
 -- accesos raros.
@@ -1811,24 +1836,48 @@ begin
 end;
 $$;
 
--- Recalcula qué invitados tienen aviso pendiente.
-CREATE FUNCTION public.anfitrion_actualizar_estado_avisos(p_token uuid) RETURNS void
+-- Al abrir «Emails enviados» (o Invitaciones), y cada minuto mientras
+-- sigan abiertas: si Resend aceptó cada envío reciente (`exito`, y su id) y,
+-- desde v110 (él: «quiero una comprobación de que el email llegó»), cómo
+-- acabó (`entrega`: delivered, bounced…). Para eso le pide a Resend la lista
+-- de sus envíos (GET /emails, de 100 en 100) y la recoge en la llamada
+-- siguiente: pg_net no manda nada hasta que termina la transacción. Cada
+-- envío se reconoce por su id o, si se envió antes de guardarlo, por email,
+-- asunto y hora.
+-- Devuelve 'pendiente' si queda una respuesta por recoger (la app vuelve a
+-- llamar a los pocos segundos), 'llave' si la llave de Resend no deja
+-- consultar (solo enviar) o null.
+CREATE FUNCTION public.anfitrion_actualizar_estado_avisos(p_token uuid) RETURNS text
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'net', 'pg_temp'
     AS $$
 declare
   fila record;
   v_resultado net.http_response_result;
+  v_consulta consulta_entregas;
+  v_cuerpo jsonb;
+  v_item jsonb;
+  v_para text;
+  v_creado timestamptz;
+  v_aviso bigint;
+  v_desde timestamptz;
+  v_mas_antiguo timestamptz;
+  v_despues text;
+  v_llave boolean;
 begin
   if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
-    return;
+    return null;
   end if;
 
+  -- 1. ¿Lo aceptó Resend? Y su id, para saber luego si llegó. Hasta un día
+  -- atrás (v110): pg_net guarda cada respuesta unas 6 horas, y un envío
+  -- rechazado por el límite diario (429) solo lo dice ahí; antes se miraba
+  -- una hora y se perdía si nadie abría la ventana a tiempo.
   for fila in
     select "id", "requestId" from avisos_enviados
     where "requestId" is not null
       and "exito" is null
-      and "creadoEn" > now() - interval '1 hour'
+      and "creadoEn" > now() - interval '1 day'
   loop
     begin
       v_resultado := net.http_collect_response(fila."requestId", async := true);
@@ -1836,6 +1885,12 @@ begin
         update avisos_enviados
         set "exito" = ((v_resultado.response).status_code between 200 and 299)
         where "id" = fila."id";
+        begin
+          update avisos_enviados set "resendId" = (v_resultado.response).body::jsonb ->> 'id'
+          where "id" = fila."id" and (v_resultado.response).status_code between 200 and 299;
+        exception when others then
+          null;
+        end;
       elsif v_resultado.status = 'ERROR' then
         update avisos_enviados set "exito" = false where "id" = fila."id";
       end if;
@@ -1843,6 +1898,104 @@ begin
       null;
     end;
   end loop;
+
+  -- 2. La consulta que quedó en camino: cómo acabó cada envío.
+  v_consulta := (select c from consulta_entregas c where c.id limit 1);
+  v_llave := coalesce(v_consulta."falloLlave", false);
+  if v_consulta."requestId" is not null then
+    begin
+      v_resultado := net.http_collect_response(v_consulta."requestId", async := true);
+    exception when others then
+      v_resultado := null;
+    end;
+    if v_resultado.status = 'PENDING' and v_consulta."pedidaEn" > now() - interval '2 minutes' then
+      return case when v_llave then 'llave' else 'pendiente' end;
+    end if;
+    v_llave := coalesce(v_resultado.status = 'SUCCESS' and (v_resultado.response).status_code in (401, 403), false);
+    update consulta_entregas set "requestId" = null, "despuesDe" = null, "falloLlave" = v_llave where id;
+    if v_resultado.status = 'SUCCESS' and (v_resultado.response).status_code between 200 and 299 then
+      begin
+        v_cuerpo := (v_resultado.response).body::jsonb;
+      exception when others then
+        v_cuerpo := null;
+      end;
+      for v_item in select e from jsonb_array_elements(coalesce(v_cuerpo -> 'data', '[]'::jsonb)) e loop
+        v_para := lower(trim(case jsonb_typeof(v_item -> 'to') when 'array' then v_item -> 'to' ->> 0 else v_item ->> 'to' end));
+        begin
+          v_creado := (v_item ->> 'created_at')::timestamptz;
+        exception when others then
+          v_creado := null;
+        end;
+        v_aviso := coalesce(
+          (select a."id" from avisos_enviados a where a."resendId" = v_item ->> 'id' limit 1),
+          (select a."id" from avisos_enviados a
+           where a."resendId" is null
+             and lower(trim(a."destinatario")) = v_para
+             and a."asunto" = v_item ->> 'subject'
+             and a."creadoEn" between v_creado - interval '10 minutes' and v_creado + interval '10 minutes'
+           order by abs(extract(epoch from a."creadoEn" - v_creado))
+           limit 1)
+        );
+        if v_aviso is not null then
+          update avisos_enviados
+          set "resendId" = v_item ->> 'id', "entrega" = nullif(v_item ->> 'last_event', '')
+          where "id" = v_aviso;
+        end if;
+        if v_creado is not null and (v_mas_antiguo is null or v_creado < v_mas_antiguo) then
+          v_mas_antiguo := v_creado;
+        end if;
+      end loop;
+      -- Hay más envíos y aún pueden estar ahí los que faltan: la página
+      -- siguiente, ahora mismo.
+      v_desde := (select min("creadoEn") from avisos_enviados
+                  where "creadoEn" > now() - interval '3 days' and coalesce("exito", true)
+                    and coalesce("entrega", '') not in ('delivered', 'opened', 'clicked', 'complained', 'bounced', 'suppressed', 'failed'));
+      if coalesce((v_cuerpo ->> 'has_more')::boolean, false)
+         and v_desde is not null and v_mas_antiguo > v_desde - interval '10 minutes' then
+        v_despues := v_cuerpo -> 'data' -> -1 ->> 'id';
+      elsif v_consulta."inicioRonda" is not null
+            and exists (select 1 from avisos_enviados where "resendId" is not null and "creadoEn" > now() - interval '3 days') then
+        -- La ronda ha visto todos los envíos de Resend hasta los que faltan:
+        -- uno que no está y del que nunca llegó respuesta, Resend no lo
+        -- aceptó (él, v110: pasado el límite de 100 al día, «no sé a quién
+        -- no le llegó»). Solo los anteriores a la ronda.
+        update avisos_enviados set "exito" = false
+        where "exito" is null and "resendId" is null
+          and "creadoEn" > now() - interval '3 days'
+          and "creadoEn" < v_consulta."inicioRonda" - interval '5 minutes';
+      end if;
+    end if;
+  end if;
+
+  -- 3. ¿Hace falta preguntar? Solo si queda algún envío de estos días sin
+  -- saber cómo acabó; la lista entera, como mucho cada 30 segundos (con la
+  -- llave que no deja, cada 10 minutos).
+  if v_despues is null then
+    v_desde := (select min("creadoEn") from avisos_enviados
+                where "creadoEn" > now() - interval '3 days' and coalesce("exito", true)
+                  and coalesce("entrega", '') not in ('delivered', 'opened', 'clicked', 'complained', 'bounced', 'suppressed', 'failed'));
+    if v_desde is null
+       or v_consulta."pedidaEn" > now() - (case when v_llave then interval '10 minutes' else interval '30 seconds' end) then
+      return case when v_llave then 'llave' end;
+    end if;
+  end if;
+
+  insert into consulta_entregas ("id", "requestId", "pedidaEn", "despuesDe", "inicioRonda")
+  values (
+    true,
+    net.http_get(
+      url := 'https://api.resend.com/emails',
+      params := jsonb_build_object('limit', '100') || case when v_despues is not null then jsonb_build_object('after', v_despues) else '{}'::jsonb end,
+      headers := jsonb_build_object('Authorization', 'Bearer ' || (select "resendApiKey" from config_secretos limit 1))
+    ),
+    now(),
+    v_despues,
+    case when v_despues is null then now() else v_consulta."inicioRonda" end
+  )
+  on conflict ("id") do update
+  set "requestId" = excluded."requestId", "pedidaEn" = excluded."pedidaEn", "despuesDe" = excluded."despuesDe",
+      "inicioRonda" = excluded."inicioRonda";
+  return case when v_llave then 'llave' else 'pendiente' end;
 end;
 $$;
 

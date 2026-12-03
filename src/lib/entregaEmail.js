@@ -1,0 +1,79 @@
+// ¿Llegó el email? (v110, él: «quiero una comprobación de que el email
+// llegó»). La base le pregunta a Resend cómo acabó cada envío y apunta su
+// último evento en `entrega` (anfitrion_actualizar_estado_avisos). Mientras
+// no lo sabe, queda `exito`: si Resend lo aceptó. Una sola pieza para
+// «Emails enviados» e Invitaciones (norma 7).
+//
+// «Llegó» es que el correo de esa persona lo aceptó: puede estar en spam, y
+// si lo ha leído no se sabe.
+
+// El último evento de Resend, tal como lo escribe (sin «email.»).
+const POR_EVENTO = {
+  delivered: "llego",
+  opened: "llego",
+  clicked: "llego",
+  complained: "spam",
+  bounced: "reboto",
+  // Resend no lo manda: esa dirección ya rebotó antes.
+  suppressed: "reboto",
+  failed: "rechazado",
+  delivery_delayed: "retrasado",
+  sent: "enCamino",
+  queued: "enCamino",
+  scheduled: "enCamino",
+};
+
+export function estadoEntrega(aviso) {
+  const porEvento = POR_EVENTO[aviso?.entrega];
+  if (porEvento) return porEvento;
+  if (aviso?.exito === false) return "rechazado";
+  if (aviso?.exito === true) return "enCamino";
+  return "sinConfirmar";
+}
+
+export const TEXTO_ENTREGA = {
+  llego: "Llegó: lo aceptó su correo (puede estar en spam)",
+  spam: "Llegó, pero lo marcó como spam",
+  reboto: "Rebotó: la dirección está mal o no existe",
+  rechazado: "No salió: Resend lo rechazó (por ejemplo, pasado el límite de 100 emails al día)",
+  retrasado: "Retrasado: su correo aún no lo acepta (buzón lleno, por ejemplo); Resend lo reintenta",
+  enCamino: "Salió: aún sin saber si llegó",
+  sinConfirmar: "Todavía sin confirmar (se comprueba solo cada minuto)",
+};
+
+// Lo que no llegó y no llegará: hay que corregir la dirección y reenviar.
+export const noLlego = (estado) => estado === "reboto" || estado === "rechazado";
+
+const limpio = (email) => String(email || "").trim().toLowerCase();
+
+// La invitación de una familia: la ÚLTIMA enviada a cada uno de sus emails
+// (al corregir uno y reenviar, cuenta la nueva). `estado`: «noLlego» si no
+// llegó a ninguno (la familia sigue sin invitación: él, v110, pasado el
+// límite diario «no sé a quién no le llegó»), «parcial» si falló alguno,
+// «llego» si llegó a todos, «enCamino» si aún no se sabe; null si no hay
+// ninguna. `fallidos`, los emails a los que no llegó; `porEmail`, el estado
+// de cada uno.
+export function entregaDeInvitacion(avisos, correos) {
+  const suyos = new Set((correos || []).map(limpio).filter(Boolean));
+  const ultima = new Map();
+  for (const a of avisos || []) {
+    const para = limpio(a.destinatario);
+    if (a.tipo !== "invitacion" || !suyos.has(para)) continue;
+    const antes = ultima.get(para);
+    if (!antes || new Date(a.creadoEn) > new Date(antes.creadoEn)) ultima.set(para, a);
+  }
+  if (ultima.size === 0) return null;
+  const porEmail = Object.fromEntries([...ultima.entries()].map(([para, a]) => [para, estadoEntrega(a)]));
+  const estados = Object.values(porEmail);
+  const fallidos = Object.keys(porEmail).filter((para) => noLlego(porEmail[para]));
+  const estado =
+    fallidos.length === estados.length ? "noLlego" : fallidos.length ? "parcial" : estados.every((e) => e === "llego" || e === "spam") ? "llego" : "enCamino";
+  return { estado, fallidos, porEmail };
+}
+
+// El estado de la invitación a ese email, si no llegó; null si llegó o no
+// se sabe. Para marcarlo junto a su campo.
+export function fallidoDeEmail(entrega, email) {
+  const estado = entrega?.porEmail[limpio(email)];
+  return noLlego(estado) ? estado : null;
+}

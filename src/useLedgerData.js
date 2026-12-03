@@ -146,6 +146,8 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
   const [loaded, setLoaded] = useState(false);
   const [esAnfitrion, setEsAnfitrion] = useState(false);
   const [avisosEnviados, setAvisosEnviados] = useState([]);
+  // ¿Llegaron? (v110): 'llave' si la llave de Resend no deja consultarlo.
+  const [consultaEntregas, setConsultaEntregas] = useState(null);
   // Estado de cuentas — solo lo carga/usa el anfitrión, nunca colaboradores.
   const [gastos, setGastos] = useState([]);
   // Orden manual de nombres por familia (para la invitación) — solo lo usa
@@ -189,6 +191,8 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
   // enseña ni deja tocar una lista vacía que no lo es.
   const [seccionesCargadas, setSeccionesCargadas] = useState({});
   const seccionesAbiertasRef = useRef(new Map());
+  const cargarSeccionRef = useRef(null);
+  const reintentoEntregasRef = useRef(null);
   const cargarSeccion = useCallback(
     async (nombre, mostrarError) => {
       // El colaborador con permiso de Novedades ya las trae al abrir la app.
@@ -206,13 +210,23 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
         // recientes (nunca dentro de enviar_email — ver el episodio del
         // 2026-08-08 en schema.sql) y luego se lista. "Best effort": si
         // falla lo primero, el ✓/✗/? se queda como estaba.
-        await supabase.rpc("anfitrion_actualizar_estado_avisos", p);
+        // Y si llegaron (v110): la base le pregunta a Resend y la respuesta
+        // se recoge en la vuelta siguiente («pendiente»): se vuelve a mirar
+        // a los pocos segundos, si la ventana sigue abierta.
+        const { data: consulta } = await supabase.rpc("anfitrion_actualizar_estado_avisos", p);
         const { data, error } = await supabase.rpc("anfitrion_listar_avisos_enviados", p);
         if (error) {
           if (mostrarError) avisar("No se pudo cargar el historial de avisos.", error);
           return;
         }
         setAvisosEnviados(data || []);
+        setConsultaEntregas(consulta === "llave" ? "llave" : null);
+        if (consulta === "pendiente" && !reintentoEntregasRef.current) {
+          reintentoEntregasRef.current = setTimeout(() => {
+            reintentoEntregasRef.current = null;
+            if (seccionesAbiertasRef.current.has("avisos")) cargarSeccionRef.current?.("avisos", false);
+          }, 4000);
+        }
       } else if (nombre === "novedades") {
         const [{ data, error }, { data: pregunta }, { data: accesos }] = await Promise.all([
           supabase.rpc("anfitrion_listar_novedades", p),
@@ -246,6 +260,10 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     },
     [rol, esTokenAnfitrion]
   );
+  useEffect(() => {
+    cargarSeccionRef.current = cargarSeccion;
+  });
+  useEffect(() => () => clearTimeout(reintentoEntregasRef.current), []);
   // La ventana avisa al abrirse; lo que devuelve, al cerrarse, deja de pedir lo suyo.
   const abrirSeccion = useCallback(
     (nombre) => {
@@ -1753,6 +1771,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     enviarInvitacionLogin,
     enviarInvitacionFamilia,
     avisosEnviados,
+    consultaEntregas,
     ordenFamiliares,
     persistOrdenFamiliares,
     resetearAvisos,

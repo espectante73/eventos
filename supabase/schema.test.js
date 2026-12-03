@@ -875,6 +875,21 @@ describe("los avisos al anfitrión", () => {
     expect(sql).toMatch(/REVOKE EXECUTE ON FUNCTION public\.resumen_zonas\(\) FROM PUBLIC, anon, authenticated/);
   });
 
+  // v110 (él: «quiero una comprobación de que el email llegó»): la base le
+  // pide a Resend la lista de envíos y la recoge en la llamada SIGUIENTE
+  // (pg_net no manda nada hasta que termina la transacción); la tabla de la
+  // consulta, cerrada y fuera del Deshacer; las columnas nuevas, sin not null.
+  it("¿llegó el email?: se pregunta a Resend y se recoge después", () => {
+    const cuerpo = cuerpoDe("anfitrion_actualizar_estado_avisos");
+    expect(cuerpo).toContain("RETURNS text");
+    expect(cuerpo).toContain("url := 'https://api.resend.com/emails'");
+    expect(cuerpo).toContain("net.http_collect_response(v_consulta.\"requestId\", async := true)");
+    expect(cuerpo).toContain('"entrega" = nullif(v_item ->> \'last_event\', \'\')');
+    expect(sql).toMatch(/ALTER TABLE public\.consulta_entregas ENABLE ROW LEVEL SECURITY;\nREVOKE ALL ON public\.consulta_entregas FROM anon, authenticated;/);
+    expect(cuerpoDe("foto_de_datos")).not.toContain("consulta_entregas");
+    expect(sql).toMatch(/"resendId" text,\n {4}entrega text\n\);/);
+  });
+
   // v109.6 (él: «es Gatell y la app la envía como Fernández»): el apellido de
   // la familia, el de la primera persona confirmada en el orden de la
   // invitación, como familiasDelEvento; no el primero por orden alfabético.

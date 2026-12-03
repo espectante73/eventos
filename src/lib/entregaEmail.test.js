@@ -1,0 +1,68 @@
+// ¿Llegó el email? (v110, él).
+import { describe, it, expect } from "vitest";
+import { estadoEntrega, entregaDeInvitacion, fallidoDeEmail, noLlego, TEXTO_ENTREGA } from "./entregaEmail";
+
+describe("el estado de un email", () => {
+  it("lo que dice Resend manda; antes, si lo aceptó", () => {
+    expect(estadoEntrega({ entrega: "delivered" })).toBe("llego");
+    expect(estadoEntrega({ entrega: "opened", exito: true })).toBe("llego");
+    expect(estadoEntrega({ entrega: "bounced", exito: true })).toBe("reboto");
+    expect(estadoEntrega({ entrega: "suppressed" })).toBe("reboto");
+    expect(estadoEntrega({ entrega: "complained" })).toBe("spam");
+    expect(estadoEntrega({ entrega: "delivery_delayed" })).toBe("retrasado");
+    expect(estadoEntrega({ entrega: "sent", exito: true })).toBe("enCamino");
+    expect(estadoEntrega({ exito: true })).toBe("enCamino");
+    expect(estadoEntrega({ exito: false })).toBe("rechazado");
+    expect(estadoEntrega({})).toBe("sinConfirmar");
+    // Un evento que no conocemos: queda lo que se sabe.
+    expect(estadoEntrega({ entrega: "otro", exito: true })).toBe("enCamino");
+  });
+
+  it("cada estado tiene su texto; no llegó = rebotó o rechazado", () => {
+    for (const e of ["llego", "spam", "reboto", "rechazado", "retrasado", "enCamino", "sinConfirmar"]) expect(TEXTO_ENTREGA[e]).toBeTruthy();
+    expect(["reboto", "rechazado"].every(noLlego)).toBe(true);
+    expect(["llego", "spam", "retrasado", "enCamino", "sinConfirmar"].some(noLlego)).toBe(false);
+  });
+});
+
+describe("la invitación de una familia", () => {
+  const inv = (para, entrega, creadoEn, tipo = "invitacion") => ({ destinatario: para, entrega, creadoEn, tipo, exito: true });
+
+  it("si falló alguno de sus emails, a medias, y dice a cuál", () => {
+    const avisos = [inv("ana@correo.es", "delivered", "2026-12-03T10:00"), inv("Luis@Correo.es ", "bounced", "2026-12-03T10:00")];
+    const e = entregaDeInvitacion(avisos, ["ana@correo.es", "luis@correo.es"]);
+    expect(e.estado).toBe("parcial");
+    expect(e.fallidos).toEqual(["luis@correo.es"]);
+    expect(fallidoDeEmail(e, " LUIS@correo.es")).toBe("reboto");
+    expect(fallidoDeEmail(e, "ana@correo.es")).toBeNull();
+  });
+
+  // v110 (él): pasado el límite de 100 al día, Resend rechaza el resto.
+  it("si no llegó a ninguno (rechazado por el límite, o rebotó), no llegó", () => {
+    const rechazado = (para) => ({ destinatario: para, tipo: "invitacion", exito: false, creadoEn: "2026-12-03T10:00" });
+    const e = entregaDeInvitacion([rechazado("ana@correo.es"), inv("luis@correo.es", "bounced", "2026-12-03T10:00")], ["ana@correo.es", "luis@correo.es"]);
+    expect(e.estado).toBe("noLlego");
+    expect(fallidoDeEmail(e, "ana@correo.es")).toBe("rechazado");
+    expect(TEXTO_ENTREGA.rechazado).toContain("límite de 100");
+  });
+
+  it("llegó si llegó a todos; si aún no se sabe de alguno, en camino", () => {
+    expect(entregaDeInvitacion([inv("ana@correo.es", "delivered", "2026-12-03T10:00")], ["ana@correo.es"]).estado).toBe("llego");
+    const avisos = [inv("ana@correo.es", "delivered", "2026-12-03T10:00"), inv("luis@correo.es", null, "2026-12-03T10:00")];
+    expect(entregaDeInvitacion(avisos, ["ana@correo.es", "luis@correo.es"]).estado).toBe("enCamino");
+  });
+
+  it("cuenta la última a cada email: corregida y reenviada, ya no sale en rojo", () => {
+    const avisos = [inv("ana@correo.es", "bounced", "2026-12-03T10:00"), inv("ana@correo.es", "delivered", "2026-12-03T11:00")];
+    expect(entregaDeInvitacion(avisos, ["ana@correo.es"]).estado).toBe("llego");
+    // El email viejo, mal escrito, ya no es de la familia: no cuenta.
+    const corregido = [inv("ana@corero.es", "bounced", "2026-12-03T10:00"), inv("ana@correo.es", "delivered", "2026-12-03T11:00")];
+    expect(entregaDeInvitacion(corregido, ["ana@correo.es"]).estado).toBe("llego");
+  });
+
+  it("solo invitaciones, y de sus emails; sin ninguna, nada", () => {
+    expect(entregaDeInvitacion([inv("ana@correo.es", "bounced", "2026-12-03T10:00", "asignados")], ["ana@correo.es"])).toBeNull();
+    expect(entregaDeInvitacion([inv("otro@correo.es", "bounced", "2026-12-03T10:00")], ["ana@correo.es"])).toBeNull();
+    expect(entregaDeInvitacion([], [])).toBeNull();
+  });
+});

@@ -29,7 +29,7 @@ const NO_LISTAS = [
   },
 ];
 
-function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, envioBloqueado = false } = {}) {
+function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, envioBloqueado = false, avisosEnviados = [] } = {}) {
   const guardados = { invitados: [], eventos: [] };
   function Prueba() {
     const [invitados, setInvitados] = useState(INVITADOS);
@@ -38,6 +38,7 @@ function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, env
       evento: ev,
       colaboradores: COLABORADORES,
       invitados,
+      avisosEnviados,
       ordenFamiliares: {},
       persistOrdenFamiliares: () => {},
       persistInvitados: (l) => {
@@ -57,7 +58,7 @@ function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, env
       <VentanaInvitaciones
         data={data}
         familiasListasParaInvitacion={familias}
-        destinatariosConEmail={(f) => f.confirmados.map((m) => m.email).filter(Boolean)}
+        destinatariosConEmail={(f) => f.confirmados.map((m) => COLABORADORES.find((c) => c.invitadoId === m.id)?.email || m.email).filter(Boolean)}
         enviarATodos={async () => ({ enviados: [], fallidos: [] })}
         descargando={null}
         setDescargando={() => {}}
@@ -164,5 +165,36 @@ it("las cuentas cuadran (v90.8): «No listas» arriba, y su apartado dice por qu
   // Sin pagar y sin mesa, cada uno de su color (él, v90.9).
   const color = (t) => vista.contenedor.querySelector(`[data-motivo="${t}"]`).style.color;
   expect(color("pago")).not.toBe(color("mesa"));
+  vista.desmontar();
+});
+
+// v110 (él: «quiero una comprobación de que el email llegó»): la familia
+// enviada dice si llegó o rebotó, y junto a qué email.
+it("¿llegó?: «No llegó» en rojo, vuelve a «Faltan» y la marca junto al email; «Llegó» si llegó a todos", () => {
+  const aviso = (entrega, creadoEn, exito = true) => ({ id: creadoEn, tipo: "invitacion", destinatario: "ana@correo.es", exito, entrega, creadoEn });
+  // Rechazada por Resend (el límite de 100 al día).
+  let { vista, boton } = dibujar({ avisosEnviados: [aviso(null, "2026-12-03T10:00:00Z", false)] });
+  // Vuelve a faltar: Cabrera (sin enviar) y Alonso (no le llegó).
+  expect(vista.contenedor.textContent).toContain("2 sin enviar");
+  vista.pulsar(boton("Enviar"));
+  const pastilla = () => vista.contenedor.querySelector("[data-entrega-familia]");
+  expect(pastilla().dataset.entregaFamilia).toBe("noLlego");
+  expect(pastilla().textContent).toContain("No llegó");
+  expect(pastilla().title).toContain("ana@correo.es");
+  vista.pulsar(boton("Alonso"));
+  expect(vista.contenedor.querySelector('[data-entrega="rechazado"]')).toBeTruthy();
+  vista.desmontar();
+
+  // Corregida y reenviada: cuenta la última, que llegó.
+  ({ vista, boton } = dibujar({ avisosEnviados: [aviso("bounced", "2026-12-03T10:00:00Z"), aviso("delivered", "2026-12-03T11:00:00Z")] }));
+  vista.pulsar(boton("Enviar"));
+  expect(pastilla().dataset.entregaFamilia).toBe("llego");
+  expect(pastilla().textContent).toContain("Llegó");
+  vista.desmontar();
+
+  // Sin saberlo aún: «Enviada», como siempre.
+  ({ vista, boton } = dibujar({ avisosEnviados: [aviso("sent", "2026-12-03T10:00:00Z")] }));
+  vista.pulsar(boton("Enviar"));
+  expect(pastilla().dataset.entregaFamilia).toBe("enviada");
   vista.desmontar();
 });

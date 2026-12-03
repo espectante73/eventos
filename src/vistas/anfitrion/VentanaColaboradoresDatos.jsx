@@ -15,7 +15,7 @@
 // historial viven ahora aquí; lo de invitaciones se quedó donde ya
 // estaba y Avisos desapareció del menú.
 import { useState } from "react";
-import { Plus, Mail, Check, X, CircleHelp } from "lucide-react";
+import { Plus, Mail, CircleHelp } from "lucide-react";
 import { C, OP } from "../../theme";
 import { uid } from "../../lib/id";
 import { colaboradorDesdeFicha } from "../../lib/equipoColaboradores";
@@ -29,6 +29,8 @@ import { Boton } from "../../components/Boton";
 import { useSeccion } from "../../lib/useSeccion";
 import { Cargando } from "../../components/Cargando";
 import { conSaltosDeLinea } from "../../lib/textoEnriquecido";
+import { MarcaEntrega } from "../../components/MarcaEntrega";
+import { LineaAviso } from "../../components/LineaAviso";
 
 const ETIQUETA_TIPO_AVISO = {
   asignados: "Asignados",
@@ -43,6 +45,7 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
     colaboradores,
     invitados,
     avisosEnviados,
+    consultaEntregas,
     avisarColaborador,
     persistColaboradores,
     persistInvitados,
@@ -268,6 +271,11 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
               </button>
             ))}
           </div>
+          {consultaEntregas === "llave" && (
+            <LineaAviso className="text-xs mb-2">
+              Para saber si llegaron, la llave de Resend tiene que ser «Full access»: crea otra en resend.com (API Keys) y cámbiala en la base.
+            </LineaAviso>
+          )}
           {emailsOrdenados.length === 0 ? (
             <p className="text-sm italic" style={{ color: C.charcoal, opacity: OP.secundario }}>
               {avisosEnviados.length === 0
@@ -283,8 +291,8 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
                 <EncabezadoOrdenable columna="fecha" orden={ordenAvisos} onClick={cambiarOrdenAvisos}>
                   Fecha
                 </EncabezadoOrdenable>
-                <span title="¿Resend confirmó el envío?" className="flex" style={{ color: C.gold }}>
-                  <CircleHelp size={14} aria-label="¿Confirmado?" />
+                <span title="¿Llegó? Una marca: salió; dos: llegó; aspa: no llegó (toca la marca)" className="flex" style={{ color: C.gold }}>
+                  <CircleHelp size={14} aria-label="¿Llegó?" />
                 </span>
                 <EncabezadoOrdenable columna="tipo" orden={ordenAvisos} onClick={cambiarOrdenAvisos}>
                   Tipo
@@ -304,25 +312,8 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
                     <span style={{ color: C.charcoal, opacity: OP.tenue }} className="whitespace-nowrap">
                       {new Date(a.creadoEn).toLocaleString("es-ES")}
                     </span>
-                    <span
-                      title={
-                        a.exito === true
-                          ? "Resend lo aceptó"
-                          : a.exito === false
-                          ? "Resend lo rechazó — revisa la clave o el remitente"
-                          : "Todavía sin confirmar (se comprueba solo cada minuto)"
-                      }
-                      className="flex"
-                      style={{ color: a.exito === true ? C.ink : a.exito === false ? C.wax : C.line }}
-                    >
-                      {a.exito === true ? (
-                        <Check size={14} aria-label="Aceptado" />
-                      ) : a.exito === false ? (
-                        <X size={14} aria-label="Rechazado" />
-                      ) : (
-                        <CircleHelp size={14} aria-label="Sin confirmar" />
-                      )}
-                    </span>
+                    {/* ¿Llegó? (v110): lo que dijo Resend, o si lo aceptó. */}
+                    <MarcaEntrega aviso={a} />
                     <span style={{ color: C.charcoal, opacity: OP.secundario }}>
                       {ETIQUETA_TIPO_AVISO[a.tipo] || a.tipo}
                     </span>
