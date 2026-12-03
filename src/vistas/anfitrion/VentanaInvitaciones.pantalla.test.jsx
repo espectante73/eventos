@@ -236,3 +236,24 @@ it("la pastilla dice por qué no llegó: rebotó", () => {
   expect(vista.contenedor.querySelector("[data-entrega-familia]").textContent).toContain("Rebotó");
   vista.desmontar();
 });
+
+// v110.6 (su captura: «1 falló» se perdía entre 66 verdes; él: «falta el
+// filtro con los 3 colores»): arriba, los tres colores de las pastillas.
+it("los tres colores de arriba dejan solo esas familias", () => {
+  const { vista, boton } = dibujar({ avisosEnviados: [{ id: "1", tipo: "invitacion", destinatario: "ana@correo.es", exito: true, entrega: "sent", creadoEn: "2026-12-03T10:00:00Z" }] });
+  const familias = () => [...vista.contenedor.querySelectorAll("button[aria-expanded]")].map((b) => b.textContent.split("·")[0].trim());
+  expect(boton("Falló").textContent).toContain("0");
+  vista.pulsar(boton("Sin saber"));
+  expect(familias()).toEqual(["Alonso"]);
+  vista.pulsar(boton("Llegó"));
+  expect(vista.contenedor.textContent).toContain("Ninguna así.");
+  vista.desmontar();
+});
+
+it("«Falló» recoge las que rebotaron (también en Faltan)", () => {
+  const { vista, boton } = dibujar({ avisosEnviados: [{ id: "1", tipo: "invitacion", destinatario: "ana@correo.es", exito: true, entrega: "bounced", creadoEn: "2026-12-03T10:00:00Z" }] });
+  const familias = () => [...vista.contenedor.querySelectorAll("button[aria-expanded]")].map((b) => b.textContent.split("·")[0].trim());
+  vista.pulsar(boton("Falló"));
+  expect(familias()).toEqual(["Alonso"]);
+  vista.desmontar();
+});

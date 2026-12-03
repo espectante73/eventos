@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110.6",
+    cambios: [
+      "Invitaciones: arriba, junto a Faltan y Enviadas, los tres colores de las pastillas con su cifra: Llegó (verde), Sin saber (dorado) y Falló (rojo: rebotó, no salió o falló a alguno). Tocar uno deja solo esas familias; otra vez, todas.",
+      "Así la roja «1 falló» ya no se pierde entre las verdes.",
+    ],
+  },
+  {
     version: "110.5",
     cambios: [
       "Invitaciones: las cifras de arriba (Faltan, Enviadas, Sin email, No listas) son ahora botones. Tocar una abre «Enviar» con solo esas familias, sin bajar a buscarlas; otra vez, o su X, todas.",

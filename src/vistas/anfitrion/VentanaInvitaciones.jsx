@@ -171,6 +171,8 @@ export function VentanaInvitaciones({
   // (él, v110: pasado el límite de 100 al día, Resend rechazó el resto y
   // salían como enviadas).
   const sinInvitacion = (f) => !f.invitacionEnviada || entregaDe(f)?.estado === "noLlego";
+  // El color de su pastilla (v110.4); null si nunca se le envió.
+  const colorDe = (f) => (f.invitacionEnviada ? grupoDeFamilia(entregaDe(f)?.estado) : null);
 
   // El envío por bloque solo manda a las que no tienen la invitación (para
   // no repetir sin querer) — las ya enviadas se pueden reenviar a mano, una
@@ -235,7 +237,16 @@ export function VentanaInvitaciones({
     faltan: sinInvitacion,
     enviadas: (f) => !sinInvitacion(f),
     sinEmail: (f) => sinInvitacion(f) && sinEmail(f),
+    // Los tres colores de las pastillas, también arriba (v110.6, su
+    // captura: la roja «1 falló» se perdía entre 66 verdes; él: «falta el
+    // filtro con los 3 colores»). De las que se enviaron alguna vez: verde
+    // llegó, dorado aún sin saber, rojo falló (rebotó, no salió o falló a
+    // alguno: lo que hay que arreglar).
+    llego: (f) => colorDe(f) === "llego",
+    sinSaber: (f) => colorDe(f) === "sinSaber",
+    fallo: (f) => colorDe(f) === "noLlego",
   };
+  const cuantas = (clave) => familiasListasParaInvitacion.filter(FILTRO_CIFRA[clave]).length;
   const familiasEnLista = filtroCifra ? familiasParaMostrarInvitacion.filter(FILTRO_CIFRA[filtroCifra]) : familiasParaMostrarInvitacion;
   const cifraQueFiltra = (clave, cifra) => {
     const puesta = clave === "noListas" ? seccionAbierta === "noListas" : filtroCifra === clave;
@@ -266,10 +277,16 @@ export function VentanaInvitaciones({
           <RecuadroCifras
             cifras={[
               // Faltan + Enviadas + No listas = las familias de la Lista (él,
-              // v90.8: «no me cuadran los números»). Las cuatro, aunque en el
-              // móvil la última se vea deslizando (él lo eligió así).
+              // v90.8: «no me cuadran los números»). Los tres colores, de las
+              // que se enviaron alguna vez (las que fallaron del todo están
+              // también en Faltan), como «Sin email» es parte de Faltan. Todas,
+              // aunque en el móvil las últimas se vean deslizando (él lo eligió así).
               cifraQueFiltra("faltan", { label: "Faltan", value: faltan, alerta: faltan > 0, titulo: "familias listas sin invitación: sin enviar, o no les llegó" }),
               cifraQueFiltra("enviadas", { label: "Enviadas", value: enviadas }),
+              // Los tres colores de las pastillas (v110.6).
+              cifraQueFiltra("llego", { label: "Llegó", value: cuantas("llego"), relleno: COLOR_GRUPO.llego, titulo: "llegó a todos sus emails" }),
+              cifraQueFiltra("sinSaber", { label: "Sin saber", value: cuantas("sinSaber"), relleno: COLOR_GRUPO.sinSaber, titulo: "salió, aún sin saber si llegó" }),
+              cifraQueFiltra("fallo", { label: "Falló", value: cuantas("fallo"), relleno: COLOR_GRUPO.noLlego, titulo: "rebotó, no salió o falló a alguno de la familia" }),
               cifraQueFiltra("sinEmail", { label: "Sin email", value: sinEmailPendientes, alerta: sinEmailPendientes > 0, titulo: "familias sin enviar que no tienen ningún email" }),
               cifraQueFiltra("noListas", { label: "No listas", value: familiasNoListas.length, titulo: "familias sin confirmados, o con alguno sin pagar o sin mesa" }),
             ]}

@@ -77,7 +77,7 @@ export function Circulito({ color, titulo }) {
 // Un recuadro de cifras de cabecera (la Lista de invitados: Previstos,
 // Confirmados…; Aniversarios: Matrimonios, Aniversario, Faltan). Una sola
 // pieza para las dos (v71.4). `cifras`: [{ label, value, alerta, punto,
-// titulo }]; con `alerta`, la cifra en rojo; con `punto`, un Circulito de
+// relleno, titulo }]; con `alerta`, la cifra en rojo; con `punto`, un Circulito de
 // ese color EN LUGAR del rótulo, arriba (el tablón, él, v75.3: «muy
 // simplificado», y v75.4: «el puntito arriba, como si fuera las letras»,
 // para que el recuadro mida lo mismo que los demás); `titulo`, lo que dice
@@ -151,8 +151,11 @@ function Cifra({ s }) {
       <div
         className={`font-bold rounded px-2 inline-block ${s.grande ? "" : "text-sm mt-0.5"}`}
         style={{
-          background: s.alerta ? C.avisoFondo : conAlfa(C.paper, s.grande ? 0.95 : 0.92),
-          color: s.alerta ? C.peligro : s.color || C.ink,
+          // `relleno` (v110.6): la cifra sobre su color, en blanco, como la
+          // pastilla que cuenta (Invitaciones: verde llegó, dorado sin
+          // saber, rojo falló).
+          background: s.relleno || (s.alerta ? C.avisoFondo : conAlfa(C.paper, s.grande ? 0.95 : 0.92)),
+          color: s.relleno ? C.blanco : s.alerta ? C.peligro : s.color || C.ink,
           fontFamily: "'Fraunces', serif",
           ...(s.grande ? { fontSize: T.cifra, lineHeight: 1.1 } : {}),
         }}
