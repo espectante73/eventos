@@ -41,6 +41,12 @@ export const TEXTO_ENTREGA = {
   sinConfirmar: "Todavía sin confirmar (se comprueba solo cada minuto)",
 };
 
+// Si la llave de Resend solo deja enviar, no se puede saber si llegaron
+// (la base lo devuelve como 'llave'). Lo dicen «Emails enviados» e
+// Invitaciones (v110.3: allí no se veía y parecía que todo había llegado).
+export const AVISO_LLAVE =
+  "Para saber si llegaron, la llave de Resend tiene que ser «Full access»: crea otra en resend.com (API Keys) y cámbiala en la base.";
+
 // Por qué no llegó y qué hacer, escrito (en el móvil, el texto de la marca
 // no se ve al tocarla).
 export const QUE_HACER = {

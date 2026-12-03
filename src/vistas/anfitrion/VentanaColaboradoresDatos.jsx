@@ -30,6 +30,7 @@ import { useSeccion } from "../../lib/useSeccion";
 import { Cargando } from "../../components/Cargando";
 import { conSaltosDeLinea } from "../../lib/textoEnriquecido";
 import { MarcaEntrega } from "../../components/MarcaEntrega";
+import { AVISO_LLAVE } from "../../lib/entregaEmail";
 import { LineaAviso } from "../../components/LineaAviso";
 
 const ETIQUETA_TIPO_AVISO = {
@@ -272,9 +273,7 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
             ))}
           </div>
           {consultaEntregas === "llave" && (
-            <LineaAviso className="text-xs mb-2">
-              Para saber si llegaron, la llave de Resend tiene que ser «Full access»: crea otra en resend.com (API Keys) y cámbiala en la base.
-            </LineaAviso>
+            <LineaAviso className="text-xs mb-2">{AVISO_LLAVE}</LineaAviso>
           )}
           {emailsOrdenados.length === 0 ? (
             <p className="text-sm italic" style={{ color: C.charcoal, opacity: OP.secundario }}>

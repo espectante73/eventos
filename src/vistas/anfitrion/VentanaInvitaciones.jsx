@@ -31,7 +31,7 @@ import { avisoEnPantalla } from "../../lib/avisos";
 import { LineaAviso } from "../../components/LineaAviso";
 import { colaboradoresSinDj } from "../../lib/equipoColaboradores";
 import { useSeccion } from "../../lib/useSeccion";
-import { entregaDeInvitacion, fallidoDeEmail, QUE_HACER } from "../../lib/entregaEmail";
+import { entregaDeInvitacion, fallidoDeEmail, QUE_HACER, AVISO_LLAVE } from "../../lib/entregaEmail";
 import { MarcaEntrega } from "../../components/MarcaEntrega";
 
 // La columna del nombre en el orden de la invitación: cabe «Apellido, Nombre»
@@ -270,6 +270,7 @@ export function VentanaInvitaciones({
                 {ENVIO_BLOQUEADO} Se puede descargar para revisar, pero no enviar.
               </LineaAviso>
             )}
+            {data.consultaEntregas === "llave" && <LineaAviso className="text-xs mt-2">{AVISO_LLAVE}</LineaAviso>}
             {/* Envío por bloques: se elige un colaborador y solo se ven y
                 envían las familias de sus invitados, con un resumen antes de
                 mandar nada, para no arriesgarse a un envío masivo por error. */}

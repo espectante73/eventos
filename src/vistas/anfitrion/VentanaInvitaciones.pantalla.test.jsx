@@ -29,7 +29,7 @@ const NO_LISTAS = [
   },
 ];
 
-function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, envioBloqueado = false, avisosEnviados = [] } = {}) {
+function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, envioBloqueado = false, avisosEnviados = [], consultaEntregas = null } = {}) {
   const guardados = { invitados: [], eventos: [] };
   function Prueba() {
     const [invitados, setInvitados] = useState(INVITADOS);
@@ -39,6 +39,7 @@ function dibujar({ evento = { imagenInvitacion: "https://x/plantilla.png" }, env
       colaboradores: COLABORADORES,
       invitados,
       avisosEnviados,
+      consultaEntregas,
       ordenFamiliares: {},
       persistOrdenFamiliares: () => {},
       persistInvitados: (l) => {
@@ -198,5 +199,14 @@ it("¿llegó?: «No llegó» en rojo, vuelve a «Faltan» y la marca junto al em
   ({ vista, boton } = dibujar({ avisosEnviados: [aviso("sent", "2026-12-03T10:00:00Z")] }));
   vista.pulsar(boton("Enviar"));
   expect(pastilla().dataset.entregaFamilia).toBe("enviada");
+  vista.desmontar();
+});
+
+// v110.3: con la llave de Resend que solo deja enviar no se sabe si
+// llegaron; en Invitaciones no se decía y parecía que todo había llegado.
+it("si la llave de Resend no deja consultar, «Enviar» lo dice", () => {
+  const { vista, boton } = dibujar({ consultaEntregas: "llave" });
+  vista.pulsar(boton("Enviar"));
+  expect(vista.contenedor.textContent).toContain("la llave de Resend tiene que ser «Full access»");
   vista.desmontar();
 });

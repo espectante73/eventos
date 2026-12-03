@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110.3",
+    cambios: [
+      "Lo comprobado hoy: Resend aceptó las 113 invitaciones (ninguna se quedó fuera por el límite). Para saber si llegaron o rebotaron, la llave de Resend tiene que ser «Full access»: la de ahora solo deja enviar.",
+      "Ese aviso solo salía en «Emails enviados»; ahora también en Invitaciones → Enviar, para que no parezca que todo llegó.",
+    ],
+  },
+  {
     version: "110.2",
     cambios: [
       "Arreglado: no salía ninguna familia en rojo aunque Resend avisó del límite. La base guardaba la respuesta de Resend a cada envío (las 113 invitaciones de hoy la tenían), pero la forma de leerla fallaba en silencio: no se leyó ninguna. Pasaba también antes: la marca de «aceptado» de «Emails enviados» se quedaba siempre sin confirmar.",
