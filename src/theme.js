@@ -63,6 +63,10 @@ export const C = {
   papelPlano: "#F7F4EA",
   // El control de llegadas abierto, en vivo.
   enVivo: "#7FC99A",
+  // «Llegó» (v110.4, él: «necesito 3 colores»): verde llegó, dorado
+  // (C.gold) aún sin saber, rojo (C.peligro) no llegó. Un verde que se lee
+  // sobre el papel y con letra blanca encima; C.ink, de lejos, es negro.
+  verdeBien: "#2E7D4F",
   // El verde de WhatsApp: es su marca, así se reconoce el botón.
   whatsapp: "#25D366",
   // El modo de calibrar la invitación: magenta, para que no se confunda

@@ -1,6 +1,6 @@
 // ¿Llegó el email? (v110, él).
 import { describe, it, expect } from "vitest";
-import { estadoEntrega, entregaDeInvitacion, fallidoDeEmail, noLlego, TEXTO_ENTREGA } from "./entregaEmail";
+import { estadoEntrega, entregaDeInvitacion, fallidoDeEmail, noLlego, grupoEntrega, grupoDeFamilia, TEXTO_ENTREGA } from "./entregaEmail";
 
 describe("el estado de un email", () => {
   it("lo que dice Resend manda; antes, si lo aceptó", () => {
@@ -22,6 +22,19 @@ describe("el estado de un email", () => {
     for (const e of ["llego", "spam", "reboto", "rechazado", "retrasado", "enCamino", "sinConfirmar"]) expect(TEXTO_ENTREGA[e]).toBeTruthy();
     expect(["reboto", "rechazado"].every(noLlego)).toBe(true);
     expect(["llego", "spam", "retrasado", "enCamino", "sinConfirmar"].some(noLlego)).toBe(false);
+  });
+});
+
+// v110.4 (él: «necesito 3 colores»).
+describe("los tres colores", () => {
+  it("verde llegó, dorado aún sin saber, rojo no llegó", () => {
+    expect(["llego", "spam"].map(grupoEntrega)).toEqual(["llego", "llego"]);
+    expect(["reboto", "rechazado"].map(grupoEntrega)).toEqual(["noLlego", "noLlego"]);
+    expect(["enCamino", "retrasado", "sinConfirmar", undefined].map(grupoEntrega)).toEqual(["sinSaber", "sinSaber", "sinSaber", "sinSaber"]);
+  });
+
+  it("la familia: si falló a alguno, rojo; sin invitación seguida, dorado", () => {
+    expect(["llego", "noLlego", "parcial", "enCamino", undefined].map(grupoDeFamilia)).toEqual(["llego", "noLlego", "noLlego", "sinSaber", "sinSaber"]);
   });
 });
 

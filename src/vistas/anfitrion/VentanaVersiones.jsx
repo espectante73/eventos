@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110.4",
+    cambios: [
+      "¿Llegó el email?, en tres colores: verde llegó, dorado aún sin saber, rojo no llegó. En «Emails enviados» y en las familias de Invitaciones (si falló a alguno de la familia, también rojo).",
+      "«Emails enviados»: al lado del tipo, tres cifras con su color. Tocar una deja solo esos; otra vez, todos. Se combina con el tipo: «Invitación» + rojo = las invitaciones que no llegaron.",
+      "Para que quepa en una línea en el móvil, el tipo (Todos, Asignados, Datos, Invitación) va ahora en un desplegable.",
+    ],
+  },
+  {
     version: "110.3",
     cambios: [
       "Lo comprobado hoy: Resend aceptó las 113 invitaciones (ninguna se quedó fuera por el límite). Para saber si llegaron o rebotaron, la llave de Resend tiene que ser «Full access»: la de ahora solo deja enviar.",

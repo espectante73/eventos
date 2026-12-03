@@ -31,8 +31,8 @@ import { avisoEnPantalla } from "../../lib/avisos";
 import { LineaAviso } from "../../components/LineaAviso";
 import { colaboradoresSinDj } from "../../lib/equipoColaboradores";
 import { useSeccion } from "../../lib/useSeccion";
-import { entregaDeInvitacion, fallidoDeEmail, QUE_HACER, AVISO_LLAVE } from "../../lib/entregaEmail";
-import { MarcaEntrega } from "../../components/MarcaEntrega";
+import { entregaDeInvitacion, fallidoDeEmail, grupoDeFamilia, QUE_HACER, AVISO_LLAVE } from "../../lib/entregaEmail";
+import { MarcaEntrega, COLOR_GRUPO } from "../../components/MarcaEntrega";
 
 // La columna del nombre en el orden de la invitación: cabe «Apellido, Nombre»
 // normal en un móvil; uno muy largo se recorta y se lee entero al pasar.
@@ -328,12 +328,13 @@ export function VentanaInvitaciones({
                         </button>
                         {familia.invitacionEnviada ? (
                           // ¿Llegó? (v110): «No llegó» en rojo (vuelve a «Faltan»);
-                          // si falló a alguno, en dorado; con a qué email, al tocar.
+                          // si falló a alguno, también rojo (v110.4, los tres
+                          // colores: hay que corregir ese email); a cuál, al tocar.
                           entrega?.estado === "noLlego" || entrega?.estado === "parcial" ? (
                             <span
                               data-entrega-familia={entrega.estado}
                               className="flex items-center gap-1 text-xs px-2 py-0.5 rounded flex-shrink-0 whitespace-nowrap"
-                              style={entrega.estado === "noLlego" ? { background: C.peligro, color: C.blanco } : { background: C.champanClaro, color: C.champanTinta }}
+                              style={{ background: COLOR_GRUPO.noLlego, color: C.blanco }}
                               title={`No llegó a ${entrega.fallidos.join(", ")}: corrige el email (toca la familia) y reenvíala.`}
                             >
                               <X size={12} />{" "}
@@ -343,7 +344,8 @@ export function VentanaInvitaciones({
                             <span
                               data-entrega-familia={entrega?.estado === "llego" ? "llego" : "enviada"}
                               className="flex items-center gap-1 text-xs px-2 py-0.5 rounded flex-shrink-0"
-                              style={{ background: C.ink, color: C.goldClaro }}
+                              // Verde llegó; dorado, aún sin saber (v110.4).
+                              style={{ background: COLOR_GRUPO[grupoDeFamilia(entrega?.estado)], color: C.blanco }}
                               title={[
                                 familia.invitacionEnviadaEn && new Date(familia.invitacionEnviadaEn).toLocaleString("es-ES"),
                                 entrega?.estado === "llego" ? "Llegó a todos sus emails (puede estar en spam)" : "Aún sin saber si llegó",

@@ -15,7 +15,7 @@
 // historial viven ahora aquí; lo de invitaciones se quedó donde ya
 // estaba y Avisos desapareció del menú.
 import { useState } from "react";
-import { Plus, Mail, CircleHelp } from "lucide-react";
+import { Plus } from "lucide-react";
 import { C, OP } from "../../theme";
 import { uid } from "../../lib/id";
 import { colaboradorDesdeFicha } from "../../lib/equipoColaboradores";
@@ -24,20 +24,11 @@ import { BuscadorInvitado } from "../../components/BuscadorInvitado";
 import { ColaboradorCard } from "../../components/ColaboradorCard";
 import { VentanaFlotante, ModalFlotante } from "../../components/VentanaFlotante";
 import { SeccionPlegable } from "../../components/SeccionPlegable";
-import { EncabezadoOrdenable } from "../../components/Widgets";
 import { Boton } from "../../components/Boton";
 import { useSeccion } from "../../lib/useSeccion";
-import { Cargando } from "../../components/Cargando";
 import { conSaltosDeLinea } from "../../lib/textoEnriquecido";
-import { MarcaEntrega } from "../../components/MarcaEntrega";
-import { AVISO_LLAVE } from "../../lib/entregaEmail";
-import { LineaAviso } from "../../components/LineaAviso";
+import { HistorialEmails } from "./HistorialEmails";
 
-const ETIQUETA_TIPO_AVISO = {
-  asignados: "Asignados",
-  datos: "Datos",
-  invitacion: "Invitación",
-};
 
 // `onIrALaLista`: abre la Lista y cierra esta (en el móvil, por la barra).
 export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros, onIrALaLista, onCerrar }) {
@@ -79,27 +70,6 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
     onIrALaLista();
   };
 
-  // ---------- Historial de emails enviados ----------
-  const [filtroTipoAviso, setFiltroTipoAviso] = useState("todos");
-  const [ordenAvisos, setOrdenAvisos] = useState({ columna: "fecha", direccion: "desc" });
-  const cambiarOrdenAvisos = (columna) => {
-    setOrdenAvisos((o) =>
-      o.columna === columna
-        ? { columna, direccion: o.direccion === "asc" ? "desc" : "asc" }
-        : { columna, direccion: "asc" }
-    );
-  };
-  const emailsFiltrados = avisosEnviados.filter(
-    (a) => filtroTipoAviso === "todos" || a.tipo === filtroTipoAviso
-  );
-  const emailsOrdenados = [...emailsFiltrados].sort((a, b) => {
-    let cmp = 0;
-    if (ordenAvisos.columna === "fecha") cmp = new Date(a.creadoEn) - new Date(b.creadoEn);
-    else if (ordenAvisos.columna === "email") cmp = (a.destinatario || "").localeCompare(b.destinatario || "");
-    else if (ordenAvisos.columna === "tipo") cmp = (a.tipo || "").localeCompare(b.tipo || "");
-    return ordenAvisos.direccion === "asc" ? cmp : -cmp;
-  });
-  const columnasHistorial = "110px 28px 80px 1fr 1fr";
 
   const idsYaColaboradores = new Set(colaboradores.map((c) => c.invitadoId).filter(Boolean));
   const invitadosDisponiblesParaColaborador = invitados.filter((g) => !idsYaColaboradores.has(g.id));
@@ -246,90 +216,7 @@ export function VentanaColaboradoresDatos({ data, asignarColaborador, setFiltros
 
       {/* Historial de emails: registro, no gestión -- plegado. */}
       <div className="mt-3">
-        <SeccionPlegable icono={Mail} titulo="Emails enviados" resumen={avisosListos ? `${avisosEnviados.length} en total` : "Cargando…"}>
-          {!avisosListos ? (
-            <Cargando />
-          ) : (
-          <>
-          <div className="flex gap-2 mb-2">
-            {[
-              { clave: "todos", etiqueta: "Todos" },
-              { clave: "asignados", etiqueta: "Asignados" },
-              { clave: "datos", etiqueta: "Datos" },
-              { clave: "invitacion", etiqueta: "Invitación" },
-            ].map((op) => (
-              <button
-                key={op.clave}
-                onClick={() => setFiltroTipoAviso(op.clave)}
-                className="boton-3d text-xs px-2 py-1 rounded font-medium"
-                style={{
-                  background: filtroTipoAviso === op.clave ? C.ink : "transparent",
-                  color: filtroTipoAviso === op.clave ? C.paper : C.charcoal,
-                  border: `1px solid ${filtroTipoAviso === op.clave ? C.ink : C.line}`,
-                }}
-              >
-                {op.etiqueta}
-              </button>
-            ))}
-          </div>
-          {consultaEntregas === "llave" && (
-            <LineaAviso className="text-xs mb-2">{AVISO_LLAVE}</LineaAviso>
-          )}
-          {emailsOrdenados.length === 0 ? (
-            <p className="text-sm italic" style={{ color: C.charcoal, opacity: OP.secundario }}>
-              {avisosEnviados.length === 0
-                ? "Todavía no se ha enviado ningún aviso."
-                : "Ninguno de este tipo todavía."}
-            </p>
-          ) : (
-            <div style={{ maxHeight: 320, overflowY: "auto" }}>
-              <div
-                className="grid text-xs mb-1 pb-1"
-                style={{ gridTemplateColumns: columnasHistorial, borderBottom: `1px solid ${C.line}` }}
-              >
-                <EncabezadoOrdenable columna="fecha" orden={ordenAvisos} onClick={cambiarOrdenAvisos}>
-                  Fecha
-                </EncabezadoOrdenable>
-                <span title="¿Llegó? Una marca: salió; dos: llegó; aspa: no llegó (toca la marca)" className="flex" style={{ color: C.gold }}>
-                  <CircleHelp size={14} aria-label="¿Llegó?" />
-                </span>
-                <EncabezadoOrdenable columna="tipo" orden={ordenAvisos} onClick={cambiarOrdenAvisos}>
-                  Tipo
-                </EncabezadoOrdenable>
-                <EncabezadoOrdenable columna="email" orden={ordenAvisos} onClick={cambiarOrdenAvisos}>
-                  Email
-                </EncabezadoOrdenable>
-                <span className="text-center" style={{ color: C.gold }}>Asunto</span>
-              </div>
-              <div className="space-y-1">
-                {emailsOrdenados.map((a) => (
-                  <div
-                    key={a.id}
-                    className="grid items-center text-xs py-1"
-                    style={{ gridTemplateColumns: columnasHistorial, borderBottom: `1px solid ${C.line}` }}
-                  >
-                    <span style={{ color: C.charcoal, opacity: OP.tenue }} className="whitespace-nowrap">
-                      {new Date(a.creadoEn).toLocaleString("es-ES")}
-                    </span>
-                    {/* ¿Llegó? (v110): lo que dijo Resend, o si lo aceptó. */}
-                    <MarcaEntrega aviso={a} />
-                    <span style={{ color: C.charcoal, opacity: OP.secundario }}>
-                      {ETIQUETA_TIPO_AVISO[a.tipo] || a.tipo}
-                    </span>
-                    <span style={{ color: C.charcoal, opacity: OP.secundario }} className="truncate">
-                      {a.destinatario}
-                    </span>
-                    <span style={{ color: C.ink }} className="truncate">
-                      {a.asunto}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          </>
-          )}
-        </SeccionPlegable>
+        <HistorialEmails avisosEnviados={avisosEnviados} listos={avisosListos} consultaEntregas={consultaEntregas} />
       </div>
     </VentanaFlotante>
 

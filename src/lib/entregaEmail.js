@@ -41,6 +41,21 @@ export const TEXTO_ENTREGA = {
   sinConfirmar: "Todavía sin confirmar (se comprueba solo cada minuto)",
 };
 
+// Los tres colores (v110.4, él): llegó, aún sin saber, no llegó. Cada estado
+// a su grupo; el spam llegó (lo abrió y lo marcó). Lo que pinta cada grupo,
+// en components/MarcaEntrega.jsx.
+export const GRUPOS_ENTREGA = ["llego", "sinSaber", "noLlego"];
+const GRUPO_DE_ESTADO = { llego: "llego", spam: "llego", reboto: "noLlego", rechazado: "noLlego" };
+export const grupoEntrega = (estado) => GRUPO_DE_ESTADO[estado] || "sinSaber";
+// El de la invitación de una familia (entregaDeInvitacion): si falló a
+// alguno, también rojo; hay que corregir ese email.
+export const grupoDeFamilia = (estado) => (estado === "llego" ? "llego" : estado === "noLlego" || estado === "parcial" ? "noLlego" : "sinSaber");
+export const TEXTO_GRUPO = {
+  llego: "Llegaron",
+  sinSaber: "Aún sin saber si llegaron",
+  noLlego: "No llegaron",
+};
+
 // Si la llave de Resend solo deja enviar, no se puede saber si llegaron
 // (la base lo devuelve como 'llave'). Lo dicen «Emails enviados» e
 // Invitaciones (v110.3: allí no se veía y parecía que todo había llegado).
