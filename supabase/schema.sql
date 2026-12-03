@@ -1841,7 +1841,9 @@ $$;
 -- desde v110 (él: «quiero una comprobación de que el email llegó»), cómo
 -- acabó (`entrega`: delivered, bounced…). Para eso le pide a Resend la lista
 -- de sus envíos (GET /emails, de 100 en 100) y la recoge en la llamada
--- siguiente: pg_net no manda nada hasta que termina la transacción. Cada
+-- siguiente: pg_net no manda nada hasta que termina la transacción. Las
+-- respuestas se leen en net._http_response, nunca con http_collect_response
+-- (fallaba en silencio). Cada
 -- envío se reconoce por su id o, si se envió antes de guardarlo, por email,
 -- asunto y hora.
 -- Devuelve 'pendiente' si queda una respuesta por recoger (la app vuelve a
@@ -1853,8 +1855,10 @@ CREATE FUNCTION public.anfitrion_actualizar_estado_avisos(p_token uuid) RETURNS 
     AS $$
 declare
   fila record;
-  v_resultado net.http_response_result;
   v_consulta consulta_entregas;
+  v_hay boolean;
+  v_codigo integer;
+  v_contenido text;
   v_cuerpo jsonb;
   v_item jsonb;
   v_para text;
@@ -1869,31 +1873,27 @@ begin
     return null;
   end if;
 
-  -- 1. ¿Lo aceptó Resend? Y su id, para saber luego si llegó. Hasta un día
-  -- atrás (v110): pg_net guarda cada respuesta unas 6 horas, y un envío
-  -- rechazado por el límite diario (429) solo lo dice ahí; antes se miraba
-  -- una hora y se perdía si nadie abría la ventana a tiempo.
+  -- 1. ¿Lo aceptó Resend? Y su id, para saber luego si llegó. Se lee la
+  -- respuesta guardada por pg_net (net._http_response) directamente: la
+  -- función que la recogía (http_collect_response) fallaba en silencio y
+  -- ninguna quedaba marcada (v110.2: 113 invitaciones con su respuesta y
+  -- ninguna leída). Hasta un día atrás: pg_net la guarda unas horas, y un
+  -- envío rechazado por el límite diario (429) solo lo dice ahí. Sin código
+  -- (se cortó la espera), no se sabe: lo decide la lista de Resend (paso 2).
   for fila in
-    select "id", "requestId" from avisos_enviados
-    where "requestId" is not null
-      and "exito" is null
-      and "creadoEn" > now() - interval '1 day'
+    select a."id", r.status_code, r.content
+    from avisos_enviados a
+    join net._http_response r on r.id = a."requestId"
+    where a."exito" is null
+      and a."creadoEn" > now() - interval '1 day'
+      and r.status_code is not null
   loop
+    update avisos_enviados
+    set "exito" = (fila.status_code between 200 and 299)
+    where "id" = fila."id";
     begin
-      v_resultado := net.http_collect_response(fila."requestId", async := true);
-      if v_resultado.status = 'SUCCESS' then
-        update avisos_enviados
-        set "exito" = ((v_resultado.response).status_code between 200 and 299)
-        where "id" = fila."id";
-        begin
-          update avisos_enviados set "resendId" = (v_resultado.response).body::jsonb ->> 'id'
-          where "id" = fila."id" and (v_resultado.response).status_code between 200 and 299;
-        exception when others then
-          null;
-        end;
-      elsif v_resultado.status = 'ERROR' then
-        update avisos_enviados set "exito" = false where "id" = fila."id";
-      end if;
+      update avisos_enviados set "resendId" = fila.content::jsonb ->> 'id'
+      where "id" = fila."id" and fila.status_code between 200 and 299;
     exception when others then
       null;
     end;
@@ -1903,19 +1903,17 @@ begin
   v_consulta := (select c from consulta_entregas c where c.id limit 1);
   v_llave := coalesce(v_consulta."falloLlave", false);
   if v_consulta."requestId" is not null then
-    begin
-      v_resultado := net.http_collect_response(v_consulta."requestId", async := true);
-    exception when others then
-      v_resultado := null;
-    end;
-    if v_resultado.status = 'PENDING' and v_consulta."pedidaEn" > now() - interval '2 minutes' then
+    v_hay := exists (select 1 from net._http_response r where r.id = v_consulta."requestId");
+    if not v_hay and v_consulta."pedidaEn" > now() - interval '2 minutes' then
       return case when v_llave then 'llave' else 'pendiente' end;
     end if;
-    v_llave := coalesce(v_resultado.status = 'SUCCESS' and (v_resultado.response).status_code in (401, 403), false);
+    v_codigo := (select r.status_code from net._http_response r where r.id = v_consulta."requestId");
+    v_contenido := (select r.content from net._http_response r where r.id = v_consulta."requestId");
+    v_llave := coalesce(v_codigo in (401, 403), false);
     update consulta_entregas set "requestId" = null, "despuesDe" = null, "falloLlave" = v_llave where id;
-    if v_resultado.status = 'SUCCESS' and (v_resultado.response).status_code between 200 and 299 then
+    if v_codigo between 200 and 299 then
       begin
-        v_cuerpo := (v_resultado.response).body::jsonb;
+        v_cuerpo := v_contenido::jsonb;
       exception when others then
         v_cuerpo := null;
       end;
@@ -1986,7 +1984,8 @@ begin
     net.http_get(
       url := 'https://api.resend.com/emails',
       params := jsonb_build_object('limit', '100') || case when v_despues is not null then jsonb_build_object('after', v_despues) else '{}'::jsonb end,
-      headers := jsonb_build_object('Authorization', 'Bearer ' || (select "resendApiKey" from config_secretos limit 1))
+      headers := jsonb_build_object('Authorization', 'Bearer ' || (select "resendApiKey" from config_secretos limit 1)),
+      timeout_milliseconds := 20000
     ),
     now(),
     v_despues,

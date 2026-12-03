@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110.2",
+    cambios: [
+      "Arreglado: no salía ninguna familia en rojo aunque Resend avisó del límite. La base guardaba la respuesta de Resend a cada envío (las 113 invitaciones de hoy la tenían), pero la forma de leerla fallaba en silencio: no se leyó ninguna. Pasaba también antes: la marca de «aceptado» de «Emails enviados» se quedaba siempre sin confirmar.",
+      "Ahora la base lee esa respuesta directamente. Necesita el SQL de la versión 110.2; después, al abrir Invitaciones, en un par de minutos se ve qué llegó y qué no.",
+    ],
+  },
+  {
     version: "110.1",
     cambios: [
       "Invitaciones: al tocar una familia en rojo o en dorado, debajo de sus emails dice por qué no llegó a cada uno: «Resend lo rechazó (por ejemplo, pasado el límite de 100 al día)» → reenviarla otro día; o «rebotó» → la dirección está mal, corregirla y reenviarla. En el móvil, el texto de la marca no salía al tocarla.",

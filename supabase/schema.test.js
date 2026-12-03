@@ -883,11 +883,18 @@ describe("los avisos al anfitrión", () => {
     const cuerpo = cuerpoDe("anfitrion_actualizar_estado_avisos");
     expect(cuerpo).toContain("RETURNS text");
     expect(cuerpo).toContain("url := 'https://api.resend.com/emails'");
-    expect(cuerpo).toContain("net.http_collect_response(v_consulta.\"requestId\", async := true)");
+    expect(cuerpo).toContain('from net._http_response r where r.id = v_consulta."requestId"');
     expect(cuerpo).toContain('"entrega" = nullif(v_item ->> \'last_event\', \'\')');
     expect(sql).toMatch(/ALTER TABLE public\.consulta_entregas ENABLE ROW LEVEL SECURITY;\nREVOKE ALL ON public\.consulta_entregas FROM anon, authenticated;/);
     expect(cuerpoDe("foto_de_datos")).not.toContain("consulta_entregas");
     expect(sql).toMatch(/"resendId" text,\n {4}entrega text\n\);/);
+  });
+
+  // v110.2: net.http_collect_response fallaba en silencio (113 invitaciones
+  // con su respuesta guardada y ninguna leída). Se lee net._http_response.
+  it("las respuestas de pg_net se leen en su tabla, nunca con http_collect_response", () => {
+    const llamadas = sql.split("\n").filter((l) => !/^\s*--/.test(l) && /http_collect_response\(/.test(l));
+    expect(llamadas).toEqual([]);
   });
 
   // v109.6 (él: «es Gatell y la app la envía como Fernández»): el apellido de
