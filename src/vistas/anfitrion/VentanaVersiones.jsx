@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "110.1",
+    cambios: [
+      "Invitaciones: al tocar una familia en rojo o en dorado, debajo de sus emails dice por qué no llegó a cada uno: «Resend lo rechazó (por ejemplo, pasado el límite de 100 al día)» → reenviarla otro día; o «rebotó» → la dirección está mal, corregirla y reenviarla. En el móvil, el texto de la marca no salía al tocarla.",
+    ],
+  },
+  {
     version: "110",
     cambios: [
       "¿Llegó el email? (lo pediste: «quiero una comprobación de que el email llegó»). Hasta ahora la app solo sabía si Resend lo había aceptado, no si llegaba: una dirección mal escrita salía igual con ✓. Ahora la base le pregunta a Resend cómo acabó cada envío.",

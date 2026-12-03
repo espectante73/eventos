@@ -31,7 +31,7 @@ import { avisoEnPantalla } from "../../lib/avisos";
 import { LineaAviso } from "../../components/LineaAviso";
 import { colaboradoresSinDj } from "../../lib/equipoColaboradores";
 import { useSeccion } from "../../lib/useSeccion";
-import { entregaDeInvitacion, fallidoDeEmail } from "../../lib/entregaEmail";
+import { entregaDeInvitacion, fallidoDeEmail, QUE_HACER } from "../../lib/entregaEmail";
 import { MarcaEntrega } from "../../components/MarcaEntrega";
 
 // La columna del nombre en el orden de la invitación: cabe «Apellido, Nombre»
@@ -420,6 +420,13 @@ export function VentanaInvitaciones({
                               </div>
                             );
                           })}
+                          {/* Por qué no llegó, escrito (v110.1): en el móvil, el
+                              texto de la marca no sale al tocarla. */}
+                          {entrega?.fallidos.map((email) => (
+                            <LineaAviso key={email} className="text-xs pt-1">
+                              {email}: {QUE_HACER[entrega.porEmail[email]]}
+                            </LineaAviso>
+                          ))}
                           <p className="text-xs pt-1" style={{ color: C.charcoal, opacity: OP.secundario }}>
                             Las flechas cambian el orden de los nombres en la invitación; la familia lleva el apellido del primero. El email se guarda en la ficha de cada uno.
                           </p>

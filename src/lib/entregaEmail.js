@@ -41,6 +41,13 @@ export const TEXTO_ENTREGA = {
   sinConfirmar: "Todavía sin confirmar (se comprueba solo cada minuto)",
 };
 
+// Por qué no llegó y qué hacer, escrito (en el móvil, el texto de la marca
+// no se ve al tocarla).
+export const QUE_HACER = {
+  rechazado: "no salió: Resend lo rechazó (por ejemplo, pasado el límite de 100 al día). Reenvíala otro día.",
+  reboto: "rebotó: la dirección está mal o no existe. Corrígela y reenvíala.",
+};
+
 // Lo que no llegó y no llegará: hay que corregir la dirección y reenviar.
 export const noLlego = (estado) => estado === "reboto" || estado === "rechazado";
 

@@ -183,6 +183,8 @@ it("¿llegó?: «No llegó» en rojo, vuelve a «Faltan» y la marca junto al em
   expect(pastilla().title).toContain("ana@correo.es");
   vista.pulsar(boton("Alonso"));
   expect(vista.contenedor.querySelector('[data-entrega="rechazado"]')).toBeTruthy();
+  // v110.1: el porqué, escrito (en el móvil el texto de la marca no se ve).
+  expect(vista.contenedor.textContent).toContain("ana@correo.es: no salió: Resend lo rechazó (por ejemplo, pasado el límite de 100 al día)");
   vista.desmontar();
 
   // Corregida y reenviada: cuenta la última, que llegó.
