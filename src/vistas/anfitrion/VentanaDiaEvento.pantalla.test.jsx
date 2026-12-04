@@ -250,3 +250,55 @@ it("arrastrar: una renombrada no se reconoce; si dejan fuera alguna de antes, pr
   expect(elegidas).toEqual([]);
   vista.desmontar();
 });
+
+// v111.1: el email del álbum, uno a cada persona con email y su enlace.
+const conEmail = (id) => ({ id, nombre: "Ana", apellido: `Ap${id}`, confirmado: true, claveTablon: `k${id}`, email: `${id}@x.es` });
+const dataEmail = (evento, extra = {}) => ({
+  evento: { albumAbierto: true, plantillaAlbum: null, urlPublica: "https://nexuspoint.rsvp", ...evento },
+  invitados: [conEmail("a"), conEmail("b")],
+  colaboradores: [],
+  tokenTablon: "T",
+  avisosEnviados: [{ tipo: "album", destinatario: "a@x.es", exito: true, creadoEn: "2020-01-01T00:00:00Z" }],
+  persistEvento: () => {},
+  obtenerFotosFiesta: conFotoElegida,
+  ...extra,
+});
+
+it("el email del álbum: sin su SQL lo dice; cerrado, no se puede enviar", async () => {
+  const sinSql = dataEmail({});
+  delete sinSql.evento.plantillaAlbum;
+  const sin = montar(<VentanaDiaEvento data={sinSql} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Falta subir el SQL de la versión 111.1.");
+  sin.desmontar();
+  const cerrado = montar(<VentanaDiaEvento data={dataEmail({ albumAbierto: false })} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Se envía con el álbum abierto.");
+  expect(boton("Enviar").disabled).toBe(true);
+  cerrado.desmontar();
+});
+
+it("el email del álbum: cuántos lo tienen, pregunta antes y sale solo a los que faltan", async () => {
+  const enviados = [];
+  let recargado = 0;
+  const data = dataEmail({}, { enviarEmailAlbum: async (d) => (enviados.push(d), true), recargarAvisosEnviados: () => (recargado += 1) });
+  const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.querySelector("[data-email-album]").textContent).toBe("Email del álbum · 1 de 2");
+  vista.pulsar(boton("Enviar"));
+  expect(document.body.textContent).toContain("¿Enviar el email del álbum?");
+  expect(document.body.textContent).toContain("A 1 persona, cada una con su enlace.");
+  expect(enviados).toEqual([]);
+  await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => {});
+  expect(enviados.map((d) => d.email)).toEqual(["b@x.es"]);
+  expect(enviados[0].enlace).toBe("https://nexuspoint.rsvp?tablon=T&yo=kb");
+  expect(enviados[0].asunto).toMatch(/^Álbum del evento — /);
+  expect(recargado).toBe(1);
+  expect(document.body.textContent).toContain("Enviado a 1 persona.");
+  vista.pulsar(boton("Entendido"));
+  // El recién salido ya cuenta, antes de que la lista se ponga al día.
+  expect(document.body.querySelector("[data-email-album]").textContent).toBe("Email del álbum · 2 de 2");
+  expect(document.body.textContent).toContain("Ya lo tienen todos.");
+  vista.desmontar();
+});

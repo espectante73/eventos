@@ -20,6 +20,11 @@ import { reducirImagen } from "./fotosAlmacen";
 import { nombreDelEvento } from "./mensajesWhatsapp";
 import { descargarBlob } from "./descargas";
 import { esAparatoTactil } from "./mano";
+import { emailDeInvitado } from "./invitados";
+import { enlacePersonalDeFicha } from "./url";
+import { nombreCompleto } from "./formato";
+import { conSaltosDeLinea } from "./textoEnriquecido";
+import { estadoEntrega, grupoEntrega } from "./entregaEmail";
 
 export const rutaMini = (id) => `album/${id}-mini.jpg`;
 export const rutaMedio = (id) => `album/${id}-medio.jpg`;
@@ -160,4 +165,89 @@ export async function guardarFotoAlbum(enlace, nombreArchivo, { pedir = fetch, n
   } catch (_) {
     return { aviso: "No se pudo descargar la foto. Vuelve a intentarlo." };
   }
+}
+
+// ---------- El email del álbum (v111.1, paso 2) ----------
+//
+// Uno a CADA PERSONA con email (no uno por familia): el álbum solo se ve
+// con su propio enlace personal, y cada email lleva el suyo. El texto, el
+// suyo (Plantillas de email); el asunto y el botón «Ver el álbum», la app
+// (anfitrion_enviar_album). El límite gratis de Resend es de 100 al día:
+// sale hasta donde quepa y el resto, otro día con el mismo botón.
+
+export const CAMPO_PLANTILLA_ALBUM = "plantillaAlbum";
+export const PLANTILLA_ALBUM =
+  "Hola,\n\nYa está listo el álbum del evento: las fotos de familia y los momentos que compartieron los invitados.\n\nPuedes descargar las que quieras, una a una.\n\nEl enlace es solo para ti: no lo compartas.";
+export const asuntoAlbum = (evento) => `Álbum del evento — ${nombreDelEvento(evento) || "evento"}`;
+export const htmlAlbum = (evento) => conSaltosDeLinea(evento?.[CAMPO_PLANTILLA_ALBUM] || PLANTILLA_ALBUM);
+export const LIMITE_EMAILS_DIA = 100;
+
+const emailLimpio = (email) => String(email || "").trim().toLowerCase();
+
+// Quién lo recibe: los mismos que pueden verlo (tablon_album): con email
+// (el suyo o el de su cuenta de colaborador) y con enlace personal. Dos con
+// el mismo email reciben uno: el primero.
+export function destinatariosAlbum(invitados, colaboradores, evento, tokenTablon) {
+  const vistos = new Set();
+  const lista = [];
+  for (const g of invitados || []) {
+    const email = emailDeInvitado(g, colaboradores);
+    const enlace = enlacePersonalDeFicha(evento?.urlPublica, tokenTablon, g);
+    if (!email || !enlace || vistos.has(emailLimpio(email))) continue;
+    vistos.add(emailLimpio(email));
+    lista.push({ id: g.id, nombre: nombreCompleto(g), email, enlace });
+  }
+  return lista;
+}
+
+// Los que aún no lo tienen: a su email no ha salido ninguno del álbum, o
+// el que salió no llegó (rebotó o Resend lo rechazó, p. ej. por el límite).
+// `recien`: los que acaban de salir y aún no están en la lista de avisos.
+export function pendientesAlbum(destinatarios, avisos, recien = new Set()) {
+  const tienen = new Set(
+    (avisos || []).filter((a) => a.tipo === "album" && grupoEntrega(estadoEntrega(a)) !== "noLlego").map((a) => emailLimpio(a.destinatario))
+  );
+  return destinatarios.filter((d) => !tienen.has(emailLimpio(d.email)) && !recien.has(emailLimpio(d.email)));
+}
+
+// Cuántos caben hoy: el límite, menos todo lo que ha salido hoy (de
+// cualquier tipo). Se renueva a medianoche (UTC: en Canarias, en invierno,
+// la misma hora).
+export function cupoDeHoy(avisos, ahora = new Date()) {
+  const hoy = ahora.toISOString().slice(0, 10);
+  const hoyEnviados = (avisos || []).filter((a) => a.creadoEn && new Date(a.creadoEn).toISOString().slice(0, 10) === hoy).length;
+  return Math.max(0, LIMITE_EMAILS_DIA - hoyEnviados);
+}
+
+// Envía la tanda: hasta el cupo; en Modo Pruebas, uno solo (va a él).
+// enviar(destinatario) devuelve si salió. Devuelve { enviados: [emails],
+// fallidos, quedan }.
+export async function enviarEmailsAlbum({ pendientes, cupo, enviar, modoPruebas = false, alAvanzar }) {
+  const tanda = pendientes.slice(0, modoPruebas ? Math.min(1, cupo) : cupo);
+  const enviados = [];
+  let fallidos = 0;
+  for (const d of tanda) {
+    if (await enviar(d)) enviados.push(d.email);
+    else fallidos++;
+    alAvanzar?.(enviados.length + fallidos, tanda.length);
+  }
+  return { enviados, fallidos, quedan: modoPruebas ? pendientes.length : pendientes.length - enviados.length };
+}
+
+// Lo que se le pregunta antes y lo que se le cuenta después.
+export function preguntaEmailAlbum({ pendientes, cupo, modoPruebas }) {
+  if (modoPruebas) return "Modo Pruebas: sale uno solo, a tu email, para verlo.";
+  const n = pendientes;
+  if (cupo >= n) return `A ${n} ${n === 1 ? "persona" : "personas"}, cada una con su enlace.`;
+  return `Hoy a ${cupo} de ${n}: el límite gratis es de ${LIMITE_EMAILS_DIA} emails al día. A los ${n - cupo} restantes, pulsando «Enviar» otro día.`;
+}
+export function textoEmailAlbumEnviado({ enviados, fallidos, quedan, modoPruebas }) {
+  if (modoPruebas) return enviados ? "Modo Pruebas: te ha llegado a tu email." : "No salió: vuelve a intentarlo.";
+  return [
+    `Enviado a ${enviados} ${enviados === 1 ? "persona" : "personas"}.`,
+    fallidos && `No salió a ${fallidos}: vuelve a pulsar «Enviar».`,
+    quedan > fallidos && `Faltan ${quedan - fallidos}: pulsa «Enviar» otro día (${LIMITE_EMAILS_DIA} al día).`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

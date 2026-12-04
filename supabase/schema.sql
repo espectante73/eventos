@@ -128,6 +128,9 @@ CREATE TABLE public.evento (
     -- días después»): con él, quien tiene email ve en su tablón las fotos
     -- elegidas (fotos_fiesta."elegida"). Sin «not null» (1.7.7).
     "albumAbierto" boolean,
+    -- El texto del email del álbum (v111.1, editable en Plantillas de email).
+    -- Vacío, el de lib/albumFiesta.js (PLANTILLA_ALBUM). Sin «not null».
+    "plantillaAlbum" text,
     -- «Tu opinión del evento» (v104): sus preguntas, [{ id, texto, tipo:
     -- "estrellas" | "sino" }] (vacío = las de lib/encuesta.js), y el recuadro
     -- que él publica en el tablón al cerrar ({ participan, de, porcentaje,
@@ -1615,7 +1618,7 @@ declare
     'ocultarTituloEnImagen', 'urlPublica',
     'precioAdulto', 'precioNino', 'edadNinoDesde', 'edadNinoHasta',
     'plantillaAsignacion', 'plantillaDatosCompletados',
-    'plantillaPagoRegistrado', 'plantillaInvitacionFamilia',
+    'plantillaPagoRegistrado', 'plantillaInvitacionFamilia', 'plantillaAlbum',
     'notaPrivacidad'
   ];
 begin
@@ -2272,6 +2275,41 @@ begin
 end;
 $$;
 
+-- El email del álbum (v111.1): uno a cada persona con email, con SU enlace
+-- personal (el único con el que se ve el álbum, tablon_album). El texto es
+-- el suyo (Plantillas de email); el botón «Ver el álbum» lo pone aquí, con
+-- el aspecto de los demás. Solo con el álbum abierto: si no, el enlace no
+-- enseñaría nada. Devuelve si salió hacia Resend.
+CREATE FUNCTION public.anfitrion_enviar_album(p_token uuid, p_email text, p_enlace text, p_asunto text, p_html text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    return false;
+  end if;
+  if not coalesce((select "albumAbierto" from evento limit 1), false)
+     or coalesce(p_enlace, '') !~ '^https://[^"<>[:space:]]+$' then
+    return false;
+  end if;
+  perform enviar_email(
+    p_email, p_asunto,
+    p_html ||
+    '<div style="margin-top:18px;"><a href="' || p_enlace ||
+    '" style="display:inline-block;background:#1F3A2E;color:#EFE9DE;' ||
+    'padding:10px 22px;border-radius:6px;text-decoration:none;' ||
+    'font-weight:600;font-family:sans-serif;">Ver el álbum</a></div>',
+    null, null,
+    (select "emailRemitenteFamilia" from config_secretos limit 1),
+    'album'
+  );
+  return true;
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_album(uuid, text, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_enviar_album(uuid, text, text, text, text) TO authenticated;
+
 -- Envía a un colaborador el enlace para crear su cuenta de acceso.
 CREATE FUNCTION public.anfitrion_enviar_invitacion_login(p_token uuid, p_colaborador_id uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -2686,8 +2724,8 @@ CREATE FUNCTION public.anfitrion_listar_avisos_enviados(p_token uuid) RETURNS SE
     AS $$
   select a.* from avisos_enviados a
   where p_token = (select "token" from anfitrion_secreto limit 1)
-    and (a.tipo = 'invitacion'
-         or a.id in (select o.id from avisos_enviados o where o.tipo <> 'invitacion' order by o."creadoEn" desc limit 200))
+    and (a.tipo in ('invitacion', 'album')
+         or a.id in (select o.id from avisos_enviados o where o.tipo not in ('invitacion', 'album') order by o."creadoEn" desc limit 200))
   order by a."creadoEn" desc;
 $$;
 

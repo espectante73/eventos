@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111.1",
+    cambios: [
+      "Álbum del evento (paso 2). En Día del evento, «Email del álbum · 40 de 113»: cuántos lo tienen ya. «Enviar» pregunta antes y manda uno a cada persona con email, con su propio enlace (el único con el que se ve el álbum). Solo con el álbum abierto.",
+      "El límite gratis es de 100 emails al día: sale hasta donde quepa y lo dice; a los demás, pulsando «Enviar» otro día. Al que no le llegó (rebotó o pasó el límite) se le vuelve a enviar con el mismo botón.",
+      "El texto se cambia en Plantillas de email → «Álbum del evento». El asunto («Álbum del evento — …») y el botón «Ver el álbum» los pone la app. En «Emails enviados», tipo «Álbum».",
+      "Con el Modo Pruebas, sale uno solo, a tu email, para verlo.",
+      "Necesita el SQL v111.1.",
+    ],
+  },
+  {
     version: "111",
     cambios: [
       "Álbum del evento (paso 1). En Día del evento, debajo de «Descargar»: «Elegidas». Se eligen las fotos fuera de la app, como siempre, y se arrastran ahí las del ZIP (o se escogen con «Elegir»). La app las reconoce por el nombre que les dio el ZIP: no hay que cambiárselo.",

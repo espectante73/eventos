@@ -21,13 +21,15 @@
 // El álbum (v111): él arrastra aquí las fotos del ZIP que quiere en el
 // álbum (las elige fuera, como siempre; lib/albumFiesta.js las reconoce por
 // el nombre) y lo abre cuando quiere: entonces lo ve en su tablón quien
-// tiene email, con su enlace personal.
+// tiene email, con su enlace personal. Y «Email del álbum» (v111.1): uno a
+// cada persona con email, con su enlace; hasta donde quepa hoy (100 al día)
+// y el resto, otro día con el mismo botón.
 //
 // v109.2 (él): «Tiempo real» abre el Cronograma ya marcando, en su propia
 // ventana. Y lo de imprimir (tarjetas QR, de acomodación y sobres) se
 // fue a Acomodación (ImprimirAcomodacion.jsx): se prepara antes del día.
 import { useEffect, useRef, useState } from "react";
-import { DoorOpen, DoorClosed, Camera, CameraOff, Download, MessageSquareText, Timer, Images, ImagePlus } from "lucide-react";
+import { DoorOpen, DoorClosed, Camera, CameraOff, Download, MessageSquareText, Timer, Images, ImagePlus, Mail } from "lucide-react";
 import { C, OP, T, conAlfa, inputStyle } from "../../theme";
 import { VentanaFlotante } from "../../components/VentanaFlotante";
 import { Boton, EnlaceTexto } from "../../components/Boton";
@@ -36,7 +38,21 @@ import { supabase } from "../../supabaseClient";
 import { crearZip } from "../../lib/zip";
 import { descargarBlob } from "../../lib/descargas";
 import { bajarFotosFiesta, archivoFotosEvento, CUBO_FOTOS_FIESTA } from "../../lib/fotosFiesta";
-import { reconocerArchivosAlbum, fueraDelAlbum, prepararAlbum, textoAlbumPreparado } from "../../lib/albumFiesta";
+import {
+  reconocerArchivosAlbum,
+  fueraDelAlbum,
+  prepararAlbum,
+  textoAlbumPreparado,
+  CAMPO_PLANTILLA_ALBUM,
+  destinatariosAlbum,
+  pendientesAlbum,
+  cupoDeHoy,
+  enviarEmailsAlbum,
+  preguntaEmailAlbum,
+  textoEmailAlbumEnviado,
+  asuntoAlbum,
+  htmlAlbum,
+} from "../../lib/albumFiesta";
 import { VentanaOpiniones } from "./VentanaOpiniones";
 import { useSeccion } from "../../lib/useSeccion";
 import { contarTablon } from "../../lib/entradasTablon";
@@ -112,7 +128,7 @@ function FilaAbrirCerrar({ fila, abierta, Icono, IconoCerrada, rotulo, estados =
 // `marcador` (desde VistaAnfitrion): { abierto, abrir, abrirAlAcreditar, cerrar }.
 // `abrirTiempoReal`: abre la ventana «Tiempo real» (también de la barra).
 export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoReal }) {
-  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum } = data;
+  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum, enviarEmailAlbum, recargarAvisosEnviados } = data;
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
 
   // La acreditación (él, v70.8): las llegadas y el marcador grande, que
@@ -253,6 +269,51 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
     setEncima(false);
     llenarAlbum([...(e.dataTransfer?.files || [])]);
   };
+  // El email del álbum (v111.1). Quién lo tiene ya sale de «Emails
+  // enviados» (los avisos de tipo «album» que no fallaron); los recién
+  // salidos cuentan ya, hasta que la lista se pone al día.
+  useSeccion(data, "avisos");
+  const sinSqlEmail = !(CAMPO_PLANTILLA_ALBUM in evento);
+  const modoPruebas = Boolean(evento.modoPruebasActivo);
+  const [recien, setRecien] = useState(() => new Set());
+  const [enviandoAlbum, setEnviandoAlbum] = useState(null);
+  const destinatarios = destinatariosAlbum(invitados || [], data.colaboradores || [], evento, data.tokenTablon);
+  const pendientes = pendientesAlbum(destinatarios, data.avisosEnviados, recien);
+  const cupo = cupoDeHoy(data.avisosEnviados);
+  const enviarAlbum = () =>
+    preguntar({
+      titulo: "¿Enviar el email del álbum?",
+      texto: preguntaEmailAlbum({ pendientes: pendientes.length, cupo, modoPruebas }),
+      peligro: false,
+      alConfirmar: async () => {
+        setEnviandoAlbum({ hechos: 0, de: modoPruebas ? 1 : Math.min(cupo, pendientes.length) });
+        const asunto = asuntoAlbum(evento);
+        const html = htmlAlbum(evento);
+        const r = await enviarEmailsAlbum({
+          pendientes,
+          cupo,
+          modoPruebas,
+          enviar: (d) => enviarEmailAlbum({ email: d.email, enlace: d.enlace, asunto, html }),
+          alAvanzar: (hechos, de) => setEnviandoAlbum({ hechos, de }),
+        });
+        if (!modoPruebas) setRecien((antes) => new Set([...antes, ...r.enviados.map((e) => e.trim().toLowerCase())]));
+        setEnviandoAlbum(null);
+        recargarAvisosEnviados?.();
+        preguntar({ titulo: "Email del álbum", texto: textoEmailAlbumEnviado({ ...r, enviados: r.enviados.length, modoPruebas }), soloAviso: true });
+      },
+    });
+  const textoEmail = sinSqlEmail
+    ? "Falta subir el SQL de la versión 111.1."
+    : !albumAbierto
+      ? "Se envía con el álbum abierto."
+      : !pendientes.length
+        ? "Ya lo tienen todos."
+        : modoPruebas
+          ? "Modo Pruebas: sale uno solo, a ti."
+          : !cupo
+            ? "Hoy no caben más (100 al día): otro día."
+            : `Uno a cada persona con email, con su enlace${cupo < pendientes.length ? `; hoy caben ${cupo}` : ""}.`;
+
   // Abrirlo es enseñarlo a los invitados: pregunta antes. Cerrarlo, no.
   const alternarAlbum = () =>
     albumAbierto
@@ -399,6 +460,29 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
               <FilaAbrirCerrar fila={12} abierta={albumAbierto} Icono={Images} IconoCerrada={Images} rotulo="Álbum" estados={["abierto", "cerrado"]} onAlternar={alternarAlbum}>
                 {albumAbierto ? "Dejar de permitir verlo en el tablón." : "Permitir verlo en el tablón a quien tiene email."}
               </FilaAbrirCerrar>
+            )}
+            {!sinSqlAlbum && (
+              <>
+                <CeldaTexto
+                  fila={13}
+                  Icono={Mail}
+                  titulo={
+                    <b data-email-album>
+                      Email del álbum{sinSqlEmail ? "" : ` · ${destinatarios.length - pendientes.length} de ${destinatarios.length}`}
+                    </b>
+                  }
+                >
+                  {textoEmail}
+                </CeldaTexto>
+                <Boton
+                  onClick={enviarAlbum}
+                  disabled={sinSqlEmail || !albumAbierto || !elegidas || !pendientes.length || !cupo || Boolean(enviandoAlbum)}
+                  className={CELDA_BOTON}
+                  style={{ gridRow: 13 }}
+                >
+                  {enviandoAlbum ? `${enviandoAlbum.hechos} de ${enviandoAlbum.de}` : "Enviar"}
+                </Boton>
+              </>
             )}
           </>
         )}

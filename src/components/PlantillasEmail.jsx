@@ -1,5 +1,5 @@
-// Las 4 plantillas de email automático, cada una en su propia sección
-// plegable.
+// Las plantillas de email automático, cada una en su propia sección
+// plegable (la del álbum, v111.1, aparte: tiene su texto por defecto).
 //
 // Vivía en su propia ventana del menú (VentanaConfigPlantillasEmail.jsx)
 // hasta el 2026-09-06, cuando el usuario pidió juntarlo con Datos del
@@ -27,6 +27,7 @@ import { PLANTILLAS_WHATSAPP, HUECOS_WHATSAPP } from "../lib/mensajesWhatsapp";
 import { AVISO_PAGO, CAMPO_AVISO_PAGO, HUECOS_AVISO_PAGO } from "../lib/avisoPago";
 import { RECORDATORIO_TABLON, CAMPO_RECORDATORIO_TABLON, HUECOS_RECORDATORIO_TABLON } from "../lib/recordatorioTablon";
 import { LineaAviso } from "./LineaAviso";
+import { CAMPO_PLANTILLA_ALBUM, PLANTILLA_ALBUM } from "../lib/albumFiesta";
 
 // Las cuatro, con un título corto para la fila plegada (el largo de
 // antes no cabía) y el de siempre como explicación dentro.
@@ -157,6 +158,28 @@ export function PlantillasEmail({ data }) {
           />
         </SeccionPlegable>
       ))}
+      {/* El del álbum (v111.1): vacío, vale el de lib/albumFiesta.js, que es
+          el que se ve al abrirla. */}
+      <SeccionPlegable icono={Mail} titulo="Álbum del evento" resumen={resumenDe(evento[CAMPO_PLANTILLA_ALBUM] || PLANTILLA_ALBUM)}>
+        {CAMPO_PLANTILLA_ALBUM in evento ? (
+          <>
+            <TextoEditableEvento
+              label="Email con el que se avisa del álbum"
+              valor={evento[CAMPO_PLANTILLA_ALBUM] || PLANTILLA_ALBUM}
+              campo={CAMPO_PLANTILLA_ALBUM}
+              filas={8}
+              obtenerHistorialTexto={obtenerHistorialTexto}
+              onCambio={(v) => persistEvento({ ...evento, [CAMPO_PLANTILLA_ALBUM]: v })}
+            />
+            <p className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
+              Sale en Día del evento → «Email del álbum», uno a cada persona con email. El asunto («Álbum del evento — …») y el botón «Ver el álbum», con el enlace de cada uno,
+              los pone la app.
+            </p>
+          </>
+        ) : (
+          <LineaAviso className="text-xs">Falta subir el SQL de la versión 111.1.</LineaAviso>
+        )}
+      </SeccionPlegable>
     </div>
   );
 }

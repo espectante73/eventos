@@ -1057,6 +1057,18 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     [rol]
   );
 
+  // El email del álbum (v111.1), a una persona con su enlace personal.
+  // Devuelve si salió. Sin refrescar la lista de avisos en cada uno (son
+  // decenas): al terminar, recargarAvisosEnviados.
+  const enviarEmailAlbum = useCallback(
+    async ({ email, enlace, asunto, html }) => {
+      const { data, error } = await supabase.rpc("anfitrion_enviar_album", { p_token: rol, p_email: email, p_enlace: enlace, p_asunto: asunto, p_html: html });
+      return !error && data === true;
+    },
+    [rol]
+  );
+  const recargarAvisosEnviados = useCallback(() => cargarSeccion("avisos", false), [cargarSeccion]);
+
   // Las opiniones del evento (v104), anónimas: [{ respuestas, comentario }],
   // sin nombres ni hora. null sin el SQL de la v104 (o si falla).
   const obtenerOpiniones = useCallback(async () => {
@@ -1821,6 +1833,8 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     obtenerZonasPrevia,
     obtenerFotosFiesta,
     elegirAlbum,
+    enviarEmailAlbum,
+    recargarAvisosEnviados,
     obtenerOpiniones,
     obtenerQrMesas,
     obtenerFamilia,

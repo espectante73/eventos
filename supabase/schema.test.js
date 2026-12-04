@@ -274,6 +274,19 @@ describe("las fotos de la fiesta", () => {
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) FROM PUBLIC, anon;");
   });
 
+  // v111.1: el email del álbum, con el enlace de cada uno; solo él y con el álbum abierto.
+  it("el email del álbum: solo él, con el álbum abierto y un enlace limpio; apuntado como «album»", () => {
+    const e = cuerpoDe("anfitrion_enviar_album");
+    expect(e).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
+    expect(e).toContain(`not coalesce((select "albumAbierto" from evento limit 1), false)`);
+    expect(e).toContain(`coalesce(p_enlace, '') !~ '^https://[^"<>[:space:]]+$'`);
+    expect(e).toContain("'album'");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_album(uuid, text, text, text, text) FROM PUBLIC, anon;");
+    // Quién lo tiene ya sale de la lista: los del álbum no se caen de ella.
+    expect(cuerpoDe("anfitrion_listar_avisos_enviados")).toContain("a.tipo in ('invitacion', 'album')");
+    expect(cuerpoDe("guardar_evento")).toContain("'plantillaAlbum'");
+  });
+
   it("subir pide antes confirmar el móvil: año y mesa contra su ficha, con tope de 5 fallos", () => {
     expect(cuerpoDe("tablon_reservar_foto")).toContain("if not foto_fiesta_movil_verificado(v_yo.id, p_dispositivo) then");
     const v = cuerpoDe("tablon_verificar_foto");
@@ -933,9 +946,9 @@ describe("los avisos al anfitrión", () => {
   // v110.7: Invitaciones mira la última invitación a cada email de cada
   // familia; con solo los 200 últimos emails, al reenviar se perdían las
   // antiguas y la familia salía «sin reenviar».
-  it("la lista de emails trae todas las invitaciones, no solo los 200 últimos", () => {
+  it("la lista de emails trae todas las invitaciones (y los del álbum, v111.1), no solo los 200 últimos", () => {
     const cuerpo = sql.slice(sql.indexOf("FUNCTION public.anfitrion_listar_avisos_enviados"), sql.indexOf("-- Lista los colaboradores."));
-    expect(cuerpo).toContain("a.tipo = 'invitacion'");
+    expect(cuerpo).toContain("a.tipo in ('invitacion', 'album')");
     expect(cuerpo).not.toMatch(/order by "creadoEn" desc\s+limit 200;/);
   });
 
