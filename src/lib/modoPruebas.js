@@ -9,6 +9,18 @@
 // de esto es modo_pruebas_activo() (schema.sql): ahí deja fuera a los
 // colaboradores (salvo acreditar en la entrada con ese permiso, v89.8) y
 // manda los correos solo al anfitrión.
+import { PERMISOS } from "./permisos";
+
+const PERMISO_PROBADOR = PERMISOS.ENTRAR_EN_PRUEBAS;
+
 export function requisitosActivos(evento) {
   return !evento?.modoPruebasActivo;
+}
+
+// ¿Se le deja fuera mientras el Modo Pruebas está activo? A todos menos al
+// anfitrión (v49) y a quien él elige para probar con él (v111.6, permiso
+// «Entrar en Modo Pruebas»). La base lo comprueba igual (schema.sql).
+export function fueraPorPruebas({ evento, esAnfitrion, colaborador }) {
+  if (!evento?.modoPruebasActivo || esAnfitrion) return false;
+  return !(Array.isArray(colaborador?.permisos) && colaborador.permisos.includes(PERMISO_PROBADOR));
 }

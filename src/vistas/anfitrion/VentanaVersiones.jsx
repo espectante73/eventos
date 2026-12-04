@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111.6",
+    cambios: [
+      "Modo Pruebas con otras personas (a petición tuya: con él activo, nadie del equipo podía entrar). En Permisos hay un grupo nuevo, «Modo Pruebas», con la casilla «Entrar en Modo Pruebas».",
+      "Quien la tenga entra mientras dure la prueba, con el letrero rojo arriba, y puede hacer lo que le dejan sus permisos de siempre. Los demás siguen viendo «Modo pruebas», sin tocar nada: su trabajo real queda a salvo.",
+      "Activar y desactivar sigue siendo solo tuyo. Al desactivar, todo vuelve atrás, también lo que hayan hecho los probadores, y la casilla si la marcaste con la prueba ya activa. Los emails, mientras tanto, solo te llegan a ti.",
+      "Necesita el SQL v111.6.",
+    ],
+  },
+  {
     version: "111.5",
     cambios: [
       "Tiempo real (a petición tuya): al marcar el paso que va después de la Recepción (por ejemplo, Cóctel), si queda alguien sin acreditar sale arriba un aviso rojo: «Faltan por entrar · 3», con una línea por familia y sus nombres. Son los mismos que «Faltan» en el marcador de la entrada.",

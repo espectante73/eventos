@@ -7,7 +7,8 @@
 // activo, no solo lo tocado en esta sesión). Mientras está activo, el
 // anfitrión ve la app con un aviso rojo y sin requisitos de datos
 // (lib/modoPruebas.js), los colaboradores solo ven "Modo pruebas" (App.jsx)
-// -salvo acreditar en la entrada quien tenga ese permiso (v89.8)- y los
+// -salvo acreditar en la entrada quien tenga ese permiso (v89.8), y quien él
+// elige para probar con él (v111.6, «Entrar en Modo Pruebas»)- y los
 // correos le llegan solo a él (enviar_email en schema.sql).
 import { useEffect } from "react";
 import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
@@ -46,7 +47,7 @@ export function VentanaConfigModoPruebas({ data, onCerrar }) {
           }
         : {
             titulo: "¿Activar Modo Pruebas?",
-            texto: "Se guarda una foto completa de los datos actuales del evento. Podrás volver a este estado exacto en cualquier momento apagando el Modo Pruebas.",
+            texto: "Se guarda una foto completa de los datos actuales del evento. Podrás volver a este estado exacto en cualquier momento apagando el Modo Pruebas. Del equipo, solo entra quien tenga el permiso «Entrar en Modo Pruebas».",
             rotulo: "Sí",
             peligro: false,
             alConfirmar: activar,

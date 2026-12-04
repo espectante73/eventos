@@ -1034,7 +1034,9 @@ REVOKE EXECUTE ON FUNCTION public.colaborador_contabilidad() FROM PUBLIC, anon;
 
 -- ¿Está activo el Modo Pruebas? Una sola definición (v49): mientras lo
 -- está, ningún colaborador puede escribir nada (las tres funciones de
--- abajo) y los correos van solo al anfitrión (enviar_email).
+-- abajo) y los correos van solo al anfitrión (enviar_email). Salvo los que
+-- él elige para probar con él (v111.6, permiso 'entrar_en_pruebas'): lo
+-- que hagan se deshace igual al restaurar.
 CREATE FUNCTION public.modo_pruebas_activo() RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
@@ -1047,10 +1049,11 @@ CREATE FUNCTION public.colaborador_tiene_permiso(p_clave text) RETURNS boolean
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
-  select not modo_pruebas_activo() and exists (
+  select exists (
     select 1 from colaboradores c
     where c."authUserId" = auth.uid()
       and c."permisos" ? p_clave
+      and (not modo_pruebas_activo() or c."permisos" ? 'entrar_en_pruebas')
   );
 $$;
 
@@ -1059,10 +1062,11 @@ CREATE FUNCTION public.colaborador_puede_actuar(p_colaborador_id uuid) RETURNS b
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
-  select not modo_pruebas_activo() and exists (
+  select exists (
     select 1 from colaboradores c
     where c."id" = p_colaborador_id
       and c."authUserId" = auth.uid()
+      and (not modo_pruebas_activo() or c."permisos" ? 'entrar_en_pruebas')
   );
 $$;
 
@@ -1071,11 +1075,12 @@ CREATE FUNCTION public.colaborador_puede_editar_novedades(p_colaborador_id uuid)
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
-  select not modo_pruebas_activo() and exists (
+  select exists (
     select 1 from colaboradores c
     where c."id" = p_colaborador_id
       and c."authUserId" = auth.uid()
       and c."permisos" ? 'novedades_editar'
+      and (not modo_pruebas_activo() or c."permisos" ? 'entrar_en_pruebas')
   );
 $$;
 
@@ -1770,8 +1775,9 @@ declare
 begin
   v_es_anfitrion := p_token is not distinct from (select "token" from anfitrion_secreto limit 1);
 
+  -- En pruebas, solo quien él eligió para probar (v111.6).
   if not v_es_anfitrion
-     and (modo_pruebas_activo()
+     and ((modo_pruebas_activo() and not colaborador_tiene_permiso('entrar_en_pruebas'))
           or not exists (select 1 from colaboradores c where c."authUserId" = auth.uid()))
   then
     raise exception 'No autorizado para guardar fotos familiares';

@@ -1,7 +1,7 @@
 // El Modo Pruebas se salta los requisitos de "antes rellena esto" (v49).
 // Cada `it` es un paso del plan que el usuario aprobó.
 import { describe, it, expect } from "vitest";
-import { requisitosActivos } from "./modoPruebas";
+import { requisitosActivos, fueraPorPruebas } from "./modoPruebas";
 import { familiaListaParaInvitacion, importeEsperadoInvitado } from "./invitados";
 import { preguntaFamilia } from "./familiaCobroLlegada";
 
@@ -39,5 +39,18 @@ describe("Modo Pruebas", () => {
   it("sin año de nacimiento, el importe es el precio de adulto (47)", () => {
     expect(importeEsperadoInvitado(sinNada, pruebas)).toBe(47);
     expect(preguntaFamilia([sinNada, { ...sinNada, id: "b" }], "pagado", true, { evento: pruebas }).total).toBe(94);
+  });
+});
+
+describe("quién entra con el Modo Pruebas activo (v111.6)", () => {
+  const activo = { modoPruebasActivo: true };
+  it("el anfitrión siempre; el colaborador elegido para probar, también", () => {
+    expect(fueraPorPruebas({ evento: activo, esAnfitrion: true })).toBe(false);
+    expect(fueraPorPruebas({ evento: activo, colaborador: { permisos: ["entrar_en_pruebas"] } })).toBe(false);
+  });
+  it("los demás colaboradores, fuera; sin pruebas, nadie fuera", () => {
+    expect(fueraPorPruebas({ evento: activo, colaborador: { permisos: ["multimedia"] } })).toBe(true);
+    expect(fueraPorPruebas({ evento: activo, colaborador: undefined })).toBe(true);
+    expect(fueraPorPruebas({ evento: {}, colaborador: { permisos: [] } })).toBe(false);
   });
 });

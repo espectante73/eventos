@@ -626,7 +626,10 @@ describe("el versionado: tras el .9 viene el siguiente entero", () => {
   });
 
   it("en Modo Pruebas los colaboradores no entran, y los requisitos los decide una sola pieza", () => {
-    expect(leer("src/App.jsx")).toMatch(/modoPruebasActivo && !data\.esAnfitrion/);
+    // Desde la v111.6 la puerta es una pieza (fueraPorPruebas): fuera todos
+    // menos el anfitrión y quien él elige para probar.
+    expect(leer("src/App.jsx")).toMatch(/if \(fueraPorPruebas\(\{ evento: data\.evento, esAnfitrion: data\.esAnfitrion/);
+    expect(leer("src/lib/modoPruebas.js")).toMatch(/if \(!evento\?\.modoPruebasActivo \|\| esAnfitrion\) return false;/);
     for (const f of ["src/vistas/VistaColaborador.jsx", "src/vistas/anfitrion/VentanaInvitaciones.jsx", "src/lib/useMotorInvitaciones.js", "src/lib/familiaCobroLlegada.js", "src/lib/invitados.js"]) {
       expect(leer(f), f).toMatch(/requisitosActivos\(/);
     }

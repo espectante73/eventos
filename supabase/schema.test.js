@@ -586,6 +586,16 @@ describe("Modo Pruebas en la base", () => {
     }
   });
 
+  // v111.6 (él): los que él elige para probar con él sí pasan; los demás, no.
+  it("en pruebas solo pasa el colaborador con «Entrar en Modo Pruebas»", () => {
+    const puerta = `(not modo_pruebas_activo() or c."permisos" ? 'entrar_en_pruebas')`;
+    for (const f of ["colaborador_puede_actuar", "colaborador_tiene_permiso", "colaborador_puede_editar_novedades"]) {
+      expect(cuerpoDe(f), f).toContain(puerta);
+      expect(cuerpoDe(f), f).not.toContain("select not modo_pruebas_activo() and");
+    }
+    expect(cuerpoDe("guardar_fotos_familiares")).toContain("(modo_pruebas_activo() and not colaborador_tiene_permiso('entrar_en_pruebas'))");
+  });
+
   it("en pruebas, el correo va al anfitrión y el asunto dice a quién iba", () => {
     const f = cuerpoDe("enviar_email");
     expect(f).toMatch(/if modo_pruebas_activo\(\) then/);

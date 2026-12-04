@@ -5,6 +5,7 @@ import { supabase, supabaseConfigurado } from "./supabaseClient";
 import { getRolFromUrl, getEmailCrearCuentaFromUrl, getTokenTablonFromUrl, getTokenDjFromUrl, getCodigoAcreditarFromUrl } from "./lib/url";
 import { esVistaMusica, esVistaPantalla } from "./lib/ventanaMusica";
 import { PERMISOS, tienePermiso } from "./lib/permisos";
+import { fueraPorPruebas } from "./lib/modoPruebas";
 import { C, OP, S, conAlfa } from "./theme";
 import { VistaLogin } from "./vistas/VistaLogin";
 import { PantallaCargando } from "./components/PantallaCargando";
@@ -447,7 +448,9 @@ export default function App() {
   // va antes, sí deja a quien tenga ese permiso (v89.8, puede_acreditar). La base también se lo
   // impide (modo_pruebas_activo en schema.sql). El anfitrión sí entra, y
   // ve su vista de colaborador desde Formularios. Texto del usuario.
-  if (data.evento?.modoPruebasActivo && !data.esAnfitrion) {
+  // Y quien él elige para probar con él (v111.6, permiso «Entrar en Modo
+  // Pruebas»): entra, con el letrero rojo de abajo.
+  if (fueraPorPruebas({ evento: data.evento, esAnfitrion: data.esAnfitrion, colaborador: data.colaboradores.find((c) => c.id === rol) })) {
     return (
       <div
         className="min-h-screen flex items-center justify-center px-4"

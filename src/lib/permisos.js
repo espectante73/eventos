@@ -63,6 +63,13 @@ export const PERMISOS = {
   // el Cronograma con su botón «Tiempo real»; lo comprueba la base
   // (marcar_tiempo_real).
   TIEMPOS_REALES: "tiempos_reales",
+  // Entrar mientras el Modo Pruebas está activo (v111.6, él: «no puedo
+  // probar con el modo pruebas a otras personas que tengan login»). Sin
+  // él, el colaborador ve «Modo pruebas» y no toca nada (v49); con él,
+  // entra con el letrero rojo, y lo que haga se deshace al restaurar.
+  // Activar y desactivar sigue siendo solo del anfitrión. Lo comprueba la
+  // base (las tres puertas de colaborador, schema.sql).
+  ENTRAR_EN_PRUEBAS: "entrar_en_pruebas",
 };
 
 // Etiquetas legibles, para VentanaPermisos.jsx -- un objeto en vez de un
@@ -81,6 +88,7 @@ export const ETIQUETAS_PERMISOS = {
   [PERMISOS.CONTABILIDAD_VER]: "Ver la contabilidad (solo cifras, para repasarla)",
   [PERMISOS.CRONOGRAMA_VER]: "Ver el cronograma (el horario del día)",
   [PERMISOS.TIEMPOS_REALES]: "Marcar tiempos reales (cuándo empieza de verdad cada paso)",
+  [PERMISOS.ENTRAR_EN_PRUEBAS]: "Entrar en Modo Pruebas (lo que haga se deshace al restaurar)",
 };
 
 // Cómo se ENSEÑAN en Permisos: por zona de la app, con su título (él,
@@ -96,6 +104,7 @@ export const GRUPOS_PERMISOS = [
   { titulo: "Contabilidad", claves: [PERMISOS.CONTABILIDAD_VER] },
   { titulo: "El día del evento", claves: [PERMISOS.CRONOGRAMA_VER, PERMISOS.TIEMPOS_REALES] },
   { titulo: "Cómo está hecha la app", claves: [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER] },
+  { titulo: "Modo Pruebas", claves: [PERMISOS.ENTRAR_EN_PRUEBAS] },
 ];
 
 // Los permisos de alguien en el orden de los grupos (para «Permisos
@@ -121,13 +130,15 @@ export function ordenarPermisos(claves = []) {
 //               él: «no aparece el banner de permisos que tienen los demás»).
 //   VISTA:      solo enseñan algo que ya existe (el mapa, el código, el
 //               diseño, la lista del DJ). No son responsabilidad de nadie.
+//               Aquí va también «Entrar en Modo Pruebas» (v111.6): deja
+//               pasar durante una prueba, no es una responsabilidad.
 //
 // Los de edición y los de la app son responsabilidad: van en el aviso rojo,
 // cada uno con su frase. Al añadir un permiso nuevo hay que meterlo en una
 // de las tres; si no, el test permisos.test.js se pone en rojo.
 export const PERMISOS_DE_EDICION = [PERMISOS.NOVEDADES_EDITAR, PERMISOS.DATOS_EVENTO_EDITAR];
 export const PERMISOS_EN_LA_APP = [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.MULTIMEDIA, PERMISOS.ACREDITAR_ENTRADA, PERMISOS.CONTABILIDAD_VER, PERMISOS.TIEMPOS_REALES];
-export const PERMISOS_DE_VISTA = [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER, PERMISOS.CANCIONES_DJ, PERMISOS.CRONOGRAMA_VER];
+export const PERMISOS_DE_VISTA = [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER, PERMISOS.CANCIONES_DJ, PERMISOS.CRONOGRAMA_VER, PERMISOS.ENTRAR_EN_PRUEBAS];
 
 export const esDeEdicion = (clave) => PERMISOS_DE_EDICION.includes(clave);
 export const esDeLaApp = (clave) => PERMISOS_EN_LA_APP.includes(clave);
