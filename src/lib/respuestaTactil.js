@@ -42,14 +42,23 @@ export function queRespuesta(elemento) {
   return { sonido: !boton.closest("[data-sin-sonido-clic]"), vibracion: true };
 }
 
+// Un solo contexto de sonido para toda la página: el clic y el bip del
+// lector de QR (lib/senalLectura.js, v111.3). El iPhone solo lo deja sonar
+// si se creó o se reanudó dentro de un toque, y cada contexto cuesta.
 let contexto = null;
+export function contextoSonido(win = window) {
+  const Contexto = win.AudioContext || win.webkitAudioContext;
+  if (!Contexto) return null;
+  contexto ||= new Contexto();
+  if (contexto.state !== "running") contexto.resume?.()?.catch?.(() => {});
+  return contexto;
+}
+
 let ruido = null;
 function sonarClic() {
   try {
-    const Contexto = window.AudioContext || window.webkitAudioContext;
-    if (!Contexto) return;
-    contexto ||= new Contexto();
-    if (contexto.state === "suspended") contexto.resume();
+    const contexto = contextoSonido();
+    if (!contexto) return;
     // Un "tic" como el de una tecla: 12 milésimas de ruido que se apaga,
     // pasado por un filtro para que suene seco y no a soplido. La primera
     // versión (un pitido a volumen 0,05) no se oía en el altavoz del móvil.

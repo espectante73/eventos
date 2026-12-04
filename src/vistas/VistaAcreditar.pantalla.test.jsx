@@ -24,6 +24,13 @@ vi.mock("../components/LectorQr", () => ({
     return <p>cámara abierta</p>;
   },
 }));
+const senales = [];
+let preparada = 0;
+vi.mock("../lib/senalLectura", () => ({
+  SENAL: { VALE: "vale", NO_VALE: "noVale" },
+  prepararSenal: () => (preparada += 1),
+  senalLectura: (tipo) => senales.push(tipo),
+}));
 const { VistaAcreditar, AcreditarSinSesion } = await import("./VistaAcreditar");
 
 const m = (id, nombre, extra = {}) => ({ id, nombre, apellido: "Pacheco", presente: false, mesa: 5, enRegla: true, ...extra });
@@ -40,6 +47,8 @@ const abrir = async () => {
 beforeEach(() => {
   llamadas.length = 0;
   avisos.length = 0;
+  senales.length = 0;
+  preparada = 0;
   respuesta = () => ({ data: familia(tres), error: null });
 });
 
@@ -152,6 +161,32 @@ describe("leer el siguiente QR sin salir de la página (v83.8)", () => {
     expect(document.body.textContent).not.toContain("cámara abierta");
     await pulsar(boton("Sí"));
     expect(llamadas.at(-1)).toEqual(["acreditar_marcar", { p_codigo: "def456abc789", p_ids: ["x", "y"] }]);
+    vista.desmontar();
+  });
+
+  // v111.3: leer no es un toque, así que el iPhone no vibra; suena (y en
+  // Android vibra) según valga o no.
+  it("cada lectura suena: vale si hay a quien acreditar; si no, no vale", async () => {
+    const vista = await abrir();
+    respuesta = yaDentro;
+    await pulsar(boton("Sí"));
+    expect(senales).toEqual([]);
+    await pulsar(boton("Leer el siguiente QR"));
+    expect(preparada).toBe(1);
+    await leer("https://una-carta-de-restaurante.com");
+    expect(senales).toEqual(["noVale"]);
+    respuesta = () => ({ data: { error: "codigo" }, error: null });
+    await leer(ENLACE_RUIZ);
+    expect(senales).toEqual(["noVale", "noVale"]);
+    respuesta = () => ({ data: familia(ruiz, { familia: "Ruiz" }), error: null });
+    await leer(ENLACE_RUIZ);
+    expect(senales).toEqual(["noVale", "noVale", "vale"]);
+    expect(document.body.textContent).toContain("¿Vienen todos?");
+    await pulsar(boton("Leer otro QR"));
+    respuesta = yaDentro;
+    await leer(ENLACE_RUIZ);
+    expect(senales.at(-1)).toBe("noVale");
+    expect(document.body.textContent).toContain("Ya acreditados");
     vista.desmontar();
   });
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { pantallaInicial, seleccionInicial, sePuedeMarcar, textoMesas } from "./acreditar";
+import { pantallaInicial, seleccionInicial, sePuedeMarcar, senalDeLectura, textoMesas } from "./acreditar";
 
 const m = (id, extra = {}) => ({ id, nombre: id, presente: false, mesa: 5, enRegla: true, ...extra });
 const datos = (miembros, exigir = true) => ({ familia: "Pacheco", abierta: true, exigir, miembros });
@@ -27,5 +27,19 @@ describe("la pantalla al leer el QR (v83.2)", () => {
     expect(textoMesas([m("a"), m("b")])).toBe("Mesa 5");
     expect(textoMesas([m("a", { mesa: 7 }), m("b", { mesa: 5 })])).toBe("Mesas 5, 7");
     expect(textoMesas([m("a", { mesa: null })])).toBe("Sin mesa");
+  });
+});
+
+describe("lo que suena al leer (v111.3)", () => {
+  it("vale si hay alguien a quien acreditar", () => {
+    expect(senalDeLectura(datos([m("a"), m("b")]))).toBe("vale");
+    expect(senalDeLectura(datos([m("a", { presente: true }), m("b")]))).toBe("vale");
+    expect(senalDeLectura(datos([m("a", { enRegla: false })], false))).toBe("vale");
+  });
+  it("no vale: ya acreditados, llegadas cerradas, nadie en regla, o sin datos", () => {
+    expect(senalDeLectura(datos([m("a", { presente: true })]))).toBe("noVale");
+    expect(senalDeLectura({ ...datos([m("a")]), abierta: false })).toBe("noVale");
+    expect(senalDeLectura(datos([m("a", { enRegla: false })]))).toBe("noVale");
+    expect(senalDeLectura(null)).toBe("noVale");
   });
 });

@@ -11,10 +11,14 @@ import { Boton, EnlaceTexto } from "../components/Boton";
 import { Stamp } from "../components/Widgets";
 import { LineaAviso } from "../components/LineaAviso";
 import { nombreCompleto } from "../lib/formato";
-import { MOTIVOS_ACREDITAR, motivoDeLectura, pantallaInicial, seleccionInicial, sePuedeMarcar, textoMesas } from "../lib/acreditar";
+import { MOTIVOS_ACREDITAR, motivoDeLectura, pantallaInicial, seleccionInicial, sePuedeMarcar, senalDeLectura, textoMesas } from "../lib/acreditar";
+import { SENAL, prepararSenal, senalLectura } from "../lib/senalLectura";
 import { useCanalAsistencia } from "../lib/useCanalAsistencia";
 import { codigoAcreditarDe } from "../lib/url";
 import { LectorQr } from "../components/LectorQr";
+
+// Lo que se ve el destello antes de pasar a la familia leída (v111.3).
+export const ANTES_DE_ABRIR_MS = 350;
 
 function Pagina({ titulo, children }) {
   return (
@@ -56,6 +60,7 @@ export function VistaAcreditar({ codigo: codigoInicial }) {
   const [guardando, setGuardando] = useState(false);
   const [modoAntes, setModoAntes] = useState("");
   const [avisoLector, setAvisoLector] = useState("");
+  const [destello, setDestello] = useState(null);
   const { avisarLlegada } = useCanalAsistencia();
 
   const abrirFamilia = (d) => {
@@ -74,6 +79,8 @@ export function VistaAcreditar({ codigo: codigoInicial }) {
   }, [codigoInicial]);
 
   const abrirLector = () => {
+    // Dentro del toque: el iPhone solo deja sonar el bip si se preparó aquí.
+    prepararSenal();
     setModoAntes(modo);
     setAvisoLector("");
     setModo("leer");
@@ -81,13 +88,26 @@ export function VistaAcreditar({ codigo: codigoInicial }) {
 
   // Lo leído con la cámara de la página. Lo que no vale se dice y se sigue
   // leyendo; lo que vale abre su familia, y al cambiar de pantalla la cámara
-  // se apaga sola.
+  // se apaga sola. Cada lectura suena y destella (v111.3): verde si hay a
+  // quien acreditar; rojo si no (QR ajeno, cerrada, ya acreditados…).
+  const senal = (tipo) => {
+    senalLectura(tipo);
+    setDestello((antes) => ({ tipo, vez: (antes?.vez || 0) + 1 }));
+  };
   const leido = async (texto) => {
     const nuevo = codigoAcreditarDe(texto);
-    if (!nuevo) return setAvisoLector(MOTIVOS_ACREDITAR.codigo);
+    if (!nuevo) {
+      senal(SENAL.NO_VALE);
+      return setAvisoLector(MOTIVOS_ACREDITAR.codigo);
+    }
     const { data, error } = await supabase.rpc("acreditar_familia", { p_codigo: nuevo });
     const fallo = motivoDeLectura(data, error);
-    if (fallo) return setAvisoLector(fallo);
+    if (fallo) {
+      senal(SENAL.NO_VALE);
+      return setAvisoLector(fallo);
+    }
+    senal(senalDeLectura(data));
+    await new Promise((listo) => setTimeout(listo, ANTES_DE_ABRIR_MS));
     setCodigo(nuevo);
     abrirFamilia(data);
   };
@@ -115,7 +135,7 @@ export function VistaAcreditar({ codigo: codigoInicial }) {
         <Boton variante="secundario" onClick={() => setModo(modoAntes)} style={{ minHeight: DEDO, width: "100%" }}>
           Cancelar
         </Boton>
-        <LectorQr onTexto={leido} />
+        <LectorQr onTexto={leido} destello={destello} />
         {avisoLector && <LineaAviso className="text-sm">{avisoLector}</LineaAviso>}
       </Pagina>
     );

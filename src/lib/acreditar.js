@@ -29,6 +29,16 @@ export function textoMesas(miembros) {
   return `${mesas.length === 1 ? "Mesa" : "Mesas"} ${mesas.join(", ")}`;
 }
 
+// Lo que se oye al leer un QR con la cámara de la página (v111.3): «vale»
+// si hay alguien a quien acreditar; si no (llegadas cerradas, ya
+// acreditados, nadie en regla), «noVale». Un QR ajeno o que la base no
+// reconoce, también «noVale» (lo decide VistaAcreditar antes).
+export function senalDeLectura(datos) {
+  if (!datos?.miembros) return "noVale";
+  if (datos.exigir && !datos.abierta) return "noVale";
+  return datos.miembros.some((m) => !m.presente && sePuedeMarcar(m, datos)) ? "vale" : "noVale";
+}
+
 export const MOTIVOS_ACREDITAR = {
   permiso: "Tu cuenta no tiene permiso para acreditar en la entrada. Pídeselo al anfitrión.",
   codigo: "Este QR no es de ninguna familia del evento.",

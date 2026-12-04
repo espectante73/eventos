@@ -4,6 +4,10 @@
 // solo al abrir esto: no pesa en el resto de la app.
 // ⚠️ Mientras se usa, no tocar la dirección de la página (ni hash ni
 // replaceState): el iPhone puede volver a pedir el permiso de la cámara.
+//
+// `destello` (v111.3): { tipo: "vale" | "noVale", vez } — el recuadro se
+// enciende verde o rojo un momento; `vez` cambia en cada lectura, para que
+// dos seguidas del mismo tipo destellen las dos. El bip, en lib/senalLectura.js.
 import { useEffect, useRef, useState } from "react";
 import { C, OP, R } from "../theme";
 import { LineaAviso } from "./LineaAviso";
@@ -14,14 +18,22 @@ const LADO_ANALISIS = 800;
 // El mismo QR, todavía delante de la cámara, no se vuelve a entregar en este
 // rato: si no valía, su aviso se queda en pantalla para poder leerlo.
 const REPETIR_MS = 3000;
+const DESTELLO_MS = 700;
 
 const motivoSinCamara = (error) =>
   error?.name === "NotAllowedError"
     ? "El móvil no ha dado permiso para usar la cámara. Actívalo en los ajustes del navegador, o lee el QR con la cámara normal."
     : "No se ha podido encender la cámara. Lee el QR con la cámara normal del móvil.";
 
-export function LectorQr({ onTexto }) {
+export function LectorQr({ onTexto, destello }) {
   const videoRef = useRef(null);
+  const [encendido, setEncendido] = useState(null);
+  useEffect(() => {
+    if (!destello) return undefined;
+    setEncendido(destello.tipo);
+    const t = setTimeout(() => setEncendido(null), DESTELLO_MS);
+    return () => clearTimeout(t);
+  }, [destello]);
   const onTextoRef = useRef(onTexto);
   useEffect(() => {
     onTextoRef.current = onTexto;
@@ -107,8 +119,19 @@ export function LectorQr({ onTexto }) {
 
   return (
     <div className="space-y-2">
-      <div className="overflow-hidden" style={{ borderRadius: R.caja, background: C.ink, aspectRatio: "1 / 1" }}>
+      <div className="overflow-hidden relative" style={{ borderRadius: R.caja, background: C.ink, aspectRatio: "1 / 1" }}>
         <video ref={videoRef} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+        <div
+          aria-hidden="true"
+          data-destello={encendido || undefined}
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            borderRadius: R.caja,
+            border: `8px solid ${encendido === "noVale" ? C.peligro : C.verdeBien}`,
+            opacity: encendido ? 1 : 0,
+            transition: encendido ? "none" : "opacity 250ms ease-out",
+          }}
+        />
       </div>
       {fallo ? (
         <LineaAviso className="text-sm">{fallo}</LineaAviso>

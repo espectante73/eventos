@@ -97,4 +97,17 @@ describe("el lector de QR", () => {
     expect(document.body.textContent).toContain("No se ha podido encender la cámara");
     vista.desmontar();
   });
+
+  it("el recuadro destella verde o rojo un momento en cada lectura (v111.3)", async () => {
+    const vista = montar(<LectorQr onTexto={() => {}} destello={null} />);
+    const capa = () => document.body.querySelector("[aria-hidden='true'].absolute");
+    expect(capa().dataset.destello).toBeUndefined();
+    vista.pintar(<LectorQr onTexto={() => {}} destello={{ tipo: "vale", vez: 1 }} />);
+    expect(capa().dataset.destello).toBe("vale");
+    vista.pintar(<LectorQr onTexto={() => {}} destello={{ tipo: "noVale", vez: 2 }} />);
+    expect(capa().dataset.destello).toBe("noVale");
+    await espera(750);
+    expect(capa().dataset.destello).toBeUndefined();
+    vista.desmontar();
+  });
 });

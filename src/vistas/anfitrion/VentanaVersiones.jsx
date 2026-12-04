@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111.3",
+    cambios: [
+      "Lector de QR de la entrada (a petición tuya: faltaba notar la lectura). Al leer un QR que vale suena un bip como el de la caja del súper y el recuadro de la cámara destella en verde.",
+      "Si no vale (no es una invitación, ya están acreditados, las llegadas están cerradas o nadie está en regla): dos bips graves y destello rojo, para notarlo sin mirar.",
+      "El bip suena aunque el móvil esté en silencio. En Android, además, vibra: una vez si vale, dos si no. En el iPhone no puede vibrar: Apple solo deja vibrar a una página cuando el dedo toca un botón, y leer un QR no es un toque.",
+    ],
+  },
+  {
     version: "111.2",
     cambios: [
       "Email del álbum en tandas (a petición tuya): como mucho 60 al día, para dejar sitio a los demás emails, y sin partir familias. Si una familia no cabe entera, pasa entera al día siguiente.",
