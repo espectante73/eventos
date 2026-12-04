@@ -146,6 +146,10 @@ describe("los interruptores del día del evento, en un solo sitio", () => {
     const cambian = archivos.filter((r) => /\.\.\.evento,\s*fotosFiestaAbierta:/.test(sinComentarios(leer(r))));
     expect(cambian.map((r) => r.split("/").pop())).toEqual(["VentanaDiaEvento.jsx"]);
   });
+  it("y el álbum (v111), también solo ahí", () => {
+    const cambian = archivos.filter((r) => /\.\.\.evento,\s*albumAbierto:/.test(sinComentarios(leer(r))));
+    expect(cambian.map((r) => r.split("/").pop())).toEqual(["VentanaDiaEvento.jsx"]);
+  });
 });
 
 // Norma 9 (él, v59.1): las preguntas se responden «Sí» / «No». Solo lo que

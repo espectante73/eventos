@@ -241,7 +241,8 @@ export const archivoFotosEvento = (evento) => {
   const nombre = limpiarNombre(nombreDelEvento(evento));
   return nombre ? `Fotos de ${nombre}.zip` : "Fotos del evento.zip";
 };
-const limpiarNombre = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
+// También para el nombre de cada foto del álbum (lib/albumFiesta.js).
+export const limpiarNombre = (t) => String(t || "").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim();
 
 export function nombresDescargaFotosFiesta(fotos) {
   const usados = new Set();

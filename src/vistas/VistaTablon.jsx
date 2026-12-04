@@ -38,6 +38,8 @@ import { tituloZonas } from "../lib/zonasTablon";
 import { preguntasDe, claveOpinionMovil, leerMiOpinion, guardarOpinion } from "../lib/encuesta";
 import { TarjetaOpinion, VentanaOpinion, ResultadoEncuesta } from "./OpinionTablon";
 import { useCambiosTablon } from "../lib/canalTablon";
+import { leerAlbum, RENOVAR_ALBUM_MS } from "../lib/albumFiesta";
+import { TarjetaAlbum, VentanaAlbum } from "./AlbumTablon";
 
 const BUCKET_MUSICA = "musica-ambiental";
 
@@ -108,6 +110,10 @@ export function VistaTablon({ token }) {
   // tablon_mi_opinion ({ abierta, yaOpino, mia }), o null.
   const [opinion, setOpinion] = useState(null);
   const [verOpinion, setVerOpinion] = useState(false);
+  // El álbum del evento (v111): solo con su enlace personal, con email y
+  // abierto (lib/albumFiesta.js). null: no sale.
+  const [album, setAlbum] = useState(null);
+  const [verAlbum, setVerAlbum] = useState(false);
   // El QR de su mesa (v93, él): el de la dirección si viene de escanearlo,
   // o el que ya leyó este móvil. Confirma el móvil para subir fotos solo.
   const [qrMesa] = useState(() => qrMesaDeEsteMovil(getQrMesaFromUrl()));
@@ -267,6 +273,27 @@ export function VistaTablon({ token }) {
     },
     [token, claveLocalStorage]
   );
+
+  // El álbum se pide al abrirlo él y se renueva antes de que caduque su
+  // pase (2 h); no en cada refresco del tablón: cada vez es un pase nuevo.
+  const albumAbierto = estado === "listo" && evento?.albumAbierto === true;
+  useEffect(() => {
+    if (!albumAbierto) {
+      setAlbum(null);
+      return undefined;
+    }
+    let vigente = true;
+    const pedir = () =>
+      leerAlbum(supabase, { token, clave: claveDelEnlacePersonal(getClaveTablonFromUrl(), respuestaVerificadaRef.current), respuesta: respuestaVerificadaRef.current }).then(
+        (leido) => vigente && setAlbum(leido)
+      );
+    pedir();
+    const renovar = setInterval(pedir, RENOVAR_ALBUM_MS);
+    return () => {
+      vigente = false;
+      clearInterval(renovar);
+    };
+  }, [albumAbierto, token]);
 
   // Primer arranque: valida el token, genera (o recupera) el id de este
   // dispositivo, y mira si ya hay un nombre guardado de una vez anterior
@@ -817,6 +844,8 @@ export function VistaTablon({ token }) {
           </div>
         )}
 
+        {album && <TarjetaAlbum album={album} onAbrir={() => setVerAlbum(true)} />}
+        {verAlbum && album && <VentanaAlbum album={album} evento={evento} onCerrar={() => setVerAlbum(false)} />}
         {diaFotos && (
           <TarjetaFotosFiesta destacada estado={fotosFiesta} qrMesa={qrMesa} onSubir={subirFoto} onEliminar={eliminarFoto} onVerificar={verificarFoto} onMarcarFamilia={marcarFoto} />
         )}

@@ -188,3 +188,65 @@ it("Opiniones: cuántas y, con el Modo Pruebas, que las de ahora se borran al sa
   expect(document.body.querySelector("[data-opiniones-prueba]").textContent).toContain("se borran al salir");
   prueba.desmontar();
 });
+
+// v111 (él): el álbum. Él elige fuera, arrastra aquí las del ZIP y lo abre
+// cuando quiere (abrirlo pregunta: es enseñarlo a los invitados).
+const FOTO_ZIP = { id: "1", familia: "medina", quien: "Medina, Ana", ruta: "fiesta/1.jpg", creadaEn: "2026-12-11T22:47:00", elegida: true };
+const conFotoElegida = () => Promise.resolve([FOTO_ZIP]);
+const soltar = (el, nombres) =>
+  act(() => {
+    const e = new Event("drop", { bubbles: true, cancelable: true });
+    Object.defineProperty(e, "dataTransfer", { value: { files: nombres.map((name) => ({ name })) } });
+    el.dispatchEvent(e);
+  });
+
+it("el álbum sin el SQL de la v111: lo dice y «Elegir» no se puede pulsar", async () => {
+  const vista = montar(<VentanaDiaEvento data={{ evento: {}, persistEvento: () => {}, obtenerFotosFiesta: conFotoElegida }} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Falta subir el SQL de la versión 111.");
+  expect(boton("Elegir").disabled).toBe(true);
+  expect(document.body.textContent).not.toContain("Álbum ·");
+  vista.desmontar();
+});
+
+it("el álbum: cuántas elegidas; «Abrir» pregunta antes y «Cerrar» cierra sin preguntar", async () => {
+  const guardados = [];
+  const cerrado = montar(<VentanaDiaEvento data={{ evento: { albumAbierto: null }, persistEvento: (e) => guardados.push(e), obtenerFotosFiesta: conFotoElegida }} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.querySelector("[data-elegidas]").textContent).toBe("Elegidas · 1");
+  expect(document.body.textContent).toContain("Álbum · cerrado");
+  cerrado.pulsar(botones("Abrir").at(-1));
+  expect(document.body.textContent).toContain("¿Abrir el álbum?");
+  expect(document.body.textContent).toContain("Quien tiene email lo verá en su tablón (1 foto).");
+  expect(guardados).toEqual([]);
+  cerrado.pulsar(boton("Sí"));
+  expect(guardados).toEqual([{ albumAbierto: true }]);
+  cerrado.desmontar();
+
+  const abierto = montar(<VentanaDiaEvento data={{ evento: { albumAbierto: true }, persistEvento: (e) => guardados.push(e), obtenerFotosFiesta: conFotoElegida }} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Álbum · abierto");
+  abierto.pulsar(boton("Cerrar"));
+  expect(guardados.at(-1)).toEqual({ albumAbierto: false });
+  abierto.desmontar();
+});
+
+it("arrastrar: una renombrada no se reconoce; si dejan fuera alguna de antes, pregunta", async () => {
+  const elegidas = [];
+  const data = { evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: () => Promise.resolve([FOTO_ZIP, { ...FOTO_ZIP, id: "2", quien: "Abreu, Luis", ruta: "fiesta/2.jpg", elegida: false }]), elegirAlbum: async (ids) => elegidas.push(ids) };
+  const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
+  await act(async () => {});
+  const zona = document.body.querySelector("[data-soltar-album]");
+  await soltar(zona, ["IMG_0001.jpg"]);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("No se reconoce ninguna");
+  expect(document.body.textContent).toContain("tienen que llevar el nombre que les dio el ZIP");
+  vista.pulsar(boton("Entendido"));
+
+  await soltar(zona, ["Abreu, Luis · 22.47.jpg"]);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("¿Quitar la otra?");
+  expect(boton("No")).toBeTruthy();
+  expect(elegidas).toEqual([]);
+  vista.desmontar();
+});

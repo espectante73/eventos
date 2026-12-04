@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111",
+    cambios: [
+      "Álbum del evento (paso 1). En Día del evento, debajo de «Descargar»: «Elegidas». Se eligen las fotos fuera de la app, como siempre, y se arrastran ahí las del ZIP (o se escogen con «Elegir»). La app las reconoce por el nombre que les dio el ZIP: no hay que cambiárselo.",
+      "No se vuelven a subir: solo dos copias pequeñas de cada una (el almacén gratis no da para dos copias). Si alguna de las que ya estaban no viene, pregunta si se quita.",
+      "«Álbum · cerrado / abierto»: abrirlo pregunta antes. Abierto, lo ve en su tablón SOLO quien tiene email y entra con su enlace personal: arriba las fotos de familia, debajo los momentos. Ninguna dice de quién es.",
+      "Al tocar una, se ve en grande («12 de 52»), con flechas para pasar y «Descargar» (la original; en el móvil, con «Guardar imagen»).",
+      "Necesita el SQL v111. El email del álbum, en el paso 2.",
+    ],
+  },
+  {
     version: "110.9",
     cambios: [
       "Acomodación: al soltar una familia en una mesa llena, pregunta «¿Cenan en los sitios de otros de la mesa?». Con «Sí», se sienta ahí sin ocupar sitio: es la familia que llega tarde y cena en los sitios de los anfitriones mientras bailan.",

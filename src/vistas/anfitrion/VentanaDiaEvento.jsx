@@ -18,11 +18,16 @@
 // su fecha de cierre (él: «un par de días después del evento»): pasado ese
 // día, se cierran solas (fotosAbiertasAhora, igual que la base).
 //
+// El álbum (v111): él arrastra aquí las fotos del ZIP que quiere en el
+// álbum (las elige fuera, como siempre; lib/albumFiesta.js las reconoce por
+// el nombre) y lo abre cuando quiere: entonces lo ve en su tablón quien
+// tiene email, con su enlace personal.
+//
 // v109.2 (él): «Tiempo real» abre el Cronograma ya marcando, en su propia
 // ventana. Y lo de imprimir (tarjetas QR, de acomodación y sobres) se
 // fue a Acomodación (ImprimirAcomodacion.jsx): se prepara antes del día.
-import { useEffect, useState } from "react";
-import { DoorOpen, DoorClosed, Camera, CameraOff, Download, MessageSquareText, Timer } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { DoorOpen, DoorClosed, Camera, CameraOff, Download, MessageSquareText, Timer, Images, ImagePlus } from "lucide-react";
 import { C, OP, T, conAlfa, inputStyle } from "../../theme";
 import { VentanaFlotante } from "../../components/VentanaFlotante";
 import { Boton, EnlaceTexto } from "../../components/Boton";
@@ -30,7 +35,8 @@ import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
 import { supabase } from "../../supabaseClient";
 import { crearZip } from "../../lib/zip";
 import { descargarBlob } from "../../lib/descargas";
-import { bajarFotosFiesta, archivoFotosEvento } from "../../lib/fotosFiesta";
+import { bajarFotosFiesta, archivoFotosEvento, CUBO_FOTOS_FIESTA } from "../../lib/fotosFiesta";
+import { reconocerArchivosAlbum, fueraDelAlbum, prepararAlbum, textoAlbumPreparado } from "../../lib/albumFiesta";
 import { VentanaOpiniones } from "./VentanaOpiniones";
 import { useSeccion } from "../../lib/useSeccion";
 import { contarTablon } from "../../lib/entradasTablon";
@@ -57,9 +63,10 @@ function Separador({ fila }) {
 
 // La celda del texto: icono y rótulo en una línea; debajo, en pequeño, para
 // qué es el botón.
-function CeldaTexto({ fila, Icono, titulo, children }) {
+// `resto`: lo que la fila necesite además (la del álbum, recibir fotos arrastradas).
+function CeldaTexto({ fila, Icono, titulo, children, className = "", style, ...resto }) {
   return (
-    <div className={CELDA_TEXTO} style={{ gridRow: fila }}>
+    <div className={`${CELDA_TEXTO} ${className}`.trim()} style={{ gridRow: fila, ...style }} {...resto}>
       <span className="flex items-center gap-2 text-sm min-w-0" style={{ color: C.ink }}>
         <Icono size={16} style={{ flexShrink: 0 }} />
         <span className="truncate">{titulo}</span>
@@ -105,7 +112,7 @@ function FilaAbrirCerrar({ fila, abierta, Icono, IconoCerrada, rotulo, estados =
 // `marcador` (desde VistaAnfitrion): { abierto, abrir, abrirAlAcreditar, cerrar }.
 // `abrirTiempoReal`: abre la ventana «Tiempo real» (también de la barra).
 export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoReal }) {
-  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones } = data;
+  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum } = data;
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
 
   // La acreditación (él, v70.8): las llegadas y el marcador grande, que
@@ -196,6 +203,67 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
       soloAviso: true,
     });
   };
+  // El álbum (v111). Las fotos arrastradas (o elegidas con «Elegir»), por
+  // el nombre del ZIP; si quedan fuera algunas de las que ya estaban, se
+  // pregunta si salen. Al terminar, cuántas tiene y qué no se reconoció.
+  const sinSqlAlbum = !("albumAbierto" in evento);
+  const albumAbierto = evento.albumAbierto === true;
+  const elegidas = (fotos || []).filter((f) => f.elegida).length;
+  const [avance, setAvance] = useState(null);
+  const [encima, setEncima] = useState(false);
+  const campoArchivos = useRef(null);
+  const llenarAlbum = async (archivos) => {
+    if (sinSqlAlbum || avance || !archivos?.length) return;
+    const lista = await obtenerFotosFiesta();
+    const { reconocidas, desconocidos } = reconocerArchivosAlbum(lista, archivos);
+    if (!reconocidas.length) {
+      preguntar({ titulo: "No se reconoce ninguna", texto: textoAlbumPreparado({ total: lista.filter((f) => f.elegida).length, fallidas: 0, desconocidos }), soloAviso: true });
+      return;
+    }
+    const hacer = async (quitarOtras) => {
+      setAvance({ hechas: 0, de: reconocidas.filter((r) => !r.foto.elegida).length });
+      const r = await prepararAlbum({
+        fotos: lista,
+        reconocidas,
+        quitarOtras,
+        subir: async (ruta, blob) => {
+          const { error } = await supabase.storage.from(CUBO_FOTOS_FIESTA).upload(ruta, blob, { contentType: "image/jpeg", upsert: true });
+          if (error) throw error;
+        },
+        elegir: elegirAlbum,
+        borrar: (rutas) => supabase.storage.from(CUBO_FOTOS_FIESTA).remove(rutas),
+        alAvanzar: (hechas, de) => setAvance({ hechas, de }),
+      });
+      setAvance(null);
+      setFotos(await obtenerFotosFiesta());
+      preguntar({ titulo: r.aviso ? "No se pudo" : "Álbum preparado", texto: r.aviso || textoAlbumPreparado({ ...r, desconocidos }), soloAviso: true });
+    };
+    const fuera = fueraDelAlbum(lista, reconocidas);
+    if (!fuera.length) return hacer(true);
+    preguntar({
+      titulo: `¿Quitar ${fuera.length === 1 ? "la otra" : `las otras ${fuera.length}`}?`,
+      texto: `${fuera.length === 1 ? "Una foto que ya estaba en el álbum no está" : `${fuera.length} fotos que ya estaban en el álbum no están`} entre estas. «Sí» las quita; «No» las deja y añade estas.`,
+      peligro: false,
+      alConfirmar: () => hacer(true),
+      otra: { rotulo: "No", alConfirmar: () => hacer(false) },
+    });
+  };
+  const soltarEnAlbum = (e) => {
+    e.preventDefault();
+    setEncima(false);
+    llenarAlbum([...(e.dataTransfer?.files || [])]);
+  };
+  // Abrirlo es enseñarlo a los invitados: pregunta antes. Cerrarlo, no.
+  const alternarAlbum = () =>
+    albumAbierto
+      ? persistEvento({ ...evento, albumAbierto: false })
+      : preguntar({
+          titulo: "¿Abrir el álbum?",
+          texto: `Quien tiene email lo verá en su tablón (${elegidas} ${elegidas === 1 ? "foto" : "fotos"}).`,
+          peligro: false,
+          alConfirmar: () => persistEvento({ ...evento, albumAbierto: true }),
+        });
+
 
   return (
     <VentanaFlotante clave="diaEvento" titulo="Día del evento" onCerrar={onCerrar} ancho="min(340px, calc(100vw - 48px))">
@@ -286,6 +354,52 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
             <Boton onClick={descargarFotos} disabled={descargando} className={CELDA_BOTON} style={{ gridRow: 9 }}>
               {descargando ? "Preparando…" : "Descargar"}
             </Boton>
+            <Separador fila={10} />
+            {/* Se arrastran encima de la fila (o del botón); «Elegir», sin arrastrar. */}
+            <CeldaTexto
+              fila={11}
+              Icono={ImagePlus}
+              titulo={<b data-elegidas>Elegidas · {elegidas}</b>}
+              data-soltar-album
+              className="rounded"
+              style={{ outline: encima ? `2px dashed ${C.gold}` : "none", outlineOffset: 4 }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setEncima(true);
+              }}
+              onDragLeave={() => setEncima(false)}
+              onDrop={soltarEnAlbum}
+            >
+              {sinSqlAlbum ? "Falta subir el SQL de la versión 111." : "Arrastra aquí las del ZIP que quieras en el álbum."}
+            </CeldaTexto>
+            <Boton
+              onClick={() => campoArchivos.current?.click()}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={soltarEnAlbum}
+              disabled={sinSqlAlbum || Boolean(avance)}
+              className={CELDA_BOTON}
+              style={{ gridRow: 11 }}
+            >
+              {avance ? `${avance.hechas} de ${avance.de}` : "Elegir"}
+            </Boton>
+            <input
+              ref={campoArchivos}
+              type="file"
+              accept="image/jpeg"
+              multiple
+              hidden
+              data-campo-album
+              onChange={(e) => {
+                const elegidos = [...(e.target.files || [])];
+                e.target.value = "";
+                llenarAlbum(elegidos);
+              }}
+            />
+            {!sinSqlAlbum && (
+              <FilaAbrirCerrar fila={12} abierta={albumAbierto} Icono={Images} IconoCerrada={Images} rotulo="Álbum" estados={["abierto", "cerrado"]} onAlternar={alternarAlbum}>
+                {albumAbierto ? "Dejar de permitir verlo en el tablón." : "Permitir verlo en el tablón a quien tiene email."}
+              </FilaAbrirCerrar>
+            )}
           </>
         )}
       </div>

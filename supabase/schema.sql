@@ -124,6 +124,10 @@ CREATE TABLE public.evento (
     -- «2026-12-13»; vacío = hasta cerrarla a mano. Vale también para las
     -- opiniones. Lo decide fotos_fiesta_abiertas().
     "fotosFiestaHasta" text,
+    -- El álbum de la fiesta, abierto (v111, él: «lo abriré para descargar
+    -- días después»): con él, quien tiene email ve en su tablón las fotos
+    -- elegidas (fotos_fiesta."elegida"). Sin «not null» (1.7.7).
+    "albumAbierto" boolean,
     -- «Tu opinión del evento» (v104): sus preguntas, [{ id, texto, tipo:
     -- "estrellas" | "sino" }] (vacío = las de lib/encuesta.js), y el recuadro
     -- que él publica en el tablón al cerrar ({ participan, de, porcentaje,
@@ -484,6 +488,18 @@ CREATE TABLE IF NOT EXISTS public.qr_mesas (
 );
 ALTER TABLE public.qr_mesas ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.qr_mesas FROM anon, authenticated;
+
+-- El pase del álbum (v111): lo da tablon_album a quien entra con su enlace
+-- personal y tiene email; con él en la cabecera «x-album», el almacén deja
+-- pedir los enlaces de las fotos elegidas (album_pase_vale). Sin pase, el
+-- cajón sigue cerrado: ni listando se ven. Técnica: fuera del Deshacer.
+CREATE TABLE IF NOT EXISTS public.album_pases (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    "invitadoId" uuid,
+    caduca timestamp with time zone DEFAULT (now() + interval '2 hours') NOT NULL
+);
+ALTER TABLE public.album_pases ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.album_pases FROM anon, authenticated;
 
 -- La consulta a Resend en camino (v110): pg_net solo manda la petición al
 -- terminar la transacción, así que la respuesta se recoge en la llamada
@@ -4181,6 +4197,87 @@ begin
 end;
 $$;
 
+-- Las fotos del álbum (v111): él las elige FUERA de la app y arrastra las
+-- del ZIP; la app las reconoce por el nombre (lib/albumFiesta.js) y aquí se
+-- marcan. Las que no vienen dejan de estar (el álbum = las últimas que
+-- arrastró). Devuelve cuántas quedan.
+CREATE FUNCTION public.anfitrion_elegir_album(p_token uuid, p_ids uuid[]) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    return null;
+  end if;
+  update fotos_fiesta f set "elegida" = (f.id = any(coalesce(p_ids, '{}')))
+  where f."elegida" is distinct from (f.id = any(coalesce(p_ids, '{}')));
+  return (select count(*) from fotos_fiesta f where f."elegida" and f."subida" and not f."quitada");
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) TO authenticated;
+
+-- El álbum en el tablón (v111, él: «solo los que tienen email pueden ver el
+-- álbum»): SOLO con su enlace personal (la clave de su ficha, como
+-- tablon_mi_email), con email (el suyo o el de su cuenta de colaborador) y
+-- con el álbum abierto. Da un pase de 2 horas y las fotos: primero las de
+-- familia; ninguna dice de quién es (él: «que la foto no identifique a
+-- nadie por nombre»). Si no, null: el tablón no enseña nada.
+CREATE FUNCTION public.tablon_album(p_token uuid, p_clave text, p_respuesta text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_yo invitados;
+  v_pase uuid;
+begin
+  v_yo := (select t from tablon_invitado(p_token, p_respuesta) t limit 1);
+  if v_yo.id is null or coalesce(p_clave, '') = '' or v_yo."claveTablon" is distinct from p_clave then
+    return null;
+  end if;
+  if not coalesce((select "albumAbierto" from evento limit 1), false) then
+    return null;
+  end if;
+  if coalesce(trim(v_yo."email"), '') = '' and not exists (
+    select 1 from colaboradores c where c."invitadoId" = v_yo.id and coalesce(trim(c."email"), '') <> ''
+  ) then
+    return null;
+  end if;
+  delete from album_pases p where p.caduca < now();
+  insert into album_pases ("invitadoId") values (v_yo.id) returning id into v_pase;
+  return jsonb_build_object(
+    'pase', v_pase,
+    'fotos', coalesce((
+      select jsonb_agg(jsonb_build_object('id', f.id, 'ruta', f."ruta", 'deFamilia', coalesce(f."deFamilia", false))
+        order by coalesce(f."deFamilia", false) desc, f."creadaEn")
+      from fotos_fiesta f
+      where f."elegida" and f."subida" and not f."quitada"
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- Para la política del cajón (v111): el pase de la cabecera «x-album» vale
+-- (sin caducar, con el álbum abierto) y el archivo es de una foto elegida:
+-- la original o sus copias pequeñas de album/ (lib/albumFiesta.js).
+CREATE FUNCTION public.album_pase_vale(p_nombre text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select coalesce((select "albumAbierto" from evento limit 1), false)
+    and exists (
+      select 1 from album_pases p
+      where p.id::text = (coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json ->> 'x-album')
+        and p.caduca > now()
+    )
+    and exists (
+      select 1 from fotos_fiesta f
+      where f."elegida" and f."subida" and not f."quitada"
+        and p_nombre in (f."ruta", 'album/' || f.id || '-mini.jpg', 'album/' || f.id || '-medio.jpg')
+    );
+$$;
+
 -- Su opinión, para el tablón (v104): si están abiertas, si esta persona ya
 -- opinó (desde cualquier móvil) y la suya, solo si este móvil tiene su clave.
 CREATE FUNCTION public.tablon_mi_opinion(p_token uuid, p_respuesta text, p_clave text) RETURNS jsonb
@@ -4971,13 +5068,23 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('fotos-fiesta', 'fotos-fiesta', false, 1572864, array['image/jpeg'])
   on conflict (id) do update set public = false, file_size_limit = 1572864, allowed_mime_types = array['image/jpeg'];
 
+-- Y el álbum (v111): el anfitrión sube las copias pequeñas a album/, y las
+-- ve quien trae el pase (album_pase_vale).
 create policy fotos_fiesta_sube on storage.objects
   for insert to anon, authenticated
-  with check (bucket_id = 'fotos-fiesta' and public.foto_fiesta_reservada(name));
+  with check (
+    bucket_id = 'fotos-fiesta'
+    and (public.foto_fiesta_reservada(name) or (public.es_anfitrion() and (storage.foldername(name))[1] = 'album'))
+  );
+
+create policy fotos_fiesta_reemplaza on storage.objects
+  for update to authenticated
+  using (bucket_id = 'fotos-fiesta' and public.es_anfitrion() and (storage.foldername(name))[1] = 'album')
+  with check (bucket_id = 'fotos-fiesta' and public.es_anfitrion() and (storage.foldername(name))[1] = 'album');
 
 create policy fotos_fiesta_ver on storage.objects
   for select to anon, authenticated
-  using (bucket_id = 'fotos-fiesta' and (public.es_anfitrion() or public.foto_fiesta_quitada(name)));
+  using (bucket_id = 'fotos-fiesta' and (public.es_anfitrion() or public.foto_fiesta_quitada(name) or public.album_pase_vale(name)));
 
 create policy fotos_fiesta_borra on storage.objects
   for delete to anon, authenticated

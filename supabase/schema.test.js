@@ -248,6 +248,32 @@ describe("las fotos de la fiesta", () => {
     expect(sql).toMatch(/fotos_fiesta_ver[\s\S]{0,160}public\.es_anfitrion\(\)/);
   });
 
+  // v111 (él): el álbum lo ve SOLO quien tiene email, con su enlace
+  // personal y el álbum abierto. Sin el pase, el cajón sigue cerrado.
+  it("el álbum: enlace personal, email y abierto; un pase de 2 h que el cajón comprueba", () => {
+    const a = cuerpoDe("tablon_album");
+    expect(a).toContain("from tablon_invitado(p_token, p_respuesta)");
+    expect(a).toContain(`coalesce(p_clave, '') = '' or v_yo."claveTablon" is distinct from p_clave`);
+    expect(a).toContain(`if not coalesce((select "albumAbierto" from evento limit 1), false) then`);
+    expect(a).toContain(`coalesce(trim(v_yo."email"), '') = '' and not exists`);
+    expect(a).toContain('c."invitadoId" = v_yo.id');
+    // Ninguna foto dice de quién es (él).
+    expect(a).not.toMatch(/'quien'|"invitadoId", 'familia'|f\."familia"/);
+    expect(sql).toContain("caduca timestamp with time zone DEFAULT (now() + interval '2 hours') NOT NULL");
+    expect(sql).toContain("REVOKE ALL ON public.album_pases FROM anon, authenticated;");
+    expect(cuerpoDe("foto_de_datos")).not.toContain("album_pases");
+    const vale = cuerpoDe("album_pase_vale");
+    expect(vale).toContain("current_setting('request.headers', true)");
+    expect(vale).toContain("->> 'x-album'");
+    expect(vale).toContain("p.caduca > now()");
+    expect(vale).toContain(`f."elegida" and f."subida" and not f."quitada"`);
+    expect(sql).toMatch(/fotos_fiesta_ver[\s\S]{0,200}public\.album_pase_vale\(name\)/);
+    // Las copias pequeñas, solo el anfitrión y solo en album/.
+    expect(sql).toMatch(/fotos_fiesta_sube[\s\S]{0,240}public\.es_anfitrion\(\) and \(storage\.foldername\(name\)\)\[1\] = 'album'/);
+    expect(cuerpoDe("anfitrion_elegir_album")).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) FROM PUBLIC, anon;");
+  });
+
   it("subir pide antes confirmar el móvil: año y mesa contra su ficha, con tope de 5 fallos", () => {
     expect(cuerpoDe("tablon_reservar_foto")).toContain("if not foto_fiesta_movil_verificado(v_yo.id, p_dispositivo) then");
     const v = cuerpoDe("tablon_verificar_foto");

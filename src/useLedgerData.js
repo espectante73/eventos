@@ -1047,6 +1047,16 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     return data || [];
   }, [rol]);
 
+  // Las fotos del álbum (v111): marca estas y desmarca las demás. Devuelve
+  // cuántas quedan, o null si no se pudo (sin el SQL de la v111, también).
+  const elegirAlbum = useCallback(
+    async (ids) => {
+      const { data, error } = await supabase.rpc("anfitrion_elegir_album", { p_token: rol, p_ids: ids });
+      return error || typeof data !== "number" ? null : data;
+    },
+    [rol]
+  );
+
   // Las opiniones del evento (v104), anónimas: [{ respuestas, comentario }],
   // sin nombres ni hora. null sin el SQL de la v104 (o si falla).
   const obtenerOpiniones = useCallback(async () => {
@@ -1810,6 +1820,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     obtenerHistorialTexto,
     obtenerZonasPrevia,
     obtenerFotosFiesta,
+    elegirAlbum,
     obtenerOpiniones,
     obtenerQrMesas,
     obtenerFamilia,
