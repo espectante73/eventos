@@ -4053,6 +4053,56 @@ begin
 end;
 $$;
 
+-- Lo mismo con el QR de SU INVITACIÓN (él, v111.4), para quien no escaneó
+-- el de la mesa en el evento («se distrajo») y quiere subir después: el
+-- código de su familia (qr_familias), su año y, además, que conste
+-- ACREDITADO en la entrada (él: quien no fue no se acreditó, y la
+-- invitación se puede reenviar; si al acomodador se le olvidó, el marcador
+-- de la entrada ya avisa). Responde 'ok', 'no' (no es una invitación del
+-- evento, o el año no coincide), 'otraFamilia' (cuenta como fallo),
+-- 'llegada' (no consta acreditado: no cuenta como fallo), 'faltan',
+-- 'bloqueado', 'nombre' o 'movil', como tablon_verificar_foto.
+CREATE FUNCTION public.tablon_verificar_foto_invitacion(p_token uuid, p_respuesta text, p_dispositivo text, p_anio text, p_codigo text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'extensions', 'pg_temp'
+    AS $$
+declare
+  v_yo invitados;
+  v_grupo text;
+  v_acierto boolean;
+begin
+  v_yo := (select t from tablon_invitado(p_token, p_respuesta) t limit 1);
+  if v_yo.id is null then
+    return 'nombre';
+  end if;
+  if coalesce(p_dispositivo, '') = '' then
+    return 'movil';
+  end if;
+  if not ficha_con_claves(v_yo."anioNacimiento", v_yo."mesa") then
+    return 'faltan';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('fotos_fiesta_intentos:' || v_yo.id));
+  if (select count(*) from fotos_fiesta_intentos i
+      where i."invitadoId" = v_yo.id and not i."acierto"
+        and i."creadoEn" > now() - interval '15 minutes') >= 5 then
+    return 'bloqueado';
+  end if;
+  v_grupo := (select q."grupoFamiliar" from qr_familias q where q.codigo = lower(trim(coalesce(p_codigo, ''))));
+  if v_grupo is not null and v_grupo is distinct from coalesce(nullif(v_yo."grupoFamiliar", ''), v_yo."apellido") then
+    insert into fotos_fiesta_intentos ("invitadoId", "dispositivoId", "acierto")
+    values (v_yo.id, p_dispositivo, false);
+    return 'otraFamilia';
+  end if;
+  v_acierto := v_grupo is not null and trim(v_yo."anioNacimiento") = trim(coalesce(p_anio, ''));
+  if v_acierto and not coalesce(v_yo."presente", false) then
+    return 'llegada';
+  end if;
+  insert into fotos_fiesta_intentos ("invitadoId", "dispositivoId", "acierto")
+  values (v_yo.id, p_dispositivo, v_acierto);
+  return case when v_acierto then 'ok' else 'no' end;
+end;
+$$;
+
 -- «De dónde venimos» (v73, él): las zonas de los confirmados (sin los que
 -- dijeron «No asiste») y cuántos de cada una, tal como están escritas en
 -- la Lista. Solo a un invitado identificado (la misma llave que

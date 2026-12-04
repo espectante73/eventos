@@ -306,6 +306,20 @@ describe("las fotos de la fiesta", () => {
     expect(sql).toContain("select cron.schedule('album-cola', '5 * * * *', 'select public.album_enviar_cola()');");
   });
 
+  // v111.4 (él): con el QR de su invitación, solo si consta acreditado.
+  it("confirmar con la invitación: su familia, su año y acreditado; otra familia cuenta como fallo", () => {
+    const f = cuerpoDe("tablon_verificar_foto_invitacion");
+    expect(f).toContain("from tablon_invitado(p_token, p_respuesta)");
+    expect(f).toContain('if not ficha_con_claves(v_yo."anioNacimiento", v_yo."mesa") then');
+    expect(f).toMatch(/not i\."acierto"[\s\S]{0,90}interval '15 minutes'\) >= 5 then/);
+    expect(f).toContain("from qr_familias q where q.codigo = lower(trim(coalesce(p_codigo, '')))");
+    expect(f).toContain(`coalesce(nullif(v_yo."grupoFamiliar", ''), v_yo."apellido")`);
+    expect(f).toContain(`if v_acierto and not coalesce(v_yo."presente", false) then`);
+    // 'otraFamilia' apunta el fallo; 'llegada' no.
+    expect(f.indexOf("return 'otraFamilia';")).toBeGreaterThan(f.indexOf("insert into fotos_fiesta_intentos"));
+    expect(f.indexOf("return 'llegada';")).toBeLessThan(f.lastIndexOf("insert into fotos_fiesta_intentos"));
+  });
+
   it("subir pide antes confirmar el móvil: año y mesa contra su ficha, con tope de 5 fallos", () => {
     expect(cuerpoDe("tablon_reservar_foto")).toContain("if not foto_fiesta_movil_verificado(v_yo.id, p_dispositivo) then");
     const v = cuerpoDe("tablon_verificar_foto");

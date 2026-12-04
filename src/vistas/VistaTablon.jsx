@@ -27,7 +27,7 @@ import { uid } from "../lib/id";
 import { leerEvento } from "../lib/leerEvento";
 import { rondasTablon, pendientesDelTablon } from "../lib/rondasTablon";
 import { TeFaltaTablon } from "./TeFaltaTablon";
-import { subirFotoFiesta, eliminarFotoFiesta, verificarFotoFiesta, marcarFotoFamilia, qrMesaDeEsteMovil, olvidarQrMesa } from "../lib/fotosFiesta";
+import { subirFotoFiesta, eliminarFotoFiesta, verificarFotoFiesta, verificarConInvitacion, marcarFotoFamilia, qrMesaDeEsteMovil, olvidarQrMesa } from "../lib/fotosFiesta";
 import { TarjetaFotosFiesta } from "./TarjetaFotosFiesta";
 import { TarjetaNoticia, CabeceraNoticia, CuerpoZonas, ImagenNoticia } from "./NoticiaTablon";
 import { RegistroTablon } from "./RegistroTablon";
@@ -540,6 +540,11 @@ export function VistaTablon({ token }) {
       return resultado;
     });
 
+  // O con el QR de su invitación (v111.4): el código de su familia, leído
+  // de la imagen; el año, el de la entrada.
+  const verificarInvitacion = (codigo) =>
+    conFotosAlDia((quien) => verificarConInvitacion(supabase, { ...quien, anio: anioDeRespuesta(quien.respuesta), codigo }));
+
   // La foto de familia (v85.5): la marca quien la subió, desde su móvil.
   const marcarFoto = (id, marcar) => conFotosAlDia((quien) => marcarFotoFamilia(supabase, { ...quien, id, marcar }));
 
@@ -847,7 +852,7 @@ export function VistaTablon({ token }) {
         {album && <TarjetaAlbum album={album} onAbrir={() => setVerAlbum(true)} />}
         {verAlbum && album && <VentanaAlbum album={album} evento={evento} onCerrar={() => setVerAlbum(false)} />}
         {diaFotos && (
-          <TarjetaFotosFiesta destacada estado={fotosFiesta} qrMesa={qrMesa} onSubir={subirFoto} onEliminar={eliminarFoto} onVerificar={verificarFoto} onMarcarFamilia={marcarFoto} />
+          <TarjetaFotosFiesta destacada estado={fotosFiesta} qrMesa={qrMesa} onSubir={subirFoto} onEliminar={eliminarFoto} onVerificar={verificarFoto} onVerificarInvitacion={verificarInvitacion} onMarcarFamilia={marcarFoto} />
         )}
         {diaFotos && opinion?.abierta && <TarjetaOpinion estado={opinion} onAbrir={() => setVerOpinion(true)} />}
         {verOpinion && opinion && (

@@ -6,7 +6,7 @@ import { act } from "react";
 import { montar } from "../pruebas/dibujar";
 import { TarjetaFotosFiesta } from "./TarjetaFotosFiesta";
 import { opcionesAnios } from "../lib/formato";
-import { FRASE_HORIZONTAL, FRASE_PERMISO_PADRES, ESCANEA_QR_MESA, COMPROBANDO_QR_MESA } from "../lib/fotosFiesta";
+import { FRASE_HORIZONTAL, FRASE_PERMISO_PADRES, ESCANEA_QR_MESA, COMPROBANDO_QR_MESA, FRASE_INVITACION, SIN_QR_EN_IMAGEN } from "../lib/fotosFiesta";
 
 const nada = async () => ({ aviso: "" });
 const foto = (id, mia) => ({ id, quien: "Medina, Ana", mia, creadaEn: "2026-11-13T22:47:00" });
@@ -120,6 +120,64 @@ it("sin confirmar el móvil y sin QR leído: que escanee el de su mesa", () => {
   const vista = montar(tarjeta({ fotos: [], verificado: false }, { onVerificar: nada }));
   expect(document.body.textContent).toContain(ESCANEA_QR_MESA);
   expect(document.body.querySelectorAll("select, input")).toHaveLength(0);
+  vista.desmontar();
+});
+
+// v111.4 (él): sin la tarjeta de la mesa, con el QR de su invitación.
+const elegirImagen = (campo) =>
+  act(async () => {
+    Object.defineProperty(campo, "files", { configurable: true, value: [new File(["x"], "invitacion.png", { type: "image/png" })] });
+    campo.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+it("sin la tarjeta de la mesa: «Usar mi invitación» lee su QR y confirma con su código", async () => {
+  const codigos = [];
+  const vista = montar(
+    tarjeta(
+      { fotos: [], verificado: false },
+      {
+        onVerificar: nada,
+        onVerificarInvitacion: async (c) => (codigos.push(c), { aviso: "No consta que llegaras al evento. Pregúntale a tu colaborador." }),
+        leerQr: async () => "https://nexuspoint.rsvp?acreditar=a1b2c3d4e5f6",
+      }
+    )
+  );
+  expect(document.body.textContent).toContain(ESCANEA_QR_MESA);
+  expect(document.body.textContent).toContain(FRASE_INVITACION);
+  expect(document.body.textContent).toContain("Usar mi invitación");
+  // La galería o la cámara, a su elección: sin `capture`.
+  expect(campoFoto().getAttribute("accept")).toBe("image/*");
+  expect(campoFoto().hasAttribute("capture")).toBe(false);
+  await elegirImagen(campoFoto());
+  expect(codigos).toEqual(["a1b2c3d4e5f6"]);
+  expect(document.body.textContent).toContain("No consta que llegaras al evento");
+  vista.desmontar();
+});
+
+it("una imagen sin el QR de una invitación: lo dice y no pregunta a la base", async () => {
+  const codigos = [];
+  const vista = montar(
+    tarjeta(
+      { fotos: [], verificado: false },
+      { onVerificar: nada, onVerificarInvitacion: async (c) => (codigos.push(c), { aviso: "" }), leerQr: async () => "https://otra-cosa.com/menu" }
+    )
+  );
+  await elegirImagen(campoFoto());
+  expect(codigos).toEqual([]);
+  expect(document.body.textContent).toContain(SIN_QR_EN_IMAGEN);
+  vista.desmontar();
+});
+
+it("si el QR de la mesa no valió, sigue a mano lo de la invitación", async () => {
+  const vista = montar(
+    tarjeta(
+      { fotos: [], verificado: false },
+      { qrMesa: { mesa: 3, codigo: "x" }, onVerificar: async () => ({ aviso: "Ese QR es de otra mesa: escanea el de la tuya." }), onVerificarInvitacion: nada }
+    )
+  );
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Ese QR es de otra mesa");
+  expect(document.body.textContent).toContain(FRASE_INVITACION);
   vista.desmontar();
 });
 

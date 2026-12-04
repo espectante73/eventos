@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111.4",
+    cambios: [
+      "Fotos de la fiesta (idea tuya): quien no escaneó el QR de su mesa en el evento puede confirmar su móvil con el QR de su invitación. En la tarjeta de fotos del tablón: «¿Sin la tarjeta de la mesa? Usa el QR de tu invitación» y el botón «Usar mi invitación».",
+      "Como la invitación suele estar en el mismo móvil, se elige su imagen (o una captura del email) o se le hace una foto; la app lee el QR de la imagen.",
+      "Solo vale si es la invitación de SU familia, con su año, y si consta acreditado en la entrada (tu condición: quien no fue no se acreditó). Si no consta: «No consta que llegaras al evento. Pregúntale a tu colaborador.» La de otra familia cuenta como fallo (5 en 15 minutos bloquean).",
+      "El QR de la mesa sigue igual. Necesita el SQL v111.4.",
+    ],
+  },
+  {
     version: "111.3",
     cambios: [
       "Lector de QR de la entrada (a petición tuya: faltaba notar la lectura). Al leer un QR que vale suena un bip como el de la caja del súper y el recuadro de la cámara destella en verde.",

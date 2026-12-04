@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { prepararFotoFiesta, subirFotoFiesta, eliminarFotoFiesta, verificarFotoFiesta, qrMesaDeEsteMovil, olvidarQrMesa, miniaturaFotoFiesta, nombresDescargaFotosFiesta, bajarFotosFiesta, marcarFotoFamilia, archivoFotosEvento, LIMITE_FOTO_FIESTA } from "./fotosFiesta";
+import { prepararFotoFiesta, subirFotoFiesta, eliminarFotoFiesta, verificarFotoFiesta, verificarConInvitacion, qrMesaDeEsteMovil, olvidarQrMesa, miniaturaFotoFiesta, nombresDescargaFotosFiesta, bajarFotosFiesta, marcarFotoFamilia, archivoFotosEvento, LIMITE_FOTO_FIESTA } from "./fotosFiesta";
 
 // Una reducción de mentira: el tamaño que «pesaría» cada intento.
 const reducirQuePesa = (pesos) => {
@@ -191,6 +191,21 @@ describe("confirmar el móvil: año y mesa (v68.1; v93: la mesa, del QR de su ta
       "tablon_verificar_foto",
       { p_token: "t", p_respuesta: "Medina Ana", p_dispositivo: "d1", p_anio: "1975", p_mesa: 7, p_codigo: "a1b2c3d4e5f6" },
     ]);
+  });
+
+  it("con el QR de su invitación (v111.4): su código y su año; qué hacer en cada caso", async () => {
+    const s = falso({ rpc: { tablon_verificar_foto_invitacion: { data: "ok" } } });
+    expect(await verificarConInvitacion(s, { ...QUIEN, anio: " 1975 ", codigo: " a1b2c3d4e5f6 " })).toEqual({ aviso: "", respuesta: "ok" });
+    expect(s.llamadas[0]).toEqual([
+      "tablon_verificar_foto_invitacion",
+      { p_token: "t", p_respuesta: "Medina Ana", p_dispositivo: "d1", p_anio: "1975", p_codigo: "a1b2c3d4e5f6" },
+    ]);
+    const con = async (data) => (await verificarConInvitacion(falso({ rpc: { tablon_verificar_foto_invitacion: { data } } }), { ...QUIEN, codigo: "x" })).aviso;
+    expect(await con("llegada")).toBe("No consta que llegaras al evento. Pregúntale a tu colaborador.");
+    expect(await con("otraFamilia")).toBe("Ese QR es de otra familia: usa el de tu invitación.");
+    expect(await con("no")).toBe("Ese QR no vale: usa el de tu invitación.");
+    expect(await con("bloqueado")).toContain("Espera 15 minutos");
+    expect(await con("raro")).toBe("No se pudo comprobar. Prueba otra vez.");
   });
 
   it("un QR que no vale, o el de otra mesa: qué hacer", async () => {

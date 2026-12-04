@@ -87,6 +87,30 @@ const RESPUESTAS_VERIFICAR = {
   movil: "Este navegador no deja recordar tu móvil: ábrelo fuera del modo privado y vuelve a probar.",
 };
 
+// Con el QR de su invitación (él, v111.4), para quien no escaneó el de la
+// mesa en el evento: de su familia, con su año y acreditado en la entrada
+// (tablon_verificar_foto_invitacion).
+export const FRASE_INVITACION = "¿Sin la tarjeta de la mesa? Usa el QR de tu invitación: elige su imagen o hazle una foto.";
+export const LEYENDO_INVITACION = "Leyendo el QR de tu invitación…";
+export const SIN_QR_EN_IMAGEN = "No se ve el QR de una invitación en esa imagen: prueba con otra, o hazle una foto de cerca.";
+const RESPUESTAS_INVITACION = {
+  ...RESPUESTAS_VERIFICAR,
+  no: "Ese QR no vale: usa el de tu invitación.",
+  otraFamilia: "Ese QR es de otra familia: usa el de tu invitación.",
+  llegada: "No consta que llegaras al evento. Pregúntale a tu colaborador.",
+};
+export async function verificarConInvitacion(supabase, { token, respuesta, dispositivo, anio, codigo }) {
+  const { data, error } = await supabase.rpc("tablon_verificar_foto_invitacion", {
+    p_token: token,
+    p_respuesta: respuesta,
+    p_dispositivo: dispositivo,
+    p_anio: String(anio || "").trim(),
+    p_codigo: String(codigo || "").trim(),
+  });
+  if (error || !Object.hasOwn(RESPUESTAS_INVITACION, data || "")) return { aviso: "No se pudo comprobar. Prueba otra vez.", detalle: error?.message };
+  return { aviso: RESPUESTAS_INVITACION[data], respuesta: data };
+}
+
 // `respuesta` (la del servidor) dice además si el QR guardado ya no sirve
 // ('no', 'otra'): se olvida, y la próxima vez se le pide escanear.
 export async function verificarFotoFiesta(supabase, { token, respuesta, dispositivo, anio, mesa, codigo }) {

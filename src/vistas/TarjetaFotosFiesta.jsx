@@ -16,8 +16,12 @@
 // móvil no salta a la cámara. El menú propio del iPhone (Fototeca, Hacer
 // foto, Seleccionar archivo) no se puede quitar. Es el mismo botón-etiqueta
 // con el campo escondido que «Cambiar foto» del formulario (VistaColaborador).
+//
+// Sin la tarjeta de la mesa (él, v111.4: «si se distrajo en el evento»):
+// «Usar mi invitación» lee el QR de la imagen de su invitación (o de una
+// foto de ella) y confirma el móvil si es de su familia y consta acreditado.
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, ImagePlus } from "lucide-react";
+import { Camera, Check, ImagePlus, QrCode } from "lucide-react";
 import { C, OP, T, DEDO, DORADO } from "../theme";
 import { estilosBoton } from "../components/Boton";
 import { BotonQuitar } from "../components/PreguntaSeguridad";
@@ -33,18 +37,24 @@ import {
   FALTAN_CLAVES,
   ESCANEA_QR_MESA,
   COMPROBANDO_QR_MESA,
+  FRASE_INVITACION,
+  LEYENDO_INVITACION,
+  SIN_QR_EN_IMAGEN,
   FRASE_FOTO_FAMILIA,
   FRASE_FOTOS_PERSONALES,
   FRASE_FOTOS_SOLO,
   fraseFotoFamiliaHecha,
 } from "../lib/fotosFiesta";
+import { leerQrDeImagen } from "../lib/qrDeImagen";
+import { codigoAcreditarDe } from "../lib/url";
 
 // La mesa, la del QR de su tarjeta (él, v93): con el QR leído (`qrMesa`,
 // { mesa, codigo }), se comprueba solo al aparecer, una vez; sin él, que lo
 // escanee. Lo que se coteja con su ficha lo decide el servidor.
-function ConfirmarConQr({ qrMesa, onVerificar }) {
+function ConfirmarConQr({ qrMesa, onVerificar, onVerificarInvitacion, leerQr = leerQrDeImagen }) {
   const [comprobando, setComprobando] = useState(Boolean(qrMesa));
   const [aviso, setAviso] = useState("");
+  const [leyendo, setLeyendo] = useState(false);
   const hecho = useRef(false);
   useEffect(() => {
     if (!qrMesa || hecho.current) return;
@@ -54,9 +64,43 @@ function ConfirmarConQr({ qrMesa, onVerificar }) {
       setAviso(motivo);
     });
   }, [qrMesa, onVerificar]);
-  if (!qrMesa) return <p className="text-sm mt-2">{ESCANEA_QR_MESA}</p>;
-  if (comprobando) return <p className="text-sm mt-2">{COMPROBANDO_QR_MESA}</p>;
-  return aviso ? <LineaAviso className="text-sm mt-2">{aviso}</LineaAviso> : null;
+  if (qrMesa && comprobando) return <p className="text-sm mt-2">{COMPROBANDO_QR_MESA}</p>;
+
+  const alElegirInvitacion = async (e) => {
+    const archivo = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!archivo) return;
+    setAviso("");
+    setLeyendo(true);
+    const codigo = codigoAcreditarDe(await leerQr(archivo));
+    const { aviso: motivo } = codigo ? await onVerificarInvitacion(codigo) : { aviso: SIN_QR_EN_IMAGEN };
+    setLeyendo(false);
+    setAviso(motivo);
+  };
+
+  return (
+    <>
+      {!qrMesa && <p className="text-sm mt-2">{ESCANEA_QR_MESA}</p>}
+      {aviso && <LineaAviso className="text-sm mt-2">{aviso}</LineaAviso>}
+      {onVerificarInvitacion && (
+        <>
+          <p className="text-sm mt-2" data-con-invitacion>
+            {FRASE_INVITACION}
+          </p>
+          <div className="flex justify-end zurdo:justify-start mt-2">
+            <label
+              className="boton-3d inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium cursor-pointer"
+              style={{ ...estilosBoton("secundario", "normal"), opacity: leyendo ? OP.tenue : 1 }}
+            >
+              <QrCode size={15} aria-hidden />
+              {leyendo ? LEYENDO_INVITACION : "Usar mi invitación"}
+              <input type="file" accept="image/*" className="sr-only" disabled={leyendo} onChange={alElegirInvitacion} />
+            </label>
+          </div>
+        </>
+      )}
+    </>
+  );
 }
 
 const PREGUNTA_ELIMINAR = {
@@ -77,7 +121,7 @@ const estiloAyuda = { color: C.charcoal, opacity: OP.secundario };
 // `onMarcarFamilia(id, marcar)` (v85.5): la casilla «Familia» de cada foto
 // suya, si viene en familia. Una por familia: si ya la marcó otro de ella,
 // no sale la casilla y se dice quién.
-export function TarjetaFotosFiesta({ estado, onSubir, onEliminar, onVerificar, onMarcarFamilia, qrMesa = null, destacada = false }) {
+export function TarjetaFotosFiesta({ estado, onSubir, onEliminar, onVerificar, onVerificarInvitacion, onMarcarFamilia, qrMesa = null, destacada = false, leerQr }) {
   const [subiendo, setSubiendo] = useState(false);
   const [aviso, setAviso] = useState("");
   const { fotos, maximo, menor, conPermiso } = estado;
@@ -176,7 +220,7 @@ export function TarjetaFotosFiesta({ estado, onSubir, onEliminar, onVerificar, o
             ) : estado.verificado === false && estado.faltanDatos ? (
               <p className="text-sm mt-2">{FALTAN_CLAVES}</p>
             ) : estado.verificado === false ? (
-              <ConfirmarConQr qrMesa={qrMesa} onVerificar={onVerificar} />
+              <ConfirmarConQr qrMesa={qrMesa} onVerificar={onVerificar} onVerificarInvitacion={onVerificarInvitacion} leerQr={leerQr} />
             ) : (
               <>
                 <div className="flex justify-end zurdo:justify-start mt-3">
