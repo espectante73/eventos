@@ -313,6 +313,21 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     });
   });
 
+  // Una llegada marcada en ESTA sesión (v111.5, la alarma de «Tiempo
+  // real»): se aplica ya aquí, sin esperar al canal (por si no está
+  // enganchado), y se avisa a los demás por él. Dos veces no hace daño.
+  const marcarLlegadaAqui = useCallback(
+    (id, presente) => {
+      setInvitados((previos) => {
+        const siguientes = previos.map((g) => (g.id === id ? { ...g, presente } : g));
+        invitadosRef.current = siguientes;
+        return siguientes;
+      });
+      avisarLlegada(id, presente);
+    },
+    [avisarLlegada]
+  );
+
   // Igual que invitadosRef, pero para mesas — hace falta para saber qué
   // números de mesa se han quitado y borrarlos también en Supabase (un
   // upsert por sí solo nunca borra filas que ya no estén en la lista).
@@ -1783,6 +1798,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     // Si el canal en vivo de llegadas está enganchado (ver
     // lib/useCanalAsistencia.js) -- se enseña en el marcador del día.
     asistenciaEnVivo,
+    marcarLlegadaAqui,
     mesas,
     fotosFamiliares,
     fotosAniversario,

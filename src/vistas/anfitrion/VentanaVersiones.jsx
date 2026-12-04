@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111.5",
+    cambios: [
+      "Tiempo real (a petición tuya): al marcar el paso que va después de la Recepción (por ejemplo, Cóctel), si queda alguien sin acreditar sale arriba un aviso rojo: «Faltan por entrar · 3», con una línea por familia y sus nombres. Son los mismos que «Faltan» en el marcador de la entrada.",
+      "Cada familia lleva «Acreditar», que abre lo mismo que en la entrada: «¿Vienen todos?» y, con «No», eliges quiénes. Para cuando veas que sí están en el local y fue un despiste del acomodador. El marcador y la Lista se ponen al día al momento.",
+      "El aviso se queda hasta que no falte nadie o hasta que pulses «Entendido». Solo lo ves tú.",
+    ],
+  },
+  {
     version: "111.4",
     cambios: [
       "Fotos de la fiesta (idea tuya): quien no escaneó el QR de su mesa en el evento puede confirmar su móvil con el QR de su invitación. En la tarjeta de fotos del tablón: «¿Sin la tarjeta de la mesa? Usa el QR de tu invitación» y el botón «Usar mi invitación».",

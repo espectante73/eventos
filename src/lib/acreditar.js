@@ -1,3 +1,6 @@
+import { idsDePasos } from "./horasCronograma.js";
+import { enLaLlegada, LLEGADA } from "./invitados.js";
+
 // La acreditación por QR (él, v83.2): qué enseña la pantalla del acomodador
 // al leer la invitación de una familia. Lo que manda está en la base
 // (acreditar_marcar); esto solo decide por dónde empezar.
@@ -50,4 +53,53 @@ export const MOTIVOS_ACREDITAR = {
 export function motivoDeLectura(datos, error) {
   if (error || !datos) return "No se ha podido leer. Comprueba la conexión y vuelve a leer el QR.";
   return datos.error ? MOTIVOS_ACREDITAR[datos.error] || MOTIVOS_ACREDITAR.codigo : "";
+}
+
+// ---------- La alarma de «Tiempo real» (él, v111.5) ----------
+// «Cuando marque después de acreditar el siguiente tiempo, por ejemplo
+// cóctel, si hay invitados sin acreditar, tiene que saltarme una alarma»:
+// cuántos faltan y quiénes, por familias, para acreditarlos él si los ve en
+// el local (despiste del acomodador).
+
+const sinAcentos = (texto) =>
+  String(texto || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+// El id del paso que va justo después de la Recepción (el que la nombra o
+// habla de acreditar; si ninguno, el primero). null si no hay.
+export function pasoTrasRecepcion(bloques) {
+  const lista = Array.isArray(bloques) ? bloques : [];
+  const i = lista.findIndex((b) => /recepcion|acredit/.test(sinAcentos(b?.texto)));
+  const siguiente = (i === -1 ? 0 : i) + 1;
+  return siguiente < lista.length ? idsDePasos(lista)[siguiente] : null;
+}
+
+// La familia como la entiende su QR (qr_familias, acreditar_estado): su
+// grupo familiar o, sin él, su apellido. Sin el número del final.
+export const claveFamiliaQr = (g) => g.grupoFamiliar || g.apellido || g.id;
+const nombreFamilia = (clave) => String(clave).replace(/\s*\d+\s*$/, "");
+
+// Los que faltan por entrar (los mismos que «Faltan» del marcador), por
+// familias, en orden alfabético.
+export function faltanPorEntrar(invitados, evento) {
+  const familias = new Map();
+  for (const g of invitados || []) {
+    if (!enLaLlegada(g, evento, LLEGADA.FALTAN)) continue;
+    const clave = claveFamiliaQr(g);
+    if (!familias.has(clave)) familias.set(clave, { clave, nombre: nombreFamilia(clave), miembros: [] });
+    familias.get(clave).miembros.push(g);
+  }
+  return [...familias.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+// La alarma: con el paso de después de la Recepción ya marcado y alguien
+// sin entrar, { faltan, familias }; si no, null.
+export function alarmaLlegadas(evento, invitados) {
+  const paso = pasoTrasRecepcion(evento?.cronogramaBloques);
+  if (!paso || !evento?.cronogramaReales?.[paso]) return null;
+  const familias = faltanPorEntrar(invitados, evento);
+  const faltan = familias.reduce((n, f) => n + f.miembros.length, 0);
+  return faltan ? { faltan, familias } : null;
 }
