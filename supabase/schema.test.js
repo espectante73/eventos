@@ -279,12 +279,31 @@ describe("las fotos de la fiesta", () => {
     const e = cuerpoDe("anfitrion_enviar_album");
     expect(e).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
     expect(e).toContain(`not coalesce((select "albumAbierto" from evento limit 1), false)`);
-    expect(e).toContain(`coalesce(p_enlace, '') !~ '^https://[^"<>[:space:]]+$'`);
+    expect(e).toContain("album_email_html(p_html, p_enlace) is null");
+    expect(cuerpoDe("album_email_html")).toContain(`coalesce(p_enlace, '') ~ '^https://[^"<>[:space:]]+$'`);
     expect(e).toContain("'album'");
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_album(uuid, text, text, text, text) FROM PUBLIC, anon;");
     // Quién lo tiene ya sale de la lista: los del álbum no se caen de ella.
     expect(cuerpoDe("anfitrion_listar_avisos_enviados")).toContain("a.tipo in ('invitacion', 'album')");
     expect(cuerpoDe("guardar_evento")).toContain("'plantillaAlbum'");
+  });
+
+  // v111.2 (él): 60 al día sin partir familias; el resto sale solo, una tanda por día.
+  it("la lista de espera del álbum: solo él la llena y la ve; el reloj manda una tanda al día", () => {
+    expect(sql).toContain("REVOKE ALL ON public.album_cola FROM anon, authenticated;");
+    for (const f of ["anfitrion_programar_album", "anfitrion_ver_cola_album"]) {
+      expect(cuerpoDe(f)).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
+    }
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_programar_album(uuid, jsonb, text, text) FROM PUBLIC, anon;");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_cola_album(uuid) FROM PUBLIC, anon;");
+    // Lo que no ha salido se sustituye entero; lo ya enviado se queda.
+    expect(cuerpoDe("anfitrion_programar_album")).toContain('delete from album_cola c where c."enviadoEn" is null;');
+    const c = cuerpoDe("album_enviar_cola");
+    expect(c).toContain("or modo_pruebas_activo() then");
+    expect(c).toMatch(/a\."tipo" = 'album' and \(a\."creadoEn" at time zone 'Atlantic\/Canary'\)::date = v_hoy/);
+    expect(c).toContain("> 100 then");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.album_enviar_cola() FROM PUBLIC, anon, authenticated;");
+    expect(sql).toContain("select cron.schedule('album-cola', '5 * * * *', 'select public.album_enviar_cola()');");
   });
 
   it("subir pide antes confirmar el móvil: año y mesa contra su ficha, con tope de 5 fallos", () => {

@@ -13,6 +13,12 @@ import {
   destinatariosAlbum,
   pendientesAlbum,
   cupoDeHoy,
+  albumDeHoy,
+  sinProgramar,
+  repartirPorFamilias,
+  filasCola,
+  cuandoSale,
+  textoProgramados,
   enviarEmailsAlbum,
   preguntaEmailAlbum,
   textoEmailAlbumEnviado,
@@ -201,24 +207,95 @@ describe("el email del álbum", () => {
     expect(cupoDeHoy([...Array(120)].map(() => ({ creadoEn: "2026-12-14T08:00:00Z" })), ahora)).toBe(0);
   });
 
-  it("sale hasta el cupo; en Modo Pruebas, uno solo", async () => {
-    const pendientes = ["a", "b", "c"].map((x) => ({ email: `${x}@x.es` }));
+  it("cada uno con su familia (la de la ficha; sin ella, su email)", () => {
+    const invitados = [ficha("a", { grupoFamiliar: "García Pérez" }), ficha("b", { grupoFamiliar: "García Pérez" }), ficha("c", { apellido: "", grupoFamiliar: "" })];
+    expect(destinatariosAlbum(invitados, [], EVENTO, "T").map((d) => d.familia)).toEqual(["garcía pérez", "garcía pérez", "c@x.es"]);
+  });
+
+  it("del álbum hoy: solo los del álbum de hoy", () => {
+    const ahora = new Date("2026-12-14T10:00:00Z");
+    const avisos = [
+      { tipo: "album", creadoEn: "2026-12-14T09:00:00Z" },
+      { tipo: "album", creadoEn: "2026-12-13T09:00:00Z" },
+      { tipo: "invitacion", creadoEn: "2026-12-14T09:00:00Z" },
+    ];
+    expect(albumDeHoy(avisos, ahora)).toBe(1);
+  });
+
+  // Familias: «A» de 3, «B» de 2, «C» de 1… en el orden de la lista.
+  const gente = (familias) => familias.flatMap(([f, n]) => [...Array(n)].map((_, i) => ({ email: `${f}${i}@x.es`, familia: f })));
+  const tamanos = (tanda) => tanda.map((d) => d.familia).join("");
+
+  it("reparto: nunca parte una familia; la que no cabe pasa entera al día siguiente", () => {
+    const r = repartirPorFamilias(gente([["a", 3], ["b", 2], ["c", 1]]), 4, 4);
+    expect(tamanos(r.hoy)).toBe("aaa");
+    expect(r.despues.map(tamanos)).toEqual(["bbc"]);
+  });
+
+  it("reparto: hasta 60 al día; 113 en dos tandas con familias enteras", () => {
+    const familias = [...Array(40)].map((_, i) => [`f${i}-`, (i % 4) + 1]); // 1, 2, 3, 4… = 100
+    const lista = gente(familias).concat(gente([["z", 13]]).map((d, i) => ({ ...d, familia: `z${i}` })));
+    expect(lista).toHaveLength(113);
+    const r = repartirPorFamilias(lista, 60);
+    const todas = [r.hoy, ...r.despues];
+    expect(todas.every((t) => t.length <= 60)).toBe(true);
+    expect(todas.flat()).toHaveLength(113);
+    // Ninguna familia en dos tandas.
+    const tandasDe = new Map();
+    todas.forEach((t, i) => t.forEach((d) => tandasDe.set(d.familia, new Set([...(tandasDe.get(d.familia) || []), i]))));
+    expect([...tandasDe.values()].every((tandas) => tandas.size === 1)).toBe(true);
+    expect(r.despues).toHaveLength(1);
+  });
+
+  it("reparto: si hoy no cabe ninguno, todo desde mañana; una familia enorme va sola", () => {
+    const r = repartirPorFamilias(gente([["a", 2], ["b", 5], ["c", 1]]), 0, 4);
+    expect(r.hoy).toEqual([]);
+    expect(r.despues.map(tamanos)).toEqual(["aa", "bbbbb", "c"]);
+  });
+
+  it("los que esperan tanda no se cuentan como pendientes; las filas de la lista de espera", () => {
+    const p = [{ email: "a@x.es" }, { email: "b@x.es" }];
+    expect(sinProgramar(p, [{ email: "A@x.es" }])).toEqual([{ email: "b@x.es" }]);
+    expect(sinProgramar(p, null)).toEqual(p);
+    const despues = [[{ email: "a@x.es", enlace: "https://e/a" }], [{ email: "b@x.es", enlace: "https://e/b" }]];
+    expect(filasCola(despues)).toEqual([
+      { email: "a@x.es", enlace: "https://e/a", tanda: 1 },
+      { email: "b@x.es", enlace: "https://e/b", tanda: 2 },
+    ]);
+  });
+
+  it("cuándo sale: mañana, el sábado… a las 10:00 de Canarias; pasada la hora, en la próxima", () => {
+    const ahora = new Date("2026-12-14T18:00:00Z"); // lunes
+    expect(cuandoSale("2026-12-15T10:00:00Z", ahora)).toBe("mañana a las 10:00");
+    expect(cuandoSale("2026-12-19T10:00:00Z", ahora)).toBe("el sábado a las 10:00");
+    expect(cuandoSale("2026-12-14T10:00:00Z", ahora)).toBe("en la próxima hora");
+    expect(textoProgramados([{ enviarDesde: "2026-12-15T10:00:00Z" }, { enviarDesde: "2026-12-15T10:00:00Z" }], ahora)).toBe(
+      "Programados 2: el siguiente, mañana a las 10:00."
+    );
+    expect(textoProgramados([], ahora)).toBe("");
+  });
+
+  it("sale la tanda de hoy; en Modo Pruebas, uno solo", async () => {
+    const tanda = ["a", "b", "c"].map((x) => ({ email: `${x}@x.es` }));
     const enviar = vi.fn(async (d) => d.email !== "b@x.es");
-    const r = await enviarEmailsAlbum({ pendientes, cupo: 2, enviar });
-    expect(enviar).toHaveBeenCalledTimes(2);
-    expect(r).toEqual({ enviados: ["a@x.es"], fallidos: 1, quedan: 2 });
-    const prueba = await enviarEmailsAlbum({ pendientes, cupo: 50, enviar: async () => true, modoPruebas: true });
+    const r = await enviarEmailsAlbum({ tanda, enviar });
+    expect(enviar).toHaveBeenCalledTimes(3);
+    expect(r).toEqual({ enviados: ["a@x.es", "c@x.es"], fallidos: 1 });
+    const prueba = await enviarEmailsAlbum({ tanda, enviar: async () => true, modoPruebas: true });
     expect(prueba.enviados).toHaveLength(1);
-    expect(prueba.quedan).toBe(3);
   });
 
   it("lo que se pregunta y lo que se cuenta", () => {
-    expect(preguntaEmailAlbum({ pendientes: 40, cupo: 100 })).toBe("A 40 personas, cada una con su enlace.");
-    expect(preguntaEmailAlbum({ pendientes: 113, cupo: 100 })).toContain("Hoy a 100 de 113");
-    expect(preguntaEmailAlbum({ pendientes: 113, cupo: 100 })).toContain("A los 13 restantes");
-    expect(preguntaEmailAlbum({ pendientes: 113, cupo: 100, modoPruebas: true })).toContain("uno solo, a tu email");
-    expect(textoEmailAlbumEnviado({ enviados: 100, fallidos: 0, quedan: 13 })).toBe("Enviado a 100 personas.\nFaltan 13: pulsa «Enviar» otro día (100 al día).");
-    expect(textoEmailAlbumEnviado({ enviados: 1, fallidos: 0, quedan: 0, modoPruebas: true })).toContain("te ha llegado");
+    expect(preguntaEmailAlbum({ hoy: 40, despues: [] })).toBe("Ahora, a 40 personas, cada una con su enlace.");
+    expect(preguntaEmailAlbum({ hoy: 57, despues: [56] })).toBe(
+      "Ahora, a 57 personas, cada una con su enlace.\nEl resto sale solo, a las 10:00: 56 mañana. Como mucho 60 al día, sin partir familias."
+    );
+    expect(preguntaEmailAlbum({ hoy: 0, despues: [58, 3] })).toContain("Salen solos, a las 10:00: 58 mañana, 3 pasado mañana.");
+    expect(preguntaEmailAlbum({ hoy: 1, despues: [], modoPruebas: true })).toContain("uno solo, a tu email");
+    expect(textoEmailAlbumEnviado({ enviados: 57, fallidos: 0, programados: 56 })).toBe(
+      "Enviado a 57 personas.\nProgramados 56: salen solos, a las 10:00, en los días siguientes."
+    );
+    expect(textoEmailAlbumEnviado({ enviados: 1, fallidos: 0, modoPruebas: true })).toContain("te ha llegado");
   });
 
   it("el texto: el suyo o el de la app, con sus saltos de línea; el asunto con el evento", () => {

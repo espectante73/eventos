@@ -1069,6 +1069,22 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
   );
   const recargarAvisosEnviados = useCallback(() => cargarSeccion("avisos", false), [cargarSeccion]);
 
+  // La lista de espera del email del álbum (v111.2). programarAlbum deja
+  // las tandas de los días siguientes (sustituye a lo que esperaba) y
+  // devuelve cuántos quedan, o null si falla; verColaAlbum, los que esperan
+  // [{ email, enviarDesde }], o null sin el SQL de la v111.2.
+  const programarAlbum = useCallback(
+    async ({ filas, asunto, html }) => {
+      const { data, error } = await supabase.rpc("anfitrion_programar_album", { p_token: rol, p_tandas: filas, p_asunto: asunto, p_html: html });
+      return error || typeof data !== "number" ? null : data;
+    },
+    [rol]
+  );
+  const verColaAlbum = useCallback(async () => {
+    const { data, error } = await supabase.rpc("anfitrion_ver_cola_album", { p_token: rol });
+    return error || !Array.isArray(data) ? null : data;
+  }, [rol]);
+
   // Las opiniones del evento (v104), anónimas: [{ respuestas, comentario }],
   // sin nombres ni hora. null sin el SQL de la v104 (o si falla).
   const obtenerOpiniones = useCallback(async () => {
@@ -1835,6 +1851,8 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     elegirAlbum,
     enviarEmailAlbum,
     recargarAvisosEnviados,
+    programarAlbum,
+    verColaAlbum,
     obtenerOpiniones,
     obtenerQrMesas,
     obtenerFamilia,

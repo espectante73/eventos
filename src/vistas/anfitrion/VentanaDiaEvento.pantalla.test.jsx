@@ -261,6 +261,8 @@ const dataEmail = (evento, extra = {}) => ({
   avisosEnviados: [{ tipo: "album", destinatario: "a@x.es", exito: true, creadoEn: "2020-01-01T00:00:00Z" }],
   persistEvento: () => {},
   obtenerFotosFiesta: conFotoElegida,
+  verColaAlbum: async () => [],
+  programarAlbum: async ({ filas }) => filas.length,
   ...extra,
 });
 
@@ -287,7 +289,7 @@ it("el email del álbum: cuántos lo tienen, pregunta antes y sale solo a los qu
   expect(document.body.querySelector("[data-email-album]").textContent).toBe("Email del álbum · 1 de 2");
   vista.pulsar(boton("Enviar"));
   expect(document.body.textContent).toContain("¿Enviar el email del álbum?");
-  expect(document.body.textContent).toContain("A 1 persona, cada una con su enlace.");
+  expect(document.body.textContent).toContain("Ahora, a 1 persona, cada una con su enlace.");
   expect(enviados).toEqual([]);
   await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await act(async () => {});
@@ -300,5 +302,69 @@ it("el email del álbum: cuántos lo tienen, pregunta antes y sale solo a los qu
   // El recién salido ya cuenta, antes de que la lista se ponga al día.
   expect(document.body.querySelector("[data-email-album]").textContent).toBe("Email del álbum · 2 de 2");
   expect(document.body.textContent).toContain("Ya lo tienen todos.");
+  vista.desmontar();
+});
+
+// v111.2 (él): como mucho 60 al día y sin partir familias; el resto, a la
+// lista de espera, que sale sola.
+it("el email del álbum: sin el SQL de la 111.2 lo dice y no deja enviar", async () => {
+  const vista = montar(<VentanaDiaEvento data={dataEmail({}, { verColaAlbum: async () => null })} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Falta subir el SQL de la versión 111.2.");
+  expect(boton("Enviar").disabled).toBe(true);
+  vista.desmontar();
+});
+
+it("el email del álbum: la familia que no cabe hoy pasa entera a mañana", async () => {
+  const hoy = new Date().toISOString();
+  const yaHoy = [...Array(58)].map((_, i) => ({ tipo: "album", destinatario: `otro${i}@x.es`, exito: true, creadoEn: hoy }));
+  const enviados = [];
+  let cola = [];
+  const programados = [];
+  const data = dataEmail(
+    {},
+    {
+      invitados: [conEmail("a"), conEmail("d"), { ...conEmail("b"), grupoFamiliar: "Fam" }, { ...conEmail("c"), grupoFamiliar: "Fam" }],
+      avisosEnviados: [{ tipo: "album", destinatario: "a@x.es", exito: true, creadoEn: "2020-01-01T00:00:00Z" }, ...yaHoy],
+      enviarEmailAlbum: async (d) => (enviados.push(d.email), true),
+      recargarAvisosEnviados: () => {},
+      verColaAlbum: async () => cola,
+      programarAlbum: async ({ filas }) => {
+        programados.push(...filas);
+        cola = filas.map((f) => ({ email: f.email, enviarDesde: new Date(Date.now() + 86400000).toISOString() }));
+        return filas.length;
+      },
+    }
+  );
+  const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
+  await act(async () => {});
+  vista.pulsar(boton("Enviar"));
+  expect(document.body.textContent).toContain("Ahora, a 1 persona");
+  expect(document.body.textContent).toContain("2 mañana");
+  await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => {});
+  expect(enviados).toEqual(["d@x.es"]);
+  expect(programados).toEqual([
+    { email: "b@x.es", enlace: "https://nexuspoint.rsvp?tablon=T&yo=kb", tanda: 1 },
+    { email: "c@x.es", enlace: "https://nexuspoint.rsvp?tablon=T&yo=kc", tanda: 1 },
+  ]);
+  expect(document.body.textContent).toContain("Programados 2: salen solos");
+  vista.pulsar(boton("Entendido"));
+  // Los que esperan no se vuelven a mandar: «Enviar» queda apagado.
+  expect(document.body.textContent).toContain("Programados 2: el siguiente,");
+  expect(boton("Enviar").disabled).toBe(true);
+  vista.desmontar();
+});
+
+it("el email del álbum: si no se puede programar, no sale ninguno", async () => {
+  const enviados = [];
+  const data = dataEmail({}, { enviarEmailAlbum: async (d) => (enviados.push(d), true), programarAlbum: async () => null });
+  const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
+  await act(async () => {});
+  vista.pulsar(boton("Enviar"));
+  await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => {});
+  expect(enviados).toEqual([]);
+  expect(document.body.textContent).toContain("No se pudo programar");
   vista.desmontar();
 });

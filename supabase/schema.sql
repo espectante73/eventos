@@ -49,6 +49,11 @@
 
 create extension if not exists pg_net with schema public;
 create extension if not exists unaccent with schema public;
+-- pg_cron (v111.2): el reloj de la base de datos; manda solas las tandas
+-- del email del álbum (album_enviar_cola). Gratis en el plan de Supabase.
+create extension if not exists pg_cron with schema pg_catalog;
+grant usage on schema cron to postgres;
+grant all privileges on all tables in schema cron to postgres;
 
 
 -- ============================================================
@@ -503,6 +508,23 @@ CREATE TABLE IF NOT EXISTS public.album_pases (
 );
 ALTER TABLE public.album_pases ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.album_pases FROM anon, authenticated;
+
+-- La lista de espera del email del álbum (v111.2): como mucho 60 al día y
+-- sin partir familias (las tandas las hace la app); la primera sale al
+-- pulsar «Enviar» y las demás, una por día a las 10:00, solas
+-- (album_enviar_cola). `tanda`: 1 = mañana, 2 = pasado… Técnica: fuera del
+-- Deshacer.
+CREATE TABLE IF NOT EXISTS public.album_cola (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    email text NOT NULL,
+    asunto text NOT NULL,
+    html text NOT NULL,
+    tanda integer NOT NULL,
+    "enviarDesde" timestamp with time zone NOT NULL,
+    "enviadoEn" timestamp with time zone
+);
+ALTER TABLE public.album_cola ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.album_cola FROM anon, authenticated;
 
 -- La consulta a Resend en camino (v110): pg_net solo manda la petición al
 -- terminar la transacción, así que la respuesta se recoge en la llamada
@@ -2280,6 +2302,24 @@ $$;
 -- el suyo (Plantillas de email); el botón «Ver el álbum» lo pone aquí, con
 -- el aspecto de los demás. Solo con el álbum abierto: si no, el enlace no
 -- enseñaría nada. Devuelve si salió hacia Resend.
+-- El cuerpo del email del álbum: su texto y, debajo, el botón con el
+-- enlace personal de cada uno (solo enlaces https sin comillas: si no,
+-- null y no sale).
+CREATE FUNCTION public.album_email_html(p_html text, p_enlace text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select case when coalesce(p_enlace, '') ~ '^https://[^"<>[:space:]]+$' then
+    p_html ||
+    '<div style="margin-top:18px;"><a href="' || p_enlace ||
+    '" style="display:inline-block;background:#1F3A2E;color:#EFE9DE;' ||
+    'padding:10px 22px;border-radius:6px;text-decoration:none;' ||
+    'font-weight:600;font-family:sans-serif;">Ver el álbum</a></div>'
+  end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.album_email_html(text, text) FROM PUBLIC, anon, authenticated;
+
 CREATE FUNCTION public.anfitrion_enviar_album(p_token uuid, p_email text, p_enlace text, p_asunto text, p_html text) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
@@ -2289,16 +2329,11 @@ begin
     return false;
   end if;
   if not coalesce((select "albumAbierto" from evento limit 1), false)
-     or coalesce(p_enlace, '') !~ '^https://[^"<>[:space:]]+$' then
+     or album_email_html(p_html, p_enlace) is null then
     return false;
   end if;
   perform enviar_email(
-    p_email, p_asunto,
-    p_html ||
-    '<div style="margin-top:18px;"><a href="' || p_enlace ||
-    '" style="display:inline-block;background:#1F3A2E;color:#EFE9DE;' ||
-    'padding:10px 22px;border-radius:6px;text-decoration:none;' ||
-    'font-weight:600;font-family:sans-serif;">Ver el álbum</a></div>',
+    p_email, p_asunto, album_email_html(p_html, p_enlace),
     null, null,
     (select "emailRemitenteFamilia" from config_secretos limit 1),
     'album'
@@ -2309,6 +2344,103 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_album(uuid, text, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.anfitrion_enviar_album(uuid, text, text, text, text) TO authenticated;
+
+-- Deja en la lista de espera las tandas que no salen hoy (v111.2).
+-- p_tandas: [{email, enlace, tanda}], tanda 1 = mañana. Sustituye a lo que
+-- quedaba sin salir: al pulsar «Enviar» la app vuelve a repartir a todos
+-- los que faltan. Devuelve cuántos quedan programados (null: token malo).
+CREATE FUNCTION public.anfitrion_programar_album(p_token uuid, p_tandas jsonb, p_asunto text, p_html text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_hoy date := (now() at time zone 'Atlantic/Canary')::date;
+  v_n integer;
+begin
+  if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    return null;
+  end if;
+  delete from album_cola c where c."enviadoEn" is null;
+  insert into album_cola ("email", "asunto", "html", "tanda", "enviarDesde")
+  select f->>'email', p_asunto, album_email_html(p_html, f->>'enlace'),
+         greatest(1, (f->>'tanda')::integer),
+         ((v_hoy + greatest(1, (f->>'tanda')::integer)) + time '10:00') at time zone 'Atlantic/Canary'
+    from jsonb_array_elements(coalesce(p_tandas, '[]'::jsonb)) f
+   where coalesce(trim(f->>'email'), '') <> ''
+     and album_email_html(p_html, f->>'enlace') is not null;
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.anfitrion_programar_album(uuid, jsonb, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_programar_album(uuid, jsonb, text, text) TO authenticated;
+
+-- Los que esperan su tanda (v111.2): [{email, enviarDesde}], para que la
+-- fila diga cuántos y cuándo, y no se manden dos veces.
+CREATE FUNCTION public.anfitrion_ver_cola_album(p_token uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    return null;
+  end if;
+  return coalesce(
+    (select jsonb_agg(jsonb_build_object('email', c."email", 'enviarDesde', c."enviarDesde") order by c."enviarDesde", c."email")
+       from album_cola c where c."enviadoEn" is null),
+    '[]'::jsonb);
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_cola_album(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_ver_cola_album(uuid) TO authenticated;
+
+-- La llama el reloj (pg_cron) cada hora (v111.2): si ya es la hora de la
+-- tanda siguiente, la manda entera. Una tanda al día como mucho (si hoy ya
+-- salió alguno del álbum, espera a mañana), solo con el álbum abierto,
+-- nunca en Modo Pruebas (irían todos a él) y sin pasar de los 100 del día.
+-- Devuelve cuántos ha mandado.
+CREATE FUNCTION public.album_enviar_cola() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_hoy date := (now() at time zone 'Atlantic/Canary')::date;
+  v_tanda integer;
+  v_n integer := 0;
+  r record;
+begin
+  if not coalesce((select "albumAbierto" from evento limit 1), false) or modo_pruebas_activo() then
+    return 0;
+  end if;
+  if exists (select 1 from avisos_enviados a
+              where a."tipo" = 'album' and (a."creadoEn" at time zone 'Atlantic/Canary')::date = v_hoy) then
+    return 0;
+  end if;
+  v_tanda := (select min(c."tanda") from album_cola c
+               where c."enviadoEn" is null and c."enviarDesde" <= now());
+  if v_tanda is null then
+    return 0;
+  end if;
+  if (select count(*) from avisos_enviados a where (a."creadoEn" at time zone 'UTC')::date = (now() at time zone 'UTC')::date)
+     + (select count(*) from album_cola c where c."enviadoEn" is null and c."tanda" = v_tanda) > 100 then
+    return 0;
+  end if;
+  for r in select c.* from album_cola c where c."enviadoEn" is null and c."tanda" = v_tanda order by c."email" loop
+    update album_cola c set "enviadoEn" = now() where c."id" = r."id";
+    perform enviar_email(
+      r."email", r."asunto", r."html", null, null,
+      (select "emailRemitenteFamilia" from config_secretos limit 1),
+      'album'
+    );
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.album_enviar_cola() FROM PUBLIC, anon, authenticated;
 
 -- Envía a un colaborador el enlace para crear su cuenta de acceso.
 CREATE FUNCTION public.anfitrion_enviar_invitacion_login(p_token uuid, p_colaborador_id uuid) RETURNS void
@@ -5127,6 +5259,15 @@ create policy fotos_fiesta_ver on storage.objects
 create policy fotos_fiesta_borra on storage.objects
   for delete to anon, authenticated
   using (bucket_id = 'fotos-fiesta' and (public.es_anfitrion() or public.foto_fiesta_quitada(name)));
+
+
+-- ============================================================
+-- 9. TAREAS PROGRAMADAS (pg_cron)
+-- ============================================================
+-- Cada hora, a y 5 (hora UTC; en Canarias, en invierno, la misma): las
+-- tandas del email del álbum (v111.2). Con el mismo nombre se sustituye,
+-- no se duplica.
+select cron.schedule('album-cola', '5 * * * *', 'select public.album_enviar_cola()');
 
 
 -- Fin del archivo.

@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111.2",
+    cambios: [
+      "Email del álbum en tandas (a petición tuya): como mucho 60 al día, para dejar sitio a los demás emails, y sin partir familias. Si una familia no cabe entera, pasa entera al día siguiente.",
+      "Pulsas «Enviar» una vez: la primera tanda sale en ese momento y las demás salen solas, una por día, a las 10:00. La pregunta de antes dice cuántos salen ahora y cuántos cada día.",
+      "La fila lo cuenta: «Programados 56: el siguiente, mañana a las 10:00». Los que esperan no se vuelven a mandar. Con el álbum cerrado no sale ninguno; salen cuando lo abras.",
+      "Con el Modo Pruebas no sale ninguna tanda: solo el uno de prueba, a ti.",
+      "Necesita el SQL v111.2 (pone en marcha el reloj de la base de datos, gratis en Supabase).",
+    ],
+  },
+  {
     version: "111.1",
     cambios: [
       "Álbum del evento (paso 2). En Día del evento, «Email del álbum · 40 de 113»: cuántos lo tienen ya. «Enviar» pregunta antes y manda uno a cada persona con email, con su propio enlace (el único con el que se ve el álbum). Solo con el álbum abierto.",
