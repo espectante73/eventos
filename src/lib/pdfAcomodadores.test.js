@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const descargas = [];
 const hojas = [];
+// Una hoja nueva, marcada entre los textos para ver qué cae en cada una.
+const HOJA = "<hoja nueva>";
 
 vi.mock("jspdf", () => ({
   jsPDF: class {
@@ -23,7 +25,7 @@ vi.mock("jspdf", () => ({
     line() {}
     rect() {}
     addImage() { this.imagenes += 1; }
-    addPage() {}
+    addPage() { this.textos.push(HOJA); this.colores.push(null); }
     getTextWidth(t) { return t.length * 5; }
     text(t) { this.textos.push(t); this.colores.push(this.colorTexto); }
     output() { return "blob"; }
@@ -96,6 +98,28 @@ describe("descargarListaAcomodadores (v63.4: uno solo, por familia)", () => {
     const familias = t.filter((x) => x.includes(":"));
     expect(familias).toEqual(["Abreu: Luz", "Sosa: Eva", "Toledo: Iván", "Ruiz: Ana", "León: Pía"]);
     expect(t.indexOf(TITULO_EQUIPO)).toBe(t.indexOf("León: Pía") - 3);
+  });
+
+  // v111.8 (él: «ahora mesa 11 está en dos hojas y el equipo en dos hojas»).
+  // En una hoja caben 31 filas.
+  it("por mesas, una mesa que no cabe en lo que queda de hoja pasa entera a la siguiente", async () => {
+    const sueltas = Array.from({ length: 30 }, (_, i) => inv(`s${i}`, "Ana", `F${String(i).padStart(2, "0")}`, i + 1));
+    const mesa31 = ["Xa", "Xb", "Xc"].map((a, i) => inv(`x${i}`, "Eva", a, 31));
+    await descargarListaAcomodadores({ invitados: [...sueltas, ...mesa31], orden: ORDEN.MESAS });
+    const t = hojas[0].textos;
+    expect(t.filter((x) => x === HOJA)).toHaveLength(1);
+    expect(t.indexOf(HOJA)).toBeLessThan(t.indexOf("Xa: Eva"));
+    expect(t.indexOf(HOJA)).toBeGreaterThan(t.indexOf("F29: Ana"));
+  });
+
+  it("el equipo, entero en una hoja: si no cabe en lo que queda, a la siguiente", async () => {
+    const principal = Array.from({ length: 25 }, (_, i) => inv(`p${i}`, "Ana", `P${String(i).padStart(2, "0")}`, 1));
+    const equipo = Array.from({ length: 8 }, (_, i) => ({ ...inv(`e${i}`, "Eva", `E${i}`, 2), rolesTrabajo: ["acomodador"] }));
+    await descargarListaAcomodadores({ invitados: [...principal, ...equipo] });
+    const t = hojas[0].textos;
+    expect(t.filter((x) => x === HOJA)).toHaveLength(1);
+    // La hoja nueva, con su cabecera, y enseguida el equipo.
+    expect(t.slice(t.indexOf(HOJA), t.indexOf(TITULO_EQUIPO) + 1)).toEqual([HOJA, TITULO, "Familia", TITULO_EQUIPO]);
   });
 
   it("sin familias confirmadas, no descarga nada", async () => {

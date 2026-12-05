@@ -13,6 +13,9 @@
 // cada mesa en un tono, para ver sus familias juntas) y la columna del
 // medio con un tono muy suave. Hoja blanca y tinta oscura: se imprime en
 // papel normal, también en blanco y negro.
+// Nada partido entre dos hojas (él, v111.8: «ahora mesa 11 está en dos
+// hojas y el equipo en dos hojas»): una mesa (por mesas) o el EQUIPO entero
+// que no cabe en lo que queda de hoja, pasa entero a la siguiente.
 import { C, IMPRESION } from "../theme";
 import { filasAcomodadores } from "./familiasInvitacion";
 import { ordenarPorMesas } from "./ordenSentar";
@@ -135,6 +138,18 @@ function grises(filas, porMesas) {
   });
 }
 
+// Lo que va junto en una hoja: por mesas, las familias de cada mesa (las
+// filas seguidas con la misma primera mesa); por apellido, cada fila suelta.
+function enBloques(filas, porMesas) {
+  const bloques = [];
+  filas.forEach((f, i) => {
+    const sigue = porMesas && i > 0 && f.mesas[0] === filas[i - 1].mesas[0];
+    if (sigue) bloques[bloques.length - 1].push(i);
+    else bloques.push([i]);
+  });
+  return bloques;
+}
+
 function dibujarLista(pdf, { principal, equipo }, iconos, { titulo, porMesas }) {
   const cols = columnas();
   const arriba = ARRIBA_TABLA + ALTO_FILA;
@@ -148,17 +163,23 @@ function dibujarLista(pdf, { principal, equipo }, iconos, { titulo, porMesas }) 
   };
   const filas = (lista) => {
     const gris = grises(lista, porMesas);
-    lista.forEach((f, i) => {
-      if (hueco === porPagina) nuevaPagina();
-      dibujarFila(pdf, cols, f, arriba + hueco * ALTO_FILA, gris[i]);
-      hueco += 1;
-    });
+    for (const bloque of enBloques(lista, porMesas)) {
+      if (hueco > 0 && hueco + bloque.length > porPagina) nuevaPagina();
+      for (const i of bloque) {
+        // Solo un bloque más largo que una hoja entera sigue en la otra.
+        if (hueco === porPagina) nuevaPagina();
+        dibujarFila(pdf, cols, lista[i], arriba + hueco * ALTO_FILA, gris[i]);
+        hueco += 1;
+      }
+    }
   };
   cabecera(pdf, cols, iconos, titulo);
   filas(principal);
   if (equipo.length) {
-    // Una fila de aire antes; y el título nunca solo al pie de una hoja.
-    if (hueco + 3 > porPagina) nuevaPagina();
+    // Una fila de aire antes, y el título con todas sus familias: si no cabe
+    // entero, a la hoja siguiente (si ni así cabe, empieza en una nueva).
+    const alto = Math.min(1 + equipo.length, porPagina);
+    if (hueco > 0 && hueco + 1 + alto > porPagina) nuevaPagina();
     else if (hueco > 0) hueco += 1;
     dibujarTituloEquipo(pdf, arriba + hueco * ALTO_FILA);
     hueco += 1;

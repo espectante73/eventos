@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111.8",
+    cambios: [
+      "«Lista para acomodadores»: nada partido entre dos hojas (a petición tuya: la mesa 11 y el equipo salían en dos). Por mesas, si las familias de una mesa no caben en lo que queda de hoja, pasan todas juntas a la siguiente.",
+      "El EQUIPO, igual, en las dos listas: su título con todas sus familias en la misma hoja.",
+    ],
+  },
+  {
     version: "111.7",
     cambios: [
       "«Orden para sentar», en el Plano de mesas (Acomodación): con el botón puesto, toca las mesas en el orden en que se sientan, por ejemplo las más lejanas primero. Cada una enseña su turno en una pastilla en la esquina (1.º, 2.º…), sin tapar su número; tocarla otra vez se lo quita, y la X lo borra todo.",
