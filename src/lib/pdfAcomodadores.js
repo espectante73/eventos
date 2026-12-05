@@ -66,7 +66,8 @@ export const TITULO = "Lista para acomodadores";
 export const TITULO_EQUIPO = "EQUIPO · se sientan al final";
 export const ORDEN = { MESAS: "mesas", APELLIDO: "apellido" };
 const DE_ORDEN = {
-  [ORDEN.MESAS]: { titulo: `${TITULO} · por mesas`, archivo: "acomodadores-por-mesas.pdf" },
+  // Por mesas, su encabezado (él, v112.5): «ORDEN ACOMODACIÓN».
+  [ORDEN.MESAS]: { titulo: "ORDEN ACOMODACIÓN", archivo: "acomodadores-por-mesas.pdf" },
   [ORDEN.APELLIDO]: { titulo: `${TITULO} · por apellido`, archivo: "acomodadores-por-apellido.pdf" },
 };
 export const archivoAcomodadores = (orden) => DE_ORDEN[orden].archivo;

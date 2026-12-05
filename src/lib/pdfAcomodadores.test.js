@@ -115,7 +115,7 @@ describe("descargarListaAcomodadores (v63.4: uno solo, por familia)", () => {
     await descargarListaAcomodadores({ invitados, mesas, orden: ORDEN.MESAS, colaboradores: [{ id: "c", invitadoId: "5" }] });
     expect(descargas).toEqual(["acomodadores-por-mesas.pdf"]);
     const t = hojas[0].textos;
-    expect(t[0]).toBe(tituloAcomodadores(ORDEN.MESAS));
+    expect(t[0]).toBe("ORDEN ACOMODACIÓN");
     const familias = t.filter((x) => x.includes(":"));
     expect(familias).toEqual(["Abreu: Luz", "Sosa: Eva", "Toledo: Iván", "Ruiz: Ana", "León: Pía"]);
     expect(t.indexOf(TITULO_EQUIPO)).toBe(t.indexOf("León: Pía") - 2);

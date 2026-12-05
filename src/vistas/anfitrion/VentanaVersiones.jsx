@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "112.5",
+    cambios: [
+      "«Lista para acomodadores» por mesas: el encabezado de la hoja dice «ORDEN ACOMODACIÓN» (a petición tuya). La de por apellido sigue con su título.",
+    ],
+  },
+  {
     version: "112.4",
     cambios: [
       "«Lista para acomodadores» por mesas: el fondo de cada mesa se pinta de una pieza. Visto en tu captura: pintado fila a fila, entre una familia y la siguiente asomaba una raya fina.",
