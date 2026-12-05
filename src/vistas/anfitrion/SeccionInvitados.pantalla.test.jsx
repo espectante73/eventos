@@ -376,7 +376,10 @@ describe("Imprimir: la lista para acomodadores", () => {
 describe("la lista de alergias, con la mesa primero", () => {
   const hexARgb = (h) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(", ")})`;
   it("la mesa va la primera, en color invertido, e imprime su fondo", () => {
-    const conMesa = { ...data, invitados: data.invitados.map((g) => (g.id === "g4" ? { ...g, mesa: 3 } : g)) };
+    const conMesa = {
+      ...data,
+      invitados: data.invitados.map((g) => (g.id === "g4" ? { ...g, mesa: 3 } : g.id === "g1" ? { ...g, alergias: "Lactosa" } : g)),
+    };
     const vista = montar(
       <SeccionInvitados
         data={conMesa}
@@ -391,8 +394,7 @@ describe("la lista de alergias, con la mesa primero", () => {
         fijo
       />
     );
-    const mesa = document.body.querySelector("#zona-imprimible [data-mesa-invertida]");
-    expect(mesa.textContent).toBe("3");
+    const mesa = [...document.body.querySelectorAll("#zona-imprimible [data-mesa-invertida]")].find((m) => m.textContent === "3");
     expect(mesa.style.background).toBe(hexARgb(C.ink));
     expect(mesa.style.printColorAdjust || mesa.style.webkitPrintColorAdjust).toBe("exact");
     const fila = mesa.closest(".grid");
@@ -400,6 +402,8 @@ describe("la lista de alergias, con la mesa primero", () => {
     expect(fila.textContent).toContain("Pacheco, Lucía");
     const cabecera = [...document.body.querySelectorAll("#zona-imprimible .grid")][0];
     expect(cabecera.firstElementChild.textContent).toBe("Mesa");
+    // v112.2 (él: «un toque más cálido»): la fila alterna, en champán muy suave.
+    expect(fila.style.background).toBe(hexARgb(C.champanPastel));
     vista.desmontar();
   });
 });

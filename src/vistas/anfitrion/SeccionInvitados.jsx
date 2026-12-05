@@ -2623,7 +2623,7 @@ export function SeccionInvitados({
                     className="grid px-2 py-2 text-sm"
                     style={{
                       gridTemplateColumns: COLUMNAS_ALERGIAS,
-                      background: i % 2 ? C.avisoFondo : C.blanco,
+                      background: i % 2 ? C.champanPastel : C.blanco,
                       color: C.charcoal,
                       fontWeight: 600,
                     }}

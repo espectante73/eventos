@@ -27,6 +27,11 @@ export const C = {
   // pastilla igual (la zona, 2026-09-24) habría que copiarlo, que es
   // justo como derivaron los rojos.
   champanClaro: "#F2DFAE",
+  // El champán, muy pastel (él, v112.2: «un toque más cálido… el champán
+  // muy suave de la paleta»): la fila alterna de la lista de alergias. Es
+  // el champán al 35 % sobre blanco, en sólido: con transparencia dependería
+  // del fondo de la ventana.
+  champanPastel: "#F7F0E3",
   charcoal: "#2B2620",
   line: "#C9BFA9",
   // Rojo de aviso/peligro y su fondo suave a juego — centralizados el
