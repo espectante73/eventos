@@ -370,6 +370,40 @@ describe("Imprimir: la lista para acomodadores", () => {
   });
 });
 
+// v112.1 (él: «la misma lógica de 1ª columna mesa y color invertido a la
+// lista de alergias»): la mesa, primera columna, en blanco sobre oscuro, y
+// con su fondo también en el papel.
+describe("la lista de alergias, con la mesa primero", () => {
+  const hexARgb = (h) => `rgb(${[1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).join(", ")})`;
+  it("la mesa va la primera, en color invertido, e imprime su fondo", () => {
+    const conMesa = { ...data, invitados: data.invitados.map((g) => (g.id === "g4" ? { ...g, mesa: 3 } : g)) };
+    const vista = montar(
+      <SeccionInvitados
+        data={conMesa}
+        asignarColaborador={() => null}
+        ocupacionMesa={() => 1}
+        panelFlotante="alergias"
+        setPanelFlotante={() => {}}
+        colaboradoresPendientes={[]}
+        filtros={FILTROS_VACIOS}
+        setFiltros={() => {}}
+        onCerrar={() => {}}
+        fijo
+      />
+    );
+    const mesa = document.body.querySelector("#zona-imprimible [data-mesa-invertida]");
+    expect(mesa.textContent).toBe("3");
+    expect(mesa.style.background).toBe(hexARgb(C.ink));
+    expect(mesa.style.printColorAdjust || mesa.style.webkitPrintColorAdjust).toBe("exact");
+    const fila = mesa.closest(".grid");
+    expect(fila.firstElementChild.contains(mesa)).toBe(true);
+    expect(fila.textContent).toContain("Pacheco, Lucía");
+    const cabecera = [...document.body.querySelectorAll("#zona-imprimible .grid")][0];
+    expect(cabecera.firstElementChild.textContent).toBe("Mesa");
+    vista.desmontar();
+  });
+});
+
 // «Canciones para bailar» (él, v79.5): una fila por petición, sin nombres,
 // con la edad de quien la pidió y una estrella por cada vez que se pidió.
 describe("las canciones, en lista", () => {

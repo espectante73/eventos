@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "112.1",
+    cambios: [
+      "Lista de alergias / intolerancias (Imprimir de la Lista): la mesa pasa a ser la primera columna, con el número en blanco y negrita sobre un recuadro oscuro, como en la lista para acomodadores (a petición tuya). Al imprimir, el recuadro sale también en el papel.",
+      "El CSV de alergias, en el mismo orden: Mesa, Invitado, Alergia.",
+    ],
+  },
+  {
     version: "112",
     cambios: [
       "«Lista para acomodadores» por mesas, con el boceto A que elegiste: el número de cada mesa sale una sola vez, grande, en un recuadro oscuro tan alto como todas sus familias, y una raya separa una mesa de la siguiente.",

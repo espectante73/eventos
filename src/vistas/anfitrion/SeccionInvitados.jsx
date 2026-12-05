@@ -122,6 +122,9 @@ import { colaboradoresSinDj } from "../../lib/equipoColaboradores";
 // La mesa en su celda de la Lista (él, v89.7, con su captura): el número
 // grande y en negrita, la ocupación pequeña; sin la palabra «Mesa».
 // Centrado en su hueco, a la izquierda de la flecha (él, v90.1).
+// Las columnas de la lista de alergias, una sola vez (norma 6): la mesa,
+// primero y estrecha.
+const COLUMNAS_ALERGIAS = "0.5fr 1.5fr 2fr";
 const CentroMesa = ({ children }) => <span className="flex items-center justify-center gap-1 w-full">{children}</span>;
 function VistaMesa({ mesa, mesas, ocupacionMesa }) {
   if (!mesa)
@@ -140,6 +143,24 @@ function VistaMesa({ mesa, mesas, ocupacionMesa }) {
         </span>
       )}
     </CentroMesa>
+  );
+}
+
+// La mesa en color invertido, primera columna de la lista de alergias (él,
+// v112.1: «la misma lógica de 1ª columna mesa y color invertido» que la
+// lista para acomodadores): blanco y negrita sobre un recuadro oscuro. Se
+// imprime con su fondo (print-color-adjust): sin él, el navegador quita los
+// fondos al imprimir y el número blanco desaparecería del papel.
+function MesaInvertida({ mesa }) {
+  if (mesa == null) return <span style={{ color: C.charcoal }}>—</span>;
+  return (
+    <span
+      data-mesa-invertida
+      className="inline-flex justify-center px-1.5 tabular-nums"
+      style={{ minWidth: "2em", background: C.ink, color: C.blanco, fontWeight: 700, borderRadius: R.caja, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
+    >
+      {mesa}
+    </span>
   );
 }
 
@@ -600,12 +621,13 @@ export function SeccionInvitados({
       const filas = filasCanciones().filter((f) => !fueraDelDj.includes(f.clave)).map((f) => [f.veces, f.cancion, f.edad ?? ""]);
       descargarCSV(`canciones-${evento.nombre || "evento"}.csv`, ["Veces", "Canción", "Edad"], filas);
     } else if (panelFlotante === "alergias") {
+      // Como en pantalla: la mesa, primero (v112.1).
       const filas = ordenarPorApellidoNombre(invitados.filter(tieneAlergiaReal)).map((g) => [
-        `${g.apellido}, ${g.nombre}`,
         g.mesa ?? "",
+        `${g.apellido}, ${g.nombre}`,
         alergiasUniformes(g.alergias),
       ]);
-      descargarCSV(`alergias-${evento.nombre || "evento"}.csv`, ["Invitado", "Mesa", "Alergia"], filas);
+      descargarCSV(`alergias-${evento.nombre || "evento"}.csv`, ["Mesa", "Invitado", "Alergia"], filas);
     }
   };
 
@@ -2584,15 +2606,15 @@ export function SeccionInvitados({
                 <div
                   className="grid text-xs uppercase px-2 py-2"
                   style={{
-                    gridTemplateColumns: "1.5fr 0.6fr 2fr",
+                    gridTemplateColumns: COLUMNAS_ALERGIAS,
                     // Dorado y verde, como el resto (él, v88.9: el rojo no se veía bien).
                     color: C.gold,
                     fontFamily: "'IBM Plex Mono', monospace",
                     borderBottom: `1px solid ${C.line}`,
                   }}
                 >
-                  <span>Invitado</span>
                   <span>Mesa</span>
+                  <span>Invitado</span>
                   <span>Alergia</span>
                 </div>
                 {ordenarPorApellidoNombre(invitados.filter(tieneAlergiaReal)).map((g, i) => (
@@ -2600,16 +2622,18 @@ export function SeccionInvitados({
                     key={g.id}
                     className="grid px-2 py-2 text-sm"
                     style={{
-                      gridTemplateColumns: "1.5fr 0.6fr 2fr",
+                      gridTemplateColumns: COLUMNAS_ALERGIAS,
                       background: i % 2 ? C.avisoFondo : C.blanco,
                       color: C.charcoal,
                       fontWeight: 600,
                     }}
                   >
                     <span>
+                      <MesaInvertida mesa={g.mesa} />
+                    </span>
+                    <span>
                       {g.apellido}, {g.nombre}
                     </span>
-                    <span>{g.mesa ?? "—"}</span>
                     <span style={{ color: C.ink }}>{alergiasUniformes(g.alergias)}</span>
                   </div>
                 ))}
