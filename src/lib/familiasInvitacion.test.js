@@ -77,6 +77,14 @@ describe("la lista para acomodadores (v63.4)", () => {
     expect(filasAcomodadores(cocina, {}, [{ id: "c2", invitadoId: null }]).equipo).toEqual([]);
   });
 
+  // v112.6 (él: «no aparecen en la acomodación porque no estarán en ese
+  // momento, solo vienen a bailar»).
+  it("los «sin sitio propio» no salen", () => {
+    const conMunoz = [...invitados, inv("m1", "Eva", "Muñoz", "Muñoz01", 13, { sinSitioPropio: true })];
+    const { principal } = filasAcomodadores(conMunoz, {});
+    expect(principal.map((f) => f.apellido)).not.toContain("Muñoz");
+  });
+
   it("sin nadie confirmado, ninguna fila", () => {
     expect(filasAcomodadores([inv("x", "X", "X", "X01", 1, { confirmado: false })], {})).toEqual({ principal: [], equipo: [] });
   });

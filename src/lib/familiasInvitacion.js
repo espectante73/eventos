@@ -5,6 +5,7 @@
 import { listaConY } from "./formato";
 import { familiaListaParaInvitacion, comoColaborador, esAcomodador } from "./invitados";
 import { requisitosActivos } from "./modoPruebas";
+import { sinSitioPropio } from "./mesas";
 
 // Si el anfitrión reordenó los nombres a mano (p.ej. esposo primero),
 // se respeta ese orden; los que falten en él (recién confirmados) van
@@ -89,14 +90,20 @@ export function mesasYCantidad(familia) {
 // familias de los colaboradores y de los acomodadores, que se sientan los
 // últimos. Colaborador = su cuenta enlazada a su ficha (`invitadoId`); los
 // que no lo están los encuentra la Revisión.
+// Los «sin sitio propio» (v110.9) no salen (él, v112.6: «no aparecen en la
+// acomodación porque no estarán en ese momento, solo vienen a bailar»).
 export function filasAcomodadores(invitados, ordenFamiliares, colaboradores = []) {
   const filas = familiasDelEvento(invitados, ordenFamiliares)
+    .map((f) => ({ ...f, confirmados: f.confirmados.filter((m) => !sinSitioPropio(m)) }))
     .filter((f) => f.confirmados.length > 0)
     .map((f) => ({
       clave: f.clave,
       apellido: f.apellido,
       linea: lineaFamilia(f.apellido, f.confirmados.map((m) => m.nombre)),
       ...mesasYCantidad(f),
+      // La mesa de cada uno, para la mesa con sus sillas de la lista por
+      // mesas (v112.6).
+      asientos: f.confirmados.map((m) => m.mesa ?? null),
       equipo: f.confirmados.some((m) => comoColaborador(m, colaboradores) || esAcomodador(m)),
     }))
     .sort((a, b) => a.apellido.localeCompare(b.apellido, "es"));

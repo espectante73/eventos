@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "112.6",
+    cambios: [
+      "«ORDEN ACOMODACIÓN» (la lista por mesas), con el boceto que aprobaste: dentro del recuadro verde, junto al número, la mesa con todas sus sillas y «los de aquí / sitios». La mesa 9 con 7 en la lista y 2 del EQUIPO dice 7/9 arriba y 2/9 en el EQUIPO; una mesa de 9 donde aquí se sientan 2 dice 2/9 con sus 9 sillas.",
+      "Todas las mesas llevan su dibujo: con una sola familia, la fila se agranda para que quepa.",
+      "Los que cenan sin sitio propio (los Muñoz) no salen en ninguna de las dos listas: a esa hora no estarán, solo vienen a bailar.",
+    ],
+  },
+  {
     version: "112.5",
     cambios: [
       "«Lista para acomodadores» por mesas: el encabezado de la hoja dice «ORDEN ACOMODACIÓN» (a petición tuya). La de por apellido sigue con su título.",

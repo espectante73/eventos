@@ -25,6 +25,7 @@ vi.mock("jspdf", () => ({
     line() {}
     rect(x, y, w, h) { (this.fondos = this.fondos || []).push(h); }
     roundedRect() { this.recuadros = (this.recuadros || 0) + 1; }
+    circle() { this.circulos = (this.circulos || 0) + 1; }
     addImage() { this.imagenes += 1; }
     addPage() { this.textos.push(HOJA); this.colores.push(null); }
     getTextWidth(t) { return t.length * 5; }
@@ -125,20 +126,39 @@ describe("descargarListaAcomodadores (v63.4: uno solo, por familia)", () => {
   // una vez»): por mesas, cada mesa en un recuadro del alto de sus familias.
   it("por mesas, el número de cada mesa sale una sola vez, en blanco, tras sus familias; sin mesa, un «NO»", async () => {
     const invitados = [inv("1", "Ana", "Ruiz", 9), inv("2", "Eva", "Sosa", 9), inv("3", "Iván", "Toledo", 9), inv("4", "Luz", "Abreu", 8), inv("5", "Sara", "Zamora", null), inv("6", "Pía", "León", null)];
-    const mesas = [{ numero: 8, turnoSentar: 2 }, { numero: 9, turnoSentar: 1 }];
+    const mesas = [{ numero: 8, capacidad: 8, turnoSentar: 2 }, { numero: 9, capacidad: 9, turnoSentar: 1 }];
     await descargarListaAcomodadores({ invitados, mesas, orden: ORDEN.MESAS });
     const hoja = hojas[0];
     const enBlanco = hoja.textos.filter((_, i) => hoja.colores[i] === C.blanco);
     expect(enBlanco).toEqual(["9", "8"]);
     expect(hoja.recuadros).toBe(2);
-    // Cada número, después de las filas de su mesa.
-    expect(hoja.textos.slice(2)).toEqual(["1", "Ruiz: Ana", "1", "Sosa: Eva", "1", "Toledo: Iván", "9", "1", "Abreu: Luz", "8", "1", "León: Pía", "1", "Zamora: Sara", SIN_MESA]);
+    // Cada número, después de las filas de su mesa, y su «aquí / sitios».
+    expect(hoja.textos.slice(2)).toEqual(["1", "Ruiz: Ana", "1", "Sosa: Eva", "1", "Toledo: Iván", "9", "3/9", "1", "Abreu: Luz", "8", "1/8", "1", "León: Pía", "1", "Zamora: Sara", SIN_MESA]);
+  });
+
+  // v112.6 (él, su boceto: «sillas poner las que son en total… si la mesa
+  // es de nueve aunque ahora sientes a dos quiero ver 2/9»): la mesa con
+  // TODAS sus sillas. Con una sola familia, la fila se agranda.
+  it("por mesas, la mesa con todas sus sillas y «los de aquí / sitios»; una sola familia ocupa dos filas", async () => {
+    const invitados = [inv("1", "Ana", "Ruiz", 3), inv("2", "Luis", "Ruiz", 3), inv("3", "Eva", "Sosa", 3)];
+    await descargarListaAcomodadores({ invitados, mesas: [{ numero: 3, capacidad: 9 }], orden: ORDEN.MESAS });
+    const hoja = hojas[0];
+    expect(hoja.textos).toContain("3/9");
+    // 9 sillas y la mesa.
+    expect(hoja.circulos).toBe(10);
+    // Dos familias: su fondo, del alto de dos filas; con una sola, también dos.
+    expect(hoja.fondos.at(-1)).toBe(44);
+    hojas.length = 0;
+    await descargarListaAcomodadores({ invitados: [inv("1", "Ana", "Ruiz", 3)], mesas: [{ numero: 3, capacidad: 9 }], orden: ORDEN.MESAS });
+    expect(hojas[0].textos).toContain("1/9");
+    expect(hojas[0].fondos.at(-1)).toBe(44);
   });
 
   // v111.8 (él: «ahora mesa 11 está en dos hojas y el equipo en dos hojas»).
   // En una hoja caben 31 filas.
   it("por mesas, una mesa que no cabe en lo que queda de hoja pasa entera a la siguiente", async () => {
-    const sueltas = Array.from({ length: 30 }, (_, i) => inv(`s${i}`, "Ana", `F${String(i).padStart(2, "0")}`, i + 1));
+    // 15 mesas de dos familias: 30 filas.
+    const sueltas = Array.from({ length: 30 }, (_, i) => inv(`s${i}`, "Ana", `F${String(i).padStart(2, "0")}`, Math.floor(i / 2) + 1));
     const mesa31 = ["Xa", "Xb", "Xc"].map((a, i) => inv(`x${i}`, "Eva", a, 31));
     await descargarListaAcomodadores({ invitados: [...sueltas, ...mesa31], orden: ORDEN.MESAS });
     const t = hojas[0].textos;
