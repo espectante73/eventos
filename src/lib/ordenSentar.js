@@ -52,6 +52,8 @@ export function ordenarPorMesas(filas, mesas = []) {
     .sort((a, b) => {
       const pa = a.mesas.length ? puesto(a.mesas[0]) : Infinity;
       const pb = b.mesas.length ? puesto(b.mesas[0]) : Infinity;
-      return pa - pb || a.apellido.localeCompare(b.apellido, "es");
+      // A igual mesa, las que solo están en ella primero: una familia
+      // repartida va detrás, en su propio bloque (lib/pdfAcomodadores.js).
+      return pa - pb || a.mesas.length - b.mesas.length || a.apellido.localeCompare(b.apellido, "es");
     });
 }

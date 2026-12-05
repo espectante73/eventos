@@ -109,7 +109,21 @@ describe("descargarListaAcomodadores (v63.4: uno solo, por familia)", () => {
     expect(t[0]).toBe(tituloAcomodadores(ORDEN.MESAS));
     const familias = t.filter((x) => x.includes(":"));
     expect(familias).toEqual(["Abreu: Luz", "Sosa: Eva", "Toledo: Iván", "Ruiz: Ana", "León: Pía"]);
-    expect(t.indexOf(TITULO_EQUIPO)).toBe(t.indexOf("León: Pía") - 3);
+    expect(t.indexOf(TITULO_EQUIPO)).toBe(t.indexOf("León: Pía") - 2);
+  });
+
+  // v112 (él, boceto A: «ese bloque de 9, ese bloque de 8, el número solo
+  // una vez»): por mesas, cada mesa en un recuadro del alto de sus familias.
+  it("por mesas, el número de cada mesa sale una sola vez, en blanco, tras sus familias; sin mesa, un «NO»", async () => {
+    const invitados = [inv("1", "Ana", "Ruiz", 9), inv("2", "Eva", "Sosa", 9), inv("3", "Iván", "Toledo", 9), inv("4", "Luz", "Abreu", 8), inv("5", "Sara", "Zamora", null), inv("6", "Pía", "León", null)];
+    const mesas = [{ numero: 8, turnoSentar: 2 }, { numero: 9, turnoSentar: 1 }];
+    await descargarListaAcomodadores({ invitados, mesas, orden: ORDEN.MESAS });
+    const hoja = hojas[0];
+    const enBlanco = hoja.textos.filter((_, i) => hoja.colores[i] === C.blanco);
+    expect(enBlanco).toEqual(["9", "8"]);
+    expect(hoja.recuadros).toBe(2);
+    // Cada número, después de las filas de su mesa.
+    expect(hoja.textos.slice(2)).toEqual(["1", "Ruiz: Ana", "1", "Sosa: Eva", "1", "Toledo: Iván", "9", "1", "Abreu: Luz", "8", "1", "León: Pía", "1", "Zamora: Sara", SIN_MESA]);
   });
 
   // v111.8 (él: «ahora mesa 11 está en dos hojas y el equipo en dos hojas»).

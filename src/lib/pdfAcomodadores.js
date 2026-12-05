@@ -8,7 +8,9 @@
 // de la A a la Z. Al final, aparte, el EQUIPO: las familias de
 // colaboradores y acomodadores, que se sientan las últimas.
 // Columnas: la mesa, SIEMPRE la primera (él, v111.7: «SI o SI») y en color
-// invertido (v111.9), cuántos y la familia; arriba, los iconos de mesa y persona en vez de palabras (él,
+// invertido (v111.9), cuántos y la familia; por mesas, la mesa una sola vez,
+// en un recuadro del alto de todas sus familias y con una raya entre mesas
+// (él, v112, boceto A: «ese bloque de 9, ese bloque de 8»); arriba, los iconos de mesa y persona en vez de palabras (él,
 // v54.3). Sin mesa, un «NO» en rojo. Filas alternas en gris (por mesas,
 // cada mesa en un tono, para ver sus familias juntas) y la columna del
 // medio con un tono muy suave. Hoja blanca y tinta oscura: se imprime en
@@ -35,6 +37,10 @@ const RELLENO = 6; // del borde de la columna al texto de la familia
 // cantidad tienen la misma tipografía»): en negrita y en blanco, sobre un
 // recuadro oscuro con aire arriba y abajo, para que cada fila siga suelta.
 const MESA = { aire: 3, lado: 4, esquina: 3, minimo: 26 };
+// Por mesas, el recuadro de cada mesa: casi del ancho de su columna, con el
+// número grande en medio, y la raya que separa una mesa de la siguiente.
+// Con una sola familia, el recuadro es bajo: la letra, algo menor.
+const BLOQUE = { margen: 6, letra: 16, letraUnaFila: 13, raya: 0.6 };
 
 // Los fondos (IMPRESION, en theme.js): fila sí, fila no, en gris; y la
 // columna del medio, un tono más, muy suave, en todas las filas.
@@ -103,10 +109,12 @@ function cabecera(pdf, cols, iconos, titulo) {
   pdf.setFont("helvetica", "normal");
 }
 
-function dibujarFila(pdf, cols, f, y, gris) {
+// `conMesa` falso: la mesa la pinta su bloque (por mesas), una sola vez.
+function dibujarFila(pdf, cols, f, y, gris, conMesa = true) {
   fondos(pdf, cols, y, gris);
   const base = y + ALTO_FILA / 2 + LETRA * 0.35;
   for (const c of cols) {
+    if (c.nombre === "mesa" && !conMesa) continue;
     if (c.nombre === "mesa" && !f.mesas.length) {
       pdf.setFont("helvetica", "bold");
       pdf.setTextColor(C.peligro);
@@ -143,19 +151,44 @@ function dibujarTituloEquipo(pdf, y) {
 // Qué filas van en gris: una sí y otra no; por mesas, cada mesa entera.
 function grises(filas, porMesas) {
   if (!porMesas) return filas.map((_, i) => i % 2 === 1);
-  let gris = true;
-  return filas.map((f, i) => {
-    if (i === 0 || f.mesas[0] !== filas[i - 1].mesas[0]) gris = !gris;
-    return gris;
-  });
+  const gris = [];
+  enBloques(filas, porMesas).forEach((bloque, k) => bloque.forEach((i) => (gris[i] = k % 2 === 1)));
+  return gris;
+}
+
+// El número de la mesa de un bloque, en su recuadro oscuro del alto de sus
+// `n` filas; sin mesa, el «NO» en rojo, también una sola vez. Y la raya.
+function dibujarMesaDeBloque(pdf, c, f, y, n) {
+  const alto = n * ALTO_FILA;
+  const letra = n > 1 ? BLOQUE.letra : BLOQUE.letraUnaFila;
+  const base = y + alto / 2 + letra * 0.35;
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(letra);
+  if (!f.mesas.length) {
+    pdf.setTextColor(C.peligro);
+    pdf.text(SIN_MESA, c.centro, base, { align: "center" });
+  } else {
+    pdf.setFillColor(C.ink);
+    pdf.roundedRect(c.x + BLOQUE.margen, y + MESA.aire, c.ancho - 2 * BLOQUE.margen, alto - 2 * MESA.aire, MESA.esquina, MESA.esquina, "F");
+    pdf.setTextColor(C.blanco);
+    pdf.text(recortar(pdf, f.mesas.join(", "), c.ancho - 2 * (BLOQUE.margen + MESA.lado)), c.centro, base, { align: "center" });
+  }
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(LETRA);
+  pdf.setTextColor(C.ink);
+  pdf.setDrawColor(C.ink);
+  pdf.setLineWidth(BLOQUE.raya);
+  pdf.line(MARGEN, y + alto, MARGEN + ANCHO_UTIL, y + alto);
 }
 
 // Lo que va junto en una hoja: por mesas, las familias de cada mesa (las
 // filas seguidas con la misma primera mesa); por apellido, cada fila suelta.
+// (Una familia repartida en dos mesas, aparte: su bloque dice las dos.)
 function enBloques(filas, porMesas) {
   const bloques = [];
+  const clave = (f) => f.mesas.join(", ");
   filas.forEach((f, i) => {
-    const sigue = porMesas && i > 0 && f.mesas[0] === filas[i - 1].mesas[0];
+    const sigue = porMesas && i > 0 && clave(f) === clave(filas[i - 1]);
     if (sigue) bloques[bloques.length - 1].push(i);
     else bloques.push([i]);
   });
@@ -173,16 +206,28 @@ function dibujarLista(pdf, { principal, equipo }, iconos, { titulo, porMesas }) 
     cabecera(pdf, cols, iconos, titulo);
     hueco = 0;
   };
+  const colMesa = cols.find((c) => c.nombre === "mesa");
   const filas = (lista) => {
     const gris = grises(lista, porMesas);
     for (const bloque of enBloques(lista, porMesas)) {
       if (hueco > 0 && hueco + bloque.length > porPagina) nuevaPagina();
+      // Lo que lleva el bloque en esta hoja (desde qué hueco y cuántas).
+      let desde = hueco;
+      let n = 0;
+      const cerrar = () => porMesas && n > 0 && dibujarMesaDeBloque(pdf, colMesa, lista[bloque[0]], arriba + desde * ALTO_FILA, n);
       for (const i of bloque) {
         // Solo un bloque más largo que una hoja entera sigue en la otra.
-        if (hueco === porPagina) nuevaPagina();
-        dibujarFila(pdf, cols, lista[i], arriba + hueco * ALTO_FILA, gris[i]);
+        if (hueco === porPagina) {
+          cerrar();
+          nuevaPagina();
+          desde = 0;
+          n = 0;
+        }
+        dibujarFila(pdf, cols, lista[i], arriba + hueco * ALTO_FILA, gris[i], !porMesas);
         hueco += 1;
+        n += 1;
       }
+      cerrar();
     }
   };
   cabecera(pdf, cols, iconos, titulo);

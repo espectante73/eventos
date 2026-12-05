@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "112",
+    cambios: [
+      "«Lista para acomodadores» por mesas, con el boceto A que elegiste: el número de cada mesa sale una sola vez, grande, en un recuadro oscuro tan alto como todas sus familias, y una raya separa una mesa de la siguiente.",
+      "Sin mesa, el «NO» en rojo también sale una sola vez. La lista por apellido sigue como estaba: el número en cada fila.",
+    ],
+  },
+  {
     version: "111.9",
     cambios: [
       "«Lista para acomodadores»: el número de mesa va en color invertido, en blanco y en negrita sobre un recuadro oscuro (a petición tuya: con la misma letra que la cantidad se confundían). Cuántos son sigue igual, en tinta normal.",

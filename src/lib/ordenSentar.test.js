@@ -64,6 +64,11 @@ describe("la lista por mesas", () => {
     expect(orden[0].mesas).toEqual([6, 2]);
   });
 
+  it("a igual mesa, una familia repartida va detrás de las que solo están en ella", () => {
+    const filas = [fila("Abreu", [6, 2]), fila("Ruiz", [6]), fila("Sosa", [6])];
+    expect(ordenarPorMesas(filas, [mesa(6, 1), mesa(2, 2)]).map((f) => f.apellido)).toEqual(["Ruiz", "Sosa", "Abreu"]);
+  });
+
   it("sin ningún turno, por número de mesa", () => {
     const filas = [fila("A", [3]), fila("B", [1]), fila("C", [2])];
     expect(ordenarPorMesas(filas, [mesa(1), mesa(2), mesa(3)]).map((f) => f.apellido)).toEqual(["B", "C", "A"]);
