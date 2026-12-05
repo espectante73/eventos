@@ -32,7 +32,8 @@ vi.mock("jspdf", () => ({
 vi.mock("./iconosPdf", () => ({ iconosAcomodadores: async () => ({ mesa: "m", persona: "p" }) }));
 vi.mock("./descargas", () => ({ descargarBlob: (nombre) => descargas.push(nombre) }));
 
-const { descargarListaAcomodadores, TITULO, TITULO_EQUIPO, SIN_MESA } = await import("./pdfAcomodadores");
+const { descargarListaAcomodadores, TITULO_EQUIPO, SIN_MESA, ORDEN, tituloAcomodadores } = await import("./pdfAcomodadores");
+const TITULO = tituloAcomodadores(ORDEN.APELLIDO);
 const { C } = await import("../theme");
 
 const inv = (id, nombre, apellido, mesa) => ({ id, nombre, apellido, grupoFamiliar: apellido, mesa, confirmado: true });
@@ -43,12 +44,13 @@ beforeEach(() => {
 });
 
 describe("descargarListaAcomodadores (v63.4: uno solo, por familia)", () => {
-  it("descarga uno, por familia, sin preguntar", async () => {
+  // v111.7 (él: «SI o SI el número de mesa debería ser la primera columna»).
+  it("descarga uno, por familia, sin preguntar; la mesa, la primera columna", async () => {
     const n = await descargarListaAcomodadores({ invitados: [inv("1", "Ana", "Ruiz", 3), inv("2", "Luis", "Ruiz", 3)] });
     expect(n).toBe(1);
-    expect(descargas).toEqual(["acomodadores.pdf"]);
+    expect(descargas).toEqual(["acomodadores-por-apellido.pdf"]);
     expect(hojas).toHaveLength(1);
-    expect(hojas[0].textos).toEqual([TITULO, "Familia", "Ruiz: Ana y Luis", "3", "2"]);
+    expect(hojas[0].textos).toEqual([TITULO, "Familia", "3", "2", "Ruiz: Ana y Luis"]);
   });
 
   it("el equipo, al final y con su título", async () => {
@@ -57,7 +59,7 @@ describe("descargarListaAcomodadores (v63.4: uno solo, por familia)", () => {
     expect(n).toBe(3);
     const t = hojas[0].textos;
     expect(t.indexOf("Ruiz: Ana")).toBeLessThan(t.indexOf(TITULO_EQUIPO));
-    expect(t.slice(t.indexOf(TITULO_EQUIPO))).toEqual([TITULO_EQUIPO, "Abreu: Eva", "4", "1", "Toledo: Iván", "5", "1"]);
+    expect(t.slice(t.indexOf(TITULO_EQUIPO))).toEqual([TITULO_EQUIPO, "4", "1", "Abreu: Eva", "5", "1", "Toledo: Iván"]);
   });
 
   it("los iconos, solo en la cabecera: en las filas, solo números", async () => {
@@ -68,15 +70,32 @@ describe("descargarListaAcomodadores (v63.4: uno solo, por familia)", () => {
   it("sin mesa: «NO» en rojo", async () => {
     await descargarListaAcomodadores({ invitados: [inv("1", "Sara", "Sosa", null)] });
     const hoja = hojas[0];
-    expect(hoja.textos).toEqual([TITULO, "Familia", "Sosa: Sara", SIN_MESA, "1"]);
-    expect(hoja.colores[3]).toBe(C.peligro);
-    expect(hoja.colores[4]).toBe(C.ink);
+    expect(hoja.textos).toEqual([TITULO, "Familia", SIN_MESA, "1", "Sosa: Sara"]);
+    expect(hoja.colores[2]).toBe(C.peligro);
+    expect(hoja.colores[3]).toBe(C.ink);
   });
 
   it("si no cabe, se recorta con «…» en su línea", async () => {
     const largos = ["Francisco Javier", "María del Carmen", "Alejandro", "Lucía", "Guillermo", "Inmaculada"];
     await descargarListaAcomodadores({ invitados: largos.map((n, i) => inv(String(i), n, "Hernández-Rodríguez", 4)) });
-    expect(hojas[0].textos[2].endsWith("…")).toBe(true);
+    expect(hojas[0].textos[4].endsWith("…")).toBe(true);
+  });
+
+  // v111.7 (él): el capitán llama por mesas, en el turno del Plano.
+  it("por mesas: en el turno del Plano, con su título y su archivo; el equipo, igual, al final", async () => {
+    const invitados = [inv("1", "Ana", "Ruiz", 1), inv("2", "Eva", "Sosa", 2), inv("3", "Iván", "Toledo", 3), inv("4", "Luz", "Abreu", 2), inv("5", "Pía", "León", 1)];
+    const mesas = [
+      { numero: 1, turnoSentar: null },
+      { numero: 2, turnoSentar: 1 },
+      { numero: 3, turnoSentar: 2 },
+    ];
+    await descargarListaAcomodadores({ invitados, mesas, orden: ORDEN.MESAS, colaboradores: [{ id: "c", invitadoId: "5" }] });
+    expect(descargas).toEqual(["acomodadores-por-mesas.pdf"]);
+    const t = hojas[0].textos;
+    expect(t[0]).toBe(tituloAcomodadores(ORDEN.MESAS));
+    const familias = t.filter((x) => x.includes(":"));
+    expect(familias).toEqual(["Abreu: Luz", "Sosa: Eva", "Toledo: Iván", "Ruiz: Ana", "León: Pía"]);
+    expect(t.indexOf(TITULO_EQUIPO)).toBe(t.indexOf("León: Pía") - 3);
   });
 
   it("sin familias confirmadas, no descarga nada", async () => {

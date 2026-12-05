@@ -12,7 +12,10 @@ import { ANCHO_MESA_PLANO } from "../lib/planoMesas";
 // siga siendo válida aunque se cambie el tamaño de la ventana o se imprima
 // en otro formato.
 // `ancho`: lo que mide, en % del ancho del plano (lib/planoMesas.js).
-export function MesaPlano({ m, ocupados, canvasRef, onMover, ancho = ANCHO_MESA_PLANO }) {
+// «Orden para sentar» (v111.7): con `onTocar`, tocarla le da o le quita el
+// turno y no se arrastra; `turno` (1, 2…), en una pastilla en la esquina,
+// para no confundirlo con el número de la mesa (él).
+export function MesaPlano({ m, ocupados, canvasRef, onMover, ancho = ANCHO_MESA_PLANO, onTocar, turno }) {
   const arrastrando = useRef(false);
   // Posición visual mientras se arrastra — no llama a guardar hasta soltar,
   // para no disparar una petición a la base de datos en cada píxel de
@@ -66,11 +69,16 @@ export function MesaPlano({ m, ocupados, canvasRef, onMover, ancho = ANCHO_MESA_
   const radioSillas = diametro / 2 + 6;
   const centro = lado / 2;
 
+  const pastilla = turno ? `${turno}.º` : "";
+  const anchoPastilla = 6 + pastilla.length * 5.5;
+
   return (
     <div
-      onMouseDown={() => (arrastrando.current = true)}
-      onTouchStart={() => (arrastrando.current = true)}
+      onMouseDown={onTocar ? undefined : () => (arrastrando.current = true)}
+      onTouchStart={onTocar ? undefined : () => (arrastrando.current = true)}
+      onClick={onTocar ? () => onTocar(m.numero) : undefined}
       data-mesa-plano
+      data-turno={turno || undefined}
       className="absolute select-none"
       style={{
         width: `${ancho}%`,
@@ -78,7 +86,7 @@ export function MesaPlano({ m, ocupados, canvasRef, onMover, ancho = ANCHO_MESA_
         left: `${posVisual.x}%`,
         top: `${posVisual.y}%`,
         transform: "translate(-50%, -50%)",
-        cursor: "grab",
+        cursor: onTocar ? "pointer" : "grab",
         touchAction: "none",
       }}
       title={`Mesa ${m.numero} — ${ocupados}/${m.capacidad}`}
@@ -112,6 +120,14 @@ export function MesaPlano({ m, ocupados, canvasRef, onMover, ancho = ANCHO_MESA_
         <text x={centro} y={centro + 10.5} textAnchor="middle" fontSize={T.micro} fill={C.charcoal}>
           {ocupados}/{m.capacidad}
         </text>
+        {pastilla && (
+          <g>
+            <rect x={lado - anchoPastilla} y={0} width={anchoPastilla} height={12} rx={6} fill={C.goldClaro} stroke={C.ink} strokeWidth={1} />
+            <text x={lado - anchoPastilla / 2} y={9} textAnchor="middle" fontWeight={700} fontSize={T.micro} fill={C.ink}>
+              {pastilla}
+            </text>
+          </g>
+        )}
       </svg>
     </div>
   );

@@ -2,15 +2,20 @@
 // desde la v63.4). Se descarga directamente, sin el cuadro de imprimir.
 //
 // Una línea por familia (norma 6), para que el acomodador siga cada
-// familia con el ojo, de la A a la Z. Al final, aparte, el EQUIPO: las
-// familias de colaboradores y acomodadores, que se sientan las últimas.
-// Arriba, tres cabeceras: «Familia» y, en vez de palabras, el icono de la
-// mesa y el de persona (él, v54.3); en las filas, solo los números. Sin
-// mesa, un «NO» en rojo. Filas alternas en gris y la columna del medio con
-// un tono muy suave, para distinguir las tres. Hoja blanca y tinta oscura:
-// se imprime en papel normal, también en blanco y negro.
+// familia con el ojo. Dos órdenes, a elegir al descargar (él, v111.7):
+// «Por mesas», en el turno que él marca en el Plano (lib/ordenSentar.js:
+// el capitán llama por mesas, las más lejanas primero), y «Por apellido»,
+// de la A a la Z. Al final, aparte, el EQUIPO: las familias de
+// colaboradores y acomodadores, que se sientan las últimas.
+// Columnas: la mesa, SIEMPRE la primera (él, v111.7: «SI o SI»), cuántos y
+// la familia; arriba, los iconos de mesa y persona en vez de palabras (él,
+// v54.3). Sin mesa, un «NO» en rojo. Filas alternas en gris (por mesas,
+// cada mesa en un tono, para ver sus familias juntas) y la columna del
+// medio con un tono muy suave. Hoja blanca y tinta oscura: se imprime en
+// papel normal, también en blanco y negro.
 import { C, IMPRESION } from "../theme";
 import { filasAcomodadores } from "./familiasInvitacion";
+import { ordenarPorMesas } from "./ordenSentar";
 import { iconosAcomodadores } from "./iconosPdf";
 import { descargarBlob } from "./descargas";
 
@@ -31,8 +36,8 @@ const RELLENO = 6; // del borde de la columna al texto de la familia
 const ANCHO = { mesa: 50, cantidad: 50 };
 ANCHO.familia = ANCHO_UTIL - ANCHO.mesa - ANCHO.cantidad;
 
-// El orden de las columnas: la que ordena, primero.
-const ORDEN_COLUMNAS = ["familia", "mesa", "cantidad"];
+// El orden de las columnas: la mesa, primero (él, v111.7).
+const ORDEN_COLUMNAS = ["mesa", "cantidad", "familia"];
 
 function columnas() {
   let x = MARGEN;
@@ -46,7 +51,13 @@ function columnas() {
 export const SIN_MESA = "NO";
 export const TITULO = "Lista para acomodadores";
 export const TITULO_EQUIPO = "EQUIPO · se sientan al final";
-export const ARCHIVO = "acomodadores.pdf";
+export const ORDEN = { MESAS: "mesas", APELLIDO: "apellido" };
+const DE_ORDEN = {
+  [ORDEN.MESAS]: { titulo: `${TITULO} · por mesas`, archivo: "acomodadores-por-mesas.pdf" },
+  [ORDEN.APELLIDO]: { titulo: `${TITULO} · por apellido`, archivo: "acomodadores-por-apellido.pdf" },
+};
+export const archivoAcomodadores = (orden) => DE_ORDEN[orden].archivo;
+export const tituloAcomodadores = (orden) => DE_ORDEN[orden].titulo;
 
 // Si una familia no cabe en su línea, se recorta con "…" (norma 6).
 function recortar(pdf, texto, ancho) {
@@ -66,11 +77,11 @@ function fondos(pdf, cols, y, gris) {
 }
 
 // El título de la hoja y la fila de cabeceras, en cada página.
-function cabecera(pdf, cols, iconos) {
+function cabecera(pdf, cols, iconos, titulo) {
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(14);
   pdf.setTextColor(C.ink);
-  pdf.text(TITULO, MARGEN, 52);
+  pdf.text(titulo, MARGEN, 52);
   pdf.setFontSize(LETRA);
   fondos(pdf, cols, ARRIBA_TABLA, false);
   const base = ARRIBA_TABLA + ALTO_FILA / 2 + LETRA * 0.35;
@@ -114,7 +125,17 @@ function dibujarTituloEquipo(pdf, y) {
   pdf.setFont("helvetica", "normal");
 }
 
-function dibujarLista(pdf, { principal, equipo }, iconos) {
+// Qué filas van en gris: una sí y otra no; por mesas, cada mesa entera.
+function grises(filas, porMesas) {
+  if (!porMesas) return filas.map((_, i) => i % 2 === 1);
+  let gris = true;
+  return filas.map((f, i) => {
+    if (i === 0 || f.mesas[0] !== filas[i - 1].mesas[0]) gris = !gris;
+    return gris;
+  });
+}
+
+function dibujarLista(pdf, { principal, equipo }, iconos, { titulo, porMesas }) {
   const cols = columnas();
   const arriba = ARRIBA_TABLA + ALTO_FILA;
   const porPagina = Math.floor((PAGINA_ALTO - arriba - MARGEN) / ALTO_FILA);
@@ -122,36 +143,44 @@ function dibujarLista(pdf, { principal, equipo }, iconos) {
   let hueco = 0;
   const nuevaPagina = () => {
     pdf.addPage();
-    cabecera(pdf, cols, iconos);
+    cabecera(pdf, cols, iconos, titulo);
     hueco = 0;
   };
-  const fila = (f, i) => {
-    if (hueco === porPagina) nuevaPagina();
-    dibujarFila(pdf, cols, f, arriba + hueco * ALTO_FILA, i % 2 === 1);
-    hueco += 1;
+  const filas = (lista) => {
+    const gris = grises(lista, porMesas);
+    lista.forEach((f, i) => {
+      if (hueco === porPagina) nuevaPagina();
+      dibujarFila(pdf, cols, f, arriba + hueco * ALTO_FILA, gris[i]);
+      hueco += 1;
+    });
   };
-  cabecera(pdf, cols, iconos);
-  principal.forEach(fila);
+  cabecera(pdf, cols, iconos, titulo);
+  filas(principal);
   if (equipo.length) {
     // Una fila de aire antes; y el título nunca solo al pie de una hoja.
     if (hueco + 3 > porPagina) nuevaPagina();
     else if (hueco > 0) hueco += 1;
     dibujarTituloEquipo(pdf, arriba + hueco * ALTO_FILA);
     hueco += 1;
-    equipo.forEach(fila);
+    filas(equipo);
   }
 }
 
 // Devuelve cuántas familias salen: con 0 no se descarga nada.
-export async function descargarListaAcomodadores({ invitados, ordenFamiliares, colaboradores }) {
-  const listas = filasAcomodadores(invitados, ordenFamiliares, colaboradores);
+// `orden`: ORDEN.MESAS (con las `mesas`, por su turno) u ORDEN.APELLIDO.
+export async function descargarListaAcomodadores({ invitados, ordenFamiliares, colaboradores, mesas = [], orden = ORDEN.APELLIDO }) {
+  const porMesas = orden === ORDEN.MESAS;
+  const porApellido = filasAcomodadores(invitados, ordenFamiliares, colaboradores);
+  const listas = porMesas
+    ? { principal: ordenarPorMesas(porApellido.principal, mesas), equipo: ordenarPorMesas(porApellido.equipo, mesas) }
+    : porApellido;
   const total = listas.principal.length + listas.equipo.length;
   if (total === 0) return 0;
   // jsPDF pesa: se carga solo al usarlo, como en el acuse.
   const { jsPDF } = await import("jspdf");
   const iconos = await iconosAcomodadores(C.ink);
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
-  dibujarLista(pdf, listas, iconos);
-  descargarBlob(ARCHIVO, pdf.output("blob"));
+  dibujarLista(pdf, listas, iconos, { titulo: tituloAcomodadores(orden), porMesas });
+  descargarBlob(archivoAcomodadores(orden), pdf.output("blob"));
   return total;
 }

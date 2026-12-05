@@ -314,6 +314,10 @@ CREATE TABLE public.mesas (
     -- no se quita; sus huecos libres sí se llenan. Sin "not null" (1.7,
     -- regla 7): una foto anterior la trae vacía.
     "bloqueada" boolean DEFAULT false,
+    -- «Orden para sentar» (él, v111.7): el turno de la mesa en la lista para
+    -- acomodadores «Por mesas» (lib/ordenSentar.js). Vacío = sin turno; sin
+    -- "not null" (1.7, regla 7).
+    "turnoSentar" integer,
     CONSTRAINT mesas_capacidad_check CHECK ((capacidad >= 0)),
     -- Antes había un tope de 15 mesas. Se quitó en la app hace tiempo,
     -- pero el tope seguía puesto en la base: la mesa 16 habría dado error.
@@ -2756,18 +2760,20 @@ begin
     delete from mesas where not ("numero" = any(p_numeros));
   end if;
 
-  insert into mesas ("numero", "capacidad", "posX", "posY", "bloqueada")
+  insert into mesas ("numero", "capacidad", "posX", "posY", "bloqueada", "turnoSentar")
   select (v->>'numero')::int,
          coalesce((v->>'capacidad')::int, 10),
          (v->>'posX')::numeric,
          (v->>'posY')::numeric,
-         coalesce((v->>'bloqueada')::boolean, false)
+         coalesce((v->>'bloqueada')::boolean, false),
+         (v->>'turnoSentar')::int
   from jsonb_array_elements(coalesce(p_filas, '[]'::jsonb)) v
   on conflict ("numero") do update set
-    "capacidad" = excluded."capacidad",
-    "posX"      = excluded."posX",
-    "posY"      = excluded."posY",
-    "bloqueada" = excluded."bloqueada";
+    "capacidad"   = excluded."capacidad",
+    "posX"        = excluded."posX",
+    "posY"        = excluded."posY",
+    "bloqueada"   = excluded."bloqueada",
+    "turnoSentar" = excluded."turnoSentar";
 end;
 $$;
 

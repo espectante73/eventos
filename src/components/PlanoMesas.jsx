@@ -24,8 +24,13 @@
 // de todo en una línea; al mover se esconden los botones»): lo que se
 // desliza es el plano, dentro de su marco, nunca la línea. Al 100 %, el
 // plano entero cabe en el marco (a lo ancho o a lo alto, lo que mande).
+//
+// «Orden para sentar» (v111.7): con el botón puesto, tocar una mesa le da
+// el turno siguiente (o se lo quita) en vez de arrastrarla; el turno sale en
+// una pastilla en su esquina. La lista para acomodadores «Por mesas» va en
+// ese orden. La regla, en lib/ordenSentar.js.
 import { useRef, useState, useLayoutEffect } from "react";
-import { Printer, Image as IconoImagen, Plus, Minus, ZoomIn, ZoomOut } from "lucide-react";
+import { Printer, Image as IconoImagen, Plus, Minus, ZoomIn, ZoomOut, ListOrdered } from "lucide-react";
 import { C, OP, R, conAlfa } from "../theme";
 import { MesaPlano } from "./Mesas";
 import { Boton } from "./Boton";
@@ -42,6 +47,7 @@ import {
   PASOS_ZOOM_PLANO,
   TAMANO_MESAS,
 } from "../lib/planoMesas";
+import { turnosSentar, alternarTurno, sinTurnos, faltaSqlTurnos } from "../lib/ordenSentar";
 
 const PROPORCION_A2 = 594 / 420;
 
@@ -70,7 +76,9 @@ function posicionPorDefecto(indice, total) {
   };
 }
 
-export function PlanoMesas({ data, ocupacionMesa }) {
+// `mesasReales`: las de la base, aunque se vean las de una memoria cargada
+// (sirven para saber si falta el SQL).
+export function PlanoMesas({ data, ocupacionMesa, mesasReales }) {
   const { mesas, persistMesas, evento, persistEvento } = data;
   const lienzoPlanoRef = useRef(null);
   const inputPlanoRef = useRef(null);
@@ -173,6 +181,11 @@ export function PlanoMesas({ data, ocupacionMesa }) {
     );
   };
 
+  // «Orden para sentar»: solo en esta pantalla; los turnos, en las mesas.
+  const [ordenando, setOrdenando] = useState(false);
+  const turnos = turnosSentar(mesas);
+  const faltaSqlTurno = faltaSqlTurnos(mesasReales || mesas);
+
   return (
     <div className="flex flex-col" style={{ flex: 1, minHeight: 0 }}>
       {/* Una sola línea, quieta (v94.2). Tres grupos: el dibujo, las mesas y
@@ -220,6 +233,33 @@ export function PlanoMesas({ data, ocupacionMesa }) {
             <span className="hidden sm:inline">Imprimir</span>
           </Boton>
           <input ref={inputPlanoRef} type="file" accept="image/*" onChange={onElegirPlano} className="sr-only" />
+        </div>
+        {/* El turno de cada mesa, para la lista para acomodadores. */}
+        <div className="flex items-center gap-1">
+          {ordenando && turnos.size > 0 && (
+            <BotonQuitar
+              titulo="Borrar el orden para sentar"
+              pregunta={{ titulo: "¿Borrar el orden para sentar?", texto: "Las mesas se quedan donde están; solo pierden su turno.", rotulo: "Sí" }}
+              onClick={() => persistMesas(sinTurnos(mesas))}
+            />
+          )}
+          <Boton
+            variante={ordenando ? "principal" : "secundario"}
+            tamano="pequeno"
+            icono={ListOrdered}
+            aria-pressed={ordenando}
+            titulo={
+              faltaSqlTurno
+                ? "Falta subir el SQL de la versión 111.7"
+                : ordenando
+                  ? "Terminar: las mesas se vuelven a arrastrar"
+                  : "Toca las mesas en el orden en que se sientan"
+            }
+            disabled={faltaSqlTurno || mesas.length === 0}
+            onClick={() => setOrdenando((o) => !o)}
+          >
+            <span className="hidden sm:inline">Orden para sentar</span>
+          </Boton>
         </div>
         {/* Se guarda y sale en el papel. */}
         <div className="flex items-center gap-1">
@@ -309,6 +349,8 @@ export function PlanoMesas({ data, ocupacionMesa }) {
                   canvasRef={lienzoPlanoRef}
                   onMover={moverMesaPlano}
                   ancho={anchoMesa}
+                  onTocar={ordenando ? (numero) => persistMesas(alternarTurno(mesas, numero)) : undefined}
+                  turno={ordenando ? turnos.get(m.numero) : undefined}
                 />
               );
             })}
@@ -330,6 +372,11 @@ export function PlanoMesas({ data, ocupacionMesa }) {
           el dibujo del local, sin las mesas, y «Mesas» las agranda o encoge para que encajen en él:
           eso sale en el papel. La lupa acerca o aleja solo para mirar; ampliado, arrastra el fondo
           para moverte. Para imprimir, elige papel A2.
+        </p>
+        <p className="mt-2" style={{ opacity: OP.secundario }}>
+          «Orden para sentar»: con el botón puesto, toca las mesas en el orden en que se sientan (por
+          ejemplo, las más lejanas primero); cada una enseña su turno en la esquina. Tocarla otra vez se
+          lo quita. La lista para acomodadores «Por mesas» sale en ese orden.
         </p>
       </details>
     </div>

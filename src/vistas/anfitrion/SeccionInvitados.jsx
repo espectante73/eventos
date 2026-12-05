@@ -51,7 +51,8 @@ import { nombreCompleto, ordenarPorApellidoNombre, fechaYHora, contiene } from "
 import { ROL_FAMILIAR, LETRA_ROL, NOMBRE_ROL } from "../../lib/rolFamiliar";
 import { contarMatrimonios, conyugesSueltos, vieneSinPareja, anioDelEvento } from "../../lib/matrimonios";
 import { descargarCSV } from "../../lib/descargas";
-import { descargarListaAcomodadores, ARCHIVO as ARCHIVO_ACOMODADORES } from "../../lib/pdfAcomodadores";
+import { descargarListaAcomodadores, archivoAcomodadores, ORDEN as ORDEN_ACOMODADORES } from "../../lib/pdfAcomodadores";
+import { turnosSentar } from "../../lib/ordenSentar";
 import { TextInput, TextInputEnVentanaAparte, Desplegable } from "../../components/Formulario";
 import { RecuadroSiNo } from "../../components/RecuadroSiNo";
 import { EncabezadoOrdenable, GrupoFamiliarInput, RecuadroCifras, CifraTocable, Circulito, TINTA_COLUMNA_ACTIVA } from "../../components/Widgets";
@@ -609,16 +610,21 @@ export function SeccionInvitados({
   };
 
   // La lista para acomodadores (él, v54.1; desde la v63.4, un solo PDF por
-  // familia con el equipo al final): se descarga sin preguntar.
-  const descargarAcomodadores = async () => {
+  // familia con el equipo al final). Desde la v111.7, se elige el orden:
+  // por mesas (el turno del Plano) o por apellido.
+  const descargarAcomodadores = async (orden) => {
     try {
-      const familias = await descargarListaAcomodadores({ invitados, ordenFamiliares: data.ordenFamiliares, colaboradores });
+      const familias = await descargarListaAcomodadores({ invitados, ordenFamiliares: data.ordenFamiliares, colaboradores, mesas, orden });
+      // Por mesas sin ningún turno marcado, van por su número: se dice.
+      const sinTurnos = orden === ORDEN_ACOMODADORES.MESAS && turnosSentar(mesas).size === 0;
       // Avisa al terminar (norma 9): la descarga pasa fuera de la pantalla.
       preguntar(
         familias
           ? {
               titulo: "Lista descargada",
-              texto: `${ARCHIVO_ACOMODADORES}\nLa tienes en tu carpeta de Descargas.`,
+              texto: `${archivoAcomodadores(orden)}\nLa tienes en tu carpeta de Descargas.${
+                sinTurnos ? "\nSin «Orden para sentar» en el Plano de mesas, van por su número." : ""
+              }`,
               soloAviso: true,
             }
           : { titulo: "Todavía no", texto: "No hay ninguna familia confirmada.", soloAviso: true }
@@ -2373,9 +2379,19 @@ export function SeccionInvitados({
                 </>
               )}
               {panelFlotante === "tabla" && (
-                <Boton variante="secundario" onClick={descargarAcomodadores}>
-                  <Download size={14} /> Lista para acomodadores
-                </Boton>
+                // Dos órdenes (él, v111.7: «poder elegir»), como los CSV.
+                <MenuFlotante
+                  anchor="bottom-left"
+                  opciones={[
+                    { id: "mesas", etiqueta: "Por mesas", onClick: () => descargarAcomodadores(ORDEN_ACOMODADORES.MESAS) },
+                    { id: "apellido", etiqueta: "Por apellido", onClick: () => descargarAcomodadores(ORDEN_ACOMODADORES.APELLIDO) },
+                  ]}
+                  render={({ ref, toggle }) => (
+                    <Boton ref={ref} variante="secundario" icono={Download} onClick={toggle}>
+                      Lista para acomodadores
+                    </Boton>
+                  )}
+                />
               )}
               {/* Lo que pasó al «Pasar a Spotify», en el sitio de la nota de
                   imprimir: en la cabecera, sin una línea nueva encima. */}

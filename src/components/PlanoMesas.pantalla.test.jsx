@@ -3,6 +3,7 @@
 // por ciento del plano, no unos píxeles fijos: si no, al agrandar la ventana
 // el local crecía y la mesa no, y el plano engañaba.
 import { it, expect } from "vitest";
+import { useState } from "react";
 import { montar } from "../pruebas/dibujar";
 import { PlanoMesas } from "./PlanoMesas";
 import { readFileSync } from "node:fs";
@@ -96,5 +97,48 @@ it("sin la columna del tamaño en la base, sus botones avisan de que falta el SQ
   const botones = vista.contenedor.querySelectorAll('[title="Falta subir el SQL de la versión 94.1"]');
   expect(botones.length).toBe(2);
   for (const b of botones) expect(b.disabled).toBe(true);
+  vista.desmontar();
+});
+
+// v111.7 (él: «en la distribución del local las más lejos quiero las
+// primeras de sentar»; «el número solo dice el orden»): con «Orden para
+// sentar», tocar una mesa le da su turno, que sale en una pastilla en la
+// esquina (no se confunde con su número) y solo con el botón puesto.
+it("«Orden para sentar»: tocar las mesas les da su turno, en la esquina; otra vez, se lo quita", () => {
+  function ConEstado() {
+    const [mesas, setMesas] = useState([
+      { numero: 1, capacidad: 10, posX: 20, posY: 50, turnoSentar: null },
+      { numero: 2, capacidad: 10, posX: 80, posY: 50, turnoSentar: null },
+    ]);
+    return <PlanoMesas data={{ ...datos({}), mesas, persistMesas: setMesas }} ocupacionMesa={() => 4} />;
+  }
+  const vista = montar(<ConEstado />);
+  const mesa = (n) => vista.contenedor.querySelector(`[title^="Mesa ${n} "]`);
+  const boton = () => vista.contenedor.querySelector('[aria-pressed]');
+  expect(boton().getAttribute("title")).toBe("Toca las mesas en el orden en que se sientan");
+  // Sin el botón puesto, tocar no da turno.
+  vista.pulsar(mesa(2));
+  expect(vista.contenedor.querySelector("[data-turno]")).toBeNull();
+  vista.pulsar(boton());
+  expect(boton().getAttribute("aria-pressed")).toBe("true");
+  vista.pulsar(mesa(2));
+  vista.pulsar(mesa(1));
+  expect(mesa(2).getAttribute("data-turno")).toBe("1");
+  expect(mesa(1).getAttribute("data-turno")).toBe("2");
+  expect(mesa(1).textContent).toContain("2.º");
+  vista.pulsar(mesa(2));
+  expect(mesa(2).getAttribute("data-turno")).toBeNull();
+  expect(mesa(1).getAttribute("data-turno")).toBe("1");
+  // Se borra todo con su X; al quitar el botón, la pastilla no se ve.
+  expect(vista.contenedor.querySelector('[title="Borrar el orden para sentar"]')).not.toBeNull();
+  vista.pulsar(boton());
+  expect(vista.contenedor.querySelector("[data-turno]")).toBeNull();
+  vista.desmontar();
+});
+
+it("sin la columna del turno en la base, «Orden para sentar» avisa de que falta el SQL", () => {
+  const vista = montar(<PlanoMesas data={datos({})} ocupacionMesa={() => 4} />);
+  const boton = vista.contenedor.querySelector('[title="Falta subir el SQL de la versión 111.7"]');
+  expect(boton.disabled).toBe(true);
   vista.desmontar();
 });

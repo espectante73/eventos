@@ -19,7 +19,12 @@ import { C } from "../../theme";
 
 // Los PDF de verdad no se fabrican aquí (jsdom no dibuja): basta saber que
 // la pantalla avisa al terminar.
-vi.mock("../../lib/pdfAcomodadores", () => ({ descargarListaAcomodadores: async () => 3, ARCHIVO: "acomodadores.pdf" }));
+const pedidas = [];
+vi.mock("../../lib/pdfAcomodadores", () => ({
+  descargarListaAcomodadores: async ({ orden }) => (pedidas.push(orden), 3),
+  archivoAcomodadores: (orden) => `acomodadores-por-${orden}.pdf`,
+  ORDEN: { MESAS: "mesas", APELLIDO: "apellido" },
+}));
 
 const evento = { fecha: "2026-11-13", precioAdulto: "45", precioNino: "20", edadNinoDesde: "3", edadNinoHasta: "12" };
 
@@ -348,7 +353,13 @@ describe("Imprimir: la lista para acomodadores", () => {
     );
     const boton = [...document.body.querySelectorAll("button")].find((b) => b.textContent.includes("Lista para acomodadores"));
     await act(async () => boton.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    // Se elige el orden (él, v111.7: «poder elegir»).
+    const porMesas = [...document.body.querySelectorAll("button")].find((b) => b.textContent === "Por mesas");
+    expect([...document.body.querySelectorAll("button")].some((b) => b.textContent === "Por apellido")).toBe(true);
+    await act(async () => porMesas.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(pedidas).toEqual(["mesas"]);
     expect(document.body.textContent).toContain("Lista descargada");
+    expect(document.body.textContent).toContain("acomodadores-por-mesas.pdf");
     expect(document.body.textContent).toContain("carpeta de Descargas");
     vista.desmontar();
   });

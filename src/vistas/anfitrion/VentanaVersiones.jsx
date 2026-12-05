@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111.7",
+    cambios: [
+      "«Orden para sentar», en el Plano de mesas (Acomodación): con el botón puesto, toca las mesas en el orden en que se sientan, por ejemplo las más lejanas primero. Cada una enseña su turno en una pastilla en la esquina (1.º, 2.º…), sin tapar su número; tocarla otra vez se lo quita, y la X lo borra todo.",
+      "«Lista para acomodadores» (en el Imprimir de la Lista) pregunta el orden: «Por mesas», en ese turno, para que el capitán llame mesa a mesa, o «Por apellido», de la A a la Z, como antes. En las dos, la mesa es la primera columna; por mesas, cada mesa va en su tono para ver sus familias juntas.",
+      "El EQUIPO sigue al final, también en ese orden. Las mesas sin turno van detrás, por su número; las familias sin mesa, al final con su «NO» en rojo.",
+      "Necesita el SQL v111.7.",
+    ],
+  },
+  {
     version: "111.6",
     cambios: [
       "Modo Pruebas con otras personas (a petición tuya: con él activo, nadie del equipo podía entrar). En Permisos hay un grupo nuevo, «Modo Pruebas», con la casilla «Entrar en Modo Pruebas».",

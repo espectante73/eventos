@@ -800,7 +800,7 @@ export function VentanaMesas({ data, prueba, setPrueba, onCerrar, fijo }) {
           // Sin desplazar aquí (v94.2): lo que se desliza es el plano, dentro
           // de su marco; su línea de mandos se queda quieta arriba.
           <div className="flex flex-col" style={{ flex: 1, minHeight: 0 }}>
-            <PlanoMesas data={{ ...data, mesas, persistMesas: cambiarMesas }} ocupacionMesa={(numero) => ocupacion(vista, numero)} />
+            <PlanoMesas data={{ ...data, mesas, persistMesas: cambiarMesas }} mesasReales={data.mesas} ocupacionMesa={(numero) => ocupacion(vista, numero)} />
           </div>
         ) : (
           // En el Mac, «Sin mesa» a la izquierda y cada parte con su propia
