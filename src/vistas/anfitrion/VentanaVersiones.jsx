@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "112.3",
+    cambios: [
+      "«Lista para acomodadores» con el mismo toque cálido que la de alergias (a petición tuya): los fondos alternos y la columna de cuántos son, en champán muy suave en vez de gris. En blanco y negro salen como grises muy claros.",
+    ],
+  },
+  {
     version: "112.2",
     cambios: [
       "Lista de alergias / intolerancias con un toque más cálido (a petición tuya): una fila sí y otra no, en el champán de la paleta, muy pastel, en vez del rosa de aviso.",

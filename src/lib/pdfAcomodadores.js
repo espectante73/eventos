@@ -11,7 +11,7 @@
 // invertido (v111.9), cuántos y la familia; por mesas, la mesa una sola vez,
 // en un recuadro del alto de todas sus familias y con una raya entre mesas
 // (él, v112, boceto A: «ese bloque de 9, ese bloque de 8»); arriba, los iconos de mesa y persona en vez de palabras (él,
-// v54.3). Sin mesa, un «NO» en rojo. Filas alternas en gris (por mesas,
+// v54.3). Sin mesa, un «NO» en rojo. Filas alternas en champán (v112.3; por mesas,
 // cada mesa en un tono, para ver sus familias juntas) y la columna del
 // medio con un tono muy suave. Hoja blanca y tinta oscura: se imprime en
 // papel normal, también en blanco y negro.
@@ -42,7 +42,7 @@ const MESA = { aire: 3, lado: 4, esquina: 3, minimo: 26 };
 // Con una sola familia, el recuadro es bajo: la letra, algo menor.
 const BLOQUE = { margen: 6, letra: 16, letraUnaFila: 13, raya: 0.6 };
 
-// Los fondos (IMPRESION, en theme.js): fila sí, fila no, en gris; y la
+// Los fondos (IMPRESION, en theme.js): fila sí, fila no, en champán; y la
 // columna del medio, un tono más, muy suave, en todas las filas.
 
 // Los anchos de las columnas, definidos una sola vez (norma 6).
@@ -148,7 +148,7 @@ function dibujarTituloEquipo(pdf, y) {
   pdf.setFont("helvetica", "normal");
 }
 
-// Qué filas van en gris: una sí y otra no; por mesas, cada mesa entera.
+// Qué filas llevan el fondo alterno: una sí y otra no; por mesas, cada mesa entera.
 function grises(filas, porMesas) {
   if (!porMesas) return filas.map((_, i) => i % 2 === 1);
   const gris = [];

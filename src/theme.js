@@ -109,12 +109,16 @@ export const VELO = {
 // El degradado verde de los paneles oscuros, escrito igual en cuatro sitios.
 export const FONDO_VERDE = `linear-gradient(180deg, ${C.ink} 0%, ${C.verdeHondo} 100%)`;
 
-// Los grises de lo que se imprime en una hoja en blanco (las listas de
+// Los fondos de lo que se imprime en una hoja en blanco (la lista para
 // acomodadores): filas y columnas alternas, flojos para no gastar tinta.
+// En champán desde la v112.3 (él: el mismo toque cálido que la lista de
+// alergias): la fila alterna es el mismo champán pastel; la columna del
+// medio, un poco menos (18 %) y, en la fila alterna, un poco más (50 %).
+// En blanco y negro salen como grises muy claros.
 export const IMPRESION = {
-  fila: "#F2F2F2",
-  columna: "#F8F8F8",
-  columnaEnFila: "#EAEAEA",
+  fila: C.champanPastel,
+  columna: "#FBF7F0",
+  columnaEnFila: "#F4EAD7",
 };
 
 // ---------- La escala del acabado (2026-09-20) ----------
