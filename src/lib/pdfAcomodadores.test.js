@@ -24,6 +24,7 @@ vi.mock("jspdf", () => ({
     setDrawColor() {}
     line() {}
     rect() {}
+    roundedRect() { this.recuadros = (this.recuadros || 0) + 1; }
     addImage() { this.imagenes += 1; }
     addPage() { this.textos.push(HOJA); this.colores.push(null); }
     getTextWidth(t) { return t.length * 5; }
@@ -67,6 +68,17 @@ describe("descargarListaAcomodadores (v63.4: uno solo, por familia)", () => {
   it("los iconos, solo en la cabecera: en las filas, solo números", async () => {
     await descargarListaAcomodadores({ invitados: [inv("1", "Ana", "Ruiz", 3), inv("2", "Eva", "Sosa", 4), inv("3", "Iván", "Toledo", 5)] });
     expect(hojas[0].imagenes).toBe(2);
+  });
+
+  // v111.9 (él: «los números de mesa y de cantidad tienen la misma
+  // tipografía, mejor diferenciarlos con color invertido»).
+  it("la mesa, en color invertido: en blanco sobre su recuadro; la cantidad, en tinta", async () => {
+    await descargarListaAcomodadores({ invitados: [inv("1", "Ana", "Ruiz", 3), inv("2", "Luis", "Ruiz", 3)] });
+    const hoja = hojas[0];
+    expect(hoja.textos.slice(2, 4)).toEqual(["3", "2"]);
+    expect(hoja.colores[2]).toBe(C.blanco);
+    expect(hoja.colores[3]).toBe(C.ink);
+    expect(hoja.recuadros).toBe(1);
   });
 
   it("sin mesa: «NO» en rojo", async () => {

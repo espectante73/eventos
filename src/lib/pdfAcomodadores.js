@@ -7,8 +7,8 @@
 // el capitán llama por mesas, las más lejanas primero), y «Por apellido»,
 // de la A a la Z. Al final, aparte, el EQUIPO: las familias de
 // colaboradores y acomodadores, que se sientan las últimas.
-// Columnas: la mesa, SIEMPRE la primera (él, v111.7: «SI o SI»), cuántos y
-// la familia; arriba, los iconos de mesa y persona en vez de palabras (él,
+// Columnas: la mesa, SIEMPRE la primera (él, v111.7: «SI o SI») y en color
+// invertido (v111.9), cuántos y la familia; arriba, los iconos de mesa y persona en vez de palabras (él,
 // v54.3). Sin mesa, un «NO» en rojo. Filas alternas en gris (por mesas,
 // cada mesa en un tono, para ver sus familias juntas) y la columna del
 // medio con un tono muy suave. Hoja blanca y tinta oscura: se imprime en
@@ -31,6 +31,10 @@ const ALTO_FILA = 22;
 const LETRA = 11;
 const ICONO = 13;
 const RELLENO = 6; // del borde de la columna al texto de la familia
+// La mesa, en color invertido (él, v111.9: «los números de mesa y de
+// cantidad tienen la misma tipografía»): en negrita y en blanco, sobre un
+// recuadro oscuro con aire arriba y abajo, para que cada fila siga suelta.
+const MESA = { aire: 3, lado: 4, esquina: 3, minimo: 26 };
 
 // Los fondos (IMPRESION, en theme.js): fila sí, fila no, en gris; y la
 // columna del medio, un tono más, muy suave, en todas las filas.
@@ -110,7 +114,15 @@ function dibujarFila(pdf, cols, f, y, gris) {
       pdf.setFont("helvetica", "normal");
       pdf.setTextColor(C.ink);
     } else if (c.nombre === "mesa") {
-      pdf.text(recortar(pdf, f.mesas.join(", "), c.ancho - 4), c.centro, base, { align: "center" });
+      pdf.setFont("helvetica", "bold");
+      const texto = recortar(pdf, f.mesas.join(", "), c.ancho - 2 * (MESA.lado + MESA.esquina));
+      const ancho = Math.min(c.ancho - 2 * MESA.esquina, Math.max(MESA.minimo, pdf.getTextWidth(texto) + 2 * MESA.lado));
+      pdf.setFillColor(C.ink);
+      pdf.roundedRect(c.centro - ancho / 2, y + MESA.aire, ancho, ALTO_FILA - 2 * MESA.aire, MESA.esquina, MESA.esquina, "F");
+      pdf.setTextColor(C.blanco);
+      pdf.text(texto, c.centro, base, { align: "center" });
+      pdf.setFont("helvetica", "normal");
+      pdf.setTextColor(C.ink);
     } else if (c.nombre === "cantidad") {
       pdf.text(String(f.cantidad), c.centro, base, { align: "center" });
     } else {

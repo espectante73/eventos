@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "111.9",
+    cambios: [
+      "«Lista para acomodadores»: el número de mesa va en color invertido, en blanco y en negrita sobre un recuadro oscuro (a petición tuya: con la misma letra que la cantidad se confundían). Cuántos son sigue igual, en tinta normal.",
+    ],
+  },
+  {
     version: "111.8",
     cambios: [
       "«Lista para acomodadores»: nada partido entre dos hojas (a petición tuya: la mesa 11 y el equipo salían en dos). Por mesas, si las familias de una mesa no caben en lo que queda de hoja, pasan todas juntas a la siguiente.",
