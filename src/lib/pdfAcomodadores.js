@@ -80,12 +80,15 @@ function recortar(pdf, texto, ancho) {
   return `${corto.trimEnd()}…`;
 }
 
-function fondos(pdf, cols, y, gris) {
+// `alto`: por mesas, el de todas las familias de la mesa de una vez (él,
+// v112.4, con su captura): pintado fila a fila, entre una y otra asomaba
+// una raya fina.
+function fondos(pdf, cols, y, gris, alto = ALTO_FILA) {
   for (const c of cols) {
     const color = c.medio ? (gris ? IMPRESION.columnaEnFila : IMPRESION.columna) : gris ? IMPRESION.fila : null;
     if (!color) continue;
     pdf.setFillColor(color);
-    pdf.rect(c.x, y, c.ancho, ALTO_FILA, "F");
+    pdf.rect(c.x, y, c.ancho, alto, "F");
   }
 }
 
@@ -109,9 +112,9 @@ function cabecera(pdf, cols, iconos, titulo) {
   pdf.setFont("helvetica", "normal");
 }
 
-// `conMesa` falso: la mesa la pinta su bloque (por mesas), una sola vez.
-function dibujarFila(pdf, cols, f, y, gris, conMesa = true) {
-  fondos(pdf, cols, y, gris);
+// El texto de una fila (su fondo, aparte). `conMesa` falso: la mesa la
+// pinta su bloque (por mesas), una sola vez.
+function dibujarFila(pdf, cols, f, y, conMesa = true) {
   const base = y + ALTO_FILA / 2 + LETRA * 0.35;
   for (const c of cols) {
     if (c.nombre === "mesa" && !conMesa) continue;
@@ -211,23 +214,20 @@ function dibujarLista(pdf, { principal, equipo }, iconos, { titulo, porMesas }) 
     const gris = grises(lista, porMesas);
     for (const bloque of enBloques(lista, porMesas)) {
       if (hueco > 0 && hueco + bloque.length > porPagina) nuevaPagina();
-      // Lo que lleva el bloque en esta hoja (desde qué hueco y cuántas).
-      let desde = hueco;
-      let n = 0;
-      const cerrar = () => porMesas && n > 0 && dibujarMesaDeBloque(pdf, colMesa, lista[bloque[0]], arriba + desde * ALTO_FILA, n);
-      for (const i of bloque) {
-        // Solo un bloque más largo que una hoja entera sigue en la otra.
-        if (hueco === porPagina) {
-          cerrar();
-          nuevaPagina();
-          desde = 0;
-          n = 0;
-        }
-        dibujarFila(pdf, cols, lista[i], arriba + hueco * ALTO_FILA, gris[i], !porMesas);
-        hueco += 1;
-        n += 1;
+      // Por tramos: el bloque entero, salvo uno más largo que una hoja
+      // entera, que sigue en la otra. Primero el fondo del tramo, luego
+      // sus filas y, por mesas, su número.
+      let hechas = 0;
+      while (hechas < bloque.length) {
+        if (hueco === porPagina) nuevaPagina();
+        const n = porMesas ? Math.min(bloque.length - hechas, porPagina - hueco) : 1;
+        const y = arriba + hueco * ALTO_FILA;
+        fondos(pdf, cols, y, gris[bloque[hechas]], n * ALTO_FILA);
+        for (let j = 0; j < n; j++) dibujarFila(pdf, cols, lista[bloque[hechas + j]], y + j * ALTO_FILA, !porMesas);
+        if (porMesas) dibujarMesaDeBloque(pdf, colMesa, lista[bloque[0]], y, n);
+        hueco += n;
+        hechas += n;
       }
-      cerrar();
     }
   };
   cabecera(pdf, cols, iconos, titulo);

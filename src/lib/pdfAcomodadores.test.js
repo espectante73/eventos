@@ -23,7 +23,7 @@ vi.mock("jspdf", () => ({
     setLineWidth() {}
     setDrawColor() {}
     line() {}
-    rect() {}
+    rect(x, y, w, h) { (this.fondos = this.fondos || []).push(h); }
     roundedRect() { this.recuadros = (this.recuadros || 0) + 1; }
     addImage() { this.imagenes += 1; }
     addPage() { this.textos.push(HOJA); this.colores.push(null); }
@@ -79,6 +79,15 @@ describe("descargarListaAcomodadores (v63.4: uno solo, por familia)", () => {
     expect(hoja.colores[2]).toBe(C.blanco);
     expect(hoja.colores[3]).toBe(C.ink);
     expect(hoja.recuadros).toBe(1);
+  });
+
+  // v112.4 (él, con su captura): por mesas, el fondo de cada mesa de una
+  // vez; fila a fila asomaba una raya fina entre familia y familia.
+  it("por mesas, el fondo de una mesa se pinta de una vez, del alto de todas sus familias", async () => {
+    const invitados = [inv("1", "Ana", "Ruiz", 9), inv("2", "Eva", "Sosa", 9), inv("3", "Iván", "Toledo", 9)];
+    await descargarListaAcomodadores({ invitados, orden: ORDEN.MESAS });
+    // La cabecera (columna del medio) y la mesa 9 entera: 3 filas de 22.
+    expect(hojas[0].fondos).toEqual([22, 66]);
   });
 
   it("sin mesa: «NO» en rojo", async () => {

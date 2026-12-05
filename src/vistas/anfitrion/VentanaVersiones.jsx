@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "112.4",
+    cambios: [
+      "«Lista para acomodadores» por mesas: el fondo de cada mesa se pinta de una pieza. Visto en tu captura: pintado fila a fila, entre una familia y la siguiente asomaba una raya fina.",
+    ],
+  },
+  {
     version: "112.3",
     cambios: [
       "«Lista para acomodadores» con el mismo toque cálido que la de alergias (a petición tuya): los fondos alternos y la columna de cuántos son, en champán muy suave en vez de gris. En blanco y negro salen como grises muy claros.",
