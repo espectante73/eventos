@@ -279,7 +279,10 @@ function Reproductor() {
         <div className="absolute left-0 right-0 bottom-0 flex justify-center pb-6">
           {/* Sobre un fondo oscuro: el logo es claro, y el texto claro
               encima no se leía (él, captura de v58). */}
-          <div className="flex flex-col items-center gap-2 px-5 py-3" style={{ background: conAlfa(C.negro, 0.62), borderRadius: R.caja, color: C.paper }}>
+          {/* Casi opaco (v113.1, su captura): con el número y sus botones, el
+              recuadro tapa el centro del logo, y sus letras se mezclaban con
+              las de aquí. */}
+          <div className="flex flex-col items-center gap-2 px-5 py-3" style={{ background: conAlfa(C.negro, 0.9), borderRadius: R.caja, color: C.paper }}>
             {/* Su número, para reconocerla desde el mando (v113). */}
             <p data-numero-pantalla style={{ fontFamily: "'Fraunces', serif", fontSize: T.cifra, fontWeight: 600, letterSpacing: "0.08em" }}>
               {numero != null ? `PANTALLA ${numero}` : "PANTALLA"}

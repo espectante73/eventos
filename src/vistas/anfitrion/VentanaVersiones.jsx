@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "113.1",
+    cambios: [
+      "La pantalla del vídeo, antes de «Pantalla completa»: el recuadro con el número es casi opaco. Tapa el centro del logo, y sus letras se mezclaban con los números 1-4 y con el texto (visto en tu captura).",
+      "La dirección de la pantalla ya no lleva «=1» («?pantalla»): con «PANTALLA 2» en ella, parecía otro número. Las ya abiertas siguen funcionando.",
+    ],
+  },
+  {
     version: "113",
     cambios: [
       "Multimedia → Vídeo con varias pantallas: un solo mando maneja todos los ordenadores que tengan «Abrir la pantalla», cada uno con su login. Al poner un vídeo, todas arrancan a la vez.",

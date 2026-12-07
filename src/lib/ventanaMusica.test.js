@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
   esVistaPantalla,
+  urlPantalla,
   abrirVentanaPantalla,
   NOMBRE_VENTANA_PANTALLA,
   despuesDe,
@@ -100,7 +101,12 @@ describe("el móvil recuerda que es el mando", () => {
 describe("la pantalla de la tele (?pantalla)", () => {
   it("se reconoce por su dirección", () => {
     expect(esVistaPantalla("?pantalla=1")).toBe(true);
+    expect(esVistaPantalla("?pantalla")).toBe(true);
     expect(esVistaPantalla("?musica=1")).toBe(false);
+  });
+
+  it("su dirección no lleva número: no se confunde con el de la pantalla (v113.1)", () => {
+    expect(urlPantalla({ origin: "https://nexuspoint.rsvp", pathname: "/" })).toBe("https://nexuspoint.rsvp/?pantalla");
   });
 
   it("si ya está abierta, la trae al frente sin recargarla", () => {

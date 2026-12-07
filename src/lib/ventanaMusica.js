@@ -62,7 +62,9 @@ export function esVistaPantalla(busqueda = window.location.search) {
 }
 
 export function urlPantalla(lugar = window.location) {
-  return `${lugar.origin}${lugar.pathname}?pantalla=1`;
+  // Sin «=1» (v113.1): arriba, en la dirección, parecía el número de la
+  // pantalla («pantalla=1» con «PANTALLA 2» en ella).
+  return `${lugar.origin}${lugar.pathname}?pantalla`;
 }
 
 export function abrirVentanaPantalla({ abrir = (...a) => window.open(...a), url = urlPantalla() } = {}) {
