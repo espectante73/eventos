@@ -70,8 +70,16 @@ function masRepetido(valores) {
   return mejor;
 }
 
-// El resumen para el mando. `videos`: los de ventanaMusica (VIDEOS).
-export function resumenPantallas(pantallas = {}, videos = []) {
+// ¿Esta pantalla lleva una versión anterior a la del mando? La página de
+// la pantalla no enseña el aviso de versión nueva: abierta antes de
+// publicar, sigue con la vieja sin decir nada (v113.3, él: «se ve el botón
+// siempre en pausa aunque esté reproduciendo»: la suya no conocía la
+// pausa). Una de antes de la v113.3 no dice su versión: es anterior.
+export const esAnterior = (p, version) => !(Number(p?.version) >= Number(version));
+
+// El resumen para el mando. `videos`: los de ventanaMusica (VIDEOS);
+// `version`: la del mando.
+export function resumenPantallas(pantallas = {}, videos = [], version = null) {
   const lista = Object.values(pantallas).sort((a, b) => (a.numero ?? 99) - (b.numero ?? 99));
   const numeros = lista.map((p) => p.numero).filter((n) => n != null);
   return {
@@ -89,7 +97,16 @@ export function resumenPantallas(pantallas = {}, videos = []) {
       .map(({ clave, titulo }) => ({ clave, titulo, en: lista.filter((p) => p.hay?.[clave] === false).map((p) => p.numero) }))
       .filter((f) => f.en.length > 0),
     faltaEnTodas: (clave) => lista.length > 0 && lista.every((p) => p.hay?.[clave] === false),
+    anteriores: version == null ? [] : lista.filter((p) => esAnterior(p, version)).map((p) => p.numero ?? null),
   };
+}
+
+// «La pantalla 1 tiene una versión anterior…» / «Las pantallas 1 y 2…».
+export function textoAnteriores(numeros) {
+  const nombres = numeros.map((n) => (n == null ? "sin número" : String(n)));
+  const que = "ciérrala y vuelve a abrirla en su ordenador (Multimedia → Vídeo → «Abrir la pantalla»).";
+  if (nombres.length === 1) return `La pantalla ${nombres[0]} tiene una versión anterior: ${que}`;
+  return `Las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)} tienen una versión anterior: ${que.replace("ciérrala", "ciérralas").replace("abrirla", "abrirlas")}`;
 }
 
 // «Falta «Fotos 1» en la pantalla 3» / «en las pantallas 2 y 3».

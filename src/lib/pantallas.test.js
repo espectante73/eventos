@@ -13,6 +13,7 @@ import {
   horaDeArranque,
   suenaEsta,
   posicionAhora,
+  textoAnteriores,
   OLVIDAR_PANTALLA,
 } from "./pantallas";
 import { VIDEOS } from "./ventanaMusica";
@@ -149,5 +150,24 @@ describe("el transporte", () => {
     expect(posicionAhora({ ...p, pausado: true }, 3500)).toBe(10);
     expect(posicionAhora(p, 100000)).toBe(60);
     expect(posicionAhora({ visto: 0 }, 1000)).toBeNull();
+  });
+});
+
+// v113.3 (él): «se ve el botón siempre en pausa aunque esté reproduciendo».
+// Su pantalla seguía con la versión de antes: no conocía la pausa.
+describe("una pantalla con una versión anterior", () => {
+  it("el mando lo sabe: la que dice una versión menor, o ninguna (las de antes)", () => {
+    let p = {};
+    p = apuntarEstado(p, pantalla("a", 1, { version: "113.3" }), 0);
+    p = apuntarEstado(p, pantalla("b", 2, { version: "113.2" }), 0);
+    p = apuntarEstado(p, pantalla("c", 3), 0);
+    p = apuntarEstado(p, pantalla("d", 4, { version: "114" }), 0);
+    expect(resumenPantallas(p, VIDEOS, "113.3").anteriores).toEqual([2, 3]);
+    expect(resumenPantallas(p, VIDEOS).anteriores).toEqual([]);
+  });
+
+  it("lo dice con su número y qué hacer", () => {
+    expect(textoAnteriores([2])).toBe("La pantalla 2 tiene una versión anterior: ciérrala y vuelve a abrirla en su ordenador (Multimedia → Vídeo → «Abrir la pantalla»).");
+    expect(textoAnteriores([2, 3])).toBe("Las pantallas 2 y 3 tienen una versión anterior: ciérralas y vuelve a abrirlas en su ordenador (Multimedia → Vídeo → «Abrir la pantalla»).");
   });
 });

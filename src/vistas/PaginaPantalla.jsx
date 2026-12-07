@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos } from "../lib/almacenPistas";
 import { porcentajeAVolumen } from "../lib/volumen";
+import { VERSION_APP } from "../constants";
 import { cogerCerrojoMusica, NOMBRE_VENTANA_PANTALLA, VIDEOS, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
 import {
   NUMEROS_PANTALLA,
@@ -248,6 +249,8 @@ function Reproductor() {
     const el = videos.current[visibleRef.current];
     return {
       aparato,
+      // Para que el mando avise si esta sigue con una versión anterior.
+      version: VERSION_APP,
       numero: ahora.numero,
       poniendo: poniendoRef.current,
       hay: Object.fromEntries(VIDEOS.map(({ clave }) => [clave, Boolean(urlsRef.current[clave])])),

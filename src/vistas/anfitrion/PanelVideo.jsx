@@ -25,8 +25,10 @@ import {
   textoPantallas,
   horaDeArranque,
   posicionAhora,
+  textoAnteriores,
   VOLUMEN_PANTALLA,
 } from "../../lib/pantallas";
+import { VERSION_APP } from "../../constants";
 import { PASO_VOLUMEN, ajustarPorcentaje } from "../../lib/volumen";
 import { formatearTiempo } from "../../lib/formato";
 import { useMantenerPulsado } from "../../lib/useMantenerPulsado";
@@ -54,7 +56,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
     const avance = setInterval(() => setAhora(Date.now()), AVANCE);
     return () => clearInterval(avance);
   }, []);
-  const r = resumenPantallas(pantallas, VIDEOS);
+  const r = resumenPantallas(pantallas, VIDEOS, VERSION_APP);
   const hayPantalla = hayPresente || r.cuantas > 0;
 
   // El transporte, el de la pantalla que manda (la que suena o la 1).
@@ -131,6 +133,8 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
   };
 
   const avisos = [
+    // Lo primero: con una versión anterior, la pantalla no hace caso.
+    ...(r.anteriores.length > 0 ? [textoAnteriores(r.anteriores)] : []),
     ...r.repetidos.map((n) => `Dos pantallas son la ${n}: cambia el número en una de ellas.`),
     ...r.faltas.map(textoFalta),
   ];

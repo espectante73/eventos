@@ -35,6 +35,7 @@ vi.mock("../lib/almacenPistas", () => ({
 vi.mock("../lib/fondoMusica", async (original) => ({ ...(await original()), leerFondo: async () => null }));
 
 const { PaginaMusica } = await import("./PaginaMusica");
+const { VERSION_APP } = await import("../constants");
 
 const data = {
   evento: {
@@ -163,10 +164,11 @@ describe("la página de Música", () => {
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     await pulsar(boton("Vídeo"));
     const hay = { logo: true, fotos1: true, fotos2: true };
+    const version = VERSION_APP;
     await act(async () => {
-      video.estado({ aparato: "a", numero: 1, poniendo: "fotos1", hay, sonido: false, puedeSonar: true });
-      video.estado({ aparato: "b", numero: 2, poniendo: "fotos1", hay, sonido: false, puedeSonar: true });
-      video.estado({ aparato: "c", numero: 3, poniendo: "fotos1", hay: { ...hay, fotos2: false }, sonido: false, puedeSonar: false });
+      video.estado({ aparato: "a", version, numero: 1, poniendo: "fotos1", hay, sonido: false, puedeSonar: true });
+      video.estado({ aparato: "b", version, numero: 2, poniendo: "fotos1", hay, sonido: false, puedeSonar: true });
+      video.estado({ aparato: "c", version, numero: 3, poniendo: "fotos1", hay: { ...hay, fotos2: false }, sonido: false, puedeSonar: false });
     });
     expect(document.body.querySelector("[data-resumen-pantallas]").textContent).toBe("En pantalla: Fotos 1 · 3 pantallas");
     expect(document.body.querySelector("[data-avisos-pantallas]").textContent).toBe("Falta «Fotos 2» en la pantalla 3.");
@@ -181,7 +183,7 @@ describe("la página de Música", () => {
     expect(document.body.textContent).toContain("La pantalla 3 aún no puede sonar");
     expect(video.ordenes).not.toContainEqual(["sonido", 3]);
     // Cuando la 2 cuenta que suena, queda marcada.
-    await act(async () => video.estado({ aparato: "b", numero: 2, poniendo: "fotos1", hay, sonido: true, puedeSonar: true }));
+    await act(async () => video.estado({ aparato: "b", version, numero: 2, poniendo: "fotos1", hay, sonido: true, puedeSonar: true }));
     expect(sonido()[2].getAttribute("aria-pressed")).toBe("true");
     expect(sonido()[0].getAttribute("aria-pressed")).toBe("false");
     // Falta solo en una: se pone en las demás, todas a la misma hora.
@@ -207,7 +209,7 @@ describe("la página de Música", () => {
     const de = (sel) => document.body.querySelector(sel);
     await pulsar(boton("Vídeo"));
     const hay = { logo: true, fotos1: true, fotos2: true };
-    const pantalla = (extra) => ({ aparato: "a", numero: 1, poniendo: "fotos1", hay, sonido: false, puedeSonar: true, pausado: false, posicion: 72, duracion: 220, volumen: 80, silenciado: false, ...extra });
+    const pantalla = (extra) => ({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "fotos1", hay, sonido: false, puedeSonar: true, pausado: false, posicion: 72, duracion: 220, volumen: 80, silenciado: false, ...extra });
     // Sin ninguna con sonido: el volumen, apagado.
     await act(async () => video.estado(pantalla()));
     expect(de("[data-estado-video]").textContent).toBe("Fotos 1 · En marcha");
@@ -238,6 +240,21 @@ describe("la página de Música", () => {
     expect(de("[data-estado-video]").textContent).toBe("Logo, en bucle");
     await pulsar(de("[data-play-video]"));
     expect(document.body.textContent).toContain("El Logo no se pausa");
+    vista.desmontar();
+  });
+
+  // v113.3 (él): «se ve el botón siempre en pausa aunque esté
+  // reproduciendo»: su pantalla seguía con la versión de antes.
+  it("si una pantalla sigue con una versión anterior, el mando lo dice el primero", async () => {
+    conCerrojos(true);
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    await act(async () => boton("Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await act(async () => video.estado({ aparato: "a", numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true } }));
+    expect(document.body.querySelector("[data-avisos-pantallas]").textContent).toContain("La pantalla 1 tiene una versión anterior: ciérrala y vuelve a abrirla");
     vista.desmontar();
   });
 });

@@ -20,6 +20,7 @@ let guardados = {};
 vi.mock("../lib/almacenPistas", () => ({ leerTodosLosVideos: async () => guardados }));
 
 const { PaginaPantalla } = await import("./PaginaPantalla");
+const { VERSION_APP } = await import("../constants");
 
 beforeEach(() => {
   Object.defineProperty(navigator, "locks", { configurable: true, value: { request: async (_n, _o, alObtener) => alObtener({}) } });
@@ -82,6 +83,7 @@ describe("la pantalla de la tele", () => {
     const vista = await abrir();
     expect(estados.at(-1)).toEqual({
       aparato: "yo",
+      version: VERSION_APP,
       numero: null,
       poniendo: "logo",
       hay: { logo: true, fotos1: false, fotos2: false },

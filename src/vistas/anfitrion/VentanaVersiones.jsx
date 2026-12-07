@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "113.3",
+    cambios: [
+      "La pantalla del vídeo no enseña el aviso rojo de versión nueva: abierta antes de publicar, seguía con la vieja sin decir nada (por eso el botón no cambiaba al pausar). Ahora cada pantalla le dice al mando su versión, y el mando avisa el primero: «La pantalla 1 tiene una versión anterior: ciérrala y vuelve a abrirla».",
+    ],
+  },
+  {
     version: "113.2",
     cambios: [
       "Multimedia → Vídeo, con las piezas de Audio. Debajo de los tres botones, una línea dice qué se ve y cómo: «Fotos 1 · En marcha», «En pausa» o «Logo, en bucle», con el tiempo (1:12 / 3:40) y la barra de avance.",
