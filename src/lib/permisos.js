@@ -70,6 +70,12 @@ export const PERMISOS = {
   // Activar y desactivar sigue siendo solo del anfitrión. Lo comprueba la
   // base (las tres puertas de colaborador, schema.sql).
   ENTRAR_EN_PRUEBAS: "entrar_en_pruebas",
+  // Llamar a los acomodadores desde el Equipo (v112.7, él: «llamada
+  // directa… solo a los que tienen permiso de llamada entre
+  // acomodadores»): el auricular del Formulario junto a cada uno. Los
+  // teléfonos son privados: la base los da solo a quien lo tiene
+  // (colaborador_telefonos_acomodadores).
+  LLAMAR_ACOMODADORES: "llamar_acomodadores",
 };
 
 // Etiquetas legibles, para VentanaPermisos.jsx -- un objeto en vez de un
@@ -89,6 +95,7 @@ export const ETIQUETAS_PERMISOS = {
   [PERMISOS.CRONOGRAMA_VER]: "Ver el cronograma (el horario del día)",
   [PERMISOS.TIEMPOS_REALES]: "Marcar tiempos reales (cuándo empieza de verdad cada paso)",
   [PERMISOS.ENTRAR_EN_PRUEBAS]: "Entrar en Modo Pruebas (lo que haga se deshace al restaurar)",
+  [PERMISOS.LLAMAR_ACOMODADORES]: "Llamar a los acomodadores (su teléfono en el Equipo)",
 };
 
 // Cómo se ENSEÑAN en Permisos: por zona de la app, con su título (él,
@@ -102,7 +109,7 @@ export const GRUPOS_PERMISOS = [
   { titulo: "Invitaciones y entrada", claves: [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.ACREDITAR_ENTRADA] },
   { titulo: "Música", claves: [PERMISOS.MULTIMEDIA, PERMISOS.CANCIONES_DJ] },
   { titulo: "Contabilidad", claves: [PERMISOS.CONTABILIDAD_VER] },
-  { titulo: "El día del evento", claves: [PERMISOS.CRONOGRAMA_VER, PERMISOS.TIEMPOS_REALES] },
+  { titulo: "El día del evento", claves: [PERMISOS.CRONOGRAMA_VER, PERMISOS.TIEMPOS_REALES, PERMISOS.LLAMAR_ACOMODADORES] },
   { titulo: "Cómo está hecha la app", claves: [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER] },
   { titulo: "Modo Pruebas", claves: [PERMISOS.ENTRAR_EN_PRUEBAS] },
 ];
@@ -137,7 +144,7 @@ export function ordenarPermisos(claves = []) {
 // cada uno con su frase. Al añadir un permiso nuevo hay que meterlo en una
 // de las tres; si no, el test permisos.test.js se pone en rojo.
 export const PERMISOS_DE_EDICION = [PERMISOS.NOVEDADES_EDITAR, PERMISOS.DATOS_EVENTO_EDITAR];
-export const PERMISOS_EN_LA_APP = [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.MULTIMEDIA, PERMISOS.ACREDITAR_ENTRADA, PERMISOS.CONTABILIDAD_VER, PERMISOS.TIEMPOS_REALES];
+export const PERMISOS_EN_LA_APP = [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.MULTIMEDIA, PERMISOS.ACREDITAR_ENTRADA, PERMISOS.CONTABILIDAD_VER, PERMISOS.TIEMPOS_REALES, PERMISOS.LLAMAR_ACOMODADORES];
 export const PERMISOS_DE_VISTA = [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER, PERMISOS.CANCIONES_DJ, PERMISOS.CRONOGRAMA_VER, PERMISOS.ENTRAR_EN_PRUEBAS];
 
 export const esDeEdicion = (clave) => PERMISOS_DE_EDICION.includes(clave);

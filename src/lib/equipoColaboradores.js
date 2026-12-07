@@ -96,6 +96,18 @@ export async function leerAcomodadores(supabase, colaboradorId) {
   return { acomodadores: data || [], aviso: "" };
 }
 
+// Sus teléfonos (v112.7), solo para quien tiene el permiso «Llamar a los
+// acomodadores»: la base no se los da a nadie más. { telefonos } (id del
+// invitado → teléfono) o { aviso }.
+export async function leerTelefonosAcomodadores(supabase, colaboradorId) {
+  const { data, error } = await supabase.rpc("colaborador_telefonos_acomodadores", { p_colaborador_id: colaboradorId });
+  if (error) return { telefonos: null, aviso: "No se han podido cargar los teléfonos. Prueba otra vez en un momento." };
+  return { telefonos: new Map((data || []).map((f) => [f.id, f.telefono])), aviso: "" };
+}
+
+// El anfitrión ya los tiene: los de las fichas de la Lista (norma 8).
+export const telefonosDesdeDatos = (invitados = []) => new Map(invitados.filter((g) => g.telefono).map((g) => [g.id, g.telefono]));
+
 // El colaborador lo pide al servidor: { equipo } o { aviso } si no se pudo.
 export async function leerEquipo(supabase, colaboradorId) {
   const { data, error } = await supabase.rpc("colaborador_equipo", { p_colaborador_id: colaboradorId });

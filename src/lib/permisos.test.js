@@ -34,6 +34,8 @@ describe("los dos tipos de permiso", () => {
     expect(esDeLaApp(PERMISOS.CONTABILIDAD_VER)).toBe(true);
     // v109: marcar los tiempos reales en pleno evento, también.
     expect(esDeLaApp(PERMISOS.TIEMPOS_REALES)).toBe(true);
+    // v112.7: llamar a los acomodadores en pleno evento, también.
+    expect(esDeLaApp(PERMISOS.LLAMAR_ACOMODADORES)).toBe(true);
     expect(esDeLaApp(PERMISOS.NOVEDADES_EDITAR)).toBe(false);
   });
 

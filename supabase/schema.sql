@@ -1470,6 +1470,31 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.colaborador_acomodadores(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.colaborador_acomodadores(uuid) TO authenticated;
 
+-- Sus teléfonos (v112.7, él: «llamada directa… solo a los que tienen
+-- permiso de llamada entre acomodadores»): los mismos acomodadores, solo
+-- para el colaborador con el permiso «llamar_acomodadores» y su sesión.
+-- Aparte de colaborador_acomodadores para no cambiar lo que devuelve.
+CREATE FUNCTION public.colaborador_telefonos_acomodadores(p_colaborador_id uuid) RETURNS TABLE(id uuid, telefono text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select i."id", i."telefono"
+  from invitados i
+  where i."confirmado" and not coalesce(i."noAsiste", false)
+    and coalesce(i."telefono", '') <> ''
+    and exists (
+      select 1 from jsonb_array_elements_text(coalesce(i."rolesTrabajo", '[]'::jsonb)) t
+      where t ~* '^\s*acomodador'
+    )
+    and colaborador_tiene_permiso('llamar_acomodadores')
+    and exists (
+      select 1 from colaboradores yo
+      where yo."id" = p_colaborador_id and yo."authUserId" = auth.uid()
+    );
+$$;
+REVOKE EXECUTE ON FUNCTION public.colaborador_telefonos_acomodadores(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.colaborador_telefonos_acomodadores(uuid) TO authenticated;
+
 -- ------------------------------------------------------------
 -- Los avisos al móvil (él, v79)
 -- ------------------------------------------------------------

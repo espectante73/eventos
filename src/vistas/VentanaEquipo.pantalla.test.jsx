@@ -5,8 +5,16 @@ import { montar } from "../pruebas/dibujar";
 import { ROL_FAMILIAR } from "../lib/rolFamiliar";
 
 // Lo que contesta el servidor, por función; sin nada apuntado, una lista vacía.
-const respuestas = { colaborador_equipo: [], colaborador_acomodadores: [] };
-vi.mock("../supabaseClient", () => ({ supabase: { rpc: async (nombre) => respuestas[nombre].shift() || { data: [], error: null } } }));
+const respuestas = { colaborador_equipo: [], colaborador_acomodadores: [], colaborador_telefonos_acomodadores: [] };
+const pedidas = [];
+vi.mock("../supabaseClient", () => ({
+  supabase: {
+    rpc: async (nombre) => {
+      pedidas.push(nombre);
+      return respuestas[nombre].shift() || { data: [], error: null };
+    },
+  },
+}));
 const { VentanaEquipo } = await import("./VentanaEquipo");
 
 const filas = (vista) => [...vista.contenedor.querySelectorAll("[data-equipo]")].map((f) => f.dataset.equipo);
@@ -117,3 +125,76 @@ it("el anfitrión los saca de sus datos: los confirmados con la función «Acomo
   vista.desmontar();
 });
 
+
+// v112.7 (él): «llamada directa… solo a los que tienen permiso de llamada
+// entre acomodadores». El auricular del Formulario, al final de la fila.
+const llamadas = (vista) =>
+  [...vista.contenedor.querySelectorAll("[data-equipo]")].map((f) => f.querySelector('a[href^="tel:"]')?.getAttribute("href") || "");
+
+const acomodadoresDelServidor = () =>
+  respuestas.colaborador_acomodadores.push({
+    data: [
+      { id: "g7", apellido: "Sierra", nombre: "Raul", grupoFamiliar: "Sierra01", rolFamiliar: "", zona: "Puerto", esCapitan: true, esYo: false },
+      { id: "g8", apellido: "Bravo", nombre: "Yeray", grupoFamiliar: "Bravo01", rolFamiliar: "", zona: "Icod", esCapitan: false, esYo: true },
+      { id: "g9", apellido: "Luis", nombre: "Isabel", grupoFamiliar: "Luis01", rolFamiliar: "", zona: "Icod", esCapitan: false, esYo: false },
+    ],
+    error: null,
+  });
+
+it("sin el permiso, ni se piden los teléfonos ni sale el auricular", async () => {
+  pedidas.length = 0;
+  acomodadoresDelServidor();
+  const vista = montar(<VentanaEquipo data={{ esAnfitrion: false }} colaboradorId="c1" onCerrar={() => {}} />);
+  await act(async () => {});
+  cambiar(vista);
+  expect(pedidas).not.toContain("colaborador_telefonos_acomodadores");
+  expect(llamadas(vista)).toEqual(["", "", ""]);
+  vista.desmontar();
+});
+
+it("con el permiso, los da la base: un toque llama; ni en su fila ni a quien no tiene teléfono", async () => {
+  acomodadoresDelServidor();
+  respuestas.colaborador_telefonos_acomodadores.push({
+    data: [
+      { id: "g7", telefono: "+34612345678" },
+      { id: "g8", telefono: "+34600000000" },
+    ],
+    error: null,
+  });
+  const vista = montar(<VentanaEquipo data={{ esAnfitrion: false }} colaboradorId="c1" puedeLlamar onCerrar={() => {}} />);
+  await act(async () => {});
+  // En la de colaboradores, nunca.
+  expect(vista.html).not.toContain("tel:");
+  cambiar(vista);
+  expect(filas(vista)).toEqual(["Bravo, Yeray", "Luis, Isabel", "Sierra, Raul"]);
+  expect(llamadas(vista)).toEqual(["", "", "tel:+34612345678"]);
+  expect(vista.contenedor.querySelector('a[href^="tel:"]').getAttribute("aria-label")).toBe("Llamar a Sierra, Raul");
+  vista.desmontar();
+});
+
+it("si los teléfonos no llegan, se dice, y la lista se ve igual", async () => {
+  acomodadoresDelServidor();
+  respuestas.colaborador_telefonos_acomodadores.push({ data: null, error: { code: "PGRST202" } });
+  const vista = montar(<VentanaEquipo data={{ esAnfitrion: false }} colaboradorId="c1" puedeLlamar onCerrar={() => {}} />);
+  await act(async () => {});
+  cambiar(vista);
+  expect(vista.html).toContain("No se han podido cargar los teléfonos");
+  expect(filas(vista)).toHaveLength(3);
+  vista.desmontar();
+});
+
+it("el anfitrión los saca de las fichas de la Lista", () => {
+  const data = {
+    esAnfitrion: true,
+    evento: {},
+    colaboradores: [],
+    invitados: [
+      { id: "g2", apellido: "Sierra", nombre: "Raul", zona: "Puerto", confirmado: true, rolesTrabajo: ["Acomodador"], telefono: "+34612345678" },
+      { id: "g3", apellido: "Luis", nombre: "Isabel", zona: "Icod", confirmado: true, rolesTrabajo: ["Acomodadora"], telefono: "" },
+    ],
+  };
+  const vista = montar(<VentanaEquipo data={data} colaboradorId={null} puedeLlamar onCerrar={() => {}} />);
+  cambiar(vista);
+  expect(llamadas(vista)).toEqual(["", "tel:+34612345678"]);
+  vista.desmontar();
+});

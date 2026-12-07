@@ -1366,3 +1366,14 @@ describe("los saltos de línea de las plantillas de email", () => {
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.con_saltos_de_linea(text) FROM PUBLIC, anon, authenticated;");
   });
 });
+
+// v112.7 (él): llamar a los acomodadores desde el Equipo. Los teléfonos son
+// privados: solo los ve quien tiene el permiso.
+describe("los teléfonos de los acomodadores", () => {
+  it("solo con el permiso de llamarles y su sesión", () => {
+    const f = cuerpoDe("colaborador_telefonos_acomodadores");
+    expect(f).toContain("colaborador_tiene_permiso('llamar_acomodadores')");
+    expect(f).toContain('yo."authUserId" = auth.uid()');
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.colaborador_telefonos_acomodadores(uuid) FROM PUBLIC, anon;");
+  });
+});

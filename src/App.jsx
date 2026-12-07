@@ -476,6 +476,10 @@ export default function App() {
   const yoEnElEquipo = data.esAnfitrion
     ? vistaPrevia || data.colaboradores.find((c) => c.authUserId && c.authUserId === session?.user?.id)?.id || null
     : rol;
+  // Llamar a los acomodadores desde el Equipo (v112.7): el anfitrión en su
+  // inicio, siempre; viendo el panel de un colaborador, lo que vería él.
+  const llamaAcomodadores =
+    (data.esAnfitrion && !vistaPrevia) || tienePermiso(data.colaboradores.find((c) => c.id === yoEnElEquipo), PERMISOS.LLAMAR_ACOMODADORES);
 
   // Música: el anfitrión y el colaborador con permiso Multimedia (v57.2;
   // la base lo comprueba también al entrar en el canal, puede_usar_canal).
@@ -652,7 +656,7 @@ export default function App() {
           solo sin ventanas en la barra (v90.5): con ellas, su fila llega a
           ese lado y el sello quedaba borroso bajo su halo. */}
       {enUnaVista && !ventanasMovil.length && <SelloCuentaAtras evento={data.evento} />}
-      {equipoAbierto && <VentanaEquipo data={data} colaboradorId={yoEnElEquipo} onCerrar={() => setEquipoAbierto(false)} />}
+      {equipoAbierto && <VentanaEquipo data={data} colaboradorId={yoEnElEquipo} puedeLlamar={llamaAcomodadores} onCerrar={() => setEquipoAbierto(false)} />}
       {enUnaVista && (
         <BarraVentanas
           abiertas={ventanasMovil}

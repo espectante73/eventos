@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "112.7",
+    cambios: [
+      "Equipo → «Acomodador»: el mismo teléfono del Formulario al final de cada fila; un toque y llama. Tú lo ves siempre en tu inicio; un colaborador, solo si le marcas en Permisos «Llamar a los acomodadores» (en «El día del evento»).",
+      "Los teléfonos son privados: la base solo se los da a quien tiene ese permiso. No sale en la fila de quien mira ni en quien no tiene teléfono en su ficha.",
+    ],
+  },
+  {
     version: "112.6",
     cambios: [
       "«ORDEN ACOMODACIÓN» (la lista por mesas), con el boceto que aprobaste: dentro del recuadro verde, junto al número, la mesa con todas sus sillas y «los de aquí / sitios». La mesa 9 con 7 en la lista y 2 del EQUIPO dice 7/9 arriba y 2/9 en el EQUIPO; una mesa de 9 donde aquí se sientan 2 dice 2/9 con sus 9 sillas.",

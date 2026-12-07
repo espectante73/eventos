@@ -13,6 +13,11 @@
 // la elegida marcada, y un toque pasa a la otra. Cuántos hay, en la
 // cabecera de la tabla. En la de acomodadores, el capitán marcado. Quien es
 // las dos cosas sale en las dos (norma 16).
+//
+// Llamar a los acomodadores (v112.7, él): con el permiso «Llamar a los
+// acomodadores» (el anfitrión, siempre en su inicio), el auricular del
+// Formulario al final de cada fila; un toque llama. Los teléfonos, solo
+// para quien tiene el permiso: la base no se los da a nadie más.
 import { Fragment, useEffect, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { C, OP, T } from "../theme";
@@ -21,14 +26,27 @@ import { VentanaFlotante } from "../components/VentanaFlotante";
 import { Cargando } from "../components/Cargando";
 import { LineaAviso } from "../components/LineaAviso";
 import { Franja } from "../components/SeccionPlegable";
+import { BotonLlamar } from "../components/Contacto";
 import { nombreCompleto } from "../lib/formato";
-import { ordenarEquipo, equipoDesdeDatos, leerEquipo, equipoSinDj, acomodadoresDesdeDatos, leerAcomodadores } from "../lib/equipoColaboradores";
+import {
+  ordenarEquipo,
+  equipoDesdeDatos,
+  leerEquipo,
+  equipoSinDj,
+  acomodadoresDesdeDatos,
+  leerAcomodadores,
+  leerTelefonosAcomodadores,
+  telefonosDesdeDatos,
+} from "../lib/equipoColaboradores";
 
 export const NOTA_EQUIPO =
   "Este es el equipo al completo: todos somos compañeros con las mismas tareas, para consultarles cuando lo necesites.";
 
-// Los anchos de las dos columnas, una sola vez (norma 6).
+// Los anchos de las columnas, una sola vez (norma 6); con teléfonos, una
+// más al final, la del auricular, del alto del de la fila del Formulario.
 const COLUMNAS = "minmax(0, 1fr) 7rem";
+const LADO_LLAMAR = 32;
+const COLUMNAS_LLAMAR = `${COLUMNAS} 2.5rem`;
 
 // Las dos listas: su nombre (en singular en la franja, como él lo dijo:
 // «colaborador barra acomodador»; así cabe en el móvil) y cómo se dice
@@ -38,27 +56,32 @@ const LISTAS = {
   acomodadores: { columna: "Acomodador", varios: "acomodadores" },
 };
 
-export function VentanaEquipo({ data, colaboradorId, onCerrar }) {
+export function VentanaEquipo({ data, colaboradorId, puedeLlamar = false, onCerrar }) {
   const delAnfitrion = Boolean(data.esAnfitrion);
   const [delServidor, setDelServidor] = useState(null);
   const [acomodadoresServidor, setAcomodadoresServidor] = useState(null);
   const [avisoEquipo, setAvisoEquipo] = useState("");
   const [avisoAcomodadores, setAvisoAcomodadores] = useState("");
+  const [telefonosServidor, setTelefonosServidor] = useState(null);
+  const [avisoTelefonos, setAvisoTelefonos] = useState("");
   const [lista, setLista] = useState("colaboradores");
 
   useEffect(() => {
     if (delAnfitrion) return undefined;
     let vivo = true;
     const leer = async () => {
-      const [{ equipo, aviso: motivo }, { acomodadores, aviso: motivoAcomodadores }] = await Promise.all([
+      const [{ equipo, aviso: motivo }, { acomodadores, aviso: motivoAcomodadores }, { telefonos, aviso: motivoTelefonos }] = await Promise.all([
         leerEquipo(supabase, colaboradorId),
         leerAcomodadores(supabase, colaboradorId),
+        puedeLlamar ? leerTelefonosAcomodadores(supabase, colaboradorId) : { telefonos: null, aviso: "" },
       ]);
       if (!vivo) return;
       if (equipo) setDelServidor(equipo);
       if (acomodadores) setAcomodadoresServidor(acomodadores);
+      if (telefonos) setTelefonosServidor(telefonos);
       setAvisoEquipo(motivo);
       setAvisoAcomodadores(motivoAcomodadores);
+      setAvisoTelefonos(motivoTelefonos);
     };
     leer();
     const temporizador = setInterval(leer, 60 * 1000);
@@ -66,7 +89,7 @@ export function VentanaEquipo({ data, colaboradorId, onCerrar }) {
       vivo = false;
       clearInterval(temporizador);
     };
-  }, [delAnfitrion, colaboradorId]);
+  }, [delAnfitrion, colaboradorId, puedeLlamar]);
 
   const equipo = delAnfitrion ? equipoDesdeDatos(data.colaboradores, data.invitados, colaboradorId) : delServidor;
   const colaboradores = equipo ? ordenarEquipo(equipoSinDj(equipo)) : null;
@@ -76,10 +99,15 @@ export function VentanaEquipo({ data, colaboradorId, onCerrar }) {
     : acomodadoresServidor;
   const acomodadores = acomodadoresLeidos ? ordenarEquipo(acomodadoresLeidos) : null;
   const ordenado = lista === "acomodadores" ? acomodadores : colaboradores;
+  // El auricular, solo en la de acomodadores y con el permiso; nunca en la
+  // fila de quien mira.
+  const conLlamada = puedeLlamar && lista === "acomodadores";
+  const telefonos = !conLlamada ? null : delAnfitrion ? telefonosDesdeDatos(data.invitados) : telefonosServidor;
+  const columnas = conLlamada ? COLUMNAS_LLAMAR : COLUMNAS;
   const rotulos = LISTAS[lista];
   const otra = lista === "acomodadores" ? "colaboradores" : "acomodadores";
   // El aviso, el de la lista que se ve.
-  const aviso = lista === "acomodadores" ? avisoAcomodadores : avisoEquipo;
+  const aviso = lista === "acomodadores" ? avisoAcomodadores || (conLlamada ? avisoTelefonos : "") : avisoEquipo;
 
   return (
     <VentanaFlotante clave="equipo" titulo="Equipo" onCerrar={onCerrar} ancho="min(420px, calc(100vw - 32px))">
@@ -123,20 +151,21 @@ export function VentanaEquipo({ data, colaboradorId, onCerrar }) {
           <div className="rounded overflow-hidden" style={{ border: `1px solid ${C.line}`, background: C.blanco }}>
             <div
               className="grid uppercase"
-              style={{ gridTemplateColumns: COLUMNAS, background: C.ink, color: C.goldClaro, fontFamily: "'IBM Plex Mono', monospace", fontSize: T.pequeno, letterSpacing: 1 }}
+              style={{ gridTemplateColumns: columnas, background: C.ink, color: C.goldClaro, fontFamily: "'IBM Plex Mono', monospace", fontSize: T.pequeno, letterSpacing: 1 }}
             >
               {/* Cuántos hay, aquí (v106.1): en la franja no caben en el móvil. */}
               <div className="px-3 py-1.5" data-cuantos-equipo>
                 {ordenado.length === 1 ? `1 ${rotulos.columna}` : `${ordenado.length} ${rotulos.varios}`}
               </div>
               <div className="px-3 py-1.5">Zona</div>
+              {conLlamada && <div aria-hidden />}
             </div>
             {ordenado.map((p, i) => (
               <div
                 key={p.id}
                 data-equipo={nombreCompleto(p)}
                 className="grid text-sm"
-                style={{ gridTemplateColumns: COLUMNAS, background: i % 2 === 1 ? C.paperDark : C.blanco }}
+                style={{ gridTemplateColumns: columnas, background: i % 2 === 1 ? C.paperDark : C.blanco }}
               >
                 <div className="px-3 py-2 truncate" style={{ color: C.ink, fontWeight: 600 }}>
                   {nombreCompleto(p)}
@@ -151,6 +180,11 @@ export function VentanaEquipo({ data, colaboradorId, onCerrar }) {
                 <div className="px-3 py-2 truncate" style={{ color: C.charcoal, borderLeft: `1px solid ${C.paper}` }}>
                   {p.zona || "—"}
                 </div>
+                {conLlamada && (
+                  <div className="flex items-center justify-center">
+                    {!p.esYo && telefonos?.get(p.id) && <BotonLlamar telefono={telefonos.get(p.id)} nombre={nombreCompleto(p)} lado={LADO_LLAMAR} />}
+                  </div>
+                )}
               </div>
             ))}
           </div>
