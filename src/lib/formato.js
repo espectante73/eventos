@@ -199,3 +199,9 @@ export function listaConY(items) {
   if (items.length === 1) return items[0];
   return `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
 }
+
+// Un tiempo de reproducción, «1:05» (la música y el vídeo de Multimedia).
+export function formatearTiempo(segundos) {
+  const s = Math.max(0, Math.floor(Number(segundos) || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}

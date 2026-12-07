@@ -12,6 +12,7 @@ import {
   esperaHasta,
   horaDeArranque,
   suenaEsta,
+  posicionAhora,
   OLVIDAR_PANTALLA,
 } from "./pantallas";
 import { VIDEOS } from "./ventanaMusica";
@@ -127,5 +128,26 @@ describe("el sonido", () => {
     expect(suenaEsta({ elegida: 2, numero: 2, puedeSonar: true, clave: "logo" })).toBe(false);
     // Por defecto, ninguna.
     expect(suenaEsta({ elegida: null, numero: null, puedeSonar: true, clave: "fotos1" })).toBe(false);
+  });
+});
+
+// v113.2 (él): «no puedo diferenciar si el vídeo está parado o en marcha».
+describe("el transporte", () => {
+  it("manda la que suena; si ninguna, la de número más bajo", () => {
+    let p = {};
+    p = apuntarEstado(p, pantalla("a", 3), 0);
+    p = apuntarEstado(p, pantalla("b", 1), 0);
+    expect(resumenPantallas(p, VIDEOS).referencia.numero).toBe(1);
+    p = apuntarEstado(p, pantalla("a", 3, { sonido: true }), 0);
+    expect(resumenPantallas(p, VIDEOS).referencia.numero).toBe(3);
+    expect(resumenPantallas({}, VIDEOS).referencia).toBeNull();
+  });
+
+  it("por dónde va: lo que contó más lo corrido; en pausa, quieto; nunca pasado el final", () => {
+    const p = { posicion: 10, duracion: 60, pausado: false, visto: 1000 };
+    expect(posicionAhora(p, 3500)).toBe(12.5);
+    expect(posicionAhora({ ...p, pausado: true }, 3500)).toBe(10);
+    expect(posicionAhora(p, 100000)).toBe(60);
+    expect(posicionAhora({ visto: 0 }, 1000)).toBeNull();
   });
 });

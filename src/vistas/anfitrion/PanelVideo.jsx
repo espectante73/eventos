@@ -7,16 +7,37 @@
 // Varias pantallas (v113, lib/pantallas.js): las cuenta, dice lo que le
 // falta a cada una y elige cuál suena («Sonido del vídeo»: por defecto,
 // ninguna). Al poner un vídeo, todas arrancan a la vez.
-import { useEffect, useState } from "react";
-import { Monitor, MonitorOff, Upload } from "lucide-react";
+//
+// Transporte y volumen (v113.2, él: «no tiene para subir volumen y no
+// puedo diferenciar si el vídeo está parado o en marcha»): las piezas de
+// Audio, que llegan de VentanaMusicaEvento (materialPlay, rellenoAvance,
+// hueco), y su «mantener pulsado» (useMantenerPulsado).
+import { useEffect, useRef, useState } from "react";
+import { Monitor, MonitorOff, Upload, Play, Pause, Volume2, VolumeX } from "lucide-react";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
-import { VIDEOS, abrirVentanaPantalla } from "../../lib/ventanaMusica";
-import { apuntarEstado, vigentes, resumenPantallas, textoFalta, textoPantallas, horaDeArranque } from "../../lib/pantallas";
+import { VIDEOS, VIDEO_REPOSO, abrirVentanaPantalla } from "../../lib/ventanaMusica";
+import {
+  apuntarEstado,
+  vigentes,
+  resumenPantallas,
+  textoFalta,
+  textoPantallas,
+  horaDeArranque,
+  posicionAhora,
+  VOLUMEN_PANTALLA,
+} from "../../lib/pantallas";
+import { PASO_VOLUMEN, ajustarPorcentaje } from "../../lib/volumen";
+import { formatearTiempo } from "../../lib/formato";
+import { useMantenerPulsado } from "../../lib/useMantenerPulsado";
 
 const REPASO_PANTALLAS = 3000; // cada cuánto se olvidan las que se cerraron
+const AVANCE = 1000; // cada cuánto se mueve la barra de avance
+// Mientras se toca el volumen, el mando enseña lo suyo: lo que cuenta la
+// pantalla llega un instante después y haría saltar la cifra.
+const AJUSTE_VISIBLE = 1500;
 
-export function PanelVideo({ P, tecla, tarjeta, M, SUAVE, esTactil, preguntar }) {
+export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, materialPlay, rellenoAvance, M, SUAVE, esTactil, preguntar }) {
   // Lo último que ha contado cada pantalla, por aparato.
   const [pantallas, setPantallas] = useState({});
   const { hayPantalla: hayPresente, enviarOrden } = useMandoMusica({
@@ -28,8 +49,40 @@ export function PanelVideo({ P, tecla, tarjeta, M, SUAVE, esTactil, preguntar })
     const repaso = setInterval(() => setPantallas((p) => vigentes(p)), REPASO_PANTALLAS);
     return () => clearInterval(repaso);
   }, []);
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const avance = setInterval(() => setAhora(Date.now()), AVANCE);
+    return () => clearInterval(avance);
+  }, []);
   const r = resumenPantallas(pantallas, VIDEOS);
   const hayPantalla = hayPresente || r.cuantas > 0;
+
+  // El transporte, el de la pantalla que manda (la que suena o la 1).
+  const ref = r.referencia;
+  const puesto = ref?.poniendo || null;
+  const esLogo = !puesto || puesto === VIDEO_REPOSO;
+  const tituloPuesto = VIDEOS.find((v) => v.clave === puesto)?.titulo || "";
+  const posicion = posicionAhora(ref, ahora);
+  const duracion = ref?.duracion || null;
+
+  // El volumen: el de la que suena. Con «Ninguna», apagado.
+  const conSonido = r.suena.length > 0;
+  const refRef = useRef(ref);
+  refRef.current = ref;
+  const ajusteRef = useRef(null);
+  const volumenAhora = () =>
+    ajusteRef.current && Date.now() < ajusteRef.current.hasta ? ajusteRef.current.valor : (refRef.current?.volumen ?? VOLUMEN_PANTALLA);
+  const volumen = volumenAhora();
+  const silenciado = Boolean(ref?.silenciado) && !(ajusteRef.current && Date.now() < ajusteRef.current.hasta);
+  const enviarVolumen = (v) => {
+    ajusteRef.current = { valor: v, hasta: Date.now() + AJUSTE_VISIBLE };
+    setAhora(Date.now());
+    enviarOrden("volumen", v);
+  };
+  const pulsado = useMantenerPulsado((direccion) => {
+    const siguiente = ajustarPorcentaje(volumenAhora(), direccion);
+    if (siguiente !== volumenAhora()) enviarVolumen(siguiente);
+  });
   // Recién conectado, el mando no sabe nada: se lo pide a la pantalla.
   useEffect(() => {
     if (hayPantalla) enviarOrden("pedirEstado");
@@ -68,11 +121,19 @@ export function PanelVideo({ P, tecla, tarjeta, M, SUAVE, esTactil, preguntar })
     }
     enviarOrden("sonido", numero);
   };
+  const alternar = () => {
+    if (esLogo) {
+      aviso("El Logo no se pausa", "Es el que se ve en bucle entre vídeo y vídeo. Pon Fotos 1 o Fotos 2.");
+      return;
+    }
+    if (ref.pausado) enviarOrden("reanudar", null, { a: horaDeArranque(), desde: ref.posicion });
+    else enviarOrden("pausa");
+  };
+
   const avisos = [
     ...r.repetidos.map((n) => `Dos pantallas son la ${n}: cambia el número en una de ellas.`),
     ...r.faltas.map(textoFalta),
   ];
-  const etiqueta = { fontSize: M.etiqueta, letterSpacing: "0.12em", textTransform: "uppercase", color: P.tenue, fontWeight: 600 };
 
   const cargar = async (clave, archivo) => {
     if (!archivo) return;
@@ -129,6 +190,52 @@ export function PanelVideo({ P, tecla, tarjeta, M, SUAVE, esTactil, preguntar })
         })}
       </div>
 
+      {/* En marcha o en pausa, por dónde va, y el botón grande de Audio. */}
+      {r.cuantas > 0 && (
+        <div data-transporte-video className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span data-estado-video className="flex items-center gap-1.5 truncate" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
+              {esLogo ? (
+                "Logo, en bucle"
+              ) : (
+                <>
+                  {tituloPuesto} ·{" "}
+                  {ref.pausado ? <Pause size={14} fill="currentColor" aria-hidden /> : <Play size={14} fill="currentColor" aria-hidden />}
+                  {ref.pausado ? "En pausa" : "En marcha"}
+                </>
+              )}
+            </span>
+            {!esLogo && posicion != null && (
+              <span data-tiempo-video style={{ ...cifra, fontSize: M.texto - 1, color: P.tenue, flexShrink: 0 }}>
+                {duracion ? `${formatearTiempo(posicion)} / ${formatearTiempo(duracion)}` : formatearTiempo(posicion)}
+              </span>
+            )}
+          </div>
+          <div className="rounded-full" style={{ ...hueco, height: 7, overflow: "hidden", padding: 1 }}>
+            <div
+              className="rounded-full"
+              style={{ height: 5, width: !esLogo && duracion ? `${Math.min(100, (posicion / duracion) * 100)}%` : 0, ...rellenoAvance, transition: "width .9s linear" }}
+            />
+          </div>
+          <div className="flex justify-center">
+            <button
+              data-play-video
+              onClick={alternar}
+              className="rounded-full flex items-center justify-center"
+              style={{ width: M.play, height: M.play, ...materialPlay, opacity: esLogo ? 0.45 : 1, transition: SUAVE }}
+              aria-label={!esLogo && !ref.pausado ? "Pausar el vídeo" : "Reanudar el vídeo"}
+              title={!esLogo && !ref.pausado ? "Pausar en todas las pantallas" : "Reanudar en todas las pantallas"}
+            >
+              {!esLogo && !ref.pausado ? (
+                <Pause size={M.playIcono} fill={P.oscuro} color={P.oscuro} />
+              ) : (
+                <Play size={M.playIcono} fill={P.oscuro} color={P.oscuro} style={{ marginLeft: 4 }} />
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* El sonido (v113, él: «que haya que elegirla expresamente»): por
           defecto, ninguna. Apagada, la que aún no ha tenido su toque. */}
       {r.cuantas > 0 && (
@@ -162,6 +269,74 @@ export function PanelVideo({ P, tecla, tarjeta, M, SUAVE, esTactil, preguntar })
                 </button>
               );
             })}
+          </div>
+          {/* El volumen, como en Audio: silenciar y la barra; debajo, − / +
+              (mantener pulsado sigue) con la cifra en medio. */}
+          <div data-volumen-video className="flex flex-col gap-2.5 mt-1" style={{ opacity: conSonido ? 1 : 0.45 }}>
+            <div className="flex items-center gap-2.5">
+              <button
+                disabled={!conSonido}
+                onClick={() => enviarOrden("silencio", !silenciado)}
+                className="flex items-center justify-center"
+                style={{
+                  width: M.silencio,
+                  height: M.silencio,
+                  borderRadius: 14,
+                  ...tecla(false),
+                  ...(silenciado ? { background: "linear-gradient(180deg, #A63B45, #7E2630)", border: "1px solid rgba(255,255,255,0.22)" } : {}),
+                  color: silenciado ? "#F2EDE3" : P.oro,
+                  flexShrink: 0,
+                  transition: SUAVE,
+                }}
+                title={silenciado ? "Quitar el silencio" : "Silenciar"}
+                aria-label={silenciado ? "Quitar el silencio" : "Silenciar"}
+              >
+                {silenciado ? <VolumeX size={esTactil ? 21 : 18} /> : <Volume2 size={esTactil ? 21 : 18} />}
+              </button>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step={PASO_VOLUMEN}
+                disabled={!conSonido}
+                value={silenciado ? 0 : volumen}
+                onChange={(e) => enviarVolumen(Number(e.target.value))}
+                aria-label="Volumen del vídeo"
+                className="flex-1 min-w-0"
+                style={{ accentColor: P.oro, height: 30 }}
+              />
+            </div>
+            <div className="flex items-stretch gap-2.5">
+              {[-1, 1].map((direccion) => (
+                <button
+                  key={direccion}
+                  data-paso-volumen-video={direccion}
+                  disabled={!conSonido}
+                  {...pulsado(direccion)}
+                  className="flex-1 flex flex-col items-center justify-center"
+                  style={{
+                    minHeight: M.play - 4,
+                    borderRadius: 14,
+                    ...tecla(false),
+                    color: P.texto,
+                    touchAction: "manipulation",
+                    userSelect: "none",
+                    WebkitUserSelect: "none",
+                    transition: SUAVE,
+                    order: direccion < 0 ? 0 : 2,
+                  }}
+                  title={`${direccion < 0 ? "Bajar" : "Subir"} ${PASO_VOLUMEN}% (mantén pulsado para seguir)`}
+                >
+                  <span style={{ fontSize: esTactil ? 26 : 22, fontWeight: 600, lineHeight: 1 }}>{direccion < 0 ? "−" : "+"}</span>
+                  <span style={{ ...etiqueta, color: P.tenue }}>{direccion < 0 ? "Bajar" : "Subir"}</span>
+                </button>
+              ))}
+              <div className="flex items-center justify-center rounded-xl" style={{ ...hueco, width: esTactil ? 84 : 76, flexShrink: 0, order: 1 }}>
+                <span data-cifra-volumen-video style={{ ...cifra, fontSize: M.texto + 5, fontWeight: 600, color: silenciado || !conSonido ? P.tenue : P.texto }}>
+                  {silenciado || !conSonido ? "—" : `${volumen}%`}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       )}

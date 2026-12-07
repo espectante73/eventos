@@ -65,6 +65,8 @@ import { calcularHorasAbsolutas } from "../../lib/cronograma";
 import { useMandoMusica } from "../../lib/useMandoMusica";
 import { rolRecordado, recordarRol, parteRecordada, recordarParte } from "../../lib/ventanaMusica";
 import { PanelVideo } from "./PanelVideo";
+import { formatearTiempo } from "../../lib/formato";
+import { ESPERA_REPETIR, CICLO_REPETIR } from "../../lib/useMantenerPulsado";
 import {
   porcentajeAVolumen,
   ajustarPorcentaje,
@@ -122,11 +124,6 @@ const SALTOS = [10, 30, 60];
 function minutosDesdeMedianoche(hhmm) {
   const [h, m] = String(hhmm || "0:0").split(":").map(Number);
   return (h || 0) * 60 + (m || 0);
-}
-
-function formatearTiempo(segundos) {
-  const s = Math.max(0, Math.floor(Number(segundos) || 0));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 export function VentanaMusicaEvento({ data, ventana }) {
@@ -466,8 +463,8 @@ export function VentanaMusicaEvento({ data, ventana }) {
       ajustandoVolumenRef.current = true;
       darPasoVolumen(direccion);
       repeticionRef.current.espera = setTimeout(() => {
-        repeticionRef.current.ciclo = setInterval(() => darPasoVolumen(direccion), 120);
-      }, 400);
+        repeticionRef.current.ciclo = setInterval(() => darPasoVolumen(direccion), CICLO_REPETIR);
+      }, ESPERA_REPETIR);
     },
     [darPasoVolumen, pararRepeticion]
   );
@@ -1175,6 +1172,17 @@ export function VentanaMusicaEvento({ data, ventana }) {
     fontWeight: 600,
   };
   const cifra = { fontFamily: "'IBM Plex Mono', monospace", fontVariantNumeric: "tabular-nums" };
+  // El botón grande de reproducir y el relleno de la barra de avance: los
+  // de la música y los del vídeo (PanelVideo, v113.2), una sola pieza.
+  // Mando de latón torneado: el reflejo no está centrado sino arriba a la
+  // izquierda (de donde viene la luz en todo el resto de la pantalla), y
+  // el aro fino claro remata el canto de la pieza.
+  const materialPlay = {
+    background: P.mando,
+    border: "1px solid rgba(255,240,205,0.55)",
+    boxShadow: "inset 0 2px 3px rgba(255,255,255,0.5), inset 0 -3px 5px rgba(0,0,0,0.32), 0 8px 20px rgba(0,0,0,0.45)",
+  };
+  const rellenoAvance = { background: "linear-gradient(180deg, #F0DDA9, #C29A5E)", boxShadow: "0 0 6px rgba(217,183,120,0.5)" };
 
   // Los tres colores del reloj tienen versión clara y oscura: el verde
   // menta que se lee sobre verde anodizado desaparece sobre champán.
@@ -1322,8 +1330,7 @@ export function VentanaMusicaEvento({ data, ventana }) {
               style={{
                 height: 5,
                 width: mirandoElQueSuena && duracion ? `${Math.min(100, (posicion / duracion) * 100)}%` : 0,
-                background: "linear-gradient(180deg, #F0DDA9, #C29A5E)",
-                boxShadow: "0 0 6px rgba(217,183,120,0.5)",
+                ...rellenoAvance,
                 transition: "width .9s linear",
               }}
             />
@@ -1348,14 +1355,7 @@ export function VentanaMusicaEvento({ data, ventana }) {
                 style={{
                   width: M.play,
                   height: M.play,
-                  // Mando de latón torneado: el reflejo no está centrado
-                  // sino arriba a la izquierda (de donde viene la luz en
-                  // todo el resto de la pantalla), y el aro fino claro
-                  // remata el canto de la pieza.
-                  background: P.mando,
-                  border: "1px solid rgba(255,240,205,0.55)",
-                  boxShadow:
-                    "inset 0 2px 3px rgba(255,255,255,0.5), inset 0 -3px 5px rgba(0,0,0,0.32), 0 8px 20px rgba(0,0,0,0.45)",
+                  ...materialPlay,
                   transition: SUAVE,
                 }}
                 title={mirandoElQueSuena ? (sonando ? "Pausar" : "Reanudar") : `Poner "${bloques[seleccionado]?.texto || ""}"`}
@@ -2112,7 +2112,20 @@ export function VentanaMusicaEvento({ data, ventana }) {
 
       {parte === "video" && (
         <div className="px-4 py-3" style={{ flex: 1, overflowY: "auto" }}>
-          <PanelVideo P={P} tecla={tecla} tarjeta={tarjeta} M={M} SUAVE={SUAVE} esTactil={esTactil} preguntar={preguntar} />
+          <PanelVideo
+            P={P}
+            tecla={tecla}
+            tarjeta={tarjeta}
+            hueco={hueco}
+            cifra={cifra}
+            etiqueta={etiqueta}
+            materialPlay={materialPlay}
+            rellenoAvance={rellenoAvance}
+            M={M}
+            SUAVE={SUAVE}
+            esTactil={esTactil}
+            preguntar={preguntar}
+          />
         </div>
       )}
       <div className="px-4 py-3" style={{ flex: 1, overflowY: "auto", display: parte === "video" ? "none" : undefined }}>

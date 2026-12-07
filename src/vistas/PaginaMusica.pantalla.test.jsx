@@ -192,4 +192,52 @@ describe("la página de Música", () => {
     expect(poner[2].a).toBeGreaterThanOrEqual(antes + 1000);
     vista.desmontar();
   });
+
+  // v113.2 (él): «no tiene para subir volumen y no puedo diferenciar si el
+  // vídeo está parado o en marcha». Como en Audio.
+  it("en Vídeo: si va o está en pausa, por dónde va, pausar/reanudar en todas y el volumen de la que suena", async () => {
+    conCerrojos(true);
+    video.ordenes.length = 0;
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const de = (sel) => document.body.querySelector(sel);
+    await pulsar(boton("Vídeo"));
+    const hay = { logo: true, fotos1: true, fotos2: true };
+    const pantalla = (extra) => ({ aparato: "a", numero: 1, poniendo: "fotos1", hay, sonido: false, puedeSonar: true, pausado: false, posicion: 72, duracion: 220, volumen: 80, silenciado: false, ...extra });
+    // Sin ninguna con sonido: el volumen, apagado.
+    await act(async () => video.estado(pantalla()));
+    expect(de("[data-estado-video]").textContent).toBe("Fotos 1 · En marcha");
+    expect(de("[data-tiempo-video]").textContent).toBe("1:12 / 3:40");
+    expect(de("[data-cifra-volumen-video]").textContent).toBe("—");
+    expect(de('[data-paso-volumen-video="1"]').disabled).toBe(true);
+    // Pausar: en todas.
+    await pulsar(de("[data-play-video]"));
+    expect(video.ordenes).toContainEqual(["pausa"]);
+    await act(async () => video.estado(pantalla({ pausado: true })));
+    expect(de("[data-estado-video]").textContent).toBe("Fotos 1 · En pausa");
+    // Reanudar: todas desde el mismo punto y a la misma hora.
+    await pulsar(de("[data-play-video]"));
+    const reanudar = video.ordenes.find(([accion]) => accion === "reanudar");
+    expect(reanudar[2].desde).toBe(72);
+    expect(reanudar[2].a).toBeGreaterThan(Date.now());
+    // Con la 1 sonando, el volumen: + sube un paso, y silenciar.
+    await act(async () => video.estado(pantalla({ sonido: true })));
+    expect(de("[data-cifra-volumen-video]").textContent).toBe("80%");
+    await act(async () => de('[data-paso-volumen-video="1"]').dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
+    await act(async () => de('[data-paso-volumen-video="1"]').dispatchEvent(new MouseEvent("pointerup", { bubbles: true })));
+    expect(video.ordenes).toContainEqual(["volumen", 82]);
+    expect(de("[data-cifra-volumen-video]").textContent).toBe("82%");
+    await pulsar(document.body.querySelector('[aria-label="Silenciar"]'));
+    expect(video.ordenes).toContainEqual(["silencio", true]);
+    // El Logo no se pausa: lo dice.
+    await act(async () => video.estado(pantalla({ poniendo: "logo", sonido: true })));
+    expect(de("[data-estado-video]").textContent).toBe("Logo, en bucle");
+    await pulsar(de("[data-play-video]"));
+    expect(document.body.textContent).toContain("El Logo no se pausa");
+    vista.desmontar();
+  });
 });

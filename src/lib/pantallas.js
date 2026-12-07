@@ -11,9 +11,15 @@
 //   el bucle de toda la noche.
 // - Todas arrancan A LA VEZ: el mando dice cuándo (su reloj + un segundo)
 //   y cada pantalla espera hasta ese momento.
+// - Pausa, volumen y avance (v113.2, él: «no tiene para subir volumen y no
+//   puedo diferenciar si el vídeo está parado o en marcha»): como en Audio.
+//   Pausan todas; al reanudar, todas desde el mismo punto y a la vez.
 import { VIDEO_REPOSO } from "./ventanaMusica";
 
 export const NUMEROS_PANTALLA = [1, 2, 3, 4];
+// El volumen al abrir una pantalla: con margen para subir (el tope es el
+// del propio ordenador).
+export const VOLUMEN_PANTALLA = 80;
 const CLAVE_NUMERO = "pantalla-evento-numero";
 
 // El número de ESTE ordenador (o null si aún no tiene).
@@ -70,6 +76,9 @@ export function resumenPantallas(pantallas = {}, videos = []) {
   const numeros = lista.map((p) => p.numero).filter((n) => n != null);
   return {
     cuantas: lista.length,
+    // La que manda en el transporte y el volumen: la que suena; si no, la
+    // de número más bajo.
+    referencia: lista.find((p) => p.sonido) || lista[0] || null,
     poniendo: masRepetido(lista.map((p) => p.poniendo).filter(Boolean)),
     // Las que se pueden elegir para el sonido: con número, una vez cada uno.
     numeradas: [...new Set(numeros)].map((n) => ({ numero: n, puedeSonar: lista.some((p) => p.numero === n && p.puedeSonar) })),
@@ -88,6 +97,15 @@ export function textoFalta({ titulo, en }) {
   const nombres = en.map((n) => (n == null ? "sin número" : String(n)));
   if (nombres.length === 1) return `Falta «${titulo}» en la pantalla ${nombres[0]}.`;
   return `Falta «${titulo}» en las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}.`;
+}
+
+// Por dónde va el vídeo de una pantalla: lo último que contó más lo que
+// ha corrido desde entonces (cuenta cada 3 segundos).
+export function posicionAhora(p, ahora = Date.now()) {
+  if (p?.posicion == null) return null;
+  const corrido = p.pausado ? 0 : Math.max(0, (ahora - p.visto) / 1000);
+  const posicion = p.posicion + corrido;
+  return p.duracion ? Math.min(p.duracion, posicion) : posicion;
 }
 
 export const textoPantallas = (n) => (n === 1 ? "1 pantalla" : `${n} pantallas`);

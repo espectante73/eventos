@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cuentaAtrasEvento, valorDireccion, formatearFecha, fechaImpresa, formatearDiaSemana, ordenarPorApellidoNombre, parsePrecio, listaConY, valorFechaEvento, TEXTO_SIN_FECHA, euros, paraBuscar, contiene } from "./formato";
+import { cuentaAtrasEvento, valorDireccion, formatearFecha, fechaImpresa, formatearDiaSemana, ordenarPorApellidoNombre, parsePrecio, listaConY, valorFechaEvento, TEXTO_SIN_FECHA, euros, paraBuscar, contiene, formatearTiempo } from "./formato";
 
 describe("formatearFecha", () => {
   it("convierte ISO a formato largo en español", () => {
@@ -150,5 +150,14 @@ describe("buscar", () => {
     expect(contiene("Peña, José", "pena jose")).toBe(true);
     expect(contiene("Peña, José", "pena, jose")).toBe(true);
     expect(contiene("Peña, José", "jose pena")).toBe(false);
+  });
+});
+
+describe("formatearTiempo (la música y el vídeo de Multimedia)", () => {
+  it("minutos y segundos, sin negativos ni basura", () => {
+    expect(formatearTiempo(65.7)).toBe("1:05");
+    expect(formatearTiempo(0)).toBe("0:00");
+    expect(formatearTiempo(-3)).toBe("0:00");
+    expect(formatearTiempo(null)).toBe("0:00");
   });
 });

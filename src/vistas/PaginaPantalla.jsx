@@ -10,6 +10,7 @@
 // con su número, elegido aquí y guardado en este ordenador; todas arrancan
 // a la vez. En silencio, salvo la que el mando elige para el sonido, y
 // solo si esta ha tenido un toque (sin él, el navegador no deja sonar).
+// Pausa, reanudar y volumen (v113.2), también desde el mando.
 //
 // Los vídeos viven dentro del navegador de ESTE Mac (lib/almacenPistas.js):
 // se cargan una vez en Multimedia → Vídeo, en el mismo ordenador, y esa
@@ -17,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos } from "../lib/almacenPistas";
+import { porcentajeAVolumen } from "../lib/volumen";
 import { cogerCerrojoMusica, NOMBRE_VENTANA_PANTALLA, VIDEOS, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
 import {
   NUMEROS_PANTALLA,
@@ -27,6 +29,7 @@ import {
   vigentes,
   esperaHasta,
   suenaEsta,
+  VOLUMEN_PANTALLA,
 } from "../lib/pantallas";
 import { PantallaCargando } from "../components/PantallaCargando";
 import { useSesionSiempreViva } from "../lib/sesionViva";
@@ -39,10 +42,16 @@ const LATIDO_ESTADO = 3000; // cada cuánto le cuenta al mando qué se ve
 // una se anuncia en cada latido.
 const ESPERA_NUMERO = LATIDO_ESTADO + 500;
 
-// Con sonido o sin él, según lo elegido (lib/pantallas.js, suenaEsta).
+// Con sonido o sin él, según lo elegido (lib/pantallas.js, suenaEsta), y
+// a su volumen (la misma curva que la música, lib/volumen.js).
 function ajustarSonido(el, clave, sonido) {
-  if (el) el.muted = !suenaEsta({ ...sonido, clave });
+  if (!el) return;
+  el.muted = !suenaEsta({ ...sonido, clave }) || Boolean(sonido.silenciado);
+  el.volume = porcentajeAVolumen(sonido.volumen);
 }
+
+const numeroFinito = (n) => (Number.isFinite(n) ? n : null);
+const limitar = (v) => Math.min(100, Math.max(0, Number(v) || 0));
 
 function Aviso({ titulo, texto, children }) {
   return (
@@ -92,8 +101,12 @@ function Reproductor() {
   // esta ya ha tenido su toque.
   const [elegida, setElegida] = useState(null);
   const [puedeSonar, setPuedeSonar] = useState(false);
+  // Lo que el mando maneja como en Audio (v113.2).
+  const [volumen, setVolumen] = useState(VOLUMEN_PANTALLA);
+  const [silenciado, setSilenciado] = useState(false);
+  const [pausado, setPausado] = useState(false);
   const sonidoRef = useRef({});
-  sonidoRef.current = { numero, elegida, puedeSonar };
+  sonidoRef.current = { numero, elegida, puedeSonar, volumen, silenciado, pausado };
   const arranqueRef = useRef(null);
 
   // Lee los vídeos guardados. No se liberan las URL viejas al recargar:
@@ -131,6 +144,7 @@ function Reproductor() {
     const arrancar = () => {
       ajustarSonido(el, clave, sonidoRef.current);
       el.play()?.catch?.(() => {});
+      setPausado(false);
       // El que sale se funde ya sin sonido.
       if (videos.current[sale]) videos.current[sale].muted = true;
       visibleRef.current = entra;
@@ -147,10 +161,36 @@ function Reproductor() {
   }, []);
   useEffect(() => () => clearTimeout(arranqueRef.current), []);
 
-  // Si cambia lo elegido mientras se ve un vídeo, se oye (o se calla) ya.
+  // Pausa y reanudar: el Logo, nunca (es el reposo, siempre en bucle).
+  const hayVideoPuesto = () => Boolean(poniendoRef.current) && poniendoRef.current !== VIDEO_REPOSO;
+  const pausar = useCallback(() => {
+    if (!hayVideoPuesto()) return;
+    clearTimeout(arranqueRef.current);
+    videos.current[visibleRef.current]?.pause();
+    setPausado(true);
+  }, []);
+  // Todas desde el mismo punto (`desde`, el de la pantalla que manda) y a
+  // la misma hora (`a`): así, si alguna se adelantó, vuelven a ir juntas.
+  const reanudar = useCallback((a, desde) => {
+    const el = videos.current[visibleRef.current];
+    if (!el || !hayVideoPuesto()) return;
+    clearTimeout(arranqueRef.current);
+    el.pause();
+    if (Number.isFinite(Number(desde))) el.currentTime = Number(desde);
+    const arrancar = () => {
+      ajustarSonido(el, poniendoRef.current, sonidoRef.current);
+      el.play()?.catch?.(() => {});
+      setPausado(false);
+    };
+    const espera = esperaHasta(a);
+    if (espera > 0) arranqueRef.current = setTimeout(arrancar, espera);
+    else arrancar();
+  }, []);
+
+  // Si cambia lo elegido o el volumen mientras se ve un vídeo, se nota ya.
   useEffect(() => {
-    ajustarSonido(videos.current[visibleRef.current], poniendoRef.current, { numero, elegida, puedeSonar });
-  }, [numero, elegida, puedeSonar]);
+    ajustarSonido(videos.current[visibleRef.current], poniendoRef.current, { numero, elegida, puedeSonar, volumen, silenciado });
+  }, [numero, elegida, puedeSonar, volumen, silenciado]);
 
   // El toque que deja sonar: el primero en esta pantalla (normalmente,
   // «Pantalla completa»). Dentro del propio toque se ponen en marcha los
@@ -201,23 +241,39 @@ function Reproductor() {
     if (urls && !poniendoRef.current && urls[VIDEO_REPOSO]) poner(VIDEO_REPOSO);
   }, [urls, poner]);
 
-  // Para el mando: quién es, qué se ve, qué hay cargado y el sonido.
-  const estado = () => ({
-    aparato,
-    numero: sonidoRef.current.numero,
-    poniendo: poniendoRef.current,
-    hay: Object.fromEntries(VIDEOS.map(({ clave }) => [clave, Boolean(urlsRef.current[clave])])),
-    sonido: sonidoRef.current.numero != null && sonidoRef.current.elegida === sonidoRef.current.numero,
-    puedeSonar: sonidoRef.current.puedeSonar,
-  });
+  // Para el mando: quién es, qué se ve y por dónde va, qué hay cargado y
+  // el sonido.
+  const estado = () => {
+    const ahora = sonidoRef.current;
+    const el = videos.current[visibleRef.current];
+    return {
+      aparato,
+      numero: ahora.numero,
+      poniendo: poniendoRef.current,
+      hay: Object.fromEntries(VIDEOS.map(({ clave }) => [clave, Boolean(urlsRef.current[clave])])),
+      sonido: ahora.numero != null && ahora.elegida === ahora.numero,
+      puedeSonar: ahora.puedeSonar,
+      pausado: ahora.pausado,
+      posicion: numeroFinito(el?.currentTime),
+      duracion: numeroFinito(el?.duration),
+      volumen: ahora.volumen,
+      silenciado: ahora.silenciado,
+    };
+  };
   const { enviarEstado, aparato } = useMandoMusica({
     canal: CANAL_VIDEO,
     rol: "pantalla",
-    onOrden: ({ accion, valor, a } = {}) => {
+    onOrden: ({ accion, valor, a, desde } = {}) => {
       if (accion === "poner") poner(valor, a);
       else if (accion === "recargar") cargar();
       else if (accion === "pedirEstado") enviarEstado(estado());
       else if (accion === "sonido") setElegida(valor ?? null);
+      else if (accion === "pausa") pausar();
+      else if (accion === "reanudar") reanudar(a, desde);
+      else if (accion === "volumen") {
+        setVolumen(limitar(valor));
+        setSilenciado(false);
+      } else if (accion === "silencio") setSilenciado(Boolean(valor));
     },
     // Las demás pantallas también se anuncian: su número.
     onEstado: (e) => e?.aparato && setOtras((o) => apuntarEstado(o, e)),
@@ -230,7 +286,7 @@ function Reproductor() {
     }, LATIDO_ESTADO);
     return () => clearInterval(latido);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poniendo, urls, numero, elegida, puedeSonar, enviarEstado]);
+  }, [poniendo, urls, numero, elegida, puedeSonar, pausado, volumen, silenciado, enviarEstado]);
 
   // Pantalla completa, y que el Mac no se duerma mientras está abierta.
   useEffect(() => {

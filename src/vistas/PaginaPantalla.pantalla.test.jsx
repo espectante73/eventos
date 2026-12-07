@@ -87,6 +87,11 @@ describe("la pantalla de la tele", () => {
       hay: { logo: true, fotos1: false, fotos2: false },
       sonido: false,
       puedeSonar: false,
+      pausado: false,
+      posicion: 0,
+      duracion: null,
+      volumen: 80,
+      silenciado: false,
     });
     vista.desmontar();
   });
@@ -168,6 +173,50 @@ describe("varias pantallas", () => {
     expect(visible().getAttribute("src")).toBe("blob:LOGO");
     await act(async () => vi.advanceTimersByTime(800));
     expect(visible().getAttribute("src")).toBe("blob:F1");
+    vista.desmontar();
+  });
+});
+
+// v113.2 (él): «no tiene para subir volumen y no puedo diferenciar si el
+// vídeo está parado o en marcha».
+describe("pausa y volumen desde el mando", () => {
+  it("pausa y reanuda un vídeo, a la hora que dice el mando; el Logo no se pausa", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    guardados = conFotos;
+    const vista = await abrir();
+    await act(async () => ordenes({ accion: "pausa" }));
+    expect(estados.at(-1).pausado).toBe(false);
+    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    await act(async () => ordenes({ accion: "pausa" }));
+    expect(estados.at(-1).pausado).toBe(true);
+    await act(async () => ordenes({ accion: "reanudar", a: Date.now() + 800, desde: 12 }));
+    expect(estados.at(-1).pausado).toBe(true);
+    await act(async () => vi.advanceTimersByTime(800));
+    expect(estados.at(-1).pausado).toBe(false);
+    // Poner otro vídeo lo quita de la pausa.
+    await act(async () => ordenes({ accion: "pausa" }));
+    await act(async () => ordenes({ accion: "poner", valor: "logo" }));
+    expect(estados.at(-1)).toMatchObject({ poniendo: "logo", pausado: false });
+    vista.desmontar();
+  });
+
+  it("el volumen, con la curva de la música; silenciar calla aunque sea la elegida", async () => {
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir();
+    await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent === "Pantalla completa"));
+    await act(async () => ordenes({ accion: "sonido", valor: 1 }));
+    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    await act(async () => ordenes({ accion: "volumen", valor: 40 }));
+    expect(visible().volume).toBeCloseTo(0.064);
+    expect(visible().muted).toBe(false);
+    expect(estados.at(-1).volumen).toBe(40);
+    await act(async () => ordenes({ accion: "silencio", valor: true }));
+    expect(visible().muted).toBe(true);
+    expect(estados.at(-1).silenciado).toBe(true);
+    // Subir el volumen quita el silencio, como en Audio.
+    await act(async () => ordenes({ accion: "volumen", valor: 42 }));
+    expect(visible().muted).toBe(false);
     vista.desmontar();
   });
 });

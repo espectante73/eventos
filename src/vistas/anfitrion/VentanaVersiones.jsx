@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "113.2",
+    cambios: [
+      "Multimedia → Vídeo, con las piezas de Audio. Debajo de los tres botones, una línea dice qué se ve y cómo: «Fotos 1 · En marcha», «En pausa» o «Logo, en bucle», con el tiempo (1:12 / 3:40) y la barra de avance.",
+      "El botón dorado de Audio: pausa el vídeo en todas las pantallas; al reanudar, todas siguen desde el mismo punto y a la vez. El Logo no se pausa (lo dice).",
+      "En «Sonido del vídeo», el volumen como en Audio: silenciar, la barra y − / + con el porcentaje (manteniendo pulsado sigue). Es el de la pantalla que suena; con «Ninguna», apagado. El tope es el volumen del propio ordenador: déjalo alto.",
+    ],
+  },
+  {
     version: "113.1",
     cambios: [
       "La pantalla del vídeo, antes de «Pantalla completa»: el recuadro con el número es casi opaco. Tapa el centro del logo, y sus letras se mezclaban con los números 1-4 y con el texto (visto en tu captura).",
