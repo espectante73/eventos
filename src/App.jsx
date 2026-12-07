@@ -486,11 +486,12 @@ export default function App() {
   const puedeMultimedia =
     data.esAnfitrion || tienePermiso(data.colaboradores.find((c) => c.id === rol), PERMISOS.MULTIMEDIA);
 
-  // ?pantalla: solo el vídeo de la tele, a pantalla completa (v58).
+  // ?pantalla: solo el vídeo de la tele, a pantalla completa (v58). Con
+  // los datos: la llamada a las mesas (v114) los necesita.
   if (vistaPantalla && puedeMultimedia) {
     return (
       <Suspense fallback={<PantallaCargando />}>
-        <PaginaPantalla />
+        <PaginaPantalla data={data} />
       </Suspense>
     );
   }

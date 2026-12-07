@@ -70,8 +70,15 @@ export function familiasDelEvento(invitados, ordenFamiliares = {}, evento) {
 }
 
 // "Fariña: Benito, Meritxell y Pablo": la primera línea de la etiqueta.
+// En dos partes para quien pinta el apellido en negrita (la llamada a las
+// mesas en la pantalla, v114): los dos puntos, con el apellido (él: «:, OK»).
+export function partesFamilia(apellido, nombres) {
+  return { apellido: `${apellido}:`, nombres: listaConY(nombres) };
+}
+
 export function lineaFamilia(apellido, nombres) {
-  return `${apellido}: ${listaConY(nombres)}`;
+  const p = partesFamilia(apellido, nombres);
+  return `${p.apellido} ${p.nombres}`;
 }
 
 // La mesa (o mesas, si la familia está repartida) y cuántos son. La
@@ -100,6 +107,7 @@ export function filasAcomodadores(invitados, ordenFamiliares, colaboradores = []
       clave: f.clave,
       apellido: f.apellido,
       linea: lineaFamilia(f.apellido, f.confirmados.map((m) => m.nombre)),
+      partes: partesFamilia(f.apellido, f.confirmados.map((m) => m.nombre)),
       ...mesasYCantidad(f),
       // La mesa de cada uno, para la mesa con sus sillas de la lista por
       // mesas (v112.6).

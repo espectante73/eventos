@@ -57,3 +57,14 @@ export function ordenarPorMesas(filas, mesas = []) {
       return pa - pb || a.mesas.length - b.mesas.length || a.apellido.localeCompare(b.apellido, "es");
     });
 }
+
+// Lo que dice la mesa con sus sillas (la lista para acomodadores y la
+// llamada a las mesas en la pantalla): cuántos de estas `filas` se sientan
+// en la mesa `numero` y cuántos sitios tiene. (Los «sin sitio propio» ni
+// salen: filasAcomodadores.) Sin esa mesa en la lista de mesas, sus sitios
+// son los de aquí.
+export function cuentaDeMesa(filas, numero, mesas = []) {
+  const aqui = filas.flatMap((f) => (f.asientos || []).filter((mesa) => mesa === numero)).length;
+  const capacidad = Number(mesas.find((m) => m.numero === numero)?.capacidad);
+  return { aqui, sitios: Number.isFinite(capacidad) && capacidad > 0 ? capacidad : aqui };
+}

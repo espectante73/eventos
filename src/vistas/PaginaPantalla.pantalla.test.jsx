@@ -34,10 +34,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function abrir() {
+async function abrir(data) {
   let vista;
   await act(async () => {
-    vista = montar(<PaginaPantalla />);
+    vista = montar(<PaginaPantalla data={data} />);
   });
   await act(async () => {}); // lee los vídeos
   return vista;
@@ -94,6 +94,7 @@ describe("la pantalla de la tele", () => {
       duracion: null,
       volumen: 80,
       silenciado: false,
+      mesas: null,
     });
     vista.desmontar();
   });
@@ -219,6 +220,95 @@ describe("pausa y volumen desde el mando", () => {
     // Subir el volumen quita el silencio, como en Audio.
     await act(async () => ordenes({ accion: "volumen", valor: 42 }));
     expect(visible().muted).toBe(false);
+    vista.desmontar();
+  });
+});
+
+// v114 (él): «llamar a los acomodadores según el listado de acomodadores
+// por la pantalla después de las imágenes de aniversario… una pantalla para
+// cada mesa». Nombres inventados.
+const inv = (id, nombre, apellido, grupoFamiliar, mesa, extra = {}) => ({
+  id, nombre, apellido, grupoFamiliar, mesa, confirmado: true, pagado: true, ...extra,
+});
+const delAnfitrion = {
+  esAnfitrion: true,
+  invitados: [
+    inv("r1", "Ana", "Rodríguez", "Rodriguez01", 9),
+    inv("r2", "Luis", "Rodríguez", "Rodriguez01", 9),
+    inv("m1", "Rosa", "Martín", "Martin01", 4),
+    inv("c1", "Marta", "Cabrera", "Cabrera01", 4, { rolesTrabajo: ["Acomodadora"] }),
+  ],
+  ordenFamiliares: {},
+  colaboradores: [],
+  mesas: [
+    { numero: 4, capacidad: 8, turnoSentar: 2 },
+    { numero: 9, capacidad: 9, turnoSentar: 1 },
+  ],
+};
+const diapositiva = () => document.body.querySelector("[data-diapositiva]");
+const velo = () => diapositiva()?.parentElement;
+
+describe("la llamada a las mesas", () => {
+  it("le cuenta al mando sus mesas, en el orden de la lista, con el EQUIPO al final", async () => {
+    guardados = conFotos;
+    const vista = await abrir(delAnfitrion);
+    expect(estados.at(-1).mesas).toEqual({ titulos: ["Mesa 9", "Mesa 4", "Equipo"], indice: null });
+    expect(diapositiva()).toBeNull();
+    vista.desmontar();
+  });
+
+  it("sin la cuenta del anfitrión no tiene los nombres: lo dice y no enseña nada", async () => {
+    guardados = conFotos;
+    const vista = await abrir({ ...delAnfitrion, esAnfitrion: false });
+    expect(estados.at(-1).mesas).toBeNull();
+    await act(async () => ordenes({ accion: "mesas", valor: 0 }));
+    expect(diapositiva()).toBeNull();
+    vista.desmontar();
+  });
+
+  it("pone la mesa pedida, con el Logo debajo (calla el vídeo), y pasa a la siguiente", async () => {
+    guardados = conFotos;
+    const vista = await abrir(delAnfitrion);
+    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    await act(async () => ordenes({ accion: "mesas", valor: 0 }));
+    expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-9");
+    expect(document.body.querySelector("[data-numero-mesa]").textContent).toBe("9");
+    expect(document.body.querySelector("[data-mesa-sillas]").getAttribute("data-mesa-sillas")).toBe("2/9");
+    expect([...document.body.querySelectorAll("[data-familia-pantalla]")].map((p) => p.textContent)).toEqual(["Rodríguez: Ana y Luis"]);
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    expect(estados.at(-1).mesas.indice).toBe(0);
+    await act(async () => ordenes({ accion: "mesas", valor: 1 }));
+    expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-4");
+    // Lo que no existe, a la última.
+    await act(async () => ordenes({ accion: "mesas", valor: 7 }));
+    expect(diapositiva().getAttribute("data-diapositiva")).toBe("equipo");
+    expect(document.body.querySelector("[data-familia-pantalla]").textContent).toBe("4Cabrera: Marta");
+    vista.desmontar();
+  });
+
+  it("«Terminar» la funde y deja el Logo; un vídeo también la quita", async () => {
+    guardados = conFotos;
+    const vista = await abrir(delAnfitrion);
+    await act(async () => ordenes({ accion: "mesas", valor: 0 }));
+    expect(velo().style.opacity).toBe("1");
+    await act(async () => ordenes({ accion: "terminarMesas" }));
+    expect(velo().style.opacity).toBe("0");
+    expect(estados.at(-1).mesas.indice).toBeNull();
+    await act(async () => ordenes({ accion: "mesas", valor: 1 }));
+    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    expect(velo().style.opacity).toBe("0");
+    expect(visible().getAttribute("src")).toBe("blob:F1");
+    vista.desmontar();
+  });
+
+  it("todas a la vez: cambia a la hora que dice el mando", async () => {
+    guardados = conFotos;
+    const vista = await abrir(delAnfitrion);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    await act(async () => ordenes({ accion: "mesas", valor: 0, a: Date.now() + 800 }));
+    expect(diapositiva()).toBeNull();
+    await act(async () => vi.advanceTimersByTime(800));
+    expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-9");
     vista.desmontar();
   });
 });

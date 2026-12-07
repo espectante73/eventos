@@ -27,7 +27,7 @@
 // Antes de descargar, la vista previa (él, v99.3: «primero ver, después
 // descargar», como las tarjetas de acomodación y los sobres): del MISMO
 // dibujo, en un lienzo que entiende sus órdenes (PdfEnLienzo).
-import { C } from "../theme";
+import { C, CIRCULO_MESA } from "../theme";
 import { descargarBlob } from "./descargas";
 import { EDAD_EMAIL } from "./invitados";
 import { PdfEnLienzo, crearCanvas } from "./pdfEnLienzo";
@@ -84,9 +84,9 @@ const MARCO = 14; // del corte (o del doblez) al marco dorado
 const LADO_QR = 136;
 // El círculo del número y su letra (él, v99.4: «bajamos un poco el tamaño
 // del círculo»; era de 68 y la letra de 90), con el mismo centro de antes.
+// Sus medidas, en theme.js: la pantalla de la llamada a las mesas lo copia.
 const CENTRO_NUMERO = 22 + 68;
-const RADIO_NUMERO = 56;
-const LETRA_NUMERO = 72;
+const { radio: RADIO_NUMERO, letra: LETRA_NUMERO } = CIRCULO_MESA;
 // Alto de las cifras, por punto de letra: para centrarlas de arriba abajo
 // en el círculo.
 const ALTO_CIFRA = 0.716;
@@ -164,8 +164,8 @@ function marcoYNumero(pdf, l, x, y, mesa, adornos) {
   const cy = y + CENTRO_NUMERO;
   pdf.setFillColor(C.goldClaro);
   pdf.setDrawColor(C.gold);
-  pdf.setLineWidth(3);
-  l.circulo(l.cx, cy, RADIO_NUMERO - 1.5, "FD");
+  pdf.setLineWidth(CIRCULO_MESA.canto);
+  l.circulo(l.cx, cy, RADIO_NUMERO - CIRCULO_MESA.canto / 2, "FD");
   pdf.setFont(...(adornos ? [SERIF, "normal"] : ["helvetica", "bold"]));
   pdf.setFontSize(LETRA_NUMERO);
   pdf.setTextColor(C.ink);

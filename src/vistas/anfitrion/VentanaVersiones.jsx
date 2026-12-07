@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "114",
+    cambios: [
+      "Multimedia → Vídeo, botón nuevo «Mesas»: llama a las mesas en las pantallas, una diapositiva por mesa, en el mismo orden que la lista para acomodadores «Por mesas» (el turno del Plano) y, al final, el EQUIPO.",
+      "Cada diapositiva: «MESA», el número en el círculo dorado de la tarjeta QR, la mesa con sus sillas («7/9») y las familias, el apellido en negrita con sus dos puntos y los nombres en letra normal. Si no caben, la letra baja hasta que caben, cada familia en su línea.",
+      "En el mando: «Mesa 9 · 1 de 13», Anterior / Siguiente y «Terminar», que vuelve al Logo. Todas las pantallas cambian a la vez; si sonaba un vídeo, se calla.",
+      "Las pantallas tienen que estar abiertas con la cuenta del anfitrión: los nombres son suyos. Si una no lo está, el mando lo dice.",
+    ],
+  },
+  {
     version: "113.3",
     cambios: [
       "La pantalla del vídeo no enseña el aviso rojo de versión nueva: abierta antes de publicar, seguía con la vieja sin decir nada (por eso el botón no cambiaba al pausar). Ahora cada pantalla le dice al mando su versión, y el mando avisa el primero: «La pantalla 1 tiene una versión anterior: ciérrala y vuelve a abrirla».",

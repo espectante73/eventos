@@ -12,8 +12,14 @@
 // puedo diferenciar si el vídeo está parado o en marcha»): las piezas de
 // Audio, que llegan de VentanaMusicaEvento (materialPlay, rellenoAvance,
 // hueco), y su «mantener pulsado» (useMantenerPulsado).
+//
+// La llamada a las mesas (v114, lib/llamadaMesas.js): el cuarto botón,
+// «Mesas», pone en todas las pantallas la primera mesa del orden de la
+// lista para acomodadores; luego, Anterior / Siguiente y Terminar (vuelve
+// al Logo). Las diapositivas las cuenta cada pantalla: el mando no
+// necesita los nombres.
 import { useEffect, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Volume2, VolumeX } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
 import { VIDEOS, VIDEO_REPOSO, abrirVentanaPantalla } from "../../lib/ventanaMusica";
@@ -26,6 +32,7 @@ import {
   horaDeArranque,
   posicionAhora,
   textoAnteriores,
+  textoSinNombres,
   VOLUMEN_PANTALLA,
 } from "../../lib/pantallas";
 import { VERSION_APP } from "../../constants";
@@ -38,6 +45,9 @@ const AVANCE = 1000; // cada cuánto se mueve la barra de avance
 // Mientras se toca el volumen, el mando enseña lo suyo: lo que cuenta la
 // pantalla llega un instante después y haría saltar la cifra.
 const AJUSTE_VISIBLE = 1500;
+// Igual con la mesa: la pantalla cambia un segundo después (todas a la
+// vez) y lo cuenta un instante más tarde.
+const AJUSTE_MESA = 2500;
 
 export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, materialPlay, rellenoAvance, M, SUAVE, esTactil, preguntar }) {
   // Lo último que ha contado cada pantalla, por aparato.
@@ -85,6 +95,18 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
     const siguiente = ajustarPorcentaje(volumenAhora(), direccion);
     if (siguiente !== volumenAhora()) enviarVolumen(siguiente);
   });
+  // La llamada a las mesas: lo que cuentan las pantallas y, mientras se
+  // pasa, lo que acaba de pedir el mando.
+  const titulosMesas = r.mesas?.titulos || [];
+  const ajusteMesaRef = useRef(null);
+  const indiceMesa = ajusteMesaRef.current && Date.now() < ajusteMesaRef.current.hasta ? ajusteMesaRef.current.valor : (r.mesas?.indice ?? null);
+  const enMesas = indiceMesa != null && indiceMesa < titulosMesas.length;
+  const irAMesa = (indice) => {
+    ajusteMesaRef.current = { valor: indice, hasta: Date.now() + AJUSTE_MESA };
+    setAhora(Date.now());
+    enviarOrden(indice == null ? "terminarMesas" : "mesas", indice, { a: horaDeArranque() });
+  };
+
   // Recién conectado, el mando no sabe nada: se lo pide a la pantalla.
   useEffect(() => {
     if (hayPantalla) enviarOrden("pedirEstado");
@@ -112,7 +134,24 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
       aviso(`Falta «${titulo}»`, "Cárgalo en Multimedia → Vídeo, en el ordenador de cada pantalla.");
       return;
     }
+    ajusteMesaRef.current = null;
     enviarOrden("poner", clave, { a: horaDeArranque() });
+  };
+
+  const empezarMesas = () => {
+    if (!hayPantalla) {
+      aviso("La pantalla no está abierta", "Ábrela en el ordenador de la tele: Multimedia → Vídeo → «Abrir la pantalla».");
+      return;
+    }
+    if (!r.mesas) {
+      aviso("Las pantallas no tienen los nombres", "Ábrelas con la cuenta del anfitrión: los nombres de las mesas solo los ve él.");
+      return;
+    }
+    if (!titulosMesas.length) {
+      aviso("No hay mesas que llamar", "Ninguna familia confirmada tiene mesa todavía (Acomodación).");
+      return;
+    }
+    if (!enMesas) irAMesa(0);
   };
 
   // El sonido, en una sola pantalla o en ninguna (`numero` null).
@@ -136,6 +175,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
     // Lo primero: con una versión anterior, la pantalla no hace caso.
     ...(r.anteriores.length > 0 ? [textoAnteriores(r.anteriores)] : []),
     ...r.repetidos.map((n) => `Dos pantallas son la ${n}: cambia el número en una de ellas.`),
+    ...(r.sinNombres.length > 0 ? [textoSinNombres(r.sinNombres)] : []),
     ...r.faltas.map(textoFalta),
   ];
 
@@ -157,7 +197,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
         {hayPantalla ? <Monitor size={18} /> : <MonitorOff size={18} />}
         <span data-resumen-pantallas>
           {hayPantalla
-            ? `En pantalla: ${VIDEOS.find((v) => v.clave === r.poniendo)?.titulo || "nada todavía"}${r.cuantas > 0 ? ` · ${textoPantallas(r.cuantas)}` : ""}`
+            ? `En pantalla: ${enMesas ? titulosMesas[indiceMesa] : VIDEOS.find((v) => v.clave === r.poniendo)?.titulo || "nada todavía"}${r.cuantas > 0 ? ` · ${textoPantallas(r.cuantas)}` : ""}`
             : "La pantalla no está abierta"}
         </span>
       </div>
@@ -169,9 +209,11 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
         </div>
       )}
 
-      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+      {/* Los tres vídeos y «Mesas»: en el móvil, de dos en dos (en una fila
+          no caben sus nombres); en el ordenador, los cuatro en una. */}
+      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${esTactil ? 2 : VIDEOS.length + 1}, minmax(0, 1fr))` }}>
         {VIDEOS.map(({ clave, titulo }) => {
-          const enPantalla = r.poniendo === clave;
+          const enPantalla = !enMesas && r.poniendo === clave;
           const falta = r.faltaEnTodas(clave);
           return (
             <button
@@ -192,10 +234,72 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
             </button>
           );
         })}
+        <button
+          data-empezar-mesas
+          onClick={empezarMesas}
+          className="relative flex flex-col items-center justify-center gap-1 p-2"
+          style={{ minHeight: M.bloque + 14, borderRadius: 14, transition: SUAVE, ...tecla(enMesas), opacity: hayPantalla && !titulosMesas.length ? 0.45 : 1 }}
+          aria-pressed={enMesas}
+        >
+          <span style={{ fontSize: M.nombre, fontWeight: 600, color: enMesas ? P.texto : P.tenue }}>Mesas</span>
+          {enMesas && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
+        </button>
       </div>
 
+      {/* Llamando a las mesas: cuál se ve, Anterior / Siguiente y Terminar. */}
+      {enMesas && (
+        <div data-llamada-mesas className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span data-mesa-en-pantalla style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
+              {titulosMesas[indiceMesa]}
+            </span>
+            <span data-cuenta-mesas style={{ ...cifra, fontSize: M.texto - 1, color: P.tenue, flexShrink: 0 }}>
+              {indiceMesa + 1} de {titulosMesas.length}
+            </span>
+          </div>
+          <div className="flex items-stretch gap-2.5">
+            {[-1, 1].map((direccion) => {
+              const destino = indiceMesa + direccion;
+              const puede = destino >= 0 && destino < titulosMesas.length;
+              return (
+                <button
+                  key={direccion}
+                  data-paso-mesa={direccion}
+                  disabled={!puede}
+                  onClick={() => irAMesa(destino)}
+                  className="flex-1 flex items-center justify-center gap-1.5"
+                  style={{
+                    minHeight: M.play - 4,
+                    borderRadius: 14,
+                    ...tecla(false),
+                    color: P.texto,
+                    fontWeight: 600,
+                    fontSize: M.texto,
+                    opacity: puede ? 1 : 0.45,
+                    touchAction: "manipulation",
+                    transition: SUAVE,
+                  }}
+                >
+                  {direccion < 0 && <ChevronLeft size={20} aria-hidden />}
+                  {direccion < 0 ? "Anterior" : "Siguiente"}
+                  {direccion > 0 && <ChevronRight size={20} aria-hidden />}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            data-terminar-mesas
+            onClick={() => irAMesa(null)}
+            className="flex items-center justify-center"
+            style={{ minHeight: 44, borderRadius: 12, ...tecla(false), color: P.texto, fontWeight: 600, fontSize: M.texto }}
+          >
+            Terminar · vuelve al Logo
+          </button>
+        </div>
+      )}
+
       {/* En marcha o en pausa, por dónde va, y el botón grande de Audio. */}
-      {r.cuantas > 0 && (
+      {r.cuantas > 0 && !enMesas && (
         <div data-transporte-video className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
           <div className="flex items-baseline justify-between gap-3">
             <span data-estado-video className="flex items-center gap-1.5 truncate" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>

@@ -14,6 +14,7 @@ import {
   suenaEsta,
   posicionAhora,
   textoAnteriores,
+  textoSinNombres,
   OLVIDAR_PANTALLA,
 } from "./pantallas";
 import { VIDEOS } from "./ventanaMusica";
@@ -169,5 +170,30 @@ describe("una pantalla con una versión anterior", () => {
   it("lo dice con su número y qué hacer", () => {
     expect(textoAnteriores([2])).toBe("La pantalla 2 tiene una versión anterior: ciérrala y vuelve a abrirla en su ordenador (Multimedia → Vídeo → «Abrir la pantalla»).");
     expect(textoAnteriores([2, 3])).toBe("Las pantallas 2 y 3 tienen una versión anterior: ciérralas y vuelve a abrirlas en su ordenador (Multimedia → Vídeo → «Abrir la pantalla»).");
+  });
+});
+
+// v114 (él): la llamada a las mesas. Cada pantalla cuenta sus diapositivas.
+describe("la llamada a las mesas", () => {
+  const titulos = ["Mesa 9", "Mesa 4", "Equipo"];
+  it("la de la que suena o, si no, la primera con los nombres; y las que no los tienen", () => {
+    let p = {};
+    p = apuntarEstado(p, pantalla("a", 1, { mesas: null }), 0);
+    p = apuntarEstado(p, pantalla("b", 2, { mesas: { titulos, indice: 1 } }), 0);
+    p = apuntarEstado(p, pantalla("c", 3, { mesas: null }), 0);
+    const r = resumenPantallas(p, VIDEOS);
+    expect(r.mesas).toEqual({ titulos, indice: 1 });
+    expect(r.sinNombres).toEqual([1, 3]);
+  });
+
+  it("una de antes (no dice nada de mesas) no cuenta como «sin nombres»: ya avisa la versión", () => {
+    const r = resumenPantallas(apuntarEstado({}, pantalla("a", 1), 0), VIDEOS);
+    expect(r.mesas).toBeNull();
+    expect(r.sinNombres).toEqual([]);
+  });
+
+  it("lo dice con su número y qué hacer", () => {
+    expect(textoSinNombres([2])).toBe("La pantalla 2 no tiene los nombres para llamar a las mesas: ábrela con la cuenta del anfitrión (los nombres de las mesas solo los ve él).");
+    expect(textoSinNombres([2, 3])).toBe("Las pantallas 2 y 3 no tienen los nombres para llamar a las mesas: ábrelas con la cuenta del anfitrión (los nombres de las mesas solo los ve él).");
   });
 });

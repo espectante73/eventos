@@ -14,6 +14,9 @@
 // - Pausa, volumen y avance (v113.2, él: «no tiene para subir volumen y no
 //   puedo diferenciar si el vídeo está parado o en marcha»): como en Audio.
 //   Pausan todas; al reanudar, todas desde el mismo punto y a la vez.
+// - La llamada a las mesas (v114, lib/llamadaMesas.js): cada pantalla
+//   cuenta sus diapositivas y la que se ve; la que no tiene los nombres
+//   (abierta sin la cuenta del anfitrión) lo dice, y el mando avisa.
 import { VIDEO_REPOSO } from "./ventanaMusica";
 
 export const NUMEROS_PANTALLA = [1, 2, 3, 4];
@@ -98,6 +101,11 @@ export function resumenPantallas(pantallas = {}, videos = [], version = null) {
       .filter((f) => f.en.length > 0),
     faltaEnTodas: (clave) => lista.length > 0 && lista.every((p) => p.hay?.[clave] === false),
     anteriores: version == null ? [] : lista.filter((p) => esAnterior(p, version)).map((p) => p.numero ?? null),
+    // La llamada a las mesas: la de la que suena o, si no, la primera que
+    // tiene los nombres. Y las que no los tienen (las de antes no lo dicen:
+    // ya avisa la versión).
+    mesas: (lista.find((p) => p.sonido && p.mesas) || lista.find((p) => p.mesas))?.mesas || null,
+    sinNombres: lista.filter((p) => p.mesas === null).map((p) => p.numero ?? null),
   };
 }
 
@@ -107,6 +115,14 @@ export function textoAnteriores(numeros) {
   const que = "ciérrala y vuelve a abrirla en su ordenador (Multimedia → Vídeo → «Abrir la pantalla»).";
   if (nombres.length === 1) return `La pantalla ${nombres[0]} tiene una versión anterior: ${que}`;
   return `Las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)} tienen una versión anterior: ${que.replace("ciérrala", "ciérralas").replace("abrirla", "abrirlas")}`;
+}
+
+// «La pantalla 2 no tiene los nombres…» / «Las pantallas 2 y 3…».
+export function textoSinNombres(numeros) {
+  const nombres = numeros.map((n) => (n == null ? "sin número" : String(n)));
+  const que = "con la cuenta del anfitrión (los nombres de las mesas solo los ve él).";
+  if (nombres.length === 1) return `La pantalla ${nombres[0]} no tiene los nombres para llamar a las mesas: ábrela ${que}`;
+  return `Las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)} no tienen los nombres para llamar a las mesas: ábrelas ${que}`;
 }
 
 // «Falta «Fotos 1» en la pantalla 3» / «en las pantallas 2 y 3».

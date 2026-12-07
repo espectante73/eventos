@@ -121,6 +121,12 @@ export const IMPRESION = {
   columnaEnFila: "#F4EAD7",
 };
 
+// El número de una mesa en su círculo dorado (C.goldClaro con canto C.gold
+// y la cifra en C.ink): el de la tarjeta QR de la mesa, en puntos (él,
+// v99.4), y, a escala, el de la llamada a las mesas en la pantalla (v114,
+// él: «ponle el círculo dorado número verde de la tarjeta QR de la mesa»).
+export const CIRCULO_MESA = { radio: 56, canto: 3, letra: 72 };
+
 // ---------- La escala del acabado (2026-09-20) ----------
 //
 // El usuario, después de la v37.13: "la app debe tener un aspecto más

@@ -257,4 +257,71 @@ describe("la página de Música", () => {
     expect(document.body.querySelector("[data-avisos-pantallas]").textContent).toContain("La pantalla 1 tiene una versión anterior: ciérrala y vuelve a abrirla");
     vista.desmontar();
   });
+
+  // v114 (él): «llamar a los acomodadores según el listado de acomodadores
+  // por la pantalla… una pantalla para cada mesa».
+  it("«Mesas»: la primera en todas a la vez, Anterior / Siguiente y Terminar; y avisa de la que no tiene los nombres", async () => {
+    conCerrojos(true);
+    video.ordenes.length = 0;
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const de = (sel) => document.body.querySelector(sel);
+    await pulsar(boton("Vídeo"));
+    const titulos = ["Mesa 9", "Mesa 4", "Equipo"];
+    const pantalla = (extra) => ({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, sonido: false, puedeSonar: true, mesas: { titulos, indice: null }, ...extra });
+    // Sin ninguna con los nombres: lo dice al pulsar y no manda nada.
+    await act(async () => video.estado(pantalla({ mesas: null })));
+    await pulsar(de("[data-empezar-mesas]"));
+    expect(document.body.textContent).toContain("Las pantallas no tienen los nombres");
+    expect(video.ordenes.some(([accion]) => accion === "mesas")).toBe(false);
+    // La 1 con los nombres y la 2 sin ellos (abierta con otra cuenta).
+    await act(async () => {
+      video.estado(pantalla());
+      video.estado(pantalla({ aparato: "b", numero: 2, mesas: null }));
+    });
+    expect(de("[data-avisos-pantallas]").textContent).toBe("La pantalla 2 no tiene los nombres para llamar a las mesas: ábrela con la cuenta del anfitrión (los nombres de las mesas solo los ve él).");
+    const antes = Date.now();
+    await pulsar(de("[data-empezar-mesas]"));
+    const primera = video.ordenes.find(([accion]) => accion === "mesas");
+    expect(primera.slice(0, 2)).toEqual(["mesas", 0]);
+    expect(primera[2].a).toBeGreaterThanOrEqual(antes + 1000);
+    // El mando lo enseña ya, sin esperar a la pantalla; el transporte, fuera.
+    expect(de("[data-empezar-mesas]").getAttribute("aria-pressed")).toBe("true");
+    expect(de("[data-mesa-en-pantalla]").textContent).toBe("Mesa 9");
+    expect(de("[data-cuenta-mesas]").textContent).toBe("1 de 3");
+    expect(de("[data-resumen-pantallas]").textContent).toBe("En pantalla: Mesa 9 · 2 pantallas");
+    expect(de("[data-transporte-video]")).toBeNull();
+    expect(de('[data-paso-mesa="-1"]').disabled).toBe(true);
+    // Siguiente, dos veces seguidas: la 4 y el Equipo, la última.
+    await pulsar(de('[data-paso-mesa="1"]'));
+    await pulsar(de('[data-paso-mesa="1"]'));
+    expect(video.ordenes.filter(([accion]) => accion === "mesas").map(([, valor]) => valor)).toEqual([0, 1, 2]);
+    expect(de("[data-mesa-en-pantalla]").textContent).toBe("Equipo");
+    expect(de('[data-paso-mesa="1"]').disabled).toBe(true);
+    // Terminar: vuelve al Logo en todas.
+    await pulsar(de("[data-terminar-mesas]"));
+    expect(video.ordenes.filter(([accion]) => accion === "terminarMesas").map((o) => o.slice(0, 2))).toEqual([["terminarMesas", null]]);
+    expect(de("[data-llamada-mesas]")).toBeNull();
+    vista.desmontar();
+  });
+
+  it("lo que cuenta la pantalla manda: si ya está llamando, el mando lo enseña", async () => {
+    conCerrojos(true);
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    await act(async () => boton("Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await act(async () =>
+      video.estado({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, mesas: { titulos: ["Mesa 9", "Mesa 4"], indice: 1 } })
+    );
+    expect(document.body.querySelector("[data-mesa-en-pantalla]").textContent).toBe("Mesa 4");
+    expect(document.body.querySelector("[data-cuenta-mesas]").textContent).toBe("2 de 2");
+    vista.desmontar();
+  });
 });

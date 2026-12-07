@@ -12,10 +12,15 @@
 // solo si esta ha tenido un toque (sin él, el navegador no deja sonar).
 // Pausa, reanudar y volumen (v113.2), también desde el mando.
 //
+// La llamada a las mesas (v114, lib/llamadaMesas.js): una diapositiva por
+// mesa, en el orden de la lista para acomodadores, y el EQUIPO al final.
+// Las pasa el mando y todas cambian a la vez. Solo con la cuenta del
+// anfitrión (los nombres y las mesas son suyos); debajo, el Logo en bucle.
+//
 // Los vídeos viven dentro del navegador de ESTE Mac (lib/almacenPistas.js):
 // se cargan una vez en Multimedia → Vídeo, en el mismo ordenador, y esa
 // noche no se descarga nada.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos } from "../lib/almacenPistas";
 import { porcentajeAVolumen } from "../lib/volumen";
@@ -32,6 +37,8 @@ import {
   suenaEsta,
   VOLUMEN_PANTALLA,
 } from "../lib/pantallas";
+import { diapositivasMesas, tituloDiapositiva, limitarIndice } from "../lib/llamadaMesas";
+import { DiapositivaMesa } from "./DiapositivaMesa";
 import { PantallaCargando } from "../components/PantallaCargando";
 import { useSesionSiempreViva } from "../lib/sesionViva";
 import { Boton } from "../components/Boton";
@@ -64,7 +71,7 @@ function Aviso({ titulo, texto, children }) {
   );
 }
 
-export function PaginaPantalla() {
+export function PaginaPantalla({ data }) {
   // La tele, toda la noche y sin nadie delante (lib/sesionViva.js).
   useSesionSiempreViva();
   // Una sola pantalla por aparato: dos a la vez se pisarían el mando.
@@ -77,12 +84,12 @@ export function PaginaPantalla() {
   if (libre === null) return <PantallaCargando />;
   return (
     <div className="fixed inset-0" style={{ background: C.negro }}>
-      {libre ? <Reproductor /> : <Aviso titulo="La pantalla ya está abierta" texto="En otra ventana de este ordenador. Usa esa." />}
+      {libre ? <Reproductor data={data} /> : <Aviso titulo="La pantalla ya está abierta" texto="En otra ventana de este ordenador. Usa esa." />}
     </div>
   );
 }
 
-function Reproductor() {
+function Reproductor({ data }) {
   // Dos <video> que se turnan: el que entra se funde sobre el que sale.
   const videos = useRef([null, null]);
   const [visible, setVisible] = useState(0);
@@ -109,6 +116,29 @@ function Reproductor() {
   const sonidoRef = useRef({});
   sonidoRef.current = { numero, elegida, puedeSonar, volumen, silenciado, pausado };
   const arranqueRef = useRef(null);
+
+  // La llamada a las mesas: sus diapositivas (null sin la cuenta del
+  // anfitrión) y la que se ve (null: ninguna).
+  const { esAnfitrion, invitados, ordenFamiliares, colaboradores, mesas } = data || {};
+  const diapositivas = useMemo(
+    () => (esAnfitrion ? diapositivasMesas({ invitados, ordenFamiliares, colaboradores, mesas }) : null),
+    [esAnfitrion, invitados, ordenFamiliares, colaboradores, mesas]
+  );
+  const [indiceMesa, setIndiceMesa] = useState(null);
+  const mesasRef = useRef({});
+  mesasRef.current = { diapositivas, indice: indiceMesa };
+  // La última que se vio, para que se funda al terminar en vez de saltar.
+  const ultimaMesaRef = useRef(null);
+  if (indiceMesa != null && diapositivas?.[indiceMesa]) ultimaMesaRef.current = diapositivas[indiceMesa];
+  const mesaRef = useRef(null);
+  // Cambiar de diapositiva (o quitarla) a la hora que dice el mando.
+  const aSuHora = useCallback((a, hacer) => {
+    clearTimeout(mesaRef.current);
+    const espera = esperaHasta(a);
+    if (espera > 0) mesaRef.current = setTimeout(hacer, espera);
+    else hacer();
+  }, []);
+  useEffect(() => () => clearTimeout(mesaRef.current), []);
 
   // Lee los vídeos guardados. No se liberan las URL viejas al recargar:
   // la que se está viendo dejaría de verse. Se liberan al cerrar.
@@ -261,13 +291,29 @@ function Reproductor() {
       duracion: numeroFinito(el?.duration),
       volumen: ahora.volumen,
       silenciado: ahora.silenciado,
+      // La llamada a las mesas: lo que dice el mando de cada una y la que
+      // se ve. null: esta pantalla no tiene los nombres.
+      mesas: mesasRef.current.diapositivas
+        ? { titulos: mesasRef.current.diapositivas.map(tituloDiapositiva), indice: mesasRef.current.indice }
+        : null,
     };
   };
   const { enviarEstado, aparato } = useMandoMusica({
     canal: CANAL_VIDEO,
     rol: "pantalla",
     onOrden: ({ accion, valor, a, desde } = {}) => {
-      if (accion === "poner") poner(valor, a);
+      if (accion === "poner") {
+        // Un vídeo quita la llamada a las mesas, cuando él arranca.
+        poner(valor, a);
+        aSuHora(a, () => setIndiceMesa(null));
+      } else if (accion === "mesas") {
+        const { diapositivas: todas } = mesasRef.current;
+        const indice = limitarIndice(valor, todas?.length);
+        if (indice == null) return;
+        // Debajo, el Logo: si sonaba un vídeo, se calla.
+        if (poniendoRef.current !== VIDEO_REPOSO) poner(VIDEO_REPOSO, a);
+        aSuHora(a, () => setIndiceMesa(indice));
+      } else if (accion === "terminarMesas") aSuHora(a, () => setIndiceMesa(null));
       else if (accion === "recargar") cargar();
       else if (accion === "pedirEstado") enviarEstado(estado());
       else if (accion === "sonido") setElegida(valor ?? null);
@@ -289,7 +335,7 @@ function Reproductor() {
     }, LATIDO_ESTADO);
     return () => clearInterval(latido);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poniendo, urls, numero, elegida, puedeSonar, pausado, volumen, silenciado, enviarEstado]);
+  }, [poniendo, urls, numero, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, enviarEstado]);
 
   // Pantalla completa, y que el Mac no se duerma mientras está abierta.
   useEffect(() => {
@@ -331,7 +377,13 @@ function Reproductor() {
           style={{ objectFit: "contain", opacity: visible === i && poniendo ? 1 : 0, transition: `opacity ${FUNDIDO}ms ease` }}
         />
       ))}
-      {urls && !urls[VIDEO_REPOSO] && (
+      {/* La llamada a las mesas, encima del vídeo; al terminar, se funde. */}
+      {ultimaMesaRef.current && (
+        <div className="absolute inset-0" style={{ opacity: indiceMesa != null ? 1 : 0, transition: `opacity ${FUNDIDO}ms ease`, pointerEvents: "none" }}>
+          <DiapositivaMesa d={ultimaMesaRef.current} />
+        </div>
+      )}
+      {urls && !urls[VIDEO_REPOSO] && indiceMesa == null && (
         <Aviso titulo="Falta el vídeo del logo" texto="Cárgalo en Multimedia → Vídeo, en este mismo ordenador." />
       )}
       {!completa && (

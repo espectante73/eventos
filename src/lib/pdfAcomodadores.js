@@ -22,7 +22,7 @@
 // que no cabe en lo que queda de hoja, pasa entero a la siguiente.
 import { C, IMPRESION } from "../theme";
 import { filasAcomodadores } from "./familiasInvitacion";
-import { ordenarPorMesas } from "./ordenSentar";
+import { ordenarPorMesas, cuentaDeMesa } from "./ordenSentar";
 import { iconosAcomodadores } from "./iconosPdf";
 import { descargarBlob } from "./descargas";
 
@@ -168,18 +168,6 @@ function grises(filas, porMesas) {
   const gris = [];
   enBloques(filas, porMesas).forEach((bloque, k) => bloque.forEach((i) => (gris[i] = k % 2 === 1)));
   return gris;
-}
-
-// El número de la mesa de un bloque, en su recuadro oscuro del alto de sus
-// `n` filas; sin mesa, el «NO» en rojo, también una sola vez. Y la raya.
-// Lo que dice la mesa con sus sillas de un bloque de UNA mesa: cuántos se
-// sientan aquí y cuántos sitios tiene. (Los «sin sitio propio» ni salen:
-// filasAcomodadores.) Sin esa mesa en la lista de mesas, sus sitios son los
-// de aquí.
-function cuentaDeMesa(filas, numero, mesas) {
-  const aqui = filas.flatMap((f) => (f.asientos || []).filter((mesa) => mesa === numero)).length;
-  const capacidad = Number(mesas.find((m) => m.numero === numero)?.capacidad);
-  return { aqui, sitios: Number.isFinite(capacidad) && capacidad > 0 ? capacidad : aqui };
 }
 
 // La mesa con sus sillas: una silla dorada por sitio alrededor de la mesa,
