@@ -1,0 +1,110 @@
+// Varias pantallas con un solo mando (v113, él: «con un solo mando,
+// controlar varios Mac o PC conectados con login y wifi… un vídeo en
+// varias pantallas»).
+//
+// - Cada pantalla lleva un NÚMERO, elegido en su ordenador y guardado en
+//   él: así se reconoce desde el mando. La primera vez se propone el
+//   primero libre.
+// - El mando las cuenta, dice lo que le falta a cada una y elige cuál
+//   suena. Por defecto, NINGUNA (él: «sonido desactivado y la que quiera
+//   con sonido, que haya que elegirla expresamente»). El Logo, nunca: es
+//   el bucle de toda la noche.
+// - Todas arrancan A LA VEZ: el mando dice cuándo (su reloj + un segundo)
+//   y cada pantalla espera hasta ese momento.
+import { VIDEO_REPOSO } from "./ventanaMusica";
+
+export const NUMEROS_PANTALLA = [1, 2, 3, 4];
+const CLAVE_NUMERO = "pantalla-evento-numero";
+
+// El número de ESTE ordenador (o null si aún no tiene).
+export function leerNumeroPantalla(almacen = globalThis.localStorage) {
+  try {
+    const n = Number(almacen?.getItem(CLAVE_NUMERO));
+    return NUMEROS_PANTALLA.includes(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+export function guardarNumeroPantalla(numero, almacen = globalThis.localStorage) {
+  try {
+    almacen?.setItem(CLAVE_NUMERO, String(numero));
+  } catch {
+    // Sin almacén (modo privado), el número dura lo que la ventana.
+  }
+}
+
+// El primero libre (1, 2, 3…): el que se propone la primera vez.
+export function siguienteLibre(ocupados = []) {
+  return NUMEROS_PANTALLA.find((n) => !ocupados.includes(n)) ?? null;
+}
+
+// Lo que se sabe de cada pantalla: su último estado, por aparato. La que
+// lleva un rato sin contar nada (la cerraron) se olvida: cada una lo
+// cuenta cada 3 segundos.
+export const OLVIDAR_PANTALLA = 10000;
+
+export function vigentes(pantallas = {}, ahora = Date.now()) {
+  return Object.fromEntries(Object.entries(pantallas).filter(([, p]) => ahora - p.visto < OLVIDAR_PANTALLA));
+}
+
+// Apunta un estado recién llegado. Una pantalla de antes de la v113 no
+// dice qué aparato es: cuenta como una.
+export function apuntarEstado(pantallas, estado, ahora = Date.now()) {
+  if (!estado) return pantallas;
+  return { ...vigentes(pantallas, ahora), [estado.aparato || "?"]: { ...estado, visto: ahora } };
+}
+
+// Lo que más se repite (lo que ven casi todas, si alguna se quedó atrás).
+function masRepetido(valores) {
+  const cuenta = new Map();
+  for (const v of valores) cuenta.set(v, (cuenta.get(v) || 0) + 1);
+  let mejor = null;
+  for (const [v, n] of cuenta) if (mejor === null || n > cuenta.get(mejor)) mejor = v;
+  return mejor;
+}
+
+// El resumen para el mando. `videos`: los de ventanaMusica (VIDEOS).
+export function resumenPantallas(pantallas = {}, videos = []) {
+  const lista = Object.values(pantallas).sort((a, b) => (a.numero ?? 99) - (b.numero ?? 99));
+  const numeros = lista.map((p) => p.numero).filter((n) => n != null);
+  return {
+    cuantas: lista.length,
+    poniendo: masRepetido(lista.map((p) => p.poniendo).filter(Boolean)),
+    // Las que se pueden elegir para el sonido: con número, una vez cada uno.
+    numeradas: [...new Set(numeros)].map((n) => ({ numero: n, puedeSonar: lista.some((p) => p.numero === n && p.puedeSonar) })),
+    repetidos: [...new Set(numeros.filter((n, i) => numeros.indexOf(n) !== i))],
+    sinNumero: lista.filter((p) => p.numero == null).length,
+    suena: lista.filter((p) => p.sonido).map((p) => p.numero),
+    faltas: videos
+      .map(({ clave, titulo }) => ({ clave, titulo, en: lista.filter((p) => p.hay?.[clave] === false).map((p) => p.numero) }))
+      .filter((f) => f.en.length > 0),
+    faltaEnTodas: (clave) => lista.length > 0 && lista.every((p) => p.hay?.[clave] === false),
+  };
+}
+
+// «Falta «Fotos 1» en la pantalla 3» / «en las pantallas 2 y 3».
+export function textoFalta({ titulo, en }) {
+  const nombres = en.map((n) => (n == null ? "sin número" : String(n)));
+  if (nombres.length === 1) return `Falta «${titulo}» en la pantalla ${nombres[0]}.`;
+  return `Falta «${titulo}» en las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}.`;
+}
+
+export const textoPantallas = (n) => (n === 1 ? "1 pantalla" : `${n} pantallas`);
+
+// Todas a la vez. Los relojes de los ordenadores van en hora por
+// internet; si el de alguno va muy desfasado, esa empieza ya en vez de
+// quedarse esperando.
+export const MARGEN_ARRANQUE = 1000;
+export const horaDeArranque = (ahora = Date.now()) => ahora + MARGEN_ARRANQUE;
+
+export function esperaHasta(a, ahora = Date.now()) {
+  const espera = Number(a) - ahora;
+  return Number.isFinite(espera) && espera > 0 && espera <= 3 * MARGEN_ARRANQUE ? espera : 0;
+}
+
+// ¿Suena este vídeo en esta pantalla? Solo en la elegida desde el mando,
+// si ha tenido su toque (sin él, el navegador no deja), y nunca el Logo.
+export function suenaEsta({ elegida, numero, puedeSonar, clave }) {
+  return Boolean(puedeSonar) && numero != null && elegida === numero && clave !== VIDEO_REPOSO;
+}

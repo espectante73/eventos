@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "113",
+    cambios: [
+      "Multimedia → Vídeo con varias pantallas: un solo mando maneja todos los ordenadores que tengan «Abrir la pantalla», cada uno con su login. Al poner un vídeo, todas arrancan a la vez.",
+      "Cada pantalla lleva su número (1, 2, 3, 4), que se elige en ese ordenador antes de «Pantalla completa» y se queda guardado. La primera vez propone el siguiente libre; si dos tienen el mismo, lo avisa.",
+      "En el mando: «En pantalla: Fotos 1 · 3 pantallas», y si a alguna le falta un vídeo, cuál («Falta «Fotos 2» en la pantalla 3»); se pone en las demás.",
+      "«Sonido del vídeo»: por defecto, «Ninguna», todas en silencio. Tocas el número de una y solo suena esa. El Logo, siempre en silencio. Una pantalla sale apagada hasta que alguien la toca una vez (por ejemplo, «Pantalla completa»): sin ese toque, el navegador no deja sonar.",
+      "Cada ordenador necesita los vídeos cargados en él (Multimedia → Vídeo → Vídeos de este ordenador).",
+    ],
+  },
+  {
     version: "112.7",
     cambios: [
       "Equipo → «Acomodador»: el mismo teléfono del Formulario al final de cada fila; un toque y llama. Tú lo ves siempre en tu inicio; un colaborador, solo si le marcas en Permisos «Llamar a los acomodadores» (en «El día del evento»).",

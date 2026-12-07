@@ -8,18 +8,23 @@ import { montar } from "../pruebas/dibujar";
 
 // Cuántos OTROS aparatos del canal dicen que suenan (v102.2).
 const presencia = vi.hoisted(() => ({ reproductoresOtros: 0 }));
+// El canal del vídeo (v113): lo que cuentan las pantallas y las órdenes.
+const video = vi.hoisted(() => ({ estado: null, ordenes: [] }));
 vi.mock("../lib/useMandoMusica", () => ({
   CANAL_VIDEO: "video-evento",
-  useMandoMusica: () => ({
+  useMandoMusica: ({ canal, onEstado } = {}) => {
+    if (canal === "video-evento") video.estado = onEstado;
+    return {
     conectado: true,
     estadoCanal: "SUBSCRIBED",
     detalleCanal: "",
     hayReproductor: presencia.reproductoresOtros > 0,
     hayMando: false,
     reproductoresOtros: presencia.reproductoresOtros,
-    enviarOrden: () => {},
+    enviarOrden: (...orden) => canal === "video-evento" && video.ordenes.push(orden),
     enviarEstado: () => {},
-  }),
+    };
+  },
 }));
 vi.mock("../lib/almacenPistas", () => ({
   guardarPista: async () => {},
@@ -143,5 +148,48 @@ describe("la página de Música", () => {
     const texto = await dibujar();
     expect(texto).toContain("Multimedia ya está abierta");
     expect(texto).not.toContain("¿Qué papel tiene este aparato?");
+  });
+
+  // v113 (él): un solo mando, varias pantallas; el sonido, en la que se
+  // elija, y por defecto en ninguna.
+  it("con varias pantallas: las cuenta, dice lo que falta, elige cuál suena y las arranca a la vez", async () => {
+    conCerrojos(true);
+    video.ordenes.length = 0;
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await pulsar(boton("Vídeo"));
+    const hay = { logo: true, fotos1: true, fotos2: true };
+    await act(async () => {
+      video.estado({ aparato: "a", numero: 1, poniendo: "fotos1", hay, sonido: false, puedeSonar: true });
+      video.estado({ aparato: "b", numero: 2, poniendo: "fotos1", hay, sonido: false, puedeSonar: true });
+      video.estado({ aparato: "c", numero: 3, poniendo: "fotos1", hay: { ...hay, fotos2: false }, sonido: false, puedeSonar: false });
+    });
+    expect(document.body.querySelector("[data-resumen-pantallas]").textContent).toBe("En pantalla: Fotos 1 · 3 pantallas");
+    expect(document.body.querySelector("[data-avisos-pantallas]").textContent).toBe("Falta «Fotos 2» en la pantalla 3.");
+    const sonido = () => [...document.body.querySelectorAll("[data-sonido-pantalla]")];
+    expect(sonido().map((b) => b.dataset.sonidoPantalla)).toEqual(["ninguna", "1", "2", "3"]);
+    // Por defecto, ninguna.
+    expect(sonido()[0].getAttribute("aria-pressed")).toBe("true");
+    await pulsar(sonido()[2]);
+    expect(video.ordenes).toContainEqual(["sonido", 2]);
+    // La 3 aún no ha tenido su toque: lo dice y no la elige.
+    await pulsar(sonido()[3]);
+    expect(document.body.textContent).toContain("La pantalla 3 aún no puede sonar");
+    expect(video.ordenes).not.toContainEqual(["sonido", 3]);
+    // Cuando la 2 cuenta que suena, queda marcada.
+    await act(async () => video.estado({ aparato: "b", numero: 2, poniendo: "fotos1", hay, sonido: true, puedeSonar: true }));
+    expect(sonido()[2].getAttribute("aria-pressed")).toBe("true");
+    expect(sonido()[0].getAttribute("aria-pressed")).toBe("false");
+    // Falta solo en una: se pone en las demás, todas a la misma hora.
+    const antes = Date.now();
+    await pulsar(boton("Fotos 2"));
+    const poner = video.ordenes.find(([accion]) => accion === "poner");
+    expect(poner.slice(0, 2)).toEqual(["poner", "fotos2"]);
+    expect(poner[2].a).toBeGreaterThanOrEqual(antes + 1000);
+    vista.desmontar();
   });
 });

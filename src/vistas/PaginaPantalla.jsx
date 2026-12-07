@@ -4,8 +4,12 @@
 //
 // El logo, en bucle, es el reposo: lo que se ve mientras no se pone otra
 // cosa. «Fotos 1» y «Fotos 2» se ven una vez y, al terminar, vuelve solo
-// al logo. Cada cambio, con un fundido. Siempre en silencio: el sonido de
-// un vídeo lo pone el Mac del sonido (paso 2), sea este mismo u otro.
+// al logo. Cada cambio, con un fundido.
+//
+// Varias pantallas con un solo mando (v113, lib/pantallas.js): cada una
+// con su número, elegido aquí y guardado en este ordenador; todas arrancan
+// a la vez. En silencio, salvo la que el mando elige para el sonido, y
+// solo si esta ha tenido un toque (sin él, el navegador no deja sonar).
 //
 // Los vídeos viven dentro del navegador de ESTE Mac (lib/almacenPistas.js):
 // se cargan una vez en Multimedia → Vídeo, en el mismo ordenador, y esa
@@ -14,6 +18,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos } from "../lib/almacenPistas";
 import { cogerCerrojoMusica, NOMBRE_VENTANA_PANTALLA, VIDEOS, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
+import {
+  NUMEROS_PANTALLA,
+  leerNumeroPantalla,
+  guardarNumeroPantalla,
+  siguienteLibre,
+  apuntarEstado,
+  vigentes,
+  esperaHasta,
+  suenaEsta,
+} from "../lib/pantallas";
 import { PantallaCargando } from "../components/PantallaCargando";
 import { useSesionSiempreViva } from "../lib/sesionViva";
 import { Boton } from "../components/Boton";
@@ -21,6 +35,14 @@ import { C, T, R, OP, conAlfa } from "../theme";
 
 const FUNDIDO = 1500; // ms que tarda un vídeo en fundirse con el siguiente
 const LATIDO_ESTADO = 3000; // cada cuánto le cuenta al mando qué se ve
+// La primera vez, antes de proponer un número, se oye a las demás: cada
+// una se anuncia en cada latido.
+const ESPERA_NUMERO = LATIDO_ESTADO + 500;
+
+// Con sonido o sin él, según lo elegido (lib/pantallas.js, suenaEsta).
+function ajustarSonido(el, clave, sonido) {
+  if (el) el.muted = !suenaEsta({ ...sonido, clave });
+}
 
 function Aviso({ titulo, texto, children }) {
   return (
@@ -60,6 +82,19 @@ function Reproductor() {
   const [urls, setUrls] = useState(null); // null = todavía leyendo
   const urlsRef = useRef({});
   const [completa, setCompleta] = useState(false);
+  // Su número (v113): el de este ordenador. Y lo que cuentan las demás
+  // pantallas, para proponer uno libre y avisar si se repite.
+  const [numero, setNumero] = useState(() => leerNumeroPantalla());
+  const [otras, setOtras] = useState({});
+  const otrasRef = useRef({});
+  otrasRef.current = otras;
+  // El sonido: qué pantalla eligió el mando (por defecto, ninguna) y si
+  // esta ya ha tenido su toque.
+  const [elegida, setElegida] = useState(null);
+  const [puedeSonar, setPuedeSonar] = useState(false);
+  const sonidoRef = useRef({});
+  sonidoRef.current = { numero, elegida, puedeSonar };
+  const arranqueRef = useRef(null);
 
   // Lee los vídeos guardados. No se liberan las URL viejas al recargar:
   // la que se está viendo dejaría de verse. Se liberan al cerrar.
@@ -79,9 +114,12 @@ function Reproductor() {
     return () => Object.values(urlsRef.current).forEach((u) => URL.revokeObjectURL(u));
   }, [cargar]);
 
-  const poner = useCallback((clave) => {
+  // `a`: la hora a la que arrancan todas (la dice el mando). Se prepara
+  // ya y arranca entonces, a la vez que las demás.
+  const poner = useCallback((clave, a) => {
     const url = urlsRef.current[clave];
     if (!url) return;
+    clearTimeout(arranqueRef.current);
     const sale = visibleRef.current;
     const entra = 1 - sale;
     const el = videos.current[entra];
@@ -90,41 +128,109 @@ function Reproductor() {
     el.loop = clave === VIDEO_REPOSO;
     el.muted = true;
     el.currentTime = 0;
-    el.play()?.catch?.(() => {});
-    visibleRef.current = entra;
-    setVisible(entra);
-    poniendoRef.current = clave;
-    setPoniendo(clave);
-    setTimeout(() => {
-      if (visibleRef.current !== sale) videos.current[sale]?.pause();
-    }, FUNDIDO);
+    const arrancar = () => {
+      ajustarSonido(el, clave, sonidoRef.current);
+      el.play()?.catch?.(() => {});
+      // El que sale se funde ya sin sonido.
+      if (videos.current[sale]) videos.current[sale].muted = true;
+      visibleRef.current = entra;
+      setVisible(entra);
+      poniendoRef.current = clave;
+      setPoniendo(clave);
+      setTimeout(() => {
+        if (visibleRef.current !== sale) videos.current[sale]?.pause();
+      }, FUNDIDO);
+    };
+    const espera = esperaHasta(a);
+    if (espera > 0) arranqueRef.current = setTimeout(arrancar, espera);
+    else arrancar();
   }, []);
+  useEffect(() => () => clearTimeout(arranqueRef.current), []);
+
+  // Si cambia lo elegido mientras se ve un vídeo, se oye (o se calla) ya.
+  useEffect(() => {
+    ajustarSonido(videos.current[visibleRef.current], poniendoRef.current, { numero, elegida, puedeSonar });
+  }, [numero, elegida, puedeSonar]);
+
+  // El toque que deja sonar: el primero en esta pantalla (normalmente,
+  // «Pantalla completa»). Dentro del propio toque se ponen en marcha los
+  // dos <video>: Safari solo deja sonar el que ha arrancado con un toque.
+  useEffect(() => {
+    if (puedeSonar) return undefined;
+    const alTocar = () => {
+      const delante = videos.current[visibleRef.current];
+      for (const el of videos.current) {
+        if (!el || (el === delante && !el.paused)) continue;
+        if (!el.getAttribute("src")) {
+          if (!urlsRef.current[VIDEO_REPOSO]) continue;
+          el.src = urlsRef.current[VIDEO_REPOSO];
+        }
+        el.muted = true;
+        el.play()
+          ?.then?.(() => {
+            if (el !== videos.current[visibleRef.current]) el.pause();
+          })
+          ?.catch?.(() => {});
+      }
+      setPuedeSonar(true);
+    };
+    const eventos = ["click", "touchend", "keydown"];
+    eventos.forEach((e) => document.addEventListener(e, alTocar));
+    return () => eventos.forEach((e) => document.removeEventListener(e, alTocar));
+  }, [puedeSonar]);
+
+  // La primera vez, el primero libre, tras oír a las demás.
+  useEffect(() => {
+    if (numero != null) return undefined;
+    const t = setTimeout(() => {
+      const n = siguienteLibre(Object.values(vigentes(otrasRef.current)).map((o) => o.numero));
+      if (n == null) return;
+      guardarNumeroPantalla(n);
+      setNumero(n);
+    }, ESPERA_NUMERO);
+    return () => clearTimeout(t);
+  }, [numero]);
+  const elegirNumero = (n) => {
+    guardarNumeroPantalla(n);
+    setNumero(n);
+  };
+  const repetido = numero != null && Object.values(vigentes(otras)).some((o) => o.numero === numero);
 
   // Al abrir, el logo: que haya algo en pantalla desde el primer momento.
   useEffect(() => {
     if (urls && !poniendoRef.current && urls[VIDEO_REPOSO]) poner(VIDEO_REPOSO);
   }, [urls, poner]);
 
-  // Lo que se ve y lo que hay cargado, para el mando.
+  // Para el mando: quién es, qué se ve, qué hay cargado y el sonido.
   const estado = () => ({
+    aparato,
+    numero: sonidoRef.current.numero,
     poniendo: poniendoRef.current,
     hay: Object.fromEntries(VIDEOS.map(({ clave }) => [clave, Boolean(urlsRef.current[clave])])),
+    sonido: sonidoRef.current.numero != null && sonidoRef.current.elegida === sonidoRef.current.numero,
+    puedeSonar: sonidoRef.current.puedeSonar,
   });
-  const { enviarEstado } = useMandoMusica({
+  const { enviarEstado, aparato } = useMandoMusica({
     canal: CANAL_VIDEO,
     rol: "pantalla",
-    onOrden: ({ accion, valor } = {}) => {
-      if (accion === "poner") poner(valor);
+    onOrden: ({ accion, valor, a } = {}) => {
+      if (accion === "poner") poner(valor, a);
       else if (accion === "recargar") cargar();
       else if (accion === "pedirEstado") enviarEstado(estado());
+      else if (accion === "sonido") setElegida(valor ?? null);
     },
+    // Las demás pantallas también se anuncian: su número.
+    onEstado: (e) => e?.aparato && setOtras((o) => apuntarEstado(o, e)),
   });
   useEffect(() => {
     enviarEstado(estado());
-    const latido = setInterval(() => enviarEstado(estado()), LATIDO_ESTADO);
+    const latido = setInterval(() => {
+      enviarEstado(estado());
+      setOtras((o) => vigentes(o));
+    }, LATIDO_ESTADO);
     return () => clearInterval(latido);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poniendo, urls, enviarEstado]);
+  }, [poniendo, urls, numero, elegida, puedeSonar, enviarEstado]);
 
   // Pantalla completa, y que el Mac no se duerma mientras está abierta.
   useEffect(() => {
@@ -174,6 +280,23 @@ function Reproductor() {
           {/* Sobre un fondo oscuro: el logo es claro, y el texto claro
               encima no se leía (él, captura de v58). */}
           <div className="flex flex-col items-center gap-2 px-5 py-3" style={{ background: conAlfa(C.negro, 0.62), borderRadius: R.caja, color: C.paper }}>
+            {/* Su número, para reconocerla desde el mando (v113). */}
+            <p data-numero-pantalla style={{ fontFamily: "'Fraunces', serif", fontSize: T.cifra, fontWeight: 600, letterSpacing: "0.08em" }}>
+              {numero != null ? `PANTALLA ${numero}` : "PANTALLA"}
+            </p>
+            <div className="flex items-center gap-2">
+              <span style={{ fontSize: T.normal }}>Esta pantalla:</span>
+              {NUMEROS_PANTALLA.map((n) => (
+                <Boton key={n} oscuro variante={numero === n ? "principal" : "secundario"} aria-pressed={numero === n} onClick={() => elegirNumero(n)} data-elegir-numero={n}>
+                  {n}
+                </Boton>
+              ))}
+            </div>
+            {repetido && (
+              <p data-numero-repetido style={{ fontSize: T.normal, color: C.goldClaro, fontWeight: 600 }}>
+                Otra pantalla también es la {numero}: elige otro número.
+              </p>
+            )}
             <p style={{ fontSize: T.normal }}>Arrastra esta ventana a la tele y pulsa:</p>
             <Boton variante="principal" oscuro onClick={ponerCompleta}>
               Pantalla completa

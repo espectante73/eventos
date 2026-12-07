@@ -1,0 +1,131 @@
+// Varias pantallas con un solo mando (v113, él).
+import { describe, it, expect } from "vitest";
+import {
+  leerNumeroPantalla,
+  guardarNumeroPantalla,
+  siguienteLibre,
+  apuntarEstado,
+  vigentes,
+  resumenPantallas,
+  textoFalta,
+  textoPantallas,
+  esperaHasta,
+  horaDeArranque,
+  suenaEsta,
+  OLVIDAR_PANTALLA,
+} from "./pantallas";
+import { VIDEOS } from "./ventanaMusica";
+
+const almacen = () => {
+  const datos = {};
+  return { getItem: (k) => datos[k] ?? null, setItem: (k, v) => (datos[k] = v) };
+};
+
+describe("el número de cada pantalla", () => {
+  it("se guarda en su ordenador; sin guardar, o algo raro, no tiene", () => {
+    const a = almacen();
+    expect(leerNumeroPantalla(a)).toBeNull();
+    guardarNumeroPantalla(3, a);
+    expect(leerNumeroPantalla(a)).toBe(3);
+    a.setItem("pantalla-evento-numero", "9");
+    expect(leerNumeroPantalla(a)).toBeNull();
+  });
+
+  it("la primera vez, el primero libre", () => {
+    expect(siguienteLibre([])).toBe(1);
+    expect(siguienteLibre([1, 3])).toBe(2);
+    expect(siguienteLibre([1, 2, 3, 4])).toBeNull();
+  });
+});
+
+const pantalla = (aparato, numero, extra = {}) => ({
+  aparato,
+  numero,
+  poniendo: "logo",
+  hay: { logo: true, fotos1: true, fotos2: true },
+  sonido: false,
+  puedeSonar: true,
+  ...extra,
+});
+
+describe("lo que sabe el mando", () => {
+  it("una pantalla que deja de contar se olvida", () => {
+    let p = apuntarEstado({}, pantalla("a", 1), 0);
+    p = apuntarEstado(p, pantalla("b", 2), 5000);
+    expect(Object.keys(vigentes(p, 9000))).toEqual(["a", "b"]);
+    expect(Object.keys(vigentes(p, OLVIDAR_PANTALLA + 1))).toEqual(["b"]);
+  });
+
+  it("cuenta las pantallas, lo que ven casi todas y cuál suena", () => {
+    let p = {};
+    p = apuntarEstado(p, pantalla("a", 2, { poniendo: "fotos1", sonido: true }), 0);
+    p = apuntarEstado(p, pantalla("b", 1, { poniendo: "fotos1" }), 0);
+    p = apuntarEstado(p, pantalla("c", 3, { poniendo: "logo", puedeSonar: false }), 0);
+    const r = resumenPantallas(p, VIDEOS);
+    expect(r.cuantas).toBe(3);
+    expect(r.poniendo).toBe("fotos1");
+    expect(r.suena).toEqual([2]);
+    expect(r.numeradas).toEqual([
+      { numero: 1, puedeSonar: true },
+      { numero: 2, puedeSonar: true },
+      { numero: 3, puedeSonar: false },
+    ]);
+  });
+
+  it("dice qué le falta a cada una, y si falta en todas", () => {
+    let p = {};
+    p = apuntarEstado(p, pantalla("a", 1), 0);
+    p = apuntarEstado(p, pantalla("b", 2, { hay: { logo: true, fotos1: false, fotos2: false } }), 0);
+    p = apuntarEstado(p, pantalla("c", 3, { hay: { logo: true, fotos1: false, fotos2: true } }), 0);
+    const r = resumenPantallas(p, VIDEOS);
+    expect(r.faltas.map(textoFalta)).toEqual(["Falta «Fotos 1» en las pantallas 2 y 3.", "Falta «Fotos 2» en la pantalla 2."]);
+    expect(r.faltaEnTodas("fotos1")).toBe(false);
+    expect(resumenPantallas(apuntarEstado({}, pantalla("b", 2, { hay: { fotos1: false } }), 0), VIDEOS).faltaEnTodas("fotos1")).toBe(true);
+  });
+
+  it("dos con el mismo número, y las que aún no tienen", () => {
+    let p = {};
+    p = apuntarEstado(p, pantalla("a", 2), 0);
+    p = apuntarEstado(p, pantalla("b", 2), 0);
+    p = apuntarEstado(p, pantalla("c", null, { hay: { fotos1: false } }), 0);
+    const r = resumenPantallas(p, VIDEOS);
+    expect(r.repetidos).toEqual([2]);
+    expect(r.sinNumero).toBe(1);
+    expect(r.numeradas.map((n) => n.numero)).toEqual([2]);
+    expect(r.faltas.map(textoFalta)).toEqual(["Falta «Fotos 1» en la pantalla sin número."]);
+  });
+
+  it("una pantalla de antes (sin aparato) cuenta como una", () => {
+    const p = apuntarEstado({}, { poniendo: "logo", hay: {} }, 0);
+    expect(resumenPantallas(p, VIDEOS).cuantas).toBe(1);
+  });
+
+  it("«1 pantalla», «3 pantallas»", () => {
+    expect(textoPantallas(1)).toBe("1 pantalla");
+    expect(textoPantallas(3)).toBe("3 pantallas");
+  });
+});
+
+describe("todas a la vez", () => {
+  it("cada pantalla espera hasta la hora que dice el mando", () => {
+    expect(horaDeArranque(10000)).toBe(11000);
+    expect(esperaHasta(11000, 10200)).toBe(800);
+  });
+
+  it("sin hora, ya pasada o con un reloj muy desfasado, empieza ya", () => {
+    expect(esperaHasta(undefined, 10000)).toBe(0);
+    expect(esperaHasta(9000, 10000)).toBe(0);
+    expect(esperaHasta(60000, 10000)).toBe(0);
+  });
+});
+
+describe("el sonido", () => {
+  it("solo la elegida, con su toque, y nunca el Logo", () => {
+    expect(suenaEsta({ elegida: 2, numero: 2, puedeSonar: true, clave: "fotos1" })).toBe(true);
+    expect(suenaEsta({ elegida: 2, numero: 1, puedeSonar: true, clave: "fotos1" })).toBe(false);
+    expect(suenaEsta({ elegida: 2, numero: 2, puedeSonar: false, clave: "fotos1" })).toBe(false);
+    expect(suenaEsta({ elegida: 2, numero: 2, puedeSonar: true, clave: "logo" })).toBe(false);
+    // Por defecto, ninguna.
+    expect(suenaEsta({ elegida: null, numero: null, puedeSonar: true, clave: "fotos1" })).toBe(false);
+  });
+});

@@ -259,10 +259,12 @@ export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NO
   // "volumen", "silencio", "cortinilla") y `valor` lo que necesite esa
   // acción. Se ignora en silencio si el canal todavía no está listo --
   // es un mando: más vale que un toque se pierda a que la app reviente
-  // en plena boda.
-  const enviarOrden = useCallback((accion, valor) => {
+  // en plena boda. `extra`, lo que acompaña a la orden sin cambiar su
+  // valor (la hora de arranque de un vídeo, v113): quien no lo conoce lo
+  // ignora.
+  const enviarOrden = useCallback((accion, valor, extra = {}) => {
     try {
-      canalRef.current?.send({ type: "broadcast", event: "orden", payload: { accion, valor } });
+      canalRef.current?.send({ type: "broadcast", event: "orden", payload: { ...extra, accion, valor } });
     } catch {
       // Un toque perdido es preferible a la app reventando en plena boda.
     }
@@ -289,6 +291,9 @@ export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NO
     reproductoresOtros: otrosAparatos.filter((r) => r === "reproductor").length,
     hayMando: otrosAparatos.includes("mando"),
     hayPantalla: otrosAparatos.includes("pantalla"),
+    // Quién es este aparato: cada pantalla lo dice en su estado, para que
+    // el mando las distinga (v113).
+    aparato: ID_APARATO,
     enviarOrden,
     enviarEstado,
   };

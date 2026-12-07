@@ -48,8 +48,9 @@ export function abrirVentanaMusica({ abrir = (...a) => window.open(...a), url = 
 // ---------- La pantalla de la tele (v58) ----------
 // Otra página propia (?pantalla): solo el vídeo, a pantalla completa en
 // la tele. Se abre en el Mac conectado a ella, se arrastra allí y se pone
-// a pantalla completa. Siempre en silencio: el sonido de un vídeo lo pone
-// el Mac del sonido (paso 2), sea el mismo Mac o otro.
+// a pantalla completa. Puede haber varias, cada una en su ordenador y con
+// su número (v113, lib/pantallas.js); en silencio, salvo la que el mando
+// elige para el sonido.
 export const NOMBRE_VENTANA_PANTALLA = "pantalla-evento";
 
 export function esVistaPantalla(busqueda = window.location.search) {
