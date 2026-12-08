@@ -330,6 +330,9 @@ describe("la página de Música", () => {
     expect(de('[data-tecla-puesta="fotos1"]').textContent).toContain("Fotos 1");
     expect(de('[data-tecla-puesta="fotos1"] [data-principio-video]')).not.toBeNull();
     expect(enMarcha("fotos1")).toBe("true");
+    // Resaltado, lo que hace el toque (v115.8): en marcha, ⏸.
+    const resaltado = (clave) => de(`[data-boton-video="${clave}"] svg[data-resaltado="true"]`).getAttribute("class");
+    expect(resaltado("fotos1")).toContain("lucide-pause");
     expect(de('[data-boton-video="fotos2"]').textContent).toBe("Fotos 2");
     expect(de('[data-boton-video="fotos2"] svg').getAttribute("class")).toContain("lucide-play");
     expect(de('[data-tecla-puesta="fotos2"]')).toBeNull();
@@ -340,6 +343,7 @@ describe("la página de Música", () => {
     await act(async () => video.estado(pantalla({ pausado: true })));
     expect(de("[data-estado-video]").textContent).toBe("Fotos 1 · En pausa");
     expect(enMarcha("fotos1")).toBe("false");
+    expect(resaltado("fotos1")).toContain("lucide-play");
     // Reanudar: todas desde el mismo punto y a la misma hora.
     await pulsar(de('[data-boton-video="fotos1"]'));
     const reanudar = video.ordenes.find(([accion]) => accion === "reanudar");

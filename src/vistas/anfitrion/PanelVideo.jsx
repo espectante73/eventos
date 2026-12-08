@@ -18,8 +18,10 @@
 // pone y ■ los quita. Sin el botón grande de debajo, que hacía lo mismo
 // (él). El nombre, arriba y fuera de los iconos; el vídeo que está puesto
 // se parte por la mitad (v115.7, él, su dibujo y el boceto 3): ⏮ vuelve al
-// principio en todas y ⏸ / ▶ pausa o sigue, con el estado resaltado y, en
-// marcha, esa mitad rellena del dorado de la apariencia elegida.
+// principio en todas y ⏸ / ▶ pausa o sigue: resaltado, lo que hace el
+// toque (v115.8, él: «tienes invertido el funcionamiento play / pausa»; en
+// marcha, ⏸; en pausa, ▶) y, en marcha, esa mitad rellena del dorado de la
+// apariencia elegida.
 //
 // La llamada a las mesas (v114, lib/llamadaMesas.js): el cuarto botón,
 // «Acomodación» (se llamaba «Mesas»), pone en todas las pantallas la primera mesa del orden de la
@@ -354,7 +356,7 @@ export function PanelVideo({
               </button>
             );
           }
-          // El puesto, partido: ⏮ | ⏸ / ▶ (el estado, resaltado).
+          // El puesto, partido: ⏮ | ⏸ / ▶ (resaltado, lo que hace el toque).
           return (
             <div
               key={clave}
@@ -387,9 +389,9 @@ export function PanelVideo({
                   aria-label={enMarcha ? `${titulo}: en marcha; pausar` : `${titulo}: en pausa; seguir`}
                   title={enMarcha ? "Pausar en todas las pantallas" : "Seguir en todas las pantallas"}
                 >
-                  <Pause size={ICONO_TECLA} fill="currentColor" aria-hidden style={{ opacity: enMarcha ? 0.3 : 1 }} />
+                  <Pause size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={enMarcha} style={{ opacity: enMarcha ? 1 : 0.3 }} />
                   <span aria-hidden style={{ fontSize: M.nombre, fontWeight: 600, opacity: 0.5 }}>/</span>
-                  <Play size={ICONO_TECLA} fill="currentColor" aria-hidden style={{ opacity: enMarcha ? 1 : 0.3 }} />
+                  <Play size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={!enMarcha} style={{ opacity: enMarcha ? 0.3 : 1 }} />
                 </button>
               </div>
             </div>

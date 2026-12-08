@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115.8",
+    cambios: [
+      "Multimedia → Vídeo, botón partido: estaba al revés. Ahora se resalta lo que hace el toque: con el vídeo en marcha, ⏸ (pausar); en pausa, ▶ (seguir). La mitad sigue en dorado mientras va.",
+    ],
+  },
+  {
     version: "115.7",
     cambios: [
       "Multimedia → Vídeo: en los cinco botones, el nombre va arriba y el icono debajo. El vídeo que está en la tele se parte por la mitad: a la izquierda ⏮, que lo vuelve a empezar en todas las pantallas (si está en pausa, se queda en pausa, al principio); a la derecha ⏸ / ▶, que lo pausa o lo sigue.",
