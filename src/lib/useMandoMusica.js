@@ -49,7 +49,10 @@ function anunciarse(canal, rol) {
   }
 }
 
-export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NOMBRE_CANAL } = {}) {
+// `apagado`: no se abre el canal. Lo usa el mando de quien solo llama a las
+// mesas (v114.1): ve solo «Mesas», del canal del vídeo, y al de la música
+// no tiene permiso de entrar (se quedaría reintentando toda la noche).
+export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NOMBRE_CANAL, apagado = false } = {}) {
   const canalRef = useRef(null);
   const reintentoRef = useRef(null);
   const [conectado, setConectado] = useState(false);
@@ -69,6 +72,7 @@ export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NO
   const [otrosAparatos, setOtrosAparatos] = useState([]);
   const rolRef = useRef(rol);
   rolRef.current = rol;
+  const apagadoRef = useRef(apagado);
 
   // Los dos callbacks viven en refs y NO en las dependencias del efecto
   // de abajo a propósito: si estuvieran, cada repintado del componente
@@ -84,6 +88,7 @@ export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NO
   }, [onEstado]);
 
   useEffect(() => {
+    if (apagadoRef.current) return undefined;
     let vivo = true;
 
     // ⚠️ Reconectar es CREAR UN CANAL NUEVO, no volver a suscribir el

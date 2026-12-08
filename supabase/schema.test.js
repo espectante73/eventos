@@ -739,7 +739,16 @@ describe("los canales en vivo, solo con sesión y permiso", () => {
   });
 
   it("al mando de la música entra el anfitrión y quien tenga el permiso Multimedia", () => {
-    expect(cuerpoDe("puede_usar_canal")).toMatch(/when 'musica-evento' then es_anfitrion\(\) or colaborador_tiene_permiso\('multimedia'\)/);
+    expect(cuerpoDe("puede_usar_canal")).toMatch(/when 'musica-evento' then es_anfitrion\(\) or colaborador_tiene_permiso\('multimedia'\)\s*\n/);
+  });
+
+  // v114.1 (él): «permiso para el capitán de acomodadores en multimedia
+  // pero solo botón 4». Al del vídeo, también quien solo llama a las mesas;
+  // al de la música, no.
+  it("al del vídeo entra también quien tenga «Llamar a las mesas»", () => {
+    expect(cuerpoDe("puede_usar_canal")).toMatch(
+      /when 'video-evento' then es_anfitrion\(\) or colaborador_tiene_permiso\('multimedia'\)\s+or colaborador_tiene_permiso\('llamar_mesas'\)/
+    );
   });
 
   it("las políticas de realtime.messages preguntan a puede_usar_canal, solo con sesión", () => {

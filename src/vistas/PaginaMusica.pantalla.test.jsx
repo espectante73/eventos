@@ -38,6 +38,7 @@ const { PaginaMusica } = await import("./PaginaMusica");
 const { VERSION_APP } = await import("../constants");
 
 const data = {
+  esAnfitrion: true,
   evento: {
     fecha: "2026-11-13",
     cronogramaHoraInicio: "18:00",
@@ -322,6 +323,42 @@ describe("la página de Música", () => {
     );
     expect(document.body.querySelector("[data-mesa-en-pantalla]").textContent).toBe("Mesa 4");
     expect(document.body.querySelector("[data-cuenta-mesas]").textContent).toBe("2 de 2");
+    vista.desmontar();
+  });
+
+  // v114.1 (él): «permiso para el capitán de acomodadores en multimedia
+  // pero solo botón 4… cuando se active "Acomodación"».
+  it("el capitán (solo «Llamar a las mesas»): solo «Mesas», apagado hasta que se marca «Acomodación»", async () => {
+    conCerrojos(true);
+    video.ordenes.length = 0;
+    const bloques = [{ texto: "Recepción", duracionMin: 15 }, { texto: "Acomodación", duracionMin: 20 }];
+    const delCapitan = (reales) => ({ ...data, esAnfitrion: false, evento: { ...data.evento, cronogramaBloques: bloques, cronogramaReales: reales } });
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={delCapitan({})} soloMesas />);
+    });
+    const de = (sel) => document.body.querySelector(sel);
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    // Ni Audio ni los vídeos: directo al Vídeo con solo «Mesas».
+    const botones = () => [...document.body.querySelectorAll("button")].map((b) => b.textContent.trim());
+    expect(botones()).not.toContain("Audio");
+    expect(botones()).not.toContain("Fotos 1");
+    await act(async () => video.estado({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, mesas: { titulos: ["Mesa 9", "Mesa 4"], indice: null } }));
+    expect(de("[data-sonido-pantalla]")).toBeNull();
+    expect(de("[data-mesas-apagadas]").textContent).toBe("Se enciende con «Acomodación»");
+    await pulsar(de("[data-empezar-mesas]"));
+    expect(document.body.textContent).toContain("Se enciende cuando se marque «Acomodación» en Tiempo real.");
+    expect(video.ordenes.some(([accion]) => accion === "mesas")).toBe(false);
+    vista.desmontar();
+    // Marcada «Acomodación»: encendido.
+    await act(async () => {
+      vista = montar(<PaginaMusica data={delCapitan({ "paso:acomodacion": "2026-12-11T19:02:00Z" })} soloMesas />);
+    });
+    await act(async () => video.estado({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, mesas: { titulos: ["Mesa 9", "Mesa 4"], indice: null } }));
+    expect(de("[data-mesas-apagadas]")).toBeNull();
+    await pulsar(de("[data-empezar-mesas]"));
+    expect(video.ordenes.find(([accion]) => accion === "mesas").slice(0, 2)).toEqual(["mesas", 0]);
+    expect(de("[data-mesa-en-pantalla]").textContent).toBe("Mesa 9");
     vista.desmontar();
   });
 });

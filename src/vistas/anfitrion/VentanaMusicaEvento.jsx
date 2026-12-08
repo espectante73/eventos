@@ -65,6 +65,7 @@ import { calcularHorasAbsolutas } from "../../lib/cronograma";
 import { useMandoMusica } from "../../lib/useMandoMusica";
 import { rolRecordado, recordarRol, parteRecordada, recordarParte } from "../../lib/ventanaMusica";
 import { PanelVideo } from "./PanelVideo";
+import { mesasApagadas } from "../../lib/llamadaMesas";
 import { formatearTiempo } from "../../lib/formato";
 import { ESPERA_REPETIR, CICLO_REPETIR } from "../../lib/useMantenerPulsado";
 import {
@@ -126,8 +127,14 @@ function minutosDesdeMedianoche(hhmm) {
   return (h || 0) * 60 + (m || 0);
 }
 
-export function VentanaMusicaEvento({ data, ventana }) {
+// `soloMesas` (v114.1): quien solo tiene el permiso «Llamar a las mesas en
+// la pantalla» (el capitán de acomodadores) ve el Vídeo con solo «Mesas»:
+// sin Audio, sin los vídeos y sin el sonido.
+export function VentanaMusicaEvento({ data, ventana, soloMesas = false }) {
   const { evento, persistEvento } = data;
+  // «Mesas», para un colaborador, se enciende al marcar «Acomodación» en
+  // Tiempo real (lib/llamadaMesas.js); el anfitrión, siempre.
+  const apagadoMesas = data.esAnfitrion ? null : mesasApagadas(evento);
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
   // Cuántos puntos suena la cortinilla POR ENCIMA de la música. Vive en
   // `evento` (no en el navegador) a propósito: así se puede consultar
@@ -184,7 +191,8 @@ export function VentanaMusicaEvento({ data, ventana }) {
   // Multimedia tiene dos partes (v58): Audio (todo lo de abajo) y Vídeo
   // (PanelVideo.jsx). Cada aparato recuerda la suya. Al pasar a Vídeo, lo
   // de Audio se oculta pero sigue montado: la música no se corta.
-  const [parte, setParteEstado] = useState(parteRecordada);
+  const [parteElegida, setParteEstado] = useState(parteRecordada);
+  const parte = soloMesas ? "video" : parteElegida;
   const setParte = (nueva) => {
     setParteEstado(nueva);
     recordarParte(nueva);
@@ -750,6 +758,7 @@ export function VentanaMusicaEvento({ data, ventana }) {
     onOrden: alRecibirOrden,
     onEstado: alRecibirEstado,
     rol,
+    apagado: soloMesas,
   });
   // El aparato que le falta a este para poder trabajar: el mando espera
   // al ordenador y el ordenador espera al mando.
@@ -2046,7 +2055,7 @@ export function VentanaMusicaEvento({ data, ventana }) {
         <h3 style={{ fontFamily: "'Fraunces', serif", color: P.texto, fontWeight: 600, fontSize: M.titulo, letterSpacing: "-0.01em", flexShrink: 0 }}>
           Multimedia
         </h3>
-        {rol !== "sin-definir" && (
+        {rol !== "sin-definir" && !soloMesas && (
           <div className="flex items-center gap-2 min-w-0">
             <span style={{ ...cifra, fontSize: M.reloj, fontWeight: 600 }}>
               {String(ahora.getHours()).padStart(2, "0")}:{String(ahora.getMinutes()).padStart(2, "0")}
@@ -2057,6 +2066,7 @@ export function VentanaMusicaEvento({ data, ventana }) {
             </span>
           </div>
         )}
+        {!soloMesas && (
         <span className="flex items-center gap-2" style={{ flexShrink: 0 }}>
           {/* Tres estados, no dos: sin canal (tachado), canal listo pero
               solo (tenue) y los dos aparatos enlazados (dorado). */}
@@ -2089,10 +2099,12 @@ export function VentanaMusicaEvento({ data, ventana }) {
             </>
           )}
         </span>
+        )}
       </div>
 
       {/* Audio | Vídeo: las dos partes de Multimedia, en teclas como las
           del resto del mando. */}
+      {!soloMesas && (
       <div className="flex gap-2 px-4 pt-3" style={{ flexShrink: 0 }}>
         {[
           { clave: "audio", texto: "Audio", Icono: Music },
@@ -2109,6 +2121,7 @@ export function VentanaMusicaEvento({ data, ventana }) {
           </button>
         ))}
       </div>
+      )}
 
       {parte === "video" && (
         <div className="px-4 py-3" style={{ flex: 1, overflowY: "auto" }}>
@@ -2125,6 +2138,8 @@ export function VentanaMusicaEvento({ data, ventana }) {
             SUAVE={SUAVE}
             esTactil={esTactil}
             preguntar={preguntar}
+            soloMesas={soloMesas}
+            apagadoMesas={apagadoMesas}
           />
         </div>
       )}

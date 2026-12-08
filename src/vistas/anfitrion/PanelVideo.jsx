@@ -18,6 +18,10 @@
 // lista para acomodadores; luego, Anterior / Siguiente y Terminar (vuelve
 // al Logo). Las diapositivas las cuenta cada pantalla: el mando no
 // necesita los nombres.
+//
+// `soloMesas` (v114.1): el capitán de acomodadores ve solo «Mesas».
+// `apagadoMesas` ({ titulo, texto } o null): por qué aún no se puede
+// (para un colaborador, hasta que se marca «Acomodación» en Tiempo real).
 import { useEffect, useRef, useState } from "react";
 import { Monitor, MonitorOff, Upload, Play, Pause, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
@@ -49,7 +53,7 @@ const AJUSTE_VISIBLE = 1500;
 // vez) y lo cuenta un instante más tarde.
 const AJUSTE_MESA = 2500;
 
-export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, materialPlay, rellenoAvance, M, SUAVE, esTactil, preguntar }) {
+export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, materialPlay, rellenoAvance, M, SUAVE, esTactil, preguntar, soloMesas = false, apagadoMesas = null }) {
   // Lo último que ha contado cada pantalla, por aparato.
   const [pantallas, setPantallas] = useState({});
   const { hayPantalla: hayPresente, enviarOrden } = useMandoMusica({
@@ -102,6 +106,10 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
   const indiceMesa = ajusteMesaRef.current && Date.now() < ajusteMesaRef.current.hasta ? ajusteMesaRef.current.valor : (r.mesas?.indice ?? null);
   const enMesas = indiceMesa != null && indiceMesa < titulosMesas.length;
   const irAMesa = (indice) => {
+    if (apagadoMesas) {
+      preguntar({ ...apagadoMesas, soloAviso: true });
+      return;
+    }
     ajusteMesaRef.current = { valor: indice, hasta: Date.now() + AJUSTE_MESA };
     setAhora(Date.now());
     enviarOrden(indice == null ? "terminarMesas" : "mesas", indice, { a: horaDeArranque() });
@@ -139,6 +147,10 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
   };
 
   const empezarMesas = () => {
+    if (apagadoMesas) {
+      aviso(apagadoMesas.titulo, apagadoMesas.texto);
+      return;
+    }
     if (!hayPantalla) {
       aviso("La pantalla no está abierta", "Ábrela en el ordenador de la tele: Multimedia → Vídeo → «Abrir la pantalla».");
       return;
@@ -201,7 +213,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
             : "La pantalla no está abierta"}
         </span>
       </div>
-      {avisos.length > 0 && (
+      {avisos.length > 0 && !soloMesas && (
         <div data-avisos-pantallas className="flex flex-col gap-1 px-4 py-2" style={{ ...tarjeta, color: P.oro, fontSize: M.texto }}>
           {avisos.map((a) => (
             <span key={a}>{a}</span>
@@ -211,8 +223,8 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
 
       {/* Los tres vídeos y «Mesas»: en el móvil, de dos en dos (en una fila
           no caben sus nombres); en el ordenador, los cuatro en una. */}
-      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${esTactil ? 2 : VIDEOS.length + 1}, minmax(0, 1fr))` }}>
-        {VIDEOS.map(({ clave, titulo }) => {
+      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${soloMesas ? 1 : esTactil ? 2 : VIDEOS.length + 1}, minmax(0, 1fr))` }}>
+        {!soloMesas && VIDEOS.map(({ clave, titulo }) => {
           const enPantalla = !enMesas && r.poniendo === clave;
           const falta = r.faltaEnTodas(clave);
           return (
@@ -238,10 +250,17 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
           data-empezar-mesas
           onClick={empezarMesas}
           className="relative flex flex-col items-center justify-center gap-1 p-2"
-          style={{ minHeight: M.bloque + 14, borderRadius: 14, transition: SUAVE, ...tecla(enMesas), opacity: hayPantalla && !titulosMesas.length ? 0.45 : 1 }}
+          style={{ minHeight: M.bloque + 14, borderRadius: 14, transition: SUAVE, ...tecla(enMesas), opacity: apagadoMesas || (hayPantalla && !titulosMesas.length) ? 0.45 : 1 }}
           aria-pressed={enMesas}
+          aria-disabled={Boolean(apagadoMesas)}
         >
           <span style={{ fontSize: M.nombre, fontWeight: 600, color: enMesas ? P.texto : P.tenue }}>Mesas</span>
+          {/* Apagado, dice cuándo se enciende sin tener que tocarlo. */}
+          {apagadoMesas && (
+            <span data-mesas-apagadas style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
+              Se enciende con «Acomodación»
+            </span>
+          )}
           {enMesas && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
         </button>
       </div>
@@ -299,7 +318,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
       )}
 
       {/* En marcha o en pausa, por dónde va, y el botón grande de Audio. */}
-      {r.cuantas > 0 && !enMesas && (
+      {r.cuantas > 0 && !enMesas && !soloMesas && (
         <div data-transporte-video className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
           <div className="flex items-baseline justify-between gap-3">
             <span data-estado-video className="flex items-center gap-1.5 truncate" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
@@ -346,7 +365,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
 
       {/* El sonido (v113, él: «que haya que elegirla expresamente»): por
           defecto, ninguna. Apagada, la que aún no ha tenido su toque. */}
-      {r.cuantas > 0 && (
+      {r.cuantas > 0 && !soloMesas && (
         <div className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
           <span style={etiqueta}>Sonido del vídeo</span>
           <div className="flex flex-wrap gap-2">
@@ -449,7 +468,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
         </div>
       )}
 
-      {!esTactil && (
+      {!esTactil && !soloMesas && (
         <div className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
           <span style={etiqueta}>Vídeos de este ordenador</span>
           {VIDEOS.map(({ clave, titulo }) => (

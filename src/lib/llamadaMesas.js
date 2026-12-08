@@ -11,9 +11,14 @@
 //   en el documento, y dice en qué otra mesa está.
 // - Las familias sin mesa no salen: no hay mesa a la que llamarlas.
 // - Solo con la cuenta del anfitrión: los nombres y las mesas son suyos.
+// - El mando (v114.1, él: «tendrá que sincronizarse con tiempos del evento
+//   "tiempo real" cuando se active "Acomodación"»): para un colaborador,
+//   «Mesas» se enciende cuando se marca en Tiempo real el paso del
+//   Cronograma que se llama «Acomodación»; el anfitrión, siempre.
 import { filasAcomodadores } from "./familiasInvitacion";
 import { ordenarPorMesas, cuentaDeMesa } from "./ordenSentar";
-import { listaConY } from "./formato";
+import { listaConY, paraBuscar } from "./formato";
+import { idsDePasos } from "./horasCronograma";
 
 // Lo que pinta la pantalla de cada familia: el apellido (en negrita, con
 // sus dos puntos), los nombres, su mesa y las otras, si está repartida.
@@ -47,4 +52,26 @@ export function limitarIndice(indice, total) {
   const n = Number(indice);
   if (indice == null || !Number.isFinite(n) || !(total > 0)) return null;
   return Math.min(total - 1, Math.max(0, Math.trunc(n)));
+}
+
+// El paso «Acomodación» del Cronograma: su id (el de Tiempo real), o null
+// si no hay ninguno que se llame así.
+export function pasoAcomodacion(bloques) {
+  const lista = Array.isArray(bloques) ? bloques : [];
+  const i = lista.findIndex((b) => paraBuscar(b?.texto).includes("acomod"));
+  return i === -1 ? null : idsDePasos(lista)[i];
+}
+
+// Por qué está apagado «Mesas» para un colaborador: { titulo, texto }, o
+// null si ya se puede (marcado «Acomodación» en Tiempo real).
+export function mesasApagadas(evento) {
+  const paso = pasoAcomodacion(evento?.cronogramaBloques);
+  if (!paso) {
+    return {
+      titulo: "Falta el paso «Acomodación»",
+      texto: "«Mesas» se enciende cuando se marca «Acomodación» en Tiempo real, y en el Cronograma no hay ningún paso con ese nombre. Díselo al anfitrión.",
+    };
+  }
+  if (evento?.cronogramaReales?.[paso]) return null;
+  return { titulo: "Aún no es la hora", texto: "Se enciende cuando se marque «Acomodación» en Tiempo real." };
 }

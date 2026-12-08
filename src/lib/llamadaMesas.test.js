@@ -1,6 +1,6 @@
 // La llamada a las mesas en la pantalla (v114, él). Nombres inventados.
 import { describe, it, expect } from "vitest";
-import { diapositivasMesas, tituloDiapositiva, textoOtras, limitarIndice } from "./llamadaMesas";
+import { diapositivasMesas, tituloDiapositiva, textoOtras, limitarIndice, pasoAcomodacion, mesasApagadas } from "./llamadaMesas";
 import { lineaFamilia, partesFamilia } from "./familiasInvitacion";
 
 const inv = (id, nombre, apellido, grupoFamiliar, mesa, extra = {}) => ({
@@ -94,5 +94,28 @@ describe("piezas sueltas", () => {
     expect(limitarIndice(null, 13)).toBeNull();
     expect(limitarIndice(0, 0)).toBeNull();
     expect(limitarIndice("x", 13)).toBeNull();
+  });
+});
+
+// v114.1 (él): «tendrá que sincronizarse con tiempos del evento "tiempo
+// real" cuando se active "Acomodación"».
+describe("«Mesas» se enciende con «Acomodación» en Tiempo real", () => {
+  const bloques = [{ texto: "Recepción" }, { texto: "Acomodación" }, { texto: "Cena" }];
+
+  it("el paso «Acomodación», con o sin tilde ni mayúsculas", () => {
+    expect(pasoAcomodacion(bloques)).toBe("paso:acomodacion");
+    expect(pasoAcomodacion([{ texto: "ACOMODACION de invitados" }])).toBe("paso:acomodacion de invitados");
+    expect(pasoAcomodacion([{ texto: "Cena" }])).toBeNull();
+    expect(pasoAcomodacion()).toBeNull();
+  });
+
+  it("apagado hasta que se marca; luego, encendido", () => {
+    expect(mesasApagadas({ cronogramaBloques: bloques, cronogramaReales: {} }).texto).toBe("Se enciende cuando se marque «Acomodación» en Tiempo real.");
+    expect(mesasApagadas({ cronogramaBloques: bloques, cronogramaReales: { "paso:recepcion": "2026-12-11T18:00:00Z" } })).not.toBeNull();
+    expect(mesasApagadas({ cronogramaBloques: bloques, cronogramaReales: { "paso:acomodacion": "2026-12-11T19:02:00Z" } })).toBeNull();
+  });
+
+  it("sin ese paso en el Cronograma, lo dice", () => {
+    expect(mesasApagadas({ cronogramaBloques: [{ texto: "Cena" }] }).titulo).toBe("Falta el paso «Acomodación»");
   });
 });

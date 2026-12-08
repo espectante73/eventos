@@ -13,7 +13,8 @@ import { useSesionSiempreViva } from "../lib/sesionViva";
 
 // `comoPagina`: abierta como página propia (?musica) cambia el título de la
 // pestaña; dentro de la app (el móvil, con la barra de ventanas), no.
-export function PaginaMusica({ data, comoPagina = true }) {
+// `soloMesas`: con solo el permiso «Llamar a las mesas» (v114.1).
+export function PaginaMusica({ data, comoPagina = true, soloMesas = false }) {
   // Como página propia suena por detrás de otras ventanas (lib/sesionViva.js).
   useSesionSiempreViva(comoPagina);
   // null mientras se comprueba; false si ya hay otra Música abierta aquí.
@@ -51,7 +52,7 @@ export function PaginaMusica({ data, comoPagina = true }) {
   return (
     <div style={{ height: "100%" }}>
       <ErrorBoundary alReiniciar={() => guardarAspecto(ASPECTO_POR_DEFECTO)}>
-        <VentanaMusicaEvento data={data} ventana={window} />
+        <VentanaMusicaEvento data={data} ventana={window} soloMesas={soloMesas} />
       </ErrorBoundary>
     </div>
   );

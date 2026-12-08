@@ -485,6 +485,9 @@ export default function App() {
   // la base lo comprueba también al entrar en el canal, puede_usar_canal).
   const puedeMultimedia =
     data.esAnfitrion || tienePermiso(data.colaboradores.find((c) => c.id === rol), PERMISOS.MULTIMEDIA);
+  // Solo «Mesas» (v114.1): el capitán de acomodadores llama a las mesas en
+  // la pantalla sin el resto de Multimedia.
+  const soloMesas = !puedeMultimedia && tienePermiso(data.colaboradores.find((c) => c.id === rol), PERMISOS.LLAMAR_MESAS);
 
   // ?pantalla: solo el vídeo de la tele, a pantalla completa (v58). Con
   // los datos: la llamada a las mesas (v114) los necesita.
@@ -498,10 +501,10 @@ export default function App() {
 
   // ?musica: solo Música, a pantalla entera, sin cabecera ni banners.
   // Cualquier otro ve su vista de siempre.
-  if (vistaMusica && puedeMultimedia) {
+  if (vistaMusica && (puedeMultimedia || soloMesas)) {
     return (
       <Suspense fallback={<PantallaCargando />}>
-        <PaginaMusica data={data} />
+        <PaginaMusica data={data} soloMesas={soloMesas} />
       </Suspense>
     );
   }
@@ -645,10 +648,10 @@ export default function App() {
       {/* Música dentro de la app (móvil): la misma página que en el Mac,
           a pantalla entera. Cerrada la vista no se desmonta: el mando
           sigue conectado mientras esté en la barra. */}
-      {ventanasMovil.includes("musica") && puedeMultimedia && (
+      {ventanasMovil.includes("musica") && (puedeMultimedia || soloMesas) && (
         <CapaBarra activa delante={delante === "musica"} arriba={alturaBanners}>
           <Suspense fallback={<PantallaCargando />}>
-            <PaginaMusica data={data} comoPagina={false} />
+            <PaginaMusica data={data} comoPagina={false} soloMesas={soloMesas} />
           </Suspense>
         </CapaBarra>
       )}

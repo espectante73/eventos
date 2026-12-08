@@ -36,6 +36,7 @@ describe("los dos tipos de permiso", () => {
     expect(esDeLaApp(PERMISOS.TIEMPOS_REALES)).toBe(true);
     // v112.7: llamar a los acomodadores en pleno evento, también.
     expect(esDeLaApp(PERMISOS.LLAMAR_ACOMODADORES)).toBe(true);
+    expect(esDeLaApp(PERMISOS.LLAMAR_MESAS)).toBe(true);
     expect(esDeLaApp(PERMISOS.NOVEDADES_EDITAR)).toBe(false);
   });
 

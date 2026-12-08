@@ -1263,7 +1263,8 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
   // antes de cada envío.
   const puedeEditarDatosEvento = tienePermiso(colaborador, PERMISOS.DATOS_EVENTO_EDITAR);
   const puedeEnviarInvitaciones = tienePermiso(colaborador, PERMISOS.INVITACIONES_ENVIAR);
-  const puedeMultimedia = tienePermiso(colaborador, PERMISOS.MULTIMEDIA);
+  // Multimedia entera, o solo «Mesas» (v114.1, el capitán de acomodadores).
+  const puedeMultimedia = tienePermiso(colaborador, PERMISOS.MULTIMEDIA) || tienePermiso(colaborador, PERMISOS.LLAMAR_MESAS);
   const puedeVerMapaSitio = tienePermiso(colaborador, PERMISOS.MAPA_SITIO_VER);
   const puedeVerRepositorio = tienePermiso(colaborador, PERMISOS.REPOSITORIO_VER);
   const [ventanaDatosEventoAbierta, setVentanaDatosEventoAbierta] = useState(false);

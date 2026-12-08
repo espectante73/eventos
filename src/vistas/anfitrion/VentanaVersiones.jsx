@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "114.1",
+    cambios: [
+      "Permiso nuevo «Llamar a las mesas en la pantalla» (Permisos → El día del evento), pensado para el capitán de acomodadores: en Multimedia ve solo el botón «Mesas», con Anterior, Siguiente y Terminar; ni Audio, ni los vídeos, ni el sonido.",
+      "«Mesas» se enciende cuando se marca «Acomodación» en Tiempo real; hasta entonces sale apagado y dice cuándo se enciende. Vale para todos los colaboradores; el anfitrión lo puede usar siempre. Para probarlo antes del día, Modo Pruebas (y el permiso «Entrar en Modo Pruebas»).",
+    ],
+  },
+  {
     version: "114",
     cambios: [
       "Multimedia → Vídeo, botón nuevo «Mesas»: llama a las mesas en las pantallas, una diapositiva por mesa, en el mismo orden que la lista para acomodadores «Por mesas» (el turno del Plano) y, al final, el EQUIPO.",

@@ -76,6 +76,11 @@ export const PERMISOS = {
   // teléfonos son privados: la base los da solo a quien lo tiene
   // (colaborador_telefonos_acomodadores).
   LLAMAR_ACOMODADORES: "llamar_acomodadores",
+  // Llamar a las mesas en la pantalla (v114.1, él: «permiso para el capitán
+  // de acomodadores en multimedia pero solo botón 4»): Multimedia con solo
+  // «Mesas», que se enciende al marcar «Acomodación» en Tiempo real. Lo
+  // comprueba la base al entrar en el canal del vídeo (puede_usar_canal).
+  LLAMAR_MESAS: "llamar_mesas",
 };
 
 // Etiquetas legibles, para VentanaPermisos.jsx -- un objeto en vez de un
@@ -96,6 +101,7 @@ export const ETIQUETAS_PERMISOS = {
   [PERMISOS.TIEMPOS_REALES]: "Marcar tiempos reales (cuándo empieza de verdad cada paso)",
   [PERMISOS.ENTRAR_EN_PRUEBAS]: "Entrar en Modo Pruebas (lo que haga se deshace al restaurar)",
   [PERMISOS.LLAMAR_ACOMODADORES]: "Llamar a los acomodadores (su teléfono en el Equipo)",
+  [PERMISOS.LLAMAR_MESAS]: "Llamar a las mesas en la pantalla (solo «Mesas» de Multimedia)",
 };
 
 // Cómo se ENSEÑAN en Permisos: por zona de la app, con su título (él,
@@ -109,7 +115,7 @@ export const GRUPOS_PERMISOS = [
   { titulo: "Invitaciones y entrada", claves: [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.ACREDITAR_ENTRADA] },
   { titulo: "Música", claves: [PERMISOS.MULTIMEDIA, PERMISOS.CANCIONES_DJ] },
   { titulo: "Contabilidad", claves: [PERMISOS.CONTABILIDAD_VER] },
-  { titulo: "El día del evento", claves: [PERMISOS.CRONOGRAMA_VER, PERMISOS.TIEMPOS_REALES, PERMISOS.LLAMAR_ACOMODADORES] },
+  { titulo: "El día del evento", claves: [PERMISOS.CRONOGRAMA_VER, PERMISOS.TIEMPOS_REALES, PERMISOS.LLAMAR_ACOMODADORES, PERMISOS.LLAMAR_MESAS] },
   { titulo: "Cómo está hecha la app", claves: [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER] },
   { titulo: "Modo Pruebas", claves: [PERMISOS.ENTRAR_EN_PRUEBAS] },
 ];
@@ -144,7 +150,7 @@ export function ordenarPermisos(claves = []) {
 // cada uno con su frase. Al añadir un permiso nuevo hay que meterlo en una
 // de las tres; si no, el test permisos.test.js se pone en rojo.
 export const PERMISOS_DE_EDICION = [PERMISOS.NOVEDADES_EDITAR, PERMISOS.DATOS_EVENTO_EDITAR];
-export const PERMISOS_EN_LA_APP = [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.MULTIMEDIA, PERMISOS.ACREDITAR_ENTRADA, PERMISOS.CONTABILIDAD_VER, PERMISOS.TIEMPOS_REALES, PERMISOS.LLAMAR_ACOMODADORES];
+export const PERMISOS_EN_LA_APP = [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.MULTIMEDIA, PERMISOS.ACREDITAR_ENTRADA, PERMISOS.CONTABILIDAD_VER, PERMISOS.TIEMPOS_REALES, PERMISOS.LLAMAR_ACOMODADORES, PERMISOS.LLAMAR_MESAS];
 export const PERMISOS_DE_VISTA = [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER, PERMISOS.CANCIONES_DJ, PERMISOS.CRONOGRAMA_VER, PERMISOS.ENTRAR_EN_PRUEBAS];
 
 export const esDeEdicion = (clave) => PERMISOS_DE_EDICION.includes(clave);
