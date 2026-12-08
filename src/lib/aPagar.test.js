@@ -90,6 +90,8 @@ describe("costeLocal", () => {
       ninos: 350,
       ninosResto: 350,
       otros: 200,
+      cargos: 200,
+      descuentos: [],
       total: 9200,
     });
   });
@@ -222,6 +224,28 @@ describe("limpiarLocal", () => {
     expect(limpiarLocal({ partidas: [{ id: "1", concepto: "Tarta", adulto: "seis", nino: "" }], otros: [] }, actual).aviso).toContain("«Tarta»");
     // «1.250» sería 1,25 € al sumar: se pide sin puntos.
     expect(limpiarLocal({ partidas: [], otros: [{ id: "2", concepto: "Sala", importe: "1.250" }] }, actual).aviso).toContain("«Sala»");
+  });
+});
+
+describe("lo que el local descuenta o invita, en negativo (v115.5)", () => {
+  it("en «Otros del local» se acepta con el signo menos de cualquier teclado; en el precio por persona, no", () => {
+    const actual = { partidas: [], otros: [], dj: "" };
+    const otros = (importe) => limpiarLocal({ partidas: [], otros: [{ id: "1", concepto: "Invitación del local", importe }] }, actual);
+    expect(otros("-84").valor.otros[0].importe).toBe("-84");
+    expect(otros("−84").valor.otros[0].importe).toBe("-84");
+    expect(otros("- 84,50 €").valor.otros[0].importe).toBe("-84,50");
+    expect(otros("84-").aviso).toContain("−84");
+    expect(limpiarLocal({ partidas: [{ id: "1", concepto: "Menú", adulto: "-60", nino: "" }], otros: [] }, actual).aviso).toContain("«Menú»");
+    expect(conDj(actual, "-600").aviso).toContain("DJ");
+  });
+  it("resta del local, y sale como su propio apunte; los cargos, juntos", () => {
+    const aPagar = { partidas: [{ id: "1", concepto: "Menú", adulto: "42", nino: "20" }], otros: [{ id: "2", concepto: "Montaje", importe: "100" }, { id: "3", concepto: "Invitación del local", importe: "-84" }], dj: "" };
+    const local = costeLocal(aPagar, { adulto: 10, nino: 0 });
+    expect(local.otros).toBe(16);
+    expect(local.cargos).toBe(100);
+    expect(local.descuentos).toEqual([{ id: "3", concepto: "Invitación del local", importe: -84 }]);
+    expect(local.total).toBe(420 + 16);
+    expect(cuentaDelLocal(aPagar, { adulto: 10, nino: 0 }).total).toBe(436);
   });
 });
 

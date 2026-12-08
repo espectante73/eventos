@@ -7,7 +7,9 @@
 // Los datos los escribe él, nunca van en el código (él: «datos que pueden
 // ser variables»). Viven en evento."aPagar", privado (fuera de evento_publico):
 //   { partidas: [{ id, concepto, adulto, nino }],  // por persona: menú, cóctel, tarta…
-//     otros:    [{ id, concepto, importe }],        // del local, a mano
+//     otros:    [{ id, concepto, importe }],        // del local, a mano; en
+//                                                   // negativo, lo que descuenta
+//                                                   // o invita (v115.5)
 //     dj: "600" }                                   // lo que dice el DJ
 // Los importes, como texto, igual que los gastos (parsePrecio al sumar).
 // Las personas las cuenta la app: los confirmados de la Lista, el DJ también
@@ -68,6 +70,12 @@ export function costeLocal(aPagar, personas) {
   const invitaNinos = redondear((personas.invitaNino || 0) * porPersona.nino);
   const ninos = redondear(personas.nino * porPersona.nino);
   const otros = suma(aPagar.otros, "importe");
+  // Lo que el local descuenta o invita (v115.5, él: «el local invita a una
+  // familia… ese asiento contable en negativo»): cada uno, su propio apunte;
+  // los cargos, juntos en «Otros del local».
+  const descuentos = aPagar.otros
+    .map((o) => ({ id: o.id, concepto: o.concepto, importe: parsePrecio(o.importe) }))
+    .filter((o) => o.importe < 0);
   return {
     porPersona,
     adultos,
@@ -76,6 +84,8 @@ export function costeLocal(aPagar, personas) {
     ninos,
     ninosResto: redondear(ninos - invitaNinos),
     otros,
+    cargos: redondear(otros - descuentos.reduce((s, d) => s + d.importe, 0)),
+    descuentos,
     total: redondear(adultos + ninos + otros),
   };
 }
@@ -163,12 +173,16 @@ export function resumenAPagar({ evento, invitados, gastos = [], recaudado = 0, p
 }
 
 // Un importe escrito a mano: vacío vale (aún no se sabe); si hay algo, tiene
-// que ser un número de 0 en adelante. Devuelve el texto limpio, o null.
-function importeValido(valor) {
-  const t = texto(valor);
+// que ser un número de 0 en adelante o, con `negativo`, también con el signo
+// menos delante (el de cualquier teclado). Devuelve el texto limpio, o null.
+function importeValido(valor, { negativo = false } = {}) {
+  const t = texto(valor)
+    .replace(/\s*€$/, "")
+    .replace(/^[−–]/, "-")
+    .replace(/^-\s+/, "-");
   if (!t) return "";
-  if (!/^\d+([.,]\d{1,2})?$/.test(t.replace(/\s*€$/, ""))) return null;
-  return t.replace(/\s*€$/, "");
+  if (!(negativo ? /^-?\d+([.,]\d{1,2})?$/ : /^\d+([.,]\d{1,2})?$/).test(t)) return null;
+  return t;
 }
 
 // Lo de la ventanita «Lo que cobra el local», listo para guardar. Las filas
@@ -187,10 +201,10 @@ export function limpiarLocal(borrador, actual) {
   const otros = [];
   for (const o of borrador.otros || []) {
     const concepto = texto(o.concepto);
-    const importe = importeValido(o.importe);
+    const importe = importeValido(o.importe, { negativo: true });
     if (!concepto && !texto(o.importe)) continue;
     if (!concepto) return { valor: actual, aviso: "A un gasto del local le falta el nombre." };
-    if (importe === null) return { valor: actual, aviso: `El importe de «${concepto}»: escribe solo el número, por ejemplo 200.` };
+    if (importe === null) return { valor: actual, aviso: `El importe de «${concepto}»: escribe solo el número, por ejemplo 200, o −84 si el local lo descuenta o lo invita.` };
     otros.push({ id: o.id, concepto, importe });
   }
   return { valor: { ...aPagarDe({ aPagar: actual }), partidas, otros }, aviso: "" };

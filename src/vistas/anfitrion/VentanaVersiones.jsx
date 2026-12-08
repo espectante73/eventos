@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115.5",
+    cambios: [
+      "Contabilidad → «Lo que cobra el local» → «Otros del local»: un importe se puede escribir en negativo, con el signo menos (−84), para lo que el local descuenta o invita. En el iPhone, ese campo abre el teclado normal, que sí trae el signo menos.",
+      "En «A pagar», cada importe en negativo sale como su propio apunte, con su nombre, y resta del local; los cargos siguen juntos en «Otros del local». En la «Cuenta del local» sale en su línea y el total a pagar al local baja.",
+    ],
+  },
+  {
     version: "115.4",
     cambios: [
       "La pantalla de la tele, al abrirse, enseña el Logo quieto y espera a que se le dé al ▶ desde el mando; el toque de «Pantalla completa» ya no lo arranca. Al terminar Fotos 1 o Fotos 2 sigue volviendo sola al Logo, en marcha.",

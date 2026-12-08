@@ -136,7 +136,11 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
             {personas.bebe > 0 && <Linea detalle concepto={plural(personas.bebe, "bebé", "bebés")} importe="gratis" />}
           </>
         )}
-        {local.otros > 0 && <Linea detalle concepto="Otros del local" importe={euros(local.otros)} />}
+        {local.cargos > 0 && <Linea detalle concepto="Otros del local" importe={euros(local.cargos)} />}
+        {/* Lo que el local descuenta o invita (v115.5): cada uno, su apunte. */}
+        {local.descuentos.map((d) => (
+          <Linea key={d.id} detalle concepto={d.concepto} importe={euros(d.importe)} />
+        ))}
         {soloLectura ? (
           <Linea concepto="DJ" importe={guardado.dj ? euros(parsePrecio(guardado.dj)) : "—"} fondo={C.paperDark} />
         ) : (
@@ -367,7 +371,9 @@ export function VentanaLocal({ data, onCerrar }) {
           {borrador.otros.map((o, i) => (
             <div key={o.id} style={filaDe(COLUMNAS_OTRO, i % 2 ? C.paperDark : C.blanco)}>
               <TextInput aria-label="Otro del local" placeholder="Montaje, horas extra…" value={o.concepto} onChange={(e) => cambiar("otros", o.id, { concepto: e.target.value })} style={CAMPO} />
-              <TextInput aria-label="Importe" placeholder="€" inputMode="decimal" value={o.importe} onChange={(e) => cambiar("otros", o.id, { importe: e.target.value })} style={{ ...CAMPO, textAlign: "right" }} />
+              {/* Sin el teclado de números: el del iPhone no trae el signo
+                  menos, y aquí cabe un descuento (v115.5). */}
+              <TextInput aria-label="Importe" placeholder="€" value={o.importe} onChange={(e) => cambiar("otros", o.id, { importe: e.target.value })} style={{ ...CAMPO, textAlign: "right" }} />
               <span className="flex justify-center">{quitarFila("otros", o)}</span>
             </div>
           ))}
@@ -403,7 +409,7 @@ export function VentanaLocal({ data, onCerrar }) {
             Cómo se usa
           </summary>
           <p className="mt-2" style={{ opacity: OP.secundario }}>
-            Cada partida es lo que cobra el local por cada persona (menú, cóctel, tarta…), con su precio de adulto y de niño; si a los niños les cobra lo mismo, se repite el número. Las personas no se escriben: las cuenta la app con los confirmados de la Lista, con las edades de Datos evento. Lo que no va por persona, en «Otros del local».
+            Cada partida es lo que cobra el local por cada persona (menú, cóctel, tarta…), con su precio de adulto y de niño; si a los niños les cobra lo mismo, se repite el número. Las personas no se escriben: las cuenta la app con los confirmados de la Lista, con las edades de Datos evento. Lo que no va por persona, en «Otros del local»; lo que el local descuenta o invita, ahí también, en negativo y con su nombre, por ejemplo «Invitación del local» y −84.
           </p>
         </details>
       </div>

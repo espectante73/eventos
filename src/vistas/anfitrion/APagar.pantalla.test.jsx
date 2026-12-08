@@ -82,6 +82,24 @@ it("con los precios del local: adultos, la invitación del DJ en su apunte, niñ
   vista.desmontar();
 });
 
+// v115.5 (él: «el local invita a … ¿dónde pongo ese asiento contable en
+// negativo?»): en «Otros del local», con el signo menos; en «A pagar», su
+// propio apunte, y en la cuenta del local, restando.
+it("lo que el local invita, en negativo: su apunte en «A pagar» y en la cuenta del local", () => {
+  const aPagar = { partidas: [{ id: "1", concepto: "Menú", adulto: "60", nino: "30" }, { id: "2", concepto: "Tarta", adulto: "5", nino: "5" }], otros: [{ id: "3", concepto: "Montaje", importe: "100" }, { id: "4", concepto: "Invitación del local", importe: "-65" }], dj: "200" };
+  const { vista } = dibujar({ evento: { ...EVENTO, aPagar } });
+  const texto = document.body.textContent;
+  expect(texto).toContain(`Otros del local${euros(100)}`);
+  expect(texto).toContain(`Invitación del local${euros(-65)}`);
+  // 330 de antes − 65.
+  expect(texto).toContain(`Local${euros(265)}`);
+  vista.desmontar();
+  const cuenta = montar(<CuentaLocalHoja data={{ evento: { ...EVENTO, aPagar }, invitados: INVITADOS }} />);
+  expect(document.body.textContent).toContain(`Invitación del local${euros(-65)}`);
+  expect(document.body.textContent).toContain(`Total a pagar al local${euros(265)}`);
+  cuenta.desmontar();
+});
+
 // v103 (él: «su importe lo invita el evento»): como el DJ, su apunte en el
 // local, con sus nombres; en «Entra» no están (no traen dinero).
 it("la familia que invita el evento: su apunte en el local, y fuera de «Entra»", () => {
