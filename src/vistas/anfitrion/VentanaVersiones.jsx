@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "116.4",
+    cambios: [
+      "Barra de ventanas del móvil, como un submenú: con ventanas abiertas, abajo solo se ve una flecha «« 3», quieta en la esquina del pulgar, con cuántas hay. Lo de detrás queda a la vista.",
+      "Al tocarla salen las ventanas, cada una con su X, y la casita; la flecha pasa a «»» y las vuelve a esconder. Al elegir una ventana (o la casita), se esconden solas. Sin ventanas abiertas, sigue saliendo solo Equipo.",
+    ],
+  },
+  {
     version: "116.3",
     cambios: [
       "Contabilidad → «+ Propina», más sencillo: fuera los botones «Propina / Corrección». El importe acepta un menos delante (−10), con el teclado normal, que el de números del iPhone no lo trae. Así se corrige algo contado de más, en su propia línea, sin tocar el asiento de antes.",

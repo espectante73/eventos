@@ -6,7 +6,13 @@ import { montar } from "../pruebas/dibujar";
 import { BarraVentanas, ALTO_BARRA, contarEscondidas } from "./BarraVentanas";
 import { marcarSinGuardar } from "../lib/cambiosSinGuardar";
 
-function dibujar(props = {}) {
+// Los iconos van escondidos (v116.4): para probar lo demás, se saca el
+// submenú tocando su flecha (`plegada: true` lo deja escondido).
+const desplegar = (vista) => {
+  const flecha = document.body.querySelector("[data-flecha-submenu]");
+  if (flecha && flecha.getAttribute("aria-expanded") !== "true") vista.pulsar(flecha);
+};
+function dibujar({ plegada = false, ...props } = {}) {
   const llamadas = { elegir: [], cerrar: [] };
   const vista = montar(
     <BarraVentanas
@@ -17,6 +23,7 @@ function dibujar(props = {}) {
       {...props}
     />
   );
+  if (!plegada) desplegar(vista);
   const boton = (nombre) => [...document.body.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === nombre);
   return { vista, llamadas, boton };
 }
@@ -90,6 +97,7 @@ describe("la barra de ventanas", () => {
   it("tocar la que ya está delante la minimiza: va al inicio, sin cerrarla", () => {
     const { vista, llamadas, boton } = dibujar({ abiertas: ["cuentas", "musica"], delante: "musica" });
     vista.pulsar(boton("Multimedia"));
+    desplegar(vista);
     vista.pulsar(boton("Contabilidad"));
     expect(llamadas.elegir).toEqual(["inicio", "cuentas"]);
     expect(llamadas.cerrar).toEqual([]);
@@ -118,6 +126,37 @@ describe("la barra de ventanas", () => {
     expect(document.body.querySelector('[data-flecha-ventanas="antes"]')).toBeNull();
     vista.pulsar(flecha);
     expect(fila.scrollLeft).toBeGreaterThan(0);
+    vista.desmontar();
+  });
+
+  // v116.4 (él): «esconder los iconos y que solo aparezcan cuando yo pincho
+  // esa flecha… un submenú que está ahí escondido».
+  it("por defecto, los iconos escondidos: solo la flecha «« n», en la esquina del pulgar", () => {
+    const { vista, boton } = dibujar({ abiertas: ["musica", "cuentas", "diaEvento"], delante: "inicio", plegada: true });
+    expect(document.body.querySelector("[data-fila-ventanas]")).toBeNull();
+    expect(boton("Inicio")).toBeFalsy();
+    expect(boton("Multimedia")).toBeFalsy();
+    const flecha = boton("Ver las 3 ventanas abiertas");
+    expect(flecha.textContent).toBe("3");
+    expect(flecha.parentElement.className).toContain("order-last");
+    expect(flecha.parentElement.className).toContain("zurdo:order-first");
+    vista.desmontar();
+  });
+
+  it("la flecha saca las ventanas y la casita, y «»» las esconde; elegir una las esconde sola", () => {
+    const { vista, llamadas, boton } = dibujar({ abiertas: ["musica", "cuentas"], delante: "inicio", plegada: true });
+    vista.pulsar(boton("Ver las 2 ventanas abiertas"));
+    expect(boton("Multimedia")).toBeTruthy();
+    expect(boton("Inicio")).toBeTruthy();
+    // La flecha no se mueve: es la misma, ahora para esconder.
+    expect(boton("Esconder las ventanas").getAttribute("aria-expanded")).toBe("true");
+    vista.pulsar(boton("Esconder las ventanas"));
+    expect(boton("Multimedia")).toBeFalsy();
+    vista.pulsar(boton("Ver las 2 ventanas abiertas"));
+    vista.pulsar(boton("Contabilidad"));
+    expect(llamadas.elegir).toEqual(["cuentas"]);
+    expect(boton("Contabilidad")).toBeFalsy();
+    expect(boton("Ver las 2 ventanas abiertas")).toBeTruthy();
     vista.desmontar();
   });
 

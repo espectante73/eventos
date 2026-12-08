@@ -15,8 +15,15 @@
 // esquina del pulgar (él, v90.5: «el icono inicio no debería moverse»).
 // Tocar el cuadradito de la ventana que ya está delante la minimiza
 // (v116.1): se va al inicio, como con la casita, sin cerrarla.
+//
+// Los iconos, ESCONDIDOS (v116.4, él: «esconder los iconos y que solo
+// aparezcan cuando yo pincho esa flecha… un submenú que está ahí
+// escondido»): con ventanas abiertas, en la esquina del pulgar solo se ve
+// la flecha «« 3» (cuántas hay). Tocarla saca las ventanas y la casita; la
+// flecha se queda quieta y pasa a «»», que las vuelve a esconder. Al elegir
+// una (o la casita), se esconden solas, como un submenú.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Home } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Home } from "lucide-react";
 import { Boton } from "./Boton";
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "./PreguntaSeguridad";
 import { C, T } from "../theme";
@@ -119,6 +126,17 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
     return () => raiz.style.removeProperty("--hueco-barra-ventanas");
   }, [conVentanas]);
   const ventanas = abiertas.map((clave) => VENTANAS_MOVIL[clave]).filter(Boolean);
+  // El submenú: escondido salvo al tocar la flecha (v116.4).
+  const [desplegada, setDesplegada] = useState(false);
+  // Sin ventanas no hay nada que esconder: la próxima vez, otra vez plegada.
+  useEffect(() => {
+    if (!conVentanas) setDesplegada(false);
+  }, [conVentanas]);
+  // Elegir una ventana (o la casita) la pone delante y esconde el submenú.
+  const elegir = (clave) => {
+    setDesplegada(false);
+    onElegir(clave);
+  };
 
   // La fila que se desliza: qué lado esconde algún cuadradito.
   const fila = useRef(null);
@@ -152,7 +170,7 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
       else if (p.right > f.right) el.scrollLeft += p.right - f.right + RELLENO_FILA.lado;
     }
     medir();
-  }, [delante, abiertas.length]);
+  }, [delante, abiertas.length, desplegada]);
   useEffect(() => {
     window.addEventListener("resize", medir);
     return () => window.removeEventListener("resize", medir);
@@ -170,8 +188,8 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
         {/* Sin halo detrás (v115.6, él: el difuminado «es excesivo… quitar
             difuminado y poner contorno dorado más grueso»): sobre Multimedia,
             oscura, era una mancha blanca. Se leen por su contorno. */}
-        {conVentanas && escondidas.antes > 0 && <Flecha lado={-1} cuantas={escondidas.antes} onClick={() => deslizar(-1)} />}
-        {conVentanas && (
+        {conVentanas && desplegada && escondidas.antes > 0 && <Flecha lado={-1} cuantas={escondidas.antes} onClick={() => deslizar(-1)} />}
+        {conVentanas && desplegada && (
           <div
             ref={fila}
             data-fila-ventanas
@@ -196,25 +214,32 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
                   titulo={titulo}
                   icono={icono}
                   delante={clave === delante}
-                  onClick={() => onElegir(clave === delante ? INICIO.clave : clave)}
+                  onClick={() => elegir(clave === delante ? INICIO.clave : clave)}
                 />
               </div>
             ))}
           </div>
         )}
-        {conVentanas && escondidas.despues > 0 && <Flecha lado={1} cuantas={escondidas.despues} onClick={() => deslizar(1)} />}
+        {conVentanas && desplegada && escondidas.despues > 0 && <Flecha lado={1} cuantas={escondidas.despues} onClick={() => deslizar(1)} />}
         {/* En la esquina del pulgar, quieto, fuera de la fila que se
             desliza: el último (derecha) y, para el zurdo, el primero
             (izquierda). Con ventanas, la casita para volver al inicio (sin
             X); sin ellas, Equipo (él, v90.5: «solo visible si no hay
             ventanas abiertas»). */}
+        {/* La flecha del submenú, en la misma esquina y quieta: abierto,
+            la casita va a su lado, por dentro (zurdo: en espejo). */}
         {(conVentanas || onEquipo) && (
           <div
-            className="relative flex flex-col items-center flex-shrink-0 pointer-events-auto order-last zurdo:order-first"
-            style={{ padding: `0 ${RELLENO_FILA.lado}px ${RELLENO_FILA.abajo}px` }}
+            className="relative flex items-end flex-shrink-0 pointer-events-auto order-last zurdo:order-first zurdo:flex-row-reverse"
+            style={{ gap: GAP, padding: `0 ${RELLENO_FILA.lado}px ${RELLENO_FILA.abajo}px` }}
           >
             {conVentanas ? (
-              <Cuadradito titulo={INICIO.titulo} icono={INICIO.icono} delante={delante === INICIO.clave} onClick={() => onElegir(INICIO.clave)} />
+              <>
+                {desplegada && (
+                  <Cuadradito titulo={INICIO.titulo} icono={INICIO.icono} delante={delante === INICIO.clave} onClick={() => elegir(INICIO.clave)} />
+                )}
+                <FlechaSubmenu abierta={desplegada} cuantas={ventanas.length} onClick={() => setDesplegada((d) => !d)} />
+              </>
             ) : (
               <Cuadradito titulo="Equipo" icono={IconoEquipo} onClick={onEquipo} />
             )}
@@ -244,6 +269,27 @@ function Flecha({ lado, cuantas, onClick }) {
         <span style={{ fontSize: T.pequeno, fontWeight: 700, lineHeight: 1 }}>{cuantas}</span>
       </Boton>
     </div>
+  );
+}
+
+// La flecha del submenú (v116.4): cerrado, «« 3» (las ventanas abiertas);
+// abierto, «»», para esconderlas. Para el zurdo, en espejo.
+function FlechaSubmenu({ abierta, cuantas, onClick }) {
+  const Icono = abierta ? ChevronsRight : ChevronsLeft;
+  const titulo = abierta ? "Esconder las ventanas" : cuantas === 1 ? "Ver la ventana abierta" : `Ver las ${cuantas} ventanas abiertas`;
+  return (
+    <Boton
+      variante="secundario"
+      titulo={titulo}
+      aria-label={titulo}
+      aria-expanded={abierta}
+      data-flecha-submenu
+      onClick={onClick}
+      style={{ width: ANCHO_FLECHA, height: TAM_CUADRITO, padding: 0, gap: 0, flexDirection: "column", border: `${CONTORNO_CUADRITO}px solid ${C.gold}`, background: C.paper }}
+    >
+      <Icono size={20} strokeWidth={2.6} className="zurdo:rotate-180" />
+      {!abierta && <span style={{ fontSize: T.pequeno, fontWeight: 700, lineHeight: 1 }}>{cuantas}</span>}
+    </Boton>
   );
 }
 
