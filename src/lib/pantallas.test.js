@@ -193,7 +193,19 @@ describe("la llamada a las mesas", () => {
   });
 
   it("lo dice con su número y qué hacer", () => {
-    expect(textoSinNombres([2])).toBe("La pantalla 2 no tiene los nombres para llamar a las mesas: ábrela con la cuenta del anfitrión (los nombres de las mesas solo los ve él).");
-    expect(textoSinNombres([2, 3])).toBe("Las pantallas 2 y 3 no tienen los nombres para llamar a las mesas: ábrelas con la cuenta del anfitrión (los nombres de las mesas solo los ve él).");
+    expect(textoSinNombres([2])).toBe("La pantalla 2 no tiene los nombres para las mesas y el marcador: ábrela con la cuenta del anfitrión (los nombres solo los ve él).");
+    expect(textoSinNombres([2, 3])).toBe("Las pantallas 2 y 3 no tienen los nombres para las mesas y el marcador: ábrelas con la cuenta del anfitrión (los nombres solo los ve él).");
   });
 });
+
+// v115 (él): el marcador, en una sola pantalla. Cada una cuenta en cuál va.
+describe("el marcador de la entrada", () => {
+  it("en cuál y con qué estilo, según la primera que lo cuenta; sin los nombres, nada", () => {
+    let p = {};
+    p = apuntarEstado(p, pantalla("a", 1, { marcador: null }), 0);
+    p = apuntarEstado(p, pantalla("b", 2, { marcador: { en: 3, estilo: "borde" } }), 0);
+    expect(resumenPantallas(p, VIDEOS).marcador).toEqual({ en: 3, estilo: "borde" });
+    expect(resumenPantallas(apuntarEstado({}, pantalla("a", 1, { marcador: null }), 0), VIDEOS).marcador).toBeNull();
+  });
+});
+

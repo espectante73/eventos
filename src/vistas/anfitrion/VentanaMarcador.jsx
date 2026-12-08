@@ -1,53 +1,63 @@
 // El marcador de llegadas, «Acreditación» (él, v69.2; el nombre, v70.6):
-// para el día del evento, dos números grandes, bien distintos, que se leen
-// de lejos: los que YA ESTÁN en el local y los que FALTAN por entrar, de
-// todos los que han pagado. Va cambiando solo, cada vez que un colaborador
-// acredita a alguien.
+// para el día del evento, los que YA ESTÁN en el local y los que FALTAN
+// por entrar. Va cambiando solo, cada vez que un colaborador acredita a
+// alguien.
+//
+// Desde v115, el de la tele (MarcadorEntrada.jsx, él: «el formato de
+// Acomodación de 67 pastillas… al lado de los números grandes»): la misma
+// pieza que la pantalla, para que digan siempre lo mismo. Arriba, «Con
+// relleno / Sin relleno» para elegir entre los dos que él quiso tener (como
+// la franja del Equipo), guardado en este aparato.
 //
 // Se abre desde «Día del evento». En el Mac, en una ventana propia del
-// sistema (para llevarla a otra pantalla o a la tele); en el móvil, como
-// ventana dentro de la app. La cuenta es la misma que la del marcador
-// pequeño de la Lista de invitados (cuentaLlegadas): nunca dicen cosas
-// distintas.
-//
-// Para leerse a 10 metros (él, v70.7): centrado en la ventana, los rótulos
-// en una fila y los números en otra (a la misma altura los dos), y todo
-// creciendo con la ventana. El número, unos dos tercios del alto, sin
-// salirse de su mitad aunque tenga tres cifras.
-import { C, OP, T } from "../../theme";
+// sistema (para llevarla a otra pantalla o a la tele): el marcador llena
+// la ventana. En el móvil, en la barra de ventanas, a pantalla entera y en
+// vertical: solo los dos números. Dentro de la app, del ancho de siempre y
+// apaisado, como la tele.
+import { Fragment, useState } from "react";
+import { ArrowLeftRight } from "lucide-react";
+import { OP } from "../../theme";
 import { VentanaFlotante } from "../../components/VentanaFlotante";
-import { cuentaLlegadas } from "../../lib/invitados";
-
-// escala-libre: crecen con la ventana, para leerse de lejos; con un mínimo,
-// para el móvil.
-const TAMANO_NUMERO = "min(26vw, 62vh)";
-const TAMANO_ROTULO = `max(${T.titulo}px, min(4vw, 7vh))`;
-const TAMANO_PIE = `max(${T.normal}px, min(2.6vw, 4.5vh))`;
+import { Franja } from "../../components/SeccionPlegable";
+import { useCapaBarra } from "../../lib/capaBarra";
+import { MarcadorEntrada } from "../MarcadorEntrada";
+import { ESTILOS_MARCADOR, TEXTO_ESTILO, leerEstiloMarcador, guardarEstiloMarcador, otroEstilo } from "../../lib/marcadorPantalla";
 
 export function VentanaMarcador({ data, onCerrar, fijo }) {
-  const { yaEstan, faltan, esperados } = cuentaLlegadas(data.invitados, data.evento);
-  const columnas = [
-    { etiqueta: "Ya están", valor: yaEstan, color: C.ink },
-    { etiqueta: "Faltan", valor: faltan, color: C.peligro },
-  ];
+  const enLaBarra = useCapaBarra() === "marcador";
+  const lleno = fijo || enLaBarra;
+  const [estilo, setEstilo] = useState(() => leerEstiloMarcador());
+  const otro = otroEstilo(estilo);
+  const cambiar = () => {
+    guardarEstiloMarcador(otro);
+    setEstilo(otro);
+  };
   return (
     <VentanaFlotante clave="marcador" titulo="Acreditación" onCerrar={onCerrar} fijo={fijo} ancho="min(720px, calc(100vw - 48px))">
-      <div className="flex-1 flex flex-col justify-center">
-        <div className="grid grid-cols-2 gap-x-4 text-center items-end">
-          {columnas.map(({ etiqueta, color }) => (
-            <div key={etiqueta} style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: TAMANO_ROTULO, letterSpacing: 2, textTransform: "uppercase", color }}>
-              {etiqueta}
-            </div>
+      <div className="flex flex-col gap-2" style={lleno ? { height: "100%" } : undefined}>
+        <Franja
+          clara
+          rotulo={Object.values(ESTILOS_MARCADOR).map((clave, i) => (
+            <Fragment key={clave}>
+              {i > 0 && <span className="mx-1">/</span>}
+              <span data-estilo-marcador={clave} style={{ letterSpacing: 0, ...(estilo === clave ? { fontWeight: 700 } : { opacity: OP.tenue }) }}>
+                {TEXTO_ESTILO[clave]}
+              </span>
+            </Fragment>
           ))}
-          {columnas.map(({ etiqueta, valor, color }) => (
-            <div key={etiqueta} data-marcador={etiqueta} style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, lineHeight: 1, fontSize: TAMANO_NUMERO, color }}>
-              {valor}
-            </div>
-          ))}
+          accion={
+            <>
+              Cambiar
+              <ArrowLeftRight size={20} strokeWidth={2.5} aria-hidden />
+            </>
+          }
+          onClick={cambiar}
+          aria-label={`Cambiar a ${TEXTO_ESTILO[otro].toLowerCase()}`}
+          data-franja-marcador
+        />
+        <div className="relative w-full" style={lleno ? { flex: 1, minHeight: 0 } : { aspectRatio: "16 / 9" }}>
+          <MarcadorEntrada invitados={data.invitados} evento={data.evento} estilo={estilo} />
         </div>
-        <p className="text-center mt-2" style={{ fontSize: TAMANO_PIE, color: C.charcoal, opacity: OP.secundario }}>
-          de {esperados} que han pagado
-        </p>
       </div>
     </VentanaFlotante>
   );

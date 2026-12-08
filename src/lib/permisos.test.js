@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { PERMISOS, ETIQUETAS_PERMISOS, PERMISOS_DE_VISTA, PERMISOS_DE_EDICION, PERMISOS_EN_LA_APP, esDeEdicion, esDeLaApp, tienePermiso, GRUPOS_PERMISOS, ordenarPermisos } from "./permisos";
+import { PERMISOS, ETIQUETAS_PERMISOS, PERMISOS_DE_VISTA, PERMISOS_DE_EDICION, PERMISOS_EN_LA_APP, esDeEdicion, esDeLaApp, tienePermiso, GRUPOS_PERMISOS, ordenarPermisos, botonesDelVideo } from "./permisos";
 
 // El fallo que da origen a esto (usuario, 2026-09-21): el aviso rojo del
 // colaborador decía "Tienes permisos de edición" y metía en la lista
@@ -37,6 +37,7 @@ describe("los dos tipos de permiso", () => {
     // v112.7: llamar a los acomodadores en pleno evento, también.
     expect(esDeLaApp(PERMISOS.LLAMAR_ACOMODADORES)).toBe(true);
     expect(esDeLaApp(PERMISOS.LLAMAR_MESAS)).toBe(true);
+    expect(esDeLaApp(PERMISOS.MARCADOR_PANTALLA)).toBe(true);
     expect(esDeLaApp(PERMISOS.NOVEDADES_EDITAR)).toBe(false);
   });
 
@@ -101,3 +102,17 @@ describe("los grupos de la ventana Permisos", () => {
     ]);
   });
 });
+
+// v115 (él): «solo lo podrá activar el que tenga permiso en permisos».
+describe("lo que ve cada uno en Multimedia → Vídeo", () => {
+  const con = (...permisos) => ({ permisos });
+  it("el anfitrión, todo; Multimedia, todo menos «Marcador»; cada permiso suelto, su botón", () => {
+    expect(botonesDelVideo({ esAnfitrion: true })).toEqual({ todo: true, mesas: true, marcador: true });
+    expect(botonesDelVideo({ colaborador: con(PERMISOS.MULTIMEDIA) })).toEqual({ todo: true, mesas: true, marcador: false });
+    expect(botonesDelVideo({ colaborador: con(PERMISOS.LLAMAR_MESAS) })).toEqual({ todo: false, mesas: true, marcador: false });
+    expect(botonesDelVideo({ colaborador: con(PERMISOS.MARCADOR_PANTALLA) })).toEqual({ todo: false, mesas: false, marcador: true });
+    expect(botonesDelVideo({ colaborador: con() })).toEqual({ todo: false, mesas: false, marcador: false });
+    expect(botonesDelVideo()).toEqual({ todo: false, mesas: false, marcador: false });
+  });
+});
+

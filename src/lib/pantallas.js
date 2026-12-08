@@ -17,6 +17,9 @@
 // - La llamada a las mesas (v114, lib/llamadaMesas.js): cada pantalla
 //   cuenta sus diapositivas y la que se ve; la que no tiene los nombres
 //   (abierta sin la cuenta del anfitrión) lo dice, y el mando avisa.
+// - El marcador de la entrada (v115, lib/marcadorPantalla.js): en UNA
+//   pantalla, la que elige el mando; cada una cuenta cuál es y con qué
+//   estilo, y la que se abre después lo aprende de las demás.
 import { VIDEO_REPOSO } from "./ventanaMusica";
 
 export const NUMEROS_PANTALLA = [1, 2, 3, 4];
@@ -106,6 +109,9 @@ export function resumenPantallas(pantallas = {}, videos = [], version = null) {
     // ya avisa la versión).
     mesas: (lista.find((p) => p.sonido && p.mesas) || lista.find((p) => p.mesas))?.mesas || null,
     sinNombres: lista.filter((p) => p.mesas === null).map((p) => p.numero ?? null),
+    // El marcador: en qué pantalla y con qué estilo, según la que suena o
+    // la primera que lo cuenta (null: ninguna tiene los nombres).
+    marcador: (lista.find((p) => p.sonido && p.marcador) || lista.find((p) => p.marcador))?.marcador || null,
   };
 }
 
@@ -117,12 +123,13 @@ export function textoAnteriores(numeros) {
   return `Las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)} tienen una versión anterior: ${que.replace("ciérrala", "ciérralas").replace("abrirla", "abrirlas")}`;
 }
 
-// «La pantalla 2 no tiene los nombres…» / «Las pantallas 2 y 3…».
+// «La pantalla 2 no tiene los nombres…» / «Las pantallas 2 y 3…». Sin
+// ellos no hay ni mesas ni marcador.
 export function textoSinNombres(numeros) {
   const nombres = numeros.map((n) => (n == null ? "sin número" : String(n)));
-  const que = "con la cuenta del anfitrión (los nombres de las mesas solo los ve él).";
-  if (nombres.length === 1) return `La pantalla ${nombres[0]} no tiene los nombres para llamar a las mesas: ábrela ${que}`;
-  return `Las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)} no tienen los nombres para llamar a las mesas: ábrelas ${que}`;
+  const que = "con la cuenta del anfitrión (los nombres solo los ve él).";
+  if (nombres.length === 1) return `La pantalla ${nombres[0]} no tiene los nombres para las mesas y el marcador: ábrela ${que}`;
+  return `Las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)} no tienen los nombres para las mesas y el marcador: ábrelas ${que}`;
 }
 
 // «Falta «Fotos 1» en la pantalla 3» / «en las pantallas 2 y 3».

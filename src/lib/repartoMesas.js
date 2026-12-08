@@ -25,6 +25,10 @@ const puesto = (g) => {
   const i = ORDEN_NOMBRE.indexOf(g.rolFamiliar);
   return i === -1 ? ORDEN_NOMBRE.length : i;
 };
+// Quién nombra a una familia: el de Acomodación y el de la pastilla del
+// marcador de la pantalla (v115), siempre el mismo.
+export const quienNombra = (miembros) =>
+  [...miembros].sort((a, b) => puesto(a) - puesto(b) || nombreCompleto(a).localeCompare(nombreCompleto(b), "es"))[0];
 
 // Las familias que se sientan: quién las nombra, cuántos son, cuántos de
 // ellos aún sin confirmar (salen sombreados: él, «que se sombreen hasta
@@ -40,7 +44,7 @@ export function familiasParaRepartir(vista, { conSinConfirmar = false, ordenFami
     porClave.get(clave).push(g);
   }
   return [...porClave.entries()].map(([clave, miembros]) => {
-    const representante = [...miembros].sort((a, b) => puesto(a) - puesto(b) || nombreCompleto(a).localeCompare(nombreCompleto(b), "es"))[0];
+    const representante = quienNombra(miembros);
     const sinConfirmar = miembros.filter((g) => !g.confirmado).length;
     const conAlergia = miembros.filter(tieneAlergiaReal);
     return {

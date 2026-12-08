@@ -17,8 +17,8 @@
 //   Cronograma que se llama «Acomodación»; el anfitrión, siempre.
 import { filasAcomodadores } from "./familiasInvitacion";
 import { ordenarPorMesas, cuentaDeMesa } from "./ordenSentar";
-import { listaConY, paraBuscar } from "./formato";
-import { idsDePasos } from "./horasCronograma";
+import { listaConY } from "./formato";
+import { pasoQueSeLlama } from "./horasCronograma";
 
 // Lo que pinta la pantalla de cada familia: el apellido (en negrita, con
 // sus dos puntos), los nombres, su mesa y las otras, si está repartida.
@@ -56,11 +56,7 @@ export function limitarIndice(indice, total) {
 
 // El paso «Acomodación» del Cronograma: su id (el de Tiempo real), o null
 // si no hay ninguno que se llame así.
-export function pasoAcomodacion(bloques) {
-  const lista = Array.isArray(bloques) ? bloques : [];
-  const i = lista.findIndex((b) => paraBuscar(b?.texto).includes("acomod"));
-  return i === -1 ? null : idsDePasos(lista)[i];
-}
+export const pasoAcomodacion = (bloques) => pasoQueSeLlama(bloques, "acomod");
 
 // Por qué está apagado «Mesas» para un colaborador: { titulo, texto }, o
 // null si ya se puede (marcado «Acomodación» en Tiempo real).

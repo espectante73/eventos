@@ -10,11 +10,13 @@ import { Boton } from "../components/Boton";
 import { guardarAspecto, ASPECTO_POR_DEFECTO } from "../lib/temasMusica";
 import { cogerCerrojoMusica } from "../lib/ventanaMusica";
 import { useSesionSiempreViva } from "../lib/sesionViva";
+import { botonesDelVideo } from "../lib/permisos";
 
 // `comoPagina`: abierta como página propia (?musica) cambia el título de la
 // pestaña; dentro de la app (el móvil, con la barra de ventanas), no.
-// `soloMesas`: con solo el permiso «Llamar a las mesas» (v114.1).
-export function PaginaMusica({ data, comoPagina = true, soloMesas = false }) {
+// `botones`: lo que ve en Vídeo (botonesDelVideo, lib/permisos.js); sin
+// ellos, los del anfitrión o los de nadie, según la cuenta.
+export function PaginaMusica({ data, comoPagina = true, botones = botonesDelVideo({ esAnfitrion: data.esAnfitrion }) }) {
   // Como página propia suena por detrás de otras ventanas (lib/sesionViva.js).
   useSesionSiempreViva(comoPagina);
   // null mientras se comprueba; false si ya hay otra Música abierta aquí.
@@ -52,7 +54,7 @@ export function PaginaMusica({ data, comoPagina = true, soloMesas = false }) {
   return (
     <div style={{ height: "100%" }}>
       <ErrorBoundary alReiniciar={() => guardarAspecto(ASPECTO_POR_DEFECTO)}>
-        <VentanaMusicaEvento data={data} ventana={window} soloMesas={soloMesas} />
+        <VentanaMusicaEvento data={data} ventana={window} botones={botones} />
       </ErrorBoundary>
     </div>
   );

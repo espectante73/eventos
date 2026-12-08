@@ -284,7 +284,7 @@ describe("la página de Música", () => {
       video.estado(pantalla());
       video.estado(pantalla({ aparato: "b", numero: 2, mesas: null }));
     });
-    expect(de("[data-avisos-pantallas]").textContent).toBe("La pantalla 2 no tiene los nombres para llamar a las mesas: ábrela con la cuenta del anfitrión (los nombres de las mesas solo los ve él).");
+    expect(de("[data-avisos-pantallas]").textContent).toBe("La pantalla 2 no tiene los nombres para las mesas y el marcador: ábrela con la cuenta del anfitrión (los nombres solo los ve él).");
     const antes = Date.now();
     await pulsar(de("[data-empezar-mesas]"));
     const primera = video.ordenes.find(([accion]) => accion === "mesas");
@@ -333,9 +333,10 @@ describe("la página de Música", () => {
     video.ordenes.length = 0;
     const bloques = [{ texto: "Recepción", duracionMin: 15 }, { texto: "Acomodación", duracionMin: 20 }];
     const delCapitan = (reales) => ({ ...data, esAnfitrion: false, evento: { ...data.evento, cronogramaBloques: bloques, cronogramaReales: reales } });
+    const DEL_CAPITAN = { todo: false, mesas: true, marcador: false };
     let vista;
     await act(async () => {
-      vista = montar(<PaginaMusica data={delCapitan({})} soloMesas />);
+      vista = montar(<PaginaMusica data={delCapitan({})} botones={DEL_CAPITAN} />);
     });
     const de = (sel) => document.body.querySelector(sel);
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -352,13 +353,117 @@ describe("la página de Música", () => {
     vista.desmontar();
     // Marcada «Acomodación»: encendido.
     await act(async () => {
-      vista = montar(<PaginaMusica data={delCapitan({ "paso:acomodacion": "2026-12-11T19:02:00Z" })} soloMesas />);
+      vista = montar(<PaginaMusica data={delCapitan({ "paso:acomodacion": "2026-12-11T19:02:00Z" })} botones={DEL_CAPITAN} />);
     });
     await act(async () => video.estado({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, mesas: { titulos: ["Mesa 9", "Mesa 4"], indice: null } }));
     expect(de("[data-mesas-apagadas]")).toBeNull();
     await pulsar(de("[data-empezar-mesas]"));
     expect(video.ordenes.find(([accion]) => accion === "mesas").slice(0, 2)).toEqual(["mesas", 0]);
     expect(de("[data-mesa-en-pantalla]").textContent).toBe("Mesa 9");
+    vista.desmontar();
+  });
+
+  // v115 (él): «solo en una se pueda ver el marcador, las demás el logo…
+  // solo lo podrá activar el que tenga permiso en permisos… se apaga con
+  // Cóctel».
+  const pantallaConMarcador = (extra) => ({
+    aparato: "a",
+    version: VERSION_APP,
+    numero: 1,
+    poniendo: "logo",
+    hay: { logo: true, fotos1: true, fotos2: true },
+    puedeSonar: true,
+    mesas: { titulos: ["Mesa 9"], indice: null },
+    marcador: { en: null, estilo: "relleno" },
+    ...extra,
+  });
+
+  it("«Marcador»: se elige la pantalla y el estilo, y «Ninguna» lo quita", async () => {
+    conCerrojos(true);
+    video.ordenes.length = 0;
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const de = (sel) => document.body.querySelector(sel);
+    await pulsar(boton("Vídeo"));
+    await act(async () => {
+      video.estado(pantallaConMarcador());
+      video.estado(pantallaConMarcador({ aparato: "b", numero: 2 }));
+    });
+    expect(de("[data-tarjeta-marcador]")).toBeNull();
+    await pulsar(de("[data-empezar-marcador]"));
+    // Con dos pantallas, hay que elegir: aún no manda nada.
+    expect(video.ordenes.some(([accion]) => accion === "marcador")).toBe(false);
+    expect([...document.body.querySelectorAll("[data-marcador-pantalla]")].map((b) => b.dataset.marcadorPantalla)).toEqual(["ninguna", "1", "2"]);
+    expect(de("[data-aviso-marcador]").textContent).toBe("Se quita solo al marcar «Cóctel» en Tiempo real.");
+    await pulsar(de('[data-marcador-pantalla="2"]'));
+    const orden = video.ordenes.find(([accion]) => accion === "marcador");
+    expect(orden.slice(0, 2)).toEqual(["marcador", 2]);
+    expect(orden[2].estilo).toBe("relleno");
+    expect(de("[data-empezar-marcador]").getAttribute("aria-pressed")).toBe("true");
+    expect(de("[data-resumen-pantallas]").textContent).toBe("En pantalla: Logo · marcador en la 2 · 2 pantallas");
+    await pulsar(de('[data-estilo-pantalla="borde"]'));
+    expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1).slice(0, 2)).toEqual(["marcador", 2]);
+    expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1)[2].estilo).toBe("borde");
+    await pulsar(de('[data-marcador-pantalla="ninguna"]'));
+    expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1).slice(0, 2)).toEqual(["marcador", null]);
+    expect(de("[data-tarjeta-marcador]")).toBeNull();
+    vista.desmontar();
+  });
+
+  it("con una sola pantalla va directo a ella; marcado «Cóctel», apagado", async () => {
+    conCerrojos(true);
+    video.ordenes.length = 0;
+    const conCoctel = (reales) => ({ ...data, evento: { ...data.evento, cronogramaReales: reales } });
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={conCoctel({})} />);
+    });
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const de = (sel) => document.body.querySelector(sel);
+    await pulsar(boton("Vídeo"));
+    await act(async () => video.estado(pantallaConMarcador()));
+    await pulsar(de("[data-empezar-marcador]"));
+    expect(video.ordenes.find(([accion]) => accion === "marcador").slice(0, 2)).toEqual(["marcador", 1]);
+    vista.desmontar();
+    video.ordenes.length = 0;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={conCoctel({ "paso:coctel": "2026-12-11T18:20:00Z" })} />);
+    });
+    await pulsar(boton("Vídeo"));
+    await act(async () => video.estado(pantallaConMarcador({ marcador: { en: 1, estilo: "relleno" } })));
+    expect(de("[data-marcador-terminado]").textContent).toBe("Se quitó con «Cóctel»");
+    expect(de("[data-empezar-marcador]").getAttribute("aria-pressed")).toBe("false");
+    expect(de("[data-tarjeta-marcador]")).toBeNull();
+    await pulsar(de("[data-empezar-marcador]"));
+    expect(document.body.textContent).toContain("La acreditación ha terminado");
+    expect(video.ordenes.some(([accion]) => accion === "marcador")).toBe(false);
+    vista.desmontar();
+  });
+
+  it("solo con el permiso del marcador: solo «Marcador»; sin él, ni el anfitrión ve otro botón de más", async () => {
+    conCerrojos(true);
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={{ ...data, esAnfitrion: false }} botones={{ todo: false, mesas: false, marcador: true }} />);
+    });
+    const botones = () => [...document.body.querySelectorAll("button")].map((b) => b.textContent.trim());
+    expect(botones()).not.toContain("Audio");
+    expect(botones()).not.toContain("Fotos 1");
+    expect(document.body.querySelector("[data-empezar-mesas]")).toBeNull();
+    expect(document.body.querySelector("[data-empezar-marcador]")).not.toBeNull();
+    vista.desmontar();
+    // Multimedia entera sin el permiso del marcador (el DJ): sin «Marcador».
+    await act(async () => {
+      vista = montar(<PaginaMusica data={{ ...data, esAnfitrion: false }} botones={{ todo: true, mesas: true, marcador: false }} />);
+    });
+    await act(async () => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(document.body.querySelector("[data-empezar-mesas]")).not.toBeNull();
+    expect(document.body.querySelector("[data-empezar-marcador]")).toBeNull();
     vista.desmontar();
   });
 });

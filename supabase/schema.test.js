@@ -751,6 +751,11 @@ describe("los canales en vivo, solo con sesión y permiso", () => {
     );
   });
 
+  // v115 (él): «solo lo podrá activar el que tenga permiso en permisos».
+  it("y quien tenga «Poner el marcador en la pantalla»", () => {
+    expect(cuerpoDe("puede_usar_canal")).toMatch(/when 'video-evento' then [^\n]*\n\s+or colaborador_tiene_permiso\('llamar_mesas'\) or colaborador_tiene_permiso\('marcador_pantalla'\)\n/);
+  });
+
   it("las políticas de realtime.messages preguntan a puede_usar_canal, solo con sesión", () => {
     expect(sql).toMatch(/CREATE POLICY canales_leer ON realtime\.messages FOR SELECT TO authenticated[^;]*puede_usar_canal/);
     expect(sql).toMatch(/CREATE POLICY canales_escribir ON realtime\.messages FOR INSERT TO authenticated[^;]*puede_usar_canal/);

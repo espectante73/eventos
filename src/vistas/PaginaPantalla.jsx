@@ -17,6 +17,12 @@
 // Las pasa el mando y todas cambian a la vez. Solo con la cuenta del
 // anfitrión (los nombres y las mesas son suyos); debajo, el Logo en bucle.
 //
+// El marcador de la entrada (v115, lib/marcadorPantalla.js, él: «si tengo
+// 3 pantallas que solo en una se pueda ver el marcador, las demás el
+// logo»): en la pantalla que elige el mando; las demás, el Logo. Se quita
+// solo al marcar «Cóctel» en Tiempo real. La que se abre después aprende
+// de las demás en cuál va. También solo con la cuenta del anfitrión.
+//
 // Los vídeos viven dentro del navegador de ESTE Mac (lib/almacenPistas.js):
 // se cargan una vez en Multimedia → Vídeo, en el mismo ordenador, y esa
 // noche no se descarga nada.
@@ -39,6 +45,8 @@ import {
 } from "../lib/pantallas";
 import { diapositivasMesas, tituloDiapositiva, limitarIndice } from "../lib/llamadaMesas";
 import { DiapositivaMesa } from "./DiapositivaMesa";
+import { MarcadorEntrada } from "./MarcadorEntrada";
+import { estiloValido, marcadorTerminado } from "../lib/marcadorPantalla";
 import { PantallaCargando } from "../components/PantallaCargando";
 import { useSesionSiempreViva } from "../lib/sesionViva";
 import { Boton } from "../components/Boton";
@@ -119,7 +127,7 @@ function Reproductor({ data }) {
 
   // La llamada a las mesas: sus diapositivas (null sin la cuenta del
   // anfitrión) y la que se ve (null: ninguna).
-  const { esAnfitrion, invitados, ordenFamiliares, colaboradores, mesas } = data || {};
+  const { esAnfitrion, invitados, ordenFamiliares, colaboradores, mesas, evento } = data || {};
   const diapositivas = useMemo(
     () => (esAnfitrion ? diapositivasMesas({ invitados, ordenFamiliares, colaboradores, mesas }) : null),
     [esAnfitrion, invitados, ordenFamiliares, colaboradores, mesas]
@@ -139,6 +147,18 @@ function Reproductor({ data }) {
     else hacer();
   }, []);
   useEffect(() => () => clearTimeout(mesaRef.current), []);
+
+  // El marcador: en qué pantalla (null: ninguna) y con qué estilo. Lo dice
+  // el mando o, en una recién abierta, lo que cuentan las demás.
+  const [marcador, setMarcador] = useState({ en: null, estilo: estiloValido() });
+  const marcadorConocidoRef = useRef(false);
+  const terminado = marcadorTerminado(evento);
+  const conMarcador = Boolean(esAnfitrion) && !terminado && marcador.en != null && marcador.en === numero;
+  // Una vez visto, se queda montado para fundirse al quitarlo.
+  const marcadorVistoRef = useRef(false);
+  if (conMarcador) marcadorVistoRef.current = true;
+  const marcadorRef = useRef(marcador);
+  marcadorRef.current = marcador;
 
   // Lee los vídeos guardados. No se liberan las URL viejas al recargar:
   // la que se está viendo dejaría de verse. Se liberan al cerrar.
@@ -296,12 +316,14 @@ function Reproductor({ data }) {
       mesas: mesasRef.current.diapositivas
         ? { titulos: mesasRef.current.diapositivas.map(tituloDiapositiva), indice: mesasRef.current.indice }
         : null,
+      // El marcador: en cuál y con qué estilo (null: sin los nombres).
+      marcador: mesasRef.current.diapositivas ? { en: marcadorRef.current.en, estilo: marcadorRef.current.estilo } : null,
     };
   };
   const { enviarEstado, aparato } = useMandoMusica({
     canal: CANAL_VIDEO,
     rol: "pantalla",
-    onOrden: ({ accion, valor, a, desde } = {}) => {
+    onOrden: ({ accion, valor, a, desde, estilo } = {}) => {
       if (accion === "poner") {
         // Un vídeo quita la llamada a las mesas, cuando él arranca.
         poner(valor, a);
@@ -312,7 +334,18 @@ function Reproductor({ data }) {
         if (indice == null) return;
         // Debajo, el Logo: si sonaba un vídeo, se calla.
         if (poniendoRef.current !== VIDEO_REPOSO) poner(VIDEO_REPOSO, a);
+        // La llamada a las mesas, en todas: el marcador, fuera.
+        setMarcador((m) => ({ ...m, en: null }));
         aSuHora(a, () => setIndiceMesa(indice));
+      } else if (accion === "marcador") {
+        marcadorConocidoRef.current = true;
+        const en = valor == null || !Number.isFinite(Number(valor)) ? null : Number(valor);
+        // Al encenderlo, las demás, el Logo: fuera las mesas y el vídeo.
+        if (en != null && marcadorRef.current.en == null) {
+          if (poniendoRef.current !== VIDEO_REPOSO) poner(VIDEO_REPOSO, a);
+          aSuHora(a, () => setIndiceMesa(null));
+        }
+        setMarcador({ en, estilo: estiloValido(estilo) });
       } else if (accion === "terminarMesas") aSuHora(a, () => setIndiceMesa(null));
       else if (accion === "recargar") cargar();
       else if (accion === "pedirEstado") enviarEstado(estado());
@@ -324,8 +357,16 @@ function Reproductor({ data }) {
         setSilenciado(false);
       } else if (accion === "silencio") setSilenciado(Boolean(valor));
     },
-    // Las demás pantallas también se anuncian: su número.
-    onEstado: (e) => e?.aparato && setOtras((o) => apuntarEstado(o, e)),
+    // Las demás pantallas también se anuncian: su número y, a la recién
+    // abierta, en cuál va el marcador.
+    onEstado: (e) => {
+      if (!e?.aparato) return;
+      setOtras((o) => apuntarEstado(o, e));
+      if (!marcadorConocidoRef.current && e.marcador) {
+        marcadorConocidoRef.current = true;
+        setMarcador({ en: e.marcador.en ?? null, estilo: estiloValido(e.marcador.estilo) });
+      }
+    },
   });
   useEffect(() => {
     enviarEstado(estado());
@@ -335,7 +376,7 @@ function Reproductor({ data }) {
     }, LATIDO_ESTADO);
     return () => clearInterval(latido);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poniendo, urls, numero, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, enviarEstado]);
+  }, [poniendo, urls, numero, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, marcador, enviarEstado]);
 
   // Pantalla completa, y que el Mac no se duerma mientras está abierta.
   useEffect(() => {
@@ -383,7 +424,13 @@ function Reproductor({ data }) {
           <DiapositivaMesa d={ultimaMesaRef.current} />
         </div>
       )}
-      {urls && !urls[VIDEO_REPOSO] && indiceMesa == null && (
+      {/* El marcador, en la elegida; al quitarlo, se funde. */}
+      {marcadorVistoRef.current && (
+        <div className="absolute inset-0" style={{ opacity: conMarcador ? 1 : 0, transition: `opacity ${FUNDIDO}ms ease`, pointerEvents: "none" }} data-velo-marcador>
+          <MarcadorEntrada invitados={invitados} evento={evento} estilo={marcador.estilo} />
+        </div>
+      )}
+      {urls && !urls[VIDEO_REPOSO] && indiceMesa == null && !conMarcador && (
         <Aviso titulo="Falta el vídeo del logo" texto="Cárgalo en Multimedia → Vídeo, en este mismo ordenador." />
       )}
       {!completa && (

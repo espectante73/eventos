@@ -19,9 +19,15 @@
 // al Logo). Las diapositivas las cuenta cada pantalla: el mando no
 // necesita los nombres.
 //
-// `soloMesas` (v114.1): el capitán de acomodadores ve solo «Mesas».
+// `botones` (botonesDelVideo, lib/permisos.js): sin `todo`, solo «Mesas»
+// (v114.1, el capitán de acomodadores) y/o «Marcador» (v115).
 // `apagadoMesas` ({ titulo, texto } o null): por qué aún no se puede
 // (para un colaborador, hasta que se marca «Acomodación» en Tiempo real).
+//
+// El marcador de la entrada (v115, lib/marcadorPantalla.js): «Marcador» lo
+// pone en la pantalla que se elija (las demás, el Logo), con relleno o sin
+// él. Se quita con «Ninguna» o, solo, al marcar «Cóctel» en Tiempo real
+// (`estadoMarcador`: { terminado, sinPaso }).
 import { useEffect, useRef, useState } from "react";
 import { Monitor, MonitorOff, Upload, Play, Pause, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
@@ -43,6 +49,7 @@ import { VERSION_APP } from "../../constants";
 import { PASO_VOLUMEN, ajustarPorcentaje } from "../../lib/volumen";
 import { formatearTiempo } from "../../lib/formato";
 import { useMantenerPulsado } from "../../lib/useMantenerPulsado";
+import { ESTILOS_MARCADOR, TEXTO_ESTILO, estiloValido } from "../../lib/marcadorPantalla";
 
 const REPASO_PANTALLAS = 3000; // cada cuánto se olvidan las que se cerraron
 const AVANCE = 1000; // cada cuánto se mueve la barra de avance
@@ -53,7 +60,24 @@ const AJUSTE_VISIBLE = 1500;
 // vez) y lo cuenta un instante más tarde.
 const AJUSTE_MESA = 2500;
 
-export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, materialPlay, rellenoAvance, M, SUAVE, esTactil, preguntar, soloMesas = false, apagadoMesas = null }) {
+export function PanelVideo({
+  P,
+  tecla,
+  tarjeta,
+  hueco,
+  cifra,
+  etiqueta,
+  materialPlay,
+  rellenoAvance,
+  M,
+  SUAVE,
+  esTactil,
+  preguntar,
+  botones = { todo: true, mesas: true, marcador: false },
+  apagadoMesas = null,
+  estadoMarcador = { terminado: false, sinPaso: false },
+}) {
+  const soloPantalla = !botones.todo;
   // Lo último que ha contado cada pantalla, por aparato.
   const [pantallas, setPantallas] = useState({});
   const { hayPantalla: hayPresente, enviarOrden } = useMandoMusica({
@@ -71,6 +95,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
     return () => clearInterval(avance);
   }, []);
   const r = resumenPantallas(pantallas, VIDEOS, VERSION_APP);
+  const cuantosBotones = (soloPantalla ? 0 : VIDEOS.length) + (botones.mesas ? 1 : 0) + (botones.marcador ? 1 : 0);
   const hayPantalla = hayPresente || r.cuantas > 0;
 
   // El transporte, el de la pantalla que manda (la que suena o la 1).
@@ -113,6 +138,22 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
     ajusteMesaRef.current = { valor: indice, hasta: Date.now() + AJUSTE_MESA };
     setAhora(Date.now());
     enviarOrden(indice == null ? "terminarMesas" : "mesas", indice, { a: horaDeArranque() });
+  };
+
+  // El marcador: en qué pantalla y con qué estilo, lo que cuentan las
+  // pantallas y, mientras llega, lo que acaba de pedir el mando.
+  const ajusteMarcadorRef = useRef(null);
+  const marcador =
+    ajusteMarcadorRef.current && Date.now() < ajusteMarcadorRef.current.hasta
+      ? ajusteMarcadorRef.current.valor
+      : { en: r.marcador?.en ?? null, estilo: estiloValido(r.marcador?.estilo) };
+  const enMarcador = !estadoMarcador.terminado && marcador.en != null;
+  // La tarjeta para elegir la pantalla, abierta al tocar «Marcador».
+  const [eligiendoMarcador, setEligiendoMarcador] = useState(false);
+  const ponerMarcador = (en, estilo = marcador.estilo) => {
+    ajusteMarcadorRef.current = { valor: { en, estilo }, hasta: Date.now() + AJUSTE_MESA };
+    setAhora(Date.now());
+    enviarOrden("marcador", en, { estilo, a: horaDeArranque() });
   };
 
   // Recién conectado, el mando no sabe nada: se lo pide a la pantalla.
@@ -166,6 +207,28 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
     if (!enMesas) irAMesa(0);
   };
 
+  const empezarMarcador = () => {
+    if (estadoMarcador.terminado) {
+      aviso("La acreditación ha terminado", "El marcador se quitó al marcar «Cóctel» en Tiempo real. Si se marcó sin querer, desmárcalo allí.");
+      return;
+    }
+    if (!hayPantalla) {
+      aviso("La pantalla no está abierta", "Ábrela en el ordenador de la tele: Multimedia → Vídeo → «Abrir la pantalla».");
+      return;
+    }
+    if (!r.marcador) {
+      aviso("Las pantallas no tienen los nombres", "Ábrelas con la cuenta del anfitrión: las familias solo las ve él.");
+      return;
+    }
+    setEligiendoMarcador(true);
+    // Con una sola pantalla, directo a ella.
+    if (!enMarcador && r.numeradas.length === 1) ponerMarcador(r.numeradas[0].numero);
+  };
+  const quitarMarcador = () => {
+    setEligiendoMarcador(false);
+    ponerMarcador(null);
+  };
+
   // El sonido, en una sola pantalla o en ninguna (`numero` null).
   const elegirSonido = ({ numero, puedeSonar }) => {
     if (!puedeSonar) {
@@ -209,11 +272,11 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
         {hayPantalla ? <Monitor size={18} /> : <MonitorOff size={18} />}
         <span data-resumen-pantallas>
           {hayPantalla
-            ? `En pantalla: ${enMesas ? titulosMesas[indiceMesa] : VIDEOS.find((v) => v.clave === r.poniendo)?.titulo || "nada todavía"}${r.cuantas > 0 ? ` · ${textoPantallas(r.cuantas)}` : ""}`
+            ? `En pantalla: ${enMesas ? titulosMesas[indiceMesa] : VIDEOS.find((v) => v.clave === r.poniendo)?.titulo || "nada todavía"}${enMarcador ? ` · marcador en la ${marcador.en}` : ""}${r.cuantas > 0 ? ` · ${textoPantallas(r.cuantas)}` : ""}`
             : "La pantalla no está abierta"}
         </span>
       </div>
-      {avisos.length > 0 && !soloMesas && (
+      {avisos.length > 0 && !soloPantalla && (
         <div data-avisos-pantallas className="flex flex-col gap-1 px-4 py-2" style={{ ...tarjeta, color: P.oro, fontSize: M.texto }}>
           {avisos.map((a) => (
             <span key={a}>{a}</span>
@@ -221,10 +284,10 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
         </div>
       )}
 
-      {/* Los tres vídeos y «Mesas»: en el móvil, de dos en dos (en una fila
-          no caben sus nombres); en el ordenador, los cuatro en una. */}
-      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${soloMesas ? 1 : esTactil ? 2 : VIDEOS.length + 1}, minmax(0, 1fr))` }}>
-        {!soloMesas && VIDEOS.map(({ clave, titulo }) => {
+      {/* Los tres vídeos, «Mesas» y «Marcador»: en el móvil, de dos en dos
+          (en una fila no caben sus nombres); en el ordenador, todos en una. */}
+      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${esTactil ? Math.min(2, cuantosBotones) : cuantosBotones}, minmax(0, 1fr))` }}>
+        {!soloPantalla && VIDEOS.map(({ clave, titulo }) => {
           const enPantalla = !enMesas && r.poniendo === clave;
           const falta = r.faltaEnTodas(clave);
           return (
@@ -246,6 +309,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
             </button>
           );
         })}
+        {botones.mesas && (
         <button
           data-empezar-mesas
           onClick={empezarMesas}
@@ -263,7 +327,75 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
           )}
           {enMesas && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
         </button>
+        )}
+        {botones.marcador && (
+          <button
+            data-empezar-marcador
+            onClick={empezarMarcador}
+            className="relative flex flex-col items-center justify-center gap-1 p-2"
+            style={{ minHeight: M.bloque + 14, borderRadius: 14, transition: SUAVE, ...tecla(enMarcador), opacity: estadoMarcador.terminado ? 0.45 : 1 }}
+            aria-pressed={enMarcador}
+            aria-disabled={estadoMarcador.terminado}
+          >
+            <span style={{ fontSize: M.nombre, fontWeight: 600, color: enMarcador ? P.texto : P.tenue }}>Marcador</span>
+            {estadoMarcador.terminado && (
+              <span data-marcador-terminado style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
+                Se quitó con «Cóctel»
+              </span>
+            )}
+            {enMarcador && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
+          </button>
+        )}
       </div>
+
+      {/* El marcador: en qué pantalla (las demás, el Logo) y con relleno o
+          sin él. «Ninguna» lo quita. */}
+      {botones.marcador && !estadoMarcador.terminado && (eligiendoMarcador || enMarcador) && (
+        <div data-tarjeta-marcador className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
+          <span style={etiqueta}>Marcador en la pantalla</span>
+          <div className="flex flex-wrap gap-2">
+            {[{ numero: null }, ...r.numeradas].map(({ numero }) => {
+              const activa = numero == null ? marcador.en == null : marcador.en === numero;
+              return (
+                <button
+                  key={numero ?? "ninguna"}
+                  data-marcador-pantalla={numero ?? "ninguna"}
+                  onClick={() => (numero == null ? quitarMarcador() : ponerMarcador(numero))}
+                  aria-pressed={activa}
+                  className="flex items-center justify-center gap-2"
+                  style={{ minHeight: 44, minWidth: 56, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activa), color: activa ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto }}
+                >
+                  {numero == null ? "Ninguna" : numero}
+                  {activa && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex gap-2 mt-1">
+            {Object.values(ESTILOS_MARCADOR).map((estilo) => {
+              const activo = marcador.estilo === estilo;
+              return (
+                <button
+                  key={estilo}
+                  data-estilo-pantalla={estilo}
+                  onClick={() => ponerMarcador(marcador.en, estilo)}
+                  aria-pressed={activo}
+                  className="flex-1 flex items-center justify-center gap-2"
+                  style={{ minHeight: 44, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activo), color: activo ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto }}
+                >
+                  {TEXTO_ESTILO[estilo]}
+                  {activo && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
+                </button>
+              );
+            })}
+          </div>
+          <span data-aviso-marcador style={{ ...etiqueta, color: P.tenue }}>
+            {estadoMarcador.sinPaso
+              ? "En el Cronograma no hay ningún paso «Cóctel»: quítalo con «Ninguna»."
+              : "Se quita solo al marcar «Cóctel» en Tiempo real."}
+          </span>
+        </div>
+      )}
 
       {/* Llamando a las mesas: cuál se ve, Anterior / Siguiente y Terminar. */}
       {enMesas && (
@@ -318,7 +450,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
       )}
 
       {/* En marcha o en pausa, por dónde va, y el botón grande de Audio. */}
-      {r.cuantas > 0 && !enMesas && !soloMesas && (
+      {r.cuantas > 0 && !enMesas && !soloPantalla && (
         <div data-transporte-video className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
           <div className="flex items-baseline justify-between gap-3">
             <span data-estado-video className="flex items-center gap-1.5 truncate" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
@@ -365,7 +497,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
 
       {/* El sonido (v113, él: «que haya que elegirla expresamente»): por
           defecto, ninguna. Apagada, la que aún no ha tenido su toque. */}
-      {r.cuantas > 0 && !soloMesas && (
+      {r.cuantas > 0 && !soloPantalla && (
         <div className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
           <span style={etiqueta}>Sonido del vídeo</span>
           <div className="flex flex-wrap gap-2">
@@ -468,7 +600,7 @@ export function PanelVideo({ P, tecla, tarjeta, hueco, cifra, etiqueta, material
         </div>
       )}
 
-      {!esTactil && !soloMesas && (
+      {!esTactil && !soloPantalla && (
         <div className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
           <span style={etiqueta}>Vídeos de este ordenador</span>
           {VIDEOS.map(({ clave, titulo }) => (

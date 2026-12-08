@@ -69,3 +69,13 @@ export function idsDePasos(bloques) {
     return vistos[id] > 1 ? `${id}#${vistos[id]}` : id;
   });
 }
+
+// El id (el de Tiempo real) del primer paso cuyo nombre lleva `palabra`,
+// sin tildes ni mayúsculas, o null si no hay ninguno: «Acomodación» enciende
+// «Mesas» (v114.1) y «Cóctel» apaga el marcador de la pantalla (v115).
+export function pasoQueSeLlama(bloques, palabra) {
+  const lista = Array.isArray(bloques) ? bloques : [];
+  const buscada = normalizarPaso(palabra);
+  const i = lista.findIndex((b) => normalizarPaso(b?.texto).includes(buscada));
+  return i === -1 ? null : idsDePasos(lista)[i];
+}

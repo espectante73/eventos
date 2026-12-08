@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115",
+    cambios: [
+      "Marcador de la entrada nuevo: a la izquierda, «Ya están» y «Faltan», cada uno en su recuadro; a la derecha, en tres columnas, una pastilla por familia (la de su QR), de la A a la Z. Al acreditarla se pone verde; si falta alguien de la familia, lleva el borde verde y la cuenta («1/4»). Sin iconos y sin ninguna referencia a los pagos.",
+      "Con relleno o sin relleno, a elegir: en la ventana «Acreditación», con «Cambiar» arriba (lo recuerda cada aparato); en las pantallas, desde el mando.",
+      "Multimedia → Vídeo, botón nuevo «Marcador»: lo pone en la pantalla que se elija (1, 2, 3…) y las demás quedan con el Logo. «Ninguna» lo quita, y se quita solo al marcar «Cóctel» en Tiempo real. La pantalla que se abre después aprende de las demás en cuál va.",
+      "Permiso nuevo «Poner el marcador de la entrada en la pantalla» (Permisos → El día del evento): con él, un colaborador ve en Multimedia solo «Marcador». Ni el permiso Multimedia lo da; el anfitrión, siempre.",
+    ],
+  },
+  {
     version: "114.1",
     cambios: [
       "Permiso nuevo «Llamar a las mesas en la pantalla» (Permisos → El día del evento), pensado para el capitán de acomodadores: en Multimedia ve solo el botón «Mesas», con Anterior, Siguiente y Terminar; ni Audio, ni los vídeos, ni el sonido.",

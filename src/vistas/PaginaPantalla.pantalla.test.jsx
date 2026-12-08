@@ -95,6 +95,7 @@ describe("la pantalla de la tele", () => {
       volumen: 80,
       silenciado: false,
       mesas: null,
+      marcador: null,
     });
     vista.desmontar();
   });
@@ -309,6 +310,86 @@ describe("la llamada a las mesas", () => {
     expect(diapositiva()).toBeNull();
     await act(async () => vi.advanceTimersByTime(800));
     expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-9");
+    vista.desmontar();
+  });
+});
+
+// v115 (él): «si tengo 3 pantallas que solo en una se pueda ver el
+// marcador, las demás el logo… se apaga con Cóctel».
+describe("el marcador de la entrada", () => {
+  const bloques = [{ texto: "Recepción" }, { texto: "Cóctel" }, { texto: "Acomodación" }];
+  const conEvento = (reales = {}) => ({
+    ...delAnfitrion,
+    invitados: [...delAnfitrion.invitados.slice(0, 1).map((g) => ({ ...g, presente: true })), ...delAnfitrion.invitados.slice(1)],
+    evento: { cronogramaBloques: bloques, cronogramaReales: reales },
+  });
+  const marcador = () => document.body.querySelector("[data-velo-marcador]");
+
+  it("solo en la pantalla elegida, con las demás en el Logo (calla el vídeo y quita las mesas)", async () => {
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir(conEvento());
+    expect(estados.at(-1).marcador).toEqual({ en: null, estilo: "relleno" });
+    expect(marcador()).toBeNull();
+    // Elegida otra pantalla: esta, nada (sigue con lo suyo), pero lo sabe.
+    await act(async () => ordenes({ accion: "marcador", valor: 2, estilo: "borde" }));
+    expect(marcador()).toBeNull();
+    expect(estados.at(-1).marcador).toEqual({ en: 2, estilo: "borde" });
+    vista.desmontar();
+  });
+
+  it("en la elegida: el marcador encima; el vídeo y las mesas, fuera", async () => {
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir(conEvento());
+    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    await act(async () => ordenes({ accion: "mesas", valor: 0 }));
+    await act(async () => ordenes({ accion: "marcador", valor: 1, estilo: "relleno" }));
+    expect(marcador().style.opacity).toBe("1");
+    expect(document.body.querySelector('[data-marcador="Ya están"]').textContent).toBe("1");
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    expect(estados.at(-1).mesas.indice).toBeNull();
+    // Cambia el estilo desde el mando.
+    await act(async () => ordenes({ accion: "marcador", valor: 1, estilo: "borde" }));
+    expect(document.body.querySelector("[data-marcador-entrada]").dataset.marcadorEntrada).toBe("borde");
+    // «Ninguna»: se funde.
+    await act(async () => ordenes({ accion: "marcador", valor: null, estilo: "borde" }));
+    expect(marcador().style.opacity).toBe("0");
+    vista.desmontar();
+  });
+
+  it("al marcar «Cóctel» en Tiempo real se quita solo", async () => {
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir(conEvento());
+    await act(async () => ordenes({ accion: "marcador", valor: 1 }));
+    expect(marcador().style.opacity).toBe("1");
+    await act(async () => vista.pintar(<PaginaPantalla data={conEvento({ "paso:coctel": "2026-12-11T18:20:00Z" })} />));
+    expect(marcador().style.opacity).toBe("0");
+    vista.desmontar();
+  });
+
+  it("la que se abre después aprende de las demás en cuál va", async () => {
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "3");
+    const vista = await abrir(conEvento());
+    await act(async () => otraPantalla({ aparato: "otra", numero: 1, marcador: { en: 3, estilo: "borde" } }));
+    expect(marcador().style.opacity).toBe("1");
+    expect(document.body.querySelector("[data-marcador-entrada]").dataset.marcadorEntrada).toBe("borde");
+    // Lo que diga el mando después manda; lo de otra pantalla, ya no.
+    await act(async () => ordenes({ accion: "marcador", valor: null }));
+    await act(async () => otraPantalla({ aparato: "otra", numero: 1, marcador: { en: 3, estilo: "borde" } }));
+    expect(marcador().style.opacity).toBe("0");
+    vista.desmontar();
+  });
+
+  it("sin la cuenta del anfitrión no tiene los nombres: lo dice y no lo enseña", async () => {
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir({ ...conEvento(), esAnfitrion: false });
+    expect(estados.at(-1).marcador).toBeNull();
+    await act(async () => ordenes({ accion: "marcador", valor: 1 }));
+    expect(marcador()).toBeNull();
     vista.desmontar();
   });
 });

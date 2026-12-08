@@ -801,10 +801,11 @@ CREATE FUNCTION public.puede_usar_canal(p_canal text) RETURNS boolean
     -- El mando de la música: el anfitrión y el colaborador con el
     -- permiso Multimedia (v57.2).
     when 'musica-evento' then es_anfitrion() or colaborador_tiene_permiso('multimedia')
-    -- La pantalla de la tele (v58): los mismos que la música y quien solo
-    -- llama a las mesas (v114.1, el capitán de acomodadores).
+    -- La pantalla de la tele (v58): los mismos que la música, quien solo
+    -- llama a las mesas (v114.1, el capitán de acomodadores) y quien pone
+    -- el marcador de la entrada (v115).
     when 'video-evento' then es_anfitrion() or colaborador_tiene_permiso('multimedia')
-      or colaborador_tiene_permiso('llamar_mesas')
+      or colaborador_tiene_permiso('llamar_mesas') or colaborador_tiene_permiso('marcador_pantalla')
     -- Las llegadas del día: el anfitrión y los colaboradores.
     when 'asistencia-evento' then es_anfitrion()
       or exists (select 1 from colaboradores c where c."authUserId" = auth.uid())
