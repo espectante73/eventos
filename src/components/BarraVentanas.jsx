@@ -21,7 +21,9 @@
 // escondido»): con ventanas abiertas, en la esquina del pulgar solo se ve
 // la flecha «« 3» (cuántas hay). Tocarla saca las ventanas y la casita; la
 // flecha se queda quieta y pasa a «»», que las vuelve a esconder. Al elegir
-// una (o la casita), se esconden solas, como un submenú.
+// una (o la casita), se esconden solas, como un submenú. Equipo, también
+// dentro (v116.6, él: «el icono de acomodador colaborador es otro icono
+// más»), haya ventanas o no; y la cuenta es de todos los iconos que salen.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Home } from "lucide-react";
 import { Boton } from "./Boton";
@@ -108,10 +110,10 @@ export function contarEscondidas(fila, piezas) {
 }
 const IconoEquipo = ICONOS_VENTANAS.equipo;
 
-// `onEquipo` (él, v73.3): el cuadradito de Equipo, SIEMPRE, el primero y
-// fijo en la esquina del pulgar; la casita y las ventanas abiertas salen a
-// su lado. Así la barra está siempre (en el inicio del anfitrión y en el
-// del colaborador), y frente a ella, del otro lado, el sello de los días.
+// `onEquipo` (él, v73.3): el cuadradito de Equipo. Así la barra está
+// siempre (en el inicio del anfitrión y en el del colaborador), y frente a
+// ella, del otro lado, el sello de los días. Desde v116.6, dentro del
+// submenú, junto a la casita, haya ventanas o no.
 export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo }) {
   // Con algo escrito sin guardar, su X pregunta si se descarta (v61.2).
   const haySinGuardar = useSinGuardar();
@@ -128,10 +130,17 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
   const ventanas = abiertas.map((clave) => VENTANAS_MOVIL[clave]).filter(Boolean);
   // El submenú: escondido salvo al tocar la flecha (v116.4).
   const [desplegada, setDesplegada] = useState(false);
-  // Sin ventanas no hay nada que esconder: la próxima vez, otra vez plegada.
+  // Al cerrar la última ventana, el submenú se recoge.
   useEffect(() => {
     if (!conVentanas) setDesplegada(false);
   }, [conVentanas]);
+  // Todos los iconos que esconde: las ventanas, la casita (con ventanas) y
+  // Equipo (v116.6).
+  const cuantos = ventanas.length + (conVentanas ? 1 : 0) + (onEquipo ? 1 : 0);
+  const abrirEquipo = () => {
+    setDesplegada(false);
+    onEquipo();
+  };
   // Elegir una ventana (o la casita) la pone delante y esconde el submenú.
   const elegir = (clave) => {
     setDesplegada(false);
@@ -233,16 +242,11 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
             className="relative flex items-end flex-shrink-0 pointer-events-auto order-last zurdo:order-first zurdo:flex-row-reverse"
             style={{ gap: GAP, padding: `0 ${RELLENO_FILA.lado}px ${RELLENO_FILA.abajo}px` }}
           >
-            {conVentanas ? (
-              <>
-                {desplegada && (
-                  <Cuadradito titulo={INICIO.titulo} icono={INICIO.icono} delante={delante === INICIO.clave} onClick={() => elegir(INICIO.clave)} />
-                )}
-                <FlechaSubmenu abierta={desplegada} cuantas={ventanas.length} onClick={() => setDesplegada((d) => !d)} />
-              </>
-            ) : (
-              <Cuadradito titulo="Equipo" icono={IconoEquipo} onClick={onEquipo} />
+            {desplegada && onEquipo && <Cuadradito titulo="Equipo" icono={IconoEquipo} onClick={abrirEquipo} />}
+            {desplegada && conVentanas && (
+              <Cuadradito titulo={INICIO.titulo} icono={INICIO.icono} delante={delante === INICIO.clave} onClick={() => elegir(INICIO.clave)} />
             )}
+            <FlechaSubmenu abierta={desplegada} cuantas={cuantos} onClick={() => setDesplegada((d) => !d)} />
           </div>
         )}
       </div>
@@ -272,11 +276,11 @@ function Flecha({ lado, cuantas, onClick }) {
   );
 }
 
-// La flecha del submenú (v116.4): cerrado, «« 3» (las ventanas abiertas);
-// abierto, «»», para esconderlas. Para el zurdo, en espejo.
+// La flecha del submenú (v116.4): cerrado, «« 4» (los iconos que esconde);
+// abierto, «»», para esconderlos. Para el zurdo, en espejo.
 function FlechaSubmenu({ abierta, cuantas, onClick }) {
   const Icono = abierta ? ChevronsRight : ChevronsLeft;
-  const titulo = abierta ? "Esconder las ventanas" : cuantas === 1 ? "Ver la ventana abierta" : `Ver las ${cuantas} ventanas abiertas`;
+  const titulo = abierta ? "Esconder los iconos" : cuantas === 1 ? "Ver el icono escondido" : `Ver los ${cuantas} iconos escondidos`;
   return (
     <Boton
       variante="secundario"

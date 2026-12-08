@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "116.6",
+    cambios: [
+      "Barra de ventanas del móvil: el icono de Equipo (colaboradores y acomodadores) va también dentro de la flecha, haya ventanas abiertas o no, junto a la casita. Antes, con ventanas abiertas, desaparecía.",
+      "El número de la flecha cuenta todos los iconos que esconde: las ventanas, Equipo y la casita. Abrir Equipo también vuelve a esconderlos.",
+    ],
+  },
+  {
     version: "116.5",
     cambios: [
       "Multimedia: la paleta abre la «Apariencia» en un panel flotante como el de «Acciones» de la Lista (verde, borde dorado, título y X), con los acabados en fila: Verde, Champán, Grafito, Marfil y Mi imagen, cada uno con su color de muestra. «Restablecer», en su barra.",

@@ -132,12 +132,14 @@ describe("la barra de ventanas", () => {
   // v116.4 (él): «esconder los iconos y que solo aparezcan cuando yo pincho
   // esa flecha… un submenú que está ahí escondido».
   it("por defecto, los iconos escondidos: solo la flecha «« n», en la esquina del pulgar", () => {
-    const { vista, boton } = dibujar({ abiertas: ["musica", "cuentas", "diaEvento"], delante: "inicio", plegada: true });
+    const { vista, boton } = dibujar({ abiertas: ["musica", "cuentas", "diaEvento"], delante: "inicio", plegada: true, onEquipo: () => {} });
     expect(document.body.querySelector("[data-fila-ventanas]")).toBeNull();
     expect(boton("Inicio")).toBeFalsy();
     expect(boton("Multimedia")).toBeFalsy();
-    const flecha = boton("Ver las 3 ventanas abiertas");
-    expect(flecha.textContent).toBe("3");
+    expect(boton("Equipo")).toBeFalsy();
+    // v116.6 (él): cuenta todos los iconos: 3 ventanas, Equipo y la casita.
+    const flecha = boton("Ver los 5 iconos escondidos");
+    expect(flecha.textContent).toBe("5");
     expect(flecha.parentElement.className).toContain("order-last");
     expect(flecha.parentElement.className).toContain("zurdo:order-first");
     vista.desmontar();
@@ -145,18 +147,18 @@ describe("la barra de ventanas", () => {
 
   it("la flecha saca las ventanas y la casita, y «»» las esconde; elegir una las esconde sola", () => {
     const { vista, llamadas, boton } = dibujar({ abiertas: ["musica", "cuentas"], delante: "inicio", plegada: true });
-    vista.pulsar(boton("Ver las 2 ventanas abiertas"));
+    vista.pulsar(boton("Ver los 3 iconos escondidos"));
     expect(boton("Multimedia")).toBeTruthy();
     expect(boton("Inicio")).toBeTruthy();
     // La flecha no se mueve: es la misma, ahora para esconder.
-    expect(boton("Esconder las ventanas").getAttribute("aria-expanded")).toBe("true");
-    vista.pulsar(boton("Esconder las ventanas"));
+    expect(boton("Esconder los iconos").getAttribute("aria-expanded")).toBe("true");
+    vista.pulsar(boton("Esconder los iconos"));
     expect(boton("Multimedia")).toBeFalsy();
-    vista.pulsar(boton("Ver las 2 ventanas abiertas"));
+    vista.pulsar(boton("Ver los 3 iconos escondidos"));
     vista.pulsar(boton("Contabilidad"));
     expect(llamadas.elegir).toEqual(["cuentas"]);
     expect(boton("Contabilidad")).toBeFalsy();
-    expect(boton("Ver las 2 ventanas abiertas")).toBeTruthy();
+    expect(boton("Ver los 3 iconos escondidos")).toBeTruthy();
     vista.desmontar();
   });
 
@@ -219,13 +221,29 @@ describe("el cuadradito de Equipo", () => {
   // v90.5 (él): «el icono inicio no debería moverse, mejor el primero de la
   // derecha, según elección pulgar y estático, y el icono colaboradores solo
   // visible si no hay ventanas abiertas».
-  it("con ventanas, Equipo no sale y la casita ocupa su esquina, quieta", () => {
-    const { vista, boton } = dibujar({ abiertas: ["cuentas", "invitaciones"], delante: "cuentas", onEquipo: () => {} });
-    expect(boton("Equipo")).toBeFalsy();
+  // v116.6 (él: «el icono de acomodador colaborador es otro icono más»):
+  // con ventanas también, dentro del submenú, junto a la casita.
+  it("con ventanas, Equipo también, junto a la casita, en la esquina y fuera de la fila", () => {
+    const equipo = [];
+    const { vista, boton } = dibujar({ abiertas: ["cuentas", "invitaciones"], delante: "cuentas", onEquipo: () => equipo.push(1) });
     const pieza = boton("Inicio").parentElement;
+    expect(pieza.contains(boton("Equipo"))).toBe(true);
     expect(pieza.className).toContain("order-last");
     expect(pieza.className).toContain("zurdo:order-first");
-    expect(document.body.querySelector("[data-fila-ventanas]").contains(boton("Inicio"))).toBe(false);
+    const fila = document.body.querySelector("[data-fila-ventanas]");
+    expect(fila.contains(boton("Inicio"))).toBe(false);
+    expect(fila.contains(boton("Equipo"))).toBe(false);
+    // Abrir Equipo esconde el submenú.
+    vista.pulsar(boton("Equipo"));
+    expect(equipo).toEqual([1]);
+    expect(boton("Equipo")).toBeFalsy();
+    vista.desmontar();
+  });
+
+  it("sin ventanas, Equipo también escondido: «« 1»", () => {
+    const { vista, boton } = dibujar({ abiertas: [], delante: "inicio", onEquipo: () => {}, plegada: true });
+    expect(boton("Equipo")).toBeFalsy();
+    expect(boton("Ver el icono escondido").textContent).toBe("1");
     vista.desmontar();
   });
 });
