@@ -94,7 +94,7 @@ import { leerFondo, subirFondo, borrarFondo, nombreParaMostrar, PESO_EXCESIVO } 
 import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
 import { MenuFlotante } from "../../components/MenuFlotante";
 // TIPO: la escala de letra de la app (aquí T es el acabado de Multimedia).
-import { C, T as TIPO, R, conAlfa } from "../../theme";
+import { T as TIPO, R } from "../../theme";
 import {
   TEMAS_MUSICA,
   PANELES,
@@ -1685,17 +1685,18 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // ---------- Aspecto: acabado, disposición y orden ----------
   // Un panel flotante como «Acciones» de la Lista (v116.5, él: «copiar la
   // ventana auxiliar flotante de la lista de invitados… pero en
-  // horizontal»): el mismo MenuFlotante persistente, verde tinta y borde
-  // dorado, con los acabados en fila. Se queda abierto mientras se elige
-  // —el cambio se ve detrás—, se arrastra por su barra y se cierra con su X
-  // o con la paleta. Lo elegido viste Audio y Vídeo (v115.9).
-  const FILA_PANEL = "boton-3d boton-flotante-imagen";
-  const casilla = { flex: 1, minWidth: 0, borderRadius: 12, padding: "6px 3px 5px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, color: C.goldClaro };
-  const muestra = { width: 40, height: 28, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", border: `1px solid ${conAlfa(C.paper, 0.25)}` };
+  // horizontal»): el mismo MenuFlotante persistente, con los acabados en
+  // fila. Se queda abierto mientras se elige —el cambio se ve detrás—, se
+  // arrastra por su barra y se cierra con su X o con la paleta. Lo elegido
+  // viste Audio y Vídeo (v115.9) y el propio panel (v116.7, él: «la propia
+  // ventana debería de cambiar con la selección»): su fondo, sus teclas y
+  // sus letras son las del acabado.
+  const casilla = { flex: 1, minWidth: 0, borderRadius: 12, padding: "6px 3px 5px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, ...tecla(false), color: P.texto, transition: SUAVE };
+  const muestra = { width: 40, height: 28, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", border: `1px solid ${P.bordePanel}` };
   const nombreCasilla = { fontSize: TIPO.micro + 1, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" };
-  const pastilla = (activa) => ({ borderRadius: R.redondo, padding: "6px 12px", fontSize: TIPO.pequeno + 1, fontWeight: 600, color: C.goldClaro, display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", ...(activa ? { background: conAlfa(C.paper, 0.16) } : {}) });
-  const ayudaPanel = { fontSize: TIPO.pequeno, color: C.goldClaro, opacity: 0.75 };
-  const elegida = { border: `2px solid ${C.goldClaro}`, padding: "5px 2px 4px" };
+  const pastilla = (activa) => ({ borderRadius: R.redondo, padding: "6px 12px", fontSize: TIPO.pequeno + 1, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", transition: SUAVE, ...(activa ? { background: P.oro, color: P.oscuro } : { ...tecla(false), color: P.texto }) });
+  const ayudaPanel = { fontSize: TIPO.pequeno, color: P.tenue };
+  const elegida = { border: `2px solid ${P.oro}`, padding: "5px 2px 4px" };
   // Los nombres, cortos: caben cinco en el móvil («Verde», no «Verde anodizado»).
   const nombreCorto = (t) => t.nombre.split(" ")[0];
   const contenidoAspecto = () => (
@@ -1706,7 +1707,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
           // elegido haría creer que se están combinando los dos.
           const esta = !conFoto && clave === aspecto.tema;
           return (
-            <button key={clave} onClick={() => cambiarAspecto({ tema: clave, fondoPropioActivo: false })} className={FILA_PANEL} style={{ ...casilla, ...(esta ? elegida : {}) }} title={t.nombre} aria-pressed={esta}>
+            <button key={clave} onClick={() => cambiarAspecto({ tema: clave, fondoPropioActivo: false })} style={{ ...casilla, ...(esta ? elegida : {}) }} title={t.nombre} aria-pressed={esta}>
               <span style={{ ...muestra, background: t.fondo, color: t.oro }}>{esta && <Check size={14} />}</span>
               <span style={nombreCasilla}>{nombreCorto(t)}</span>
             </button>
@@ -1717,7 +1718,6 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         {fondoPropio ? (
           <button
             onClick={() => cambiarAspecto({ fondoPropioActivo: !aspecto.fondoPropioActivo })}
-            className={FILA_PANEL}
             style={{ ...casilla, ...(conFoto ? elegida : {}) }}
             title={conFoto ? `Quitar "${nombreParaMostrar(fondoPropio.nombre)}"` : `Vestir la ventana con "${nombreParaMostrar(fondoPropio.nombre)}"`}
             aria-pressed={conFoto}
@@ -1726,8 +1726,8 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             <span style={nombreCasilla}>{nombreParaMostrar(fondoPropio.nombre)}</span>
           </button>
         ) : (
-          <label className={`${FILA_PANEL} cursor-pointer`} style={casilla} title="Vestir la ventana con una imagen tuya">
-            <span style={{ ...muestra, border: `1px dashed ${conAlfa(C.goldClaro, 0.6)}` }}>
+          <label className="cursor-pointer" style={casilla} title="Vestir la ventana con una imagen tuya">
+            <span style={{ ...muestra, border: `1px dashed ${P.oro}`, color: P.oro }}>
               <ImagePlus size={18} />
             </span>
             <span style={nombreCasilla}>{subiendoFondo ? "Subiendo…" : "Mi imagen"}</span>
@@ -1744,7 +1744,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             { valor: false, texto: "Imagen oscura" },
             { valor: true, texto: "Imagen clara" },
           ].map((opcion) => (
-            <button key={String(opcion.valor)} onClick={() => cambiarAspecto({ imagenClara: opcion.valor })} className={FILA_PANEL} style={{ ...pastilla(!!aspecto.imagenClara === opcion.valor), flex: 1, justifyContent: "center" }}>
+            <button key={String(opcion.valor)} onClick={() => cambiarAspecto({ imagenClara: opcion.valor })} style={{ ...pastilla(!!aspecto.imagenClara === opcion.valor), flex: 1, justifyContent: "center" }}>
               {opcion.texto}
             </button>
           ))}
@@ -1753,9 +1753,9 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
 
       {subiendoFondo && (
         <div className="flex items-center gap-2 mt-2 px-1">
-          <ImagePlus size={15} style={{ flexShrink: 0, color: C.goldClaro }} />
+          <ImagePlus size={15} style={{ flexShrink: 0, color: P.oro }} />
           <span className="flex-1 truncate" style={ayudaPanel}>Subiendo la imagen…</span>
-          <button onClick={dejarDeSubirFondo} className={FILA_PANEL} style={pastilla(false)}>
+          <button onClick={dejarDeSubirFondo} style={pastilla(false)}>
             Dejarlo
           </button>
         </div>
@@ -1763,10 +1763,10 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
 
       {fondoPropio && !subiendoFondo && fondoPropio.peso > PESO_EXCESIVO && (
         <div className="flex items-start gap-2 mt-2 px-1">
-          <span className="flex-1" style={{ ...ayudaPanel, color: "#F0A4AC", opacity: 1 }}>
+          <span className="flex-1" style={{ ...ayudaPanel, color: claro ? "#8E2530" : "#F0A4AC" }}>
             Esta imagen pesa {(fondoPropio.peso / (1024 * 1024)).toFixed(1)} MB: tarda en pintarse, sobre todo en el móvil.
           </span>
-          <button onClick={optimizarFondo} className={FILA_PANEL} style={pastilla(false)}>
+          <button onClick={optimizarFondo} style={pastilla(false)}>
             Optimizar
           </button>
         </div>
@@ -1774,14 +1774,13 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
 
       {fondoPropio && !subiendoFondo && (
         <div className="flex items-center gap-1.5 mt-2">
-          <label className={`${FILA_PANEL} cursor-pointer flex-1 min-w-0`} style={pastilla(false)}>
+          <label className="cursor-pointer flex-1 min-w-0" style={pastilla(false)}>
             <ImagePlus size={14} style={{ flexShrink: 0 }} />
             <span className="truncate">Cambiar la imagen</span>
             <input type="file" accept="image/*" onChange={elegirFondo} className="sr-only" disabled={subiendoFondo} />
           </label>
           <button
             onClick={() => preguntar({ titulo: "¿Borrar la imagen?", texto: "La ventana vuelve a su acabado normal.", rotulo: "Sí, borrarla", alConfirmar: quitarFondoPropio })}
-            className={FILA_PANEL}
             style={pastilla(false)}
             title="Borrar la imagen"
             aria-label="Borrar la imagen"
@@ -1803,11 +1802,11 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
               { clave: "horizontal", icono: <Columns3 size={14} />, texto: "En horizontal" },
               { clave: "vertical", icono: <Rows3 size={14} />, texto: "En vertical" },
             ].map((opcion) => (
-              <button key={opcion.clave} onClick={() => cambiarAspecto({ disposicion: opcion.clave })} className={FILA_PANEL} style={pastilla(aspecto.disposicion === opcion.clave)} aria-pressed={aspecto.disposicion === opcion.clave}>
+              <button key={opcion.clave} onClick={() => cambiarAspecto({ disposicion: opcion.clave })} style={pastilla(aspecto.disposicion === opcion.clave)} aria-pressed={aspecto.disposicion === opcion.clave}>
                 {opcion.icono} {opcion.texto}
               </button>
             ))}
-          <button onClick={() => setOrganizando((o) => !o)} className={FILA_PANEL} style={pastilla(organizando)} aria-pressed={organizando}>
+          <button onClick={() => setOrganizando((o) => !o)} style={pastilla(organizando)} aria-pressed={organizando}>
             <GripVertical size={14} /> {organizando ? "Listo" : "Mover paneles"}
           </button>
         </div>
@@ -2095,11 +2094,12 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
                   titulo: "Apariencia",
                   clave: "apariencia-multimedia",
                   ancho: 380,
+                  colores: { fondo: P.fondo, borde: P.oro, titulo: P.texto },
                   barra: (
                     <button
                       onClick={() => cambiarAspecto(ASPECTO_POR_DEFECTO)}
                       className="boton-3d rounded-full flex items-center gap-1 px-2 py-1.5"
-                      style={{ color: C.goldClaro, fontSize: TIPO.pequeno, fontWeight: 600 }}
+                      style={{ color: P.texto, fontSize: TIPO.pequeno, fontWeight: 600 }}
                       title="Volver al aspecto de fábrica"
                     >
                       <RotateCcw size={13} /> Restablecer

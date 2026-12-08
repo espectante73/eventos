@@ -223,6 +223,12 @@ describe("la página de Música", () => {
     const enAudio = document.body.querySelector("[data-menu-panel]");
     expect(enAudio.textContent).toContain("Mover paneles");
     expect(enAudio.querySelector('button[title="Grafito"]').getAttribute("aria-pressed")).toBe("true");
+    // v116.7 (él: «la propia ventana debería de cambiar con la selección»):
+    // el panel se viste con el acabado, también su título.
+    const colorTitulo = () => document.body.querySelector("[data-barra-panel] span").style.color;
+    const antes = colorTitulo();
+    await pulsar(enAudio.querySelector('button[title="Champán"]'));
+    expect(colorTitulo()).not.toBe(antes);
     // La X lo cierra.
     await pulsar(enAudio.querySelector("[data-cerrar-panel]"));
     expect(document.body.querySelector("[data-menu-panel]")).toBeNull();

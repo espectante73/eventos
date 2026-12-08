@@ -382,7 +382,10 @@ function FilaMenu({ opcion, cerrarTodo, abierto, onAbrir, onCerrarPropio, conFon
 // él, «copiar la ventana auxiliar flotante de la lista de invitados… pero
 // en horizontal»), el panel lleva lo suyo dentro; `persistente.ancho`, su
 // ancho, y `persistente.barra`, algo más en su barra de título, antes de
-// la X.
+// la X. `persistente.colores` ({ fondo, borde, titulo }), los suyos en vez
+// del verde tinta: la Apariencia se viste con el acabado que se elige en
+// ella (v116.7, él: «la propia ventana debería de cambiar con la
+// selección»).
 // El borde del velo, desvaneciéndose (v63.7): opaco donde están los
 // botones y transparente al final de cada margen (en px). UNA receta para
 // el velo del menú abierto y el halo de «Abrir sección…» cerrado (v88.3).
@@ -606,8 +609,8 @@ export function MenuFlotante({ render, opciones = [], contenido = null, anchor =
             maxWidth: "calc(100vw - 2rem)",
             // Por encima de la lista, por debajo de sus preguntas y modales.
             zIndex: 30,
-            background: C.ink,
-            border: `1px solid ${C.gold}`,
+            background: persistente.colores?.fondo || C.ink,
+            border: `1px solid ${persistente.colores?.borde || C.gold}`,
             boxShadow: S.flotanteOscura,
           }}
         >
@@ -617,7 +620,7 @@ export function MenuFlotante({ render, opciones = [], contenido = null, anchor =
             style={{ touchAction: "none", cursor: "grab" }}
             {...manejadoresArrastre}
           >
-            <span style={{ fontFamily: "'Fraunces', serif", color: C.goldClaro, fontWeight: 700, fontSize: T.normal }}>
+            <span style={{ fontFamily: "'Fraunces', serif", color: persistente.colores?.titulo || C.goldClaro, fontWeight: 700, fontSize: T.normal }}>
               {persistente.titulo}
             </span>
             {/* La misma X que las ventanas de la app. Cierra el panel, nunca
@@ -630,7 +633,7 @@ export function MenuFlotante({ render, opciones = [], contenido = null, anchor =
               title="Cerrar"
               aria-label={`Cerrar ${persistente.titulo}`}
               className="boton-3d rounded-full p-1.5"
-              style={{ color: C.goldClaro }}
+              style={{ color: persistente.colores?.titulo || C.goldClaro }}
             >
               <X size={18} />
             </button>

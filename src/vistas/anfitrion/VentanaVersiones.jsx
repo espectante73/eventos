@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "116.7",
+    cambios: [
+      "Multimedia → Apariencia: el propio panel flotante cambia con lo que eliges. Con Champán se pone champán, con Grafito, grafito… (su fondo, sus teclas y sus letras), en vez de quedarse siempre verde.",
+    ],
+  },
+  {
     version: "116.6",
     cambios: [
       "Barra de ventanas del móvil: el icono de Equipo (colaboradores y acomodadores) va también dentro de la flecha, haya ventanas abiertas o no, junto a la casita. Antes, con ventanas abiertas, desaparecía.",
