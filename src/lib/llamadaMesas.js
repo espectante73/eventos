@@ -65,7 +65,7 @@ export function mesasApagadas(evento) {
   if (!paso) {
     return {
       titulo: "Falta el paso «Acomodación»",
-      texto: "«Mesas» se enciende cuando se marca «Acomodación» en Tiempo real, y en el Cronograma no hay ningún paso con ese nombre. Díselo al anfitrión.",
+      texto: "El botón «Acomodación» de Multimedia se enciende cuando se marca ese paso en Tiempo real, y en el Cronograma no hay ningún paso con ese nombre. Díselo al anfitrión.",
     };
   }
   if (evento?.cronogramaReales?.[paso]) return null;

@@ -180,7 +180,8 @@ function Reproductor({ data }) {
 
   // `a`: la hora a la que arrancan todas (la dice el mando). Se prepara
   // ya y arranca entonces, a la vez que las demás.
-  const poner = useCallback((clave, a) => {
+  // `quieto`: se ve su primer fotograma, sin arrancar (el Logo al abrir).
+  const poner = useCallback((clave, a, { quieto = false } = {}) => {
     const url = urlsRef.current[clave];
     if (!url) return;
     clearTimeout(arranqueRef.current);
@@ -194,8 +195,9 @@ function Reproductor({ data }) {
     el.currentTime = 0;
     const arrancar = () => {
       ajustarSonido(el, clave, sonidoRef.current);
-      el.play()?.catch?.(() => {});
-      setPausado(false);
+      if (quieto) el.pause();
+      else el.play()?.catch?.(() => {});
+      setPausado(quieto);
       // El que sale se funde ya sin sonido.
       if (videos.current[sale]) videos.current[sale].muted = true;
       visibleRef.current = entra;
@@ -212,8 +214,9 @@ function Reproductor({ data }) {
   }, []);
   useEffect(() => () => clearTimeout(arranqueRef.current), []);
 
-  // Pausa y reanudar: el Logo, nunca (es el reposo, siempre en bucle).
-  const hayVideoPuesto = () => Boolean(poniendoRef.current) && poniendoRef.current !== VIDEO_REPOSO;
+  // Pausa y reanudar: cualquiera, también el Logo (v115.4, él: que espere
+  // a que se le dé al play).
+  const hayVideoPuesto = () => Boolean(poniendoRef.current);
   const pausar = useCallback(() => {
     if (!hayVideoPuesto()) return;
     clearTimeout(arranqueRef.current);
@@ -257,9 +260,11 @@ function Reproductor({ data }) {
           el.src = urlsRef.current[VIDEO_REPOSO];
         }
         el.muted = true;
+        // El de delante, si está en pausa (el Logo esperando), se queda
+        // en pausa: el toque solo deja sonar, no arranca nada.
         el.play()
           ?.then?.(() => {
-            if (el !== videos.current[visibleRef.current]) el.pause();
+            if (el !== videos.current[visibleRef.current] || sonidoRef.current.pausado) el.pause();
           })
           ?.catch?.(() => {});
       }
@@ -287,9 +292,11 @@ function Reproductor({ data }) {
   };
   const repetido = numero != null && Object.values(vigentes(otras)).some((o) => o.numero === numero);
 
-  // Al abrir, el logo: que haya algo en pantalla desde el primer momento.
+  // Al abrir, el logo QUIETO (v115.4, él: «empieza el logo solo, no
+  // espera a poner play»): algo en pantalla desde el primer momento, y
+  // arranca cuando el mando le da al ▶.
   useEffect(() => {
-    if (urls && !poniendoRef.current && urls[VIDEO_REPOSO]) poner(VIDEO_REPOSO);
+    if (urls && !poniendoRef.current && urls[VIDEO_REPOSO]) poner(VIDEO_REPOSO, null, { quieto: true });
   }, [urls, poner]);
 
   // Para el mando: quién es, qué se ve y por dónde va, qué hay cargado y
@@ -409,6 +416,8 @@ function Reproductor({ data }) {
           ref={(nodo) => (videos.current[i] = nodo)}
           playsInline
           muted
+          // Para que el Logo quieto enseñe su primer fotograma, no negro.
+          preload="auto"
           onEnded={() => {
             if (visibleRef.current !== i) return;
             const siguiente = despuesDe(poniendoRef.current);

@@ -10,11 +10,16 @@
 //
 // Transporte y volumen (v113.2, él: «no tiene para subir volumen y no
 // puedo diferenciar si el vídeo está parado o en marcha»): las piezas de
-// Audio, que llegan de VentanaMusicaEvento (materialPlay, rellenoAvance,
-// hueco), y su «mantener pulsado» (useMantenerPulsado).
+// Audio, que llegan de VentanaMusicaEvento (rellenoAvance, hueco), y su
+// «mantener pulsado» (useMantenerPulsado).
+//
+// Cada botón lleva su ▶ / ⏸ (v115.4, él: «play o pausa son iconos que
+// deberían verse en los cinco botones»): en un vídeo, tocar el que está
+// puesto lo pausa o lo sigue; «Acomodación» y «Marcador», ▶ los pone y ■
+// los quita. Sin el botón grande de debajo, que hacía lo mismo (él).
 //
 // La llamada a las mesas (v114, lib/llamadaMesas.js): el cuarto botón,
-// «Mesas», pone en todas las pantallas la primera mesa del orden de la
+// «Acomodación» (se llamaba «Mesas»), pone en todas las pantallas la primera mesa del orden de la
 // lista para acomodadores; luego, Anterior / Siguiente y Terminar (vuelve
 // al Logo). Las diapositivas las cuenta cada pantalla: el mando no
 // necesita los nombres.
@@ -29,7 +34,7 @@
 // él. Se quita con «Ninguna» o, solo, al marcar «Cóctel» en Tiempo real
 // (`estadoMarcador`: { terminado, sinPaso }).
 import { useEffect, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, Square, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
 import { VIDEOS, VIDEO_REPOSO, abrirVentanaPantalla } from "../../lib/ventanaMusica";
@@ -67,7 +72,6 @@ export function PanelVideo({
   hueco,
   cifra,
   etiqueta,
-  materialPlay,
   rellenoAvance,
   M,
   SUAVE,
@@ -257,11 +261,9 @@ export function PanelVideo({
     }
     enviarOrden("sonido", numero);
   };
+  // Pausar o seguir el que está puesto, también el Logo (v115.4).
   const alternar = () => {
-    if (esLogo) {
-      aviso("El Logo no se pausa", "Es el que se ve en bucle entre vídeo y vídeo. Pon Fotos 1 o Fotos 2.");
-      return;
-    }
+    if (!ref) return;
     if (ref.pausado) enviarOrden("reanudar", null, { a: horaDeArranque(), desde: ref.posicion });
     else enviarOrden("pausa");
   };
@@ -286,6 +288,14 @@ export function PanelVideo({
     }
   };
 
+  // El rótulo de los cinco botones: su ▶ / ⏸ / ■ y el nombre, en una línea.
+  const rotulo = (Icono, titulo, activo) => (
+    <span className="flex items-center gap-1.5" style={{ fontSize: M.nombre, fontWeight: 600, color: activo ? P.texto : P.tenue, whiteSpace: "nowrap" }}>
+      <Icono size={M.nombre} fill="currentColor" aria-hidden style={{ color: activo ? P.oro : P.tenue, flexShrink: 0 }} />
+      {titulo}
+    </span>
+  );
+
   return (
     <div className="flex flex-col gap-3" style={{ maxWidth: M.ancho, margin: "0 auto" }}>
       <div className="flex items-center gap-2 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue, fontSize: M.texto }}>
@@ -309,11 +319,13 @@ export function PanelVideo({
       <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${esTactil ? Math.min(2, cuantosBotones) : cuantosBotones}, minmax(0, 1fr))` }}>
         {!soloPantalla && VIDEOS.map(({ clave, titulo }) => {
           const enPantalla = !enMesas && r.poniendo === clave;
+          const enMarcha = enPantalla && !ref?.pausado;
           const falta = r.faltaEnTodas(clave);
           return (
             <button
               key={clave}
-              onClick={() => poner(clave, titulo)}
+              data-boton-video={clave}
+              onClick={() => (enPantalla ? alternar() : poner(clave, titulo))}
               className="relative flex flex-col items-center justify-center gap-1 p-2"
               style={{
                 minHeight: M.bloque + 14,
@@ -323,47 +335,45 @@ export function PanelVideo({
                 opacity: falta ? 0.45 : 1,
               }}
               aria-pressed={enPantalla}
+              title={enMarcha ? "Pausar en todas las pantallas" : enPantalla ? "Seguir en todas las pantallas" : "Poner en todas las pantallas"}
             >
-              <span style={{ fontSize: M.nombre, fontWeight: 600, color: enPantalla ? P.texto : P.tenue }}>{titulo}</span>
-              {enPantalla && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
+              {rotulo(enMarcha ? Pause : Play, titulo, enPantalla)}
             </button>
           );
         })}
         {botones.mesas && (
         <button
           data-empezar-mesas
-          onClick={empezarMesas}
+          onClick={enMesas ? () => irAMesa(null) : empezarMesas}
           className="relative flex flex-col items-center justify-center gap-1 p-2"
           style={{ minHeight: M.bloque + 14, borderRadius: 14, transition: SUAVE, ...tecla(enMesas), opacity: apagadoMesas || (hayPantalla && !titulosMesas.length) ? 0.45 : 1 }}
           aria-pressed={enMesas}
           aria-disabled={Boolean(apagadoMesas)}
         >
-          <span style={{ fontSize: M.nombre, fontWeight: 600, color: enMesas ? P.texto : P.tenue }}>Mesas</span>
+          {rotulo(enMesas ? Square : Play, "Acomodación", enMesas)}
           {/* Apagado, dice cuándo se enciende sin tener que tocarlo. */}
           {apagadoMesas && (
             <span data-mesas-apagadas style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
-              Se enciende con «Acomodación»
+              Se enciende en Tiempo real
             </span>
           )}
-          {enMesas && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
         </button>
         )}
         {botones.marcador && (
           <button
             data-empezar-marcador
-            onClick={empezarMarcador}
+            onClick={enMarcador ? quitarMarcador : empezarMarcador}
             className="relative flex flex-col items-center justify-center gap-1 p-2"
             style={{ minHeight: M.bloque + 14, borderRadius: 14, transition: SUAVE, ...tecla(enMarcador), opacity: estadoMarcador.terminado ? 0.45 : 1 }}
             aria-pressed={enMarcador}
             aria-disabled={estadoMarcador.terminado}
           >
-            <span style={{ fontSize: M.nombre, fontWeight: 600, color: enMarcador ? P.texto : P.tenue }}>Marcador</span>
+            {rotulo(enMarcador ? Square : Play, "Marcador", enMarcador)}
             {estadoMarcador.terminado && (
               <span data-marcador-terminado style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
                 Se quitó con «Cóctel»
               </span>
             )}
-            {enMarcador && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
           </button>
         )}
       </div>
@@ -471,18 +481,19 @@ export function PanelVideo({
         </div>
       )}
 
-      {/* En marcha o en pausa, por dónde va, y el botón grande de Audio. */}
+      {/* En marcha o en pausa y por dónde va. El ▶ / ⏸, en su botón de
+          arriba (v115.4: el grande de aquí hacía lo mismo). */}
       {r.cuantas > 0 && !enMesas && !soloPantalla && (
         <div data-transporte-video className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
           <div className="flex items-baseline justify-between gap-3">
             <span data-estado-video className="flex items-center gap-1.5 truncate" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
-              {esLogo ? (
-                "Logo, en bucle"
+              {!puesto ? (
+                "Nada puesto todavía"
               ) : (
                 <>
                   {tituloPuesto} ·{" "}
                   {ref.pausado ? <Pause size={14} fill="currentColor" aria-hidden /> : <Play size={14} fill="currentColor" aria-hidden />}
-                  {ref.pausado ? "En pausa" : "En marcha"}
+                  {ref.pausado ? "En pausa" : esLogo ? "En bucle" : "En marcha"}
                 </>
               )}
             </span>
@@ -497,22 +508,6 @@ export function PanelVideo({
               className="rounded-full"
               style={{ height: 5, width: !esLogo && duracion ? `${Math.min(100, (posicion / duracion) * 100)}%` : 0, ...rellenoAvance, transition: "width .9s linear" }}
             />
-          </div>
-          <div className="flex justify-center">
-            <button
-              data-play-video
-              onClick={alternar}
-              className="rounded-full flex items-center justify-center"
-              style={{ width: M.play, height: M.play, ...materialPlay, opacity: esLogo ? 0.45 : 1, transition: SUAVE }}
-              aria-label={!esLogo && !ref.pausado ? "Pausar el vídeo" : "Reanudar el vídeo"}
-              title={!esLogo && !ref.pausado ? "Pausar en todas las pantallas" : "Reanudar en todas las pantallas"}
-            >
-              {!esLogo && !ref.pausado ? (
-                <Pause size={M.playIcono} fill={P.oscuro} color={P.oscuro} />
-              ) : (
-                <Play size={M.playIcono} fill={P.oscuro} color={P.oscuro} style={{ marginLeft: 4 }} />
-              )}
-            </button>
           </div>
         </div>
       )}

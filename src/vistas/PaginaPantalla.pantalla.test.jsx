@@ -54,15 +54,40 @@ describe("la pantalla de la tele", () => {
     vista.desmontar();
   });
 
-  it("al abrir pone el logo, en bucle y en silencio", async () => {
-    guardados = { logo: { nombre: "logo.mp4", datos: "LOGO" } };
-    const vista = await abrir();
-    const logo = visible();
-    expect(logo.getAttribute("src")).toBe("blob:LOGO");
-    expect(logo.loop).toBe(true);
-    expect(logo.muted).toBe(true);
-    expect(document.body.textContent).toContain("Pantalla completa");
-    vista.desmontar();
+  // v115.4 (él): «al abrir la pantalla empieza el logo solo, no espera a
+  // poner play».
+  it("al abrir pone el logo QUIETO, en bucle y en silencio; el toque de «Pantalla completa» no lo arranca, el ▶ del mando sí", async () => {
+    const llamadas = [];
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function () {
+      llamadas.push(["play", this]);
+      return Promise.resolve();
+    });
+    const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function () {
+      llamadas.push(["pause", this]);
+    });
+    try {
+      guardados = { logo: { nombre: "logo.mp4", datos: "LOGO" } };
+      const vista = await abrir();
+      const logo = visible();
+      expect(logo.getAttribute("src")).toBe("blob:LOGO");
+      expect(logo.loop).toBe(true);
+      expect(logo.muted).toBe(true);
+      expect(llamadas.some(([q, el]) => q === "play" && el === logo)).toBe(false);
+      expect(estados.at(-1)).toMatchObject({ poniendo: "logo", pausado: true });
+      // El toque deja sonar (arranca y para), pero el Logo sigue quieto.
+      await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent === "Pantalla completa"));
+      await act(async () => {});
+      expect(llamadas.filter(([, el]) => el === logo).at(-1)[0]).toBe("pause");
+      expect(estados.at(-1).pausado).toBe(true);
+      // El ▶ del mando, sí.
+      await act(async () => ordenes({ accion: "reanudar" }));
+      expect(llamadas.filter(([, el]) => el === logo).at(-1)[0]).toBe("play");
+      expect(estados.at(-1).pausado).toBe(false);
+      vista.desmontar();
+    } finally {
+      play.mockRestore();
+      pause.mockRestore();
+    }
   });
 
   it("«Fotos 1» entra con un fundido, una sola vez, y al terminar vuelve solo al logo", async () => {
@@ -89,7 +114,7 @@ describe("la pantalla de la tele", () => {
       hay: { logo: true, fotos1: false, fotos2: false },
       sonido: false,
       puedeSonar: false,
-      pausado: false,
+      pausado: true,
       posicion: 0,
       duracion: null,
       volumen: 80,
@@ -184,13 +209,18 @@ describe("varias pantallas", () => {
 // v113.2 (él): «no tiene para subir volumen y no puedo diferenciar si el
 // vídeo está parado o en marcha».
 describe("pausa y volumen desde el mando", () => {
-  it("pausa y reanuda un vídeo, a la hora que dice el mando; el Logo no se pausa", async () => {
+  it("pausa y reanuda un vídeo, a la hora que dice el mando; el Logo también (v115.4)", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
     guardados = conFotos;
     const vista = await abrir();
-    await act(async () => ordenes({ accion: "pausa" }));
+    // El Logo, quieto al abrir: arranca y se vuelve a pausar.
+    expect(estados.at(-1).pausado).toBe(true);
+    await act(async () => ordenes({ accion: "reanudar" }));
     expect(estados.at(-1).pausado).toBe(false);
+    await act(async () => ordenes({ accion: "pausa" }));
+    expect(estados.at(-1).pausado).toBe(true);
     await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    expect(estados.at(-1).pausado).toBe(false);
     await act(async () => ordenes({ accion: "pausa" }));
     expect(estados.at(-1).pausado).toBe(true);
     await act(async () => ordenes({ accion: "reanudar", a: Date.now() + 800, desde: 12 }));

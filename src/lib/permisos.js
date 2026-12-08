@@ -107,7 +107,7 @@ export const ETIQUETAS_PERMISOS = {
   [PERMISOS.TIEMPOS_REALES]: "Marcar tiempos reales (cuándo empieza de verdad cada paso)",
   [PERMISOS.ENTRAR_EN_PRUEBAS]: "Entrar en Modo Pruebas (lo que haga se deshace al restaurar)",
   [PERMISOS.LLAMAR_ACOMODADORES]: "Llamar a los acomodadores (su teléfono en el Equipo)",
-  [PERMISOS.LLAMAR_MESAS]: "Llamar a las mesas en la pantalla (solo «Mesas» de Multimedia)",
+  [PERMISOS.LLAMAR_MESAS]: "Llamar a las mesas en la pantalla (solo «Acomodación» de Multimedia)",
   [PERMISOS.MARCADOR_PANTALLA]: "Poner el marcador de la entrada en la pantalla («Marcador» de Multimedia)",
 };
 

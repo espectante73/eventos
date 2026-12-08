@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115.4",
+    cambios: [
+      "La pantalla de la tele, al abrirse, enseña el Logo quieto y espera a que se le dé al ▶ desde el mando; el toque de «Pantalla completa» ya no lo arranca. Al terminar Fotos 1 o Fotos 2 sigue volviendo sola al Logo, en marcha.",
+      "Multimedia → Vídeo: cada botón lleva su icono. En Logo, Fotos 1 y Fotos 2, ▶ lo pone y, si ya está puesto, ⏸ lo pausa en todas las pantallas (ahora también el Logo). En «Acomodación» y «Marcador», ▶ los pone y ■ los quita. Desaparece el botón grande de debajo, que hacía lo mismo; queda la barra de por dónde va.",
+      "El botón «Mesas» pasa a llamarse «Acomodación». Mientras está apagado dice «Se enciende en Tiempo real»; encendido, debajo siguen «Anterior» / «Siguiente» y «Terminar».",
+    ],
+  },
+  {
     version: "115.3",
     cambios: [
       "Multimedia: el iPad y el móvil entran siempre como mando, sin preguntar (no pueden reproducir: las canciones y los vídeos se cargan en el ordenador).",

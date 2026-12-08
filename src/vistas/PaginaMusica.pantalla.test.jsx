@@ -300,7 +300,9 @@ describe("la página de Música", () => {
 
   // v113.2 (él): «no tiene para subir volumen y no puedo diferenciar si el
   // vídeo está parado o en marcha». Como en Audio.
-  it("en Vídeo: si va o está en pausa, por dónde va, pausar/reanudar en todas y el volumen de la que suena", async () => {
+  // v115.4 (él): «play o pausa son iconos que deberían verse en los cinco
+  // botones»; sin el botón grande de debajo.
+  it("en Vídeo: si va o está en pausa, por dónde va, pausar/reanudar en todas desde su botón y el volumen de la que suena", async () => {
     conCerrojos(true);
     video.ordenes.length = 0;
     let vista;
@@ -320,13 +322,20 @@ describe("la página de Música", () => {
     expect(de("[data-tiempo-video]").textContent).toBe("1:12 / 3:40");
     expect(de("[data-cifra-volumen-video]").textContent).toBe("—");
     expect(de('[data-paso-volumen-video="1"]').disabled).toBe(true);
-    // Pausar: en todas.
-    await pulsar(de("[data-play-video]"));
+    // Sin el botón grande: el ▶ / ⏸ va en cada botón.
+    expect(de("[data-play-video]")).toBeNull();
+    const icono = (clave) => de(`[data-boton-video="${clave}"] svg`).getAttribute("class");
+    expect(icono("fotos1")).toContain("lucide-pause");
+    expect(icono("fotos2")).toContain("lucide-play");
+    // Pausar: tocando el que está puesto, en todas.
+    await pulsar(de('[data-boton-video="fotos1"]'));
     expect(video.ordenes).toContainEqual(["pausa"]);
+    expect(video.ordenes.some(([accion]) => accion === "poner")).toBe(false);
     await act(async () => video.estado(pantalla({ pausado: true })));
     expect(de("[data-estado-video]").textContent).toBe("Fotos 1 · En pausa");
+    expect(icono("fotos1")).toContain("lucide-play");
     // Reanudar: todas desde el mismo punto y a la misma hora.
-    await pulsar(de("[data-play-video]"));
+    await pulsar(de('[data-boton-video="fotos1"]'));
     const reanudar = video.ordenes.find(([accion]) => accion === "reanudar");
     expect(reanudar[2].desde).toBe(72);
     expect(reanudar[2].a).toBeGreaterThan(Date.now());
@@ -339,11 +348,19 @@ describe("la página de Música", () => {
     expect(de("[data-cifra-volumen-video]").textContent).toBe("82%");
     await pulsar(document.body.querySelector('[aria-label="Silenciar"]'));
     expect(video.ordenes).toContainEqual(["silencio", true]);
-    // El Logo no se pausa: lo dice.
-    await act(async () => video.estado(pantalla({ poniendo: "logo", sonido: true })));
-    expect(de("[data-estado-video]").textContent).toBe("Logo, en bucle");
-    await pulsar(de("[data-play-video]"));
-    expect(document.body.textContent).toContain("El Logo no se pausa");
+    // El Logo, quieto al abrir la pantalla: ▶ lo arranca (v115.4).
+    video.ordenes.length = 0;
+    await act(async () => video.estado(pantalla({ poniendo: "logo", sonido: true, pausado: true })));
+    expect(de("[data-estado-video]").textContent).toBe("Logo · En pausa");
+    expect(icono("logo")).toContain("lucide-play");
+    await pulsar(de('[data-boton-video="logo"]'));
+    expect(video.ordenes.find(([accion]) => accion === "reanudar")).toBeTruthy();
+    await act(async () => video.estado(pantalla({ poniendo: "logo", sonido: true, pausado: false })));
+    expect(de("[data-estado-video]").textContent).toBe("Logo · En bucle");
+    expect(icono("logo")).toContain("lucide-pause");
+    // Otro vídeo, que no está puesto: se pone.
+    await pulsar(de('[data-boton-video="fotos2"]'));
+    expect(video.ordenes.find(([accion]) => accion === "poner").slice(0, 2)).toEqual(["poner", "fotos2"]);
     vista.desmontar();
   });
 
@@ -412,6 +429,14 @@ describe("la página de Música", () => {
     await pulsar(de("[data-terminar-mesas]"));
     expect(video.ordenes.filter(([accion]) => accion === "terminarMesas").map((o) => o.slice(0, 2))).toEqual([["terminarMesas", null]]);
     expect(de("[data-llamada-mesas]")).toBeNull();
+    // v115.4: se llama «Acomodación»; ▶ la empieza y ■ la termina.
+    expect(de("[data-empezar-mesas]").textContent).toBe("Acomodación");
+    expect(de("[data-empezar-mesas] svg").getAttribute("class")).toContain("lucide-play");
+    await pulsar(de("[data-empezar-mesas]"));
+    expect(de("[data-empezar-mesas] svg").getAttribute("class")).toContain("lucide-square");
+    await pulsar(de("[data-empezar-mesas]"));
+    expect(video.ordenes.filter(([accion]) => accion === "terminarMesas")).toHaveLength(2);
+    expect(de("[data-llamada-mesas]")).toBeNull();
     vista.desmontar();
   });
 
@@ -452,7 +477,8 @@ describe("la página de Música", () => {
     expect(botones()).not.toContain("Fotos 1");
     await act(async () => video.estado({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, mesas: { titulos: ["Mesa 9", "Mesa 4"], indice: null } }));
     expect(de("[data-sonido-pantalla]")).toBeNull();
-    expect(de("[data-mesas-apagadas]").textContent).toBe("Se enciende con «Acomodación»");
+    expect(de("[data-empezar-mesas]").textContent).toContain("Acomodación");
+    expect(de("[data-mesas-apagadas]").textContent).toBe("Se enciende en Tiempo real");
     await pulsar(de("[data-empezar-mesas]"));
     expect(document.body.textContent).toContain("Se enciende cuando se marque «Acomodación» en Tiempo real.");
     expect(video.ordenes.some(([accion]) => accion === "mesas")).toBe(false);
@@ -518,6 +544,14 @@ describe("la página de Música", () => {
     await pulsar(de('[data-marcador-pantalla="ninguna"]'));
     expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1).slice(0, 2)).toEqual(["marcador", null]);
     expect(de("[data-tarjeta-marcador]")).toBeNull();
+    // v115.4: puesto, su ■ lo quita sin abrir nada.
+    await pulsar(de("[data-empezar-marcador]"));
+    await pulsar(de('[data-marcador-pantalla="1"]'));
+    expect(de("[data-empezar-marcador] svg").getAttribute("class")).toContain("lucide-square");
+    await pulsar(de("[data-empezar-marcador]"));
+    expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1).slice(0, 2)).toEqual(["marcador", null]);
+    expect(de("[data-tarjeta-marcador]")).toBeNull();
+    expect(de("[data-empezar-marcador] svg").getAttribute("class")).toContain("lucide-play");
     vista.desmontar();
   });
 

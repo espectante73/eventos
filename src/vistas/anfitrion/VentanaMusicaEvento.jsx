@@ -2185,7 +2185,6 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             hueco={hueco}
             cifra={cifra}
             etiqueta={etiqueta}
-            materialPlay={materialPlay}
             rellenoAvance={rellenoAvance}
             M={M}
             SUAVE={SUAVE}
