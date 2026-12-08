@@ -10,7 +10,7 @@ const evento = { nombre: "La boda", fecha: "2026-11-13", hora: "18:00", lugar: "
 const botones = () => [...document.body.querySelectorAll("button")];
 const boton = (t) => botones().find((b) => b.textContent.trim().endsWith(t));
 
-it("anfitrión: «Mi cuenta» está en «Abrir sección…», entre Invitados y Multimedia, y abre su ventana", () => {
+it("anfitrión: «Mi cuenta» está en «Abrir sección…», entre Logística y Multimedia, y abre su ventana", () => {
   const vista = montar(
     <Portada evento={evento} editable abierto={{}} toggle={() => {}} colaboradores={[]} onCerrarSesion={() => {}} />
   );
@@ -19,7 +19,7 @@ it("anfitrión: «Mi cuenta» está en «Abrir sección…», entre Invitados y 
   const nombres = botones().map((b) => b.textContent.trim());
   const i = nombres.findIndex((n) => n.endsWith("Mi cuenta"));
   expect(i).toBeGreaterThan(-1);
-  expect(nombres[i - 1]).toMatch(/Invitados$/);
+  expect(nombres[i - 1]).toMatch(/Logística$/);
   expect(nombres[i + 1]).toMatch(/Multimedia$/);
   vista.pulsar(botones()[i]);
   expect(document.body.textContent).toContain("Cerrar sesión");
@@ -64,8 +64,7 @@ it("«Abrir sección…»: en orden alfabético, y ningún nombre más largo de 
   vista.pulsar(botones().find((b) => b.textContent.includes("Abrir sección")));
   const abrir = botones().findIndex((b) => b.textContent.includes("Abrir sección"));
   const nombres = botones().slice(abrir + 1).map((b) => b.textContent.trim()).filter(Boolean);
-  expect(nombres[0]).toBe("Acomodación");
-  expect(nombres).toEqual([...nombres].sort((a, b) => a.localeCompare(b, "es")));
+  expect(nombres).toEqual(["Configuración", "Día del evento", "Logística", "Mi cuenta", "Multimedia"]);
   expect(nombres.filter((n) => n.length > 14)).toEqual([]);
   vista.desmontar();
 });
@@ -78,13 +77,35 @@ it("«Invitados»: «Formulario» abre «Nuevo invitado» y «Lista», la Lista"
     <Portada evento={evento} editable abierto={{}} toggle={(c) => abiertas.push(c)} colaboradores={[]} onCerrarSesion={() => {}} abrirInvitados={() => (lista += 1)} />
   );
   vista.pulsar(botones().find((b) => b.textContent.includes("Abrir sección")));
+  vista.pulsar(boton("Logística"));
   vista.pulsar(boton("Invitados"));
   vista.pulsar(boton("Formulario"));
   expect(abiertas).toEqual(["nuevo-invitado"]);
   vista.pulsar(botones().find((b) => b.textContent.includes("Abrir sección")));
+  vista.pulsar(boton("Logística"));
   vista.pulsar(boton("Invitados"));
   vista.pulsar(boton("Lista"));
   expect(lista).toBe(1);
+  vista.desmontar();
+});
+
+// v118 (él): «Logística», la organización previa, «lo que ya se hizo y ya
+// no se toca»: dentro, en orden alfabético, las cinco que salen del primer
+// nivel. Y el sello de tu formulario marca el camino desde ella.
+it("«Logística»: dentro, Acomodación, Aniversarios, Colaboradores, Contabilidad e Invitados; con el sello del camino", () => {
+  const abiertas = [];
+  const vista = montar(
+    <Portada evento={evento} editable abierto={{}} toggle={(c) => abiertas.push(c)} colaboradores={[]} onCerrarSesion={() => {}} sello={2} />
+  );
+  const logistica = () => botones().find((b) => b.textContent.trim().replace(/\d+/g, "") === "Logística");
+  vista.pulsar(botones().find((b) => b.textContent.includes("Abrir sección")));
+  expect(logistica().textContent).toContain("2");
+  const antes = botones().length;
+  vista.pulsar(logistica());
+  const dentro = botones().slice(antes).map((b) => b.textContent.trim().replace(/\d+$/, ""));
+  expect(dentro).toEqual(["Acomodación", "Aniversarios", "Colaboradores", "Contabilidad", "Invitados"]);
+  vista.pulsar(boton("Contabilidad"));
+  expect(abiertas).toEqual(["cuentas"]);
   vista.desmontar();
 });
 

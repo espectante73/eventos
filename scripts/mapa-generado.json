@@ -1,16 +1,7 @@
 {
-  "version": "117.1",
+  "version": "118",
   "generadoEn": "2026-12-08",
   "menu": [
-    "Acomodación",
-    "Aniversarios",
-    {
-      "Colaboradores": [
-        "Avisar equipo",
-        "Datos Colab.",
-        "Formularios"
-      ]
-    },
     {
       "Configuración": [
         "Borrado total",
@@ -24,13 +15,26 @@
         "Versiones"
       ]
     },
-    "Contabilidad",
     "Día del evento",
     {
-      "Invitados": [
-        "Formulario",
-        "Invitaciones",
-        "Lista"
+      "Logística": [
+        "Acomodación",
+        "Aniversarios",
+        {
+          "Colaboradores": [
+            "Avisar equipo",
+            "Datos Colab.",
+            "Formularios"
+          ]
+        },
+        "Contabilidad",
+        {
+          "Invitados": [
+            "Formulario",
+            "Invitaciones",
+            "Lista"
+          ]
+        }
       ]
     },
     "Mi cuenta",

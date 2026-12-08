@@ -10,7 +10,9 @@
 
 // Orden fijo de apertura en cascada — cada sección siempre aparece en el
 // mismo sitio relativo, en vez de saltar de posición según el orden en que
-// se abran.
+// se abran (VentanaFlotante.jsx). Desde v118, cinco de ellas van en el menú
+// dentro de «Logística» (LOGISTICA, más abajo), pero su sitio en la
+// cascada no cambia.
 // Orden alfabético (por la etiqueta visible, no por la clave interna) —
 // así el desplegable es predecible según crece: siempre se sabe dónde
 // buscar algo sin tener que recordar un grupo temático.
@@ -104,6 +106,12 @@ const SUBMENUS = {
 // o una página propia): el mapa las marca «ventana aparte».
 const APARTE = new Set(["mesas", "musicaEvento"]);
 
+// «Logística» (v118, él): la organización previa, «lo que ya se hizo y ya no
+// se toca». Esas secciones salen del primer nivel y van dentro de ella, con
+// sus submenús tal cual. Fuera, a mano, lo que se sigue usando ese día.
+export const ETIQUETA_LOGISTICA = "Logística";
+const LOGISTICA = new Set(["aniversarios", "colaboradores", "cuentas", "invitados", "mesas"]);
+
 const porEtiqueta = (a, b) => a.etiqueta.localeCompare(b.etiqueta, "es");
 
 // El árbol del menú, en orden alfabético en cada nivel (él). Cada entrada:
@@ -111,12 +119,14 @@ const porEtiqueta = (a, b) => a.etiqueta.localeCompare(b.etiqueta, "es");
 // `porColaborador`: su submenú lo forman el anfitrión y cada colaborador.
 // «Mi cuenta» solo con sesión de verdad (v50.6).
 export function estructuraMenuAnfitrion({ conMiCuenta = true } = {}) {
-  const nivel1 = ORDEN_VENTANAS.map((id) => ({
+  const secciones = ORDEN_VENTANAS.map((id) => ({
     id,
     etiqueta: ETIQUETAS_VENTANAS[id],
     ...(APARTE.has(id) ? { aparte: true } : {}),
     ...(SUBMENUS[id] ? { submenu: [...SUBMENUS[id]].sort(porEtiqueta) } : {}),
   }));
+  const nivel1 = secciones.filter((e) => !LOGISTICA.has(e.id));
+  nivel1.push({ id: "logistica", etiqueta: ETIQUETA_LOGISTICA, submenu: secciones.filter((e) => LOGISTICA.has(e.id)).sort(porEtiqueta) });
   if (conMiCuenta) nivel1.push({ id: "miCuenta", etiqueta: "Mi cuenta" });
   return nivel1.sort(porEtiqueta);
 }

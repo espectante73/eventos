@@ -2,10 +2,11 @@
 // (MenuFlotante.jsx) en vez de un <select> nativo, para que se vea igual
 // en cualquier navegador (ver comentario en MenuFlotante.jsx).
 //
-// "Colaboradores" y "Configuración" no abren directamente una ventana:
-// despliegan su propio submenú anidado hacia la izquierda (igual patrón
-// que un menú de sistema operativo), sin pasar por una ventana
-// intermedia. Dentro de "Colaboradores":
+// "Logística", "Configuración" y, dentro de Logística, "Colaboradores" e
+// "Invitados" no abren directamente una ventana: despliegan su propio
+// submenú anidado hacia la izquierda (igual patrón que un menú de sistema
+// operativo), sin pasar por una ventana intermedia. Dentro de
+// "Colaboradores":
 // - "Datos Colab." abre la ventana de gestión de siempre (nombre, email,
 //   invitación, relevo, eliminar, asignados).
 // - "Formularios" NO abre ninguna ventana — despliega un tercer nivel con
@@ -98,12 +99,13 @@ export function DesplegableSecciones({
       sello: c.id === miColaboradorId ? sello : 0,
     })),
   ];
+  // El sello marca el camino hasta tu formulario: Logística →
+  // Colaboradores → Formularios → tu nombre.
+  const llevaAFormularios = (e) => Boolean(e.porColaborador || e.submenu?.some(llevaAFormularios));
   const vestir = (e) => {
     const base = { id: e.id, etiqueta: e.etiqueta, icono: ICONOS_PROPIOS[e.id] || ICONOS_VENTANAS[e.id] };
-    // El sello marca el camino hasta tu formulario: Colaboradores →
-    // Formularios → tu nombre.
     if (e.porColaborador) return { ...base, sello, submenu: formularios() };
-    if (e.submenu) return { ...base, ...(e.id === "colaboradores" ? { sello } : {}), submenu: e.submenu.map(vestir) };
+    if (e.submenu) return { ...base, ...(llevaAFormularios(e) ? { sello } : {}), submenu: e.submenu.map(vestir) };
     return {
       ...base,
       ...(e.peligro ? ESTILO_PELIGRO[e.peligro] : {}),

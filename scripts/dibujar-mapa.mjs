@@ -175,7 +175,7 @@ const anchoMapa = x.measureText("Mapa de ").width;
 x.fillStyle = C.oro; x.fillText("secciones", PAD + anchoMapa, 138);
 
 x.font = inter(18); x.fillStyle = tenue;
-x.fillText("Todo lo que se abre desde la portada del anfitrión, en los tres niveles que tiene el menú.", PAD, 176);
+x.fillText("Todo lo que se abre desde la portada del anfitrión, en todos los niveles que tiene el menú.", PAD, 176);
 x.fillText("Dentro de cada nivel, las entradas van en orden alfabético.", PAD, 202);
 
 function fechaDeHoy() {
@@ -196,8 +196,10 @@ espaciado(fTxt, W - PAD - anchoEspaciado(fTxt, 1.6), 168, 1.6);
 hairline(PAD, 232, W - PAD);
 
 // ---------- Columnas ----------
-const COL_W = 560, GAP = 48;
-const COLS = [PAD, PAD + COL_W + GAP, PAD + 2 * (COL_W + GAP)];
+// Cuatro columnas (v118): con «Logística», Colaboradores e Invitados son
+// submenús dentro de otro y cada uno lleva su apartado; en dos no cabían.
+const GAP = 40, COL_W = (W - 2 * PAD - 3 * GAP) / 4;
+const COLS = [0, 1, 2, 3].map((i) => PAD + i * (COL_W + GAP));
 
 function tituloNivel(cx, cy, texto) {
   x.font = inter(13, 600); x.fillStyle = C.oroHondo;
@@ -259,17 +261,18 @@ x.fillText("Abrir sección…", COLS[0] + 26, 320);
 let y = 362;
 for (const e of MENU) { entrada(COLS[0], y, e.etiqueta, { tipo: tipoDe(e), fuera: e.aparte }); y += SALTO; }
 
-// El tercer nivel (Formularios): el anfitrión y cada colaborador, en una
-// caja anidada con filete discontinuo.
+// El nivel de cada persona (Formularios): el anfitrión y cada colaborador,
+// en una caja anidada con filete discontinuo.
 const ALTO_TERCER_NIVEL = 150;
-function tercerNivel(cx, cy) {
+const ORDINAL = ["", "PRIMER", "SEGUNDO", "TERCER", "CUARTO", "QUINTO"];
+function tercerNivel(cx, cy, nivel) {
   const bx = cx + 34;
   x.strokeStyle = lineaFirme; x.lineWidth = 1;
   x.setLineDash([4, 4]);
   x.beginPath(); x.moveTo(bx + 0.5, cy); x.lineTo(bx + 0.5, cy + ALTO_TERCER_NIVEL); x.stroke();
   x.setLineDash([]);
   x.font = inter(12, 600); x.fillStyle = C.oroHondo;
-  espaciado("TERCER NIVEL", bx + 20, cy + 22, 2);
+  espaciado(`${ORDINAL[nivel] ?? nivel} NIVEL`, bx + 20, cy + 22, 2);
   x.font = fraunces(19); x.fillStyle = C.texto;
   x.fillText("Anfitrión", bx + 20, cy + 52);
   x.font = inter(16); x.fillStyle = tenue;
@@ -279,23 +282,33 @@ function tercerNivel(cx, cy) {
   x.fillText("como lo ve esa persona, sin salir de tu sesión.", bx + 20, cy + 132);
 }
 
-// --- Columnas 2 y 3: un apartado por submenú ---
+// --- Columnas 2 a 4: un apartado por submenú, también los de dentro de
+// otro (Logística › Colaboradores), con su camino en el título ---
 // Cada uno, en la columna que tenga más sitio libre arriba; si no cabe en
 // ninguna, el script avisa en vez de dibujar encima del pie.
 const TOPE = 970, ENTRE_APARTADOS = 40;
 const altoApartado = (sub) => 32 + sub.reduce((h, e) => h + (e.porColaborador ? ALTO + 12 + ALTO_TERCER_NIVEL + 12 : SALTO), 0);
-const libre = [268, 268];
-for (const seccion of MENU.filter((e) => e.submenu)) {
+const apartados = [];
+const juntarApartados = (entradas, camino, nivel) => {
+  for (const e of entradas) {
+    if (!e.submenu || e.porColaborador) continue;
+    apartados.push({ titulo: [...camino, e.etiqueta].join(" › "), submenu: e.submenu, nivel: nivel + 1 });
+    juntarApartados(e.submenu, [...camino, e.etiqueta], nivel + 1);
+  }
+};
+juntarApartados(MENU, [], 1);
+const libre = [268, 268, 268];
+for (const seccion of apartados) {
   const alto = altoApartado(seccion.submenu);
-  const col = libre[0] <= libre[1] ? 0 : 1;
-  if (libre[col] + alto > TOPE) throw new Error(`El apartado «${seccion.etiqueta}» no cabe en el mapa: hay que repartirlo de otra forma.`);
+  const col = libre.indexOf(Math.min(...libre));
+  if (libre[col] + alto > TOPE) throw new Error(`El apartado «${seccion.titulo}» no cabe en el mapa: hay que repartirlo de otra forma.`);
   const cx = COLS[col + 1];
-  tituloNivel(cx, libre[col], seccion.etiqueta);
+  tituloNivel(cx, libre[col], seccion.titulo);
   let yy = libre[col] + 32;
   for (const e of seccion.submenu) {
     entrada(cx, yy, e.etiqueta, { tipo: tipoDe(e), fuera: e.aparte });
     if (e.porColaborador) {
-      tercerNivel(cx, yy + ALTO + 12);
+      tercerNivel(cx, yy + ALTO + 12, seccion.nivel + 1);
       yy += ALTO + 12 + ALTO_TERCER_NIVEL + 12;
     } else yy += SALTO;
   }
@@ -327,7 +340,8 @@ px += 16 + 12;
 x.fillStyle = tenue; x.fillText("Sin vuelta atrás", px, 1022);
 
 x.font = inter(15); x.fillStyle = C.oroHondo;
-const aparte = MENU.flatMap((e) => [e, ...(e.submenu || [])]).filter((e) => e.aparte).length;
+const todas = (entradas) => entradas.flatMap((e) => [e, ...(e.submenu ? todas(e.submenu) : [])]);
+const aparte = todas(MENU).filter((e) => e.aparte).length;
 const NUMEROS = ["ninguna", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
 const nota = `Las ${NUMEROS[aparte] ?? aparte} «ventana aparte» pueden no abrirse en iPhone`;
 x.fillText(nota, W - PAD - x.measureText(nota).width, 1022);

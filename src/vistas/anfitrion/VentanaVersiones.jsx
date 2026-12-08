@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "118",
+    cambios: [
+      "«Abrir sección…» tiene un botón nuevo, «Logística»: la organización previa, lo que ya se hizo. Dentro van Acomodación, Aniversarios, Colaboradores, Contabilidad e Invitados, cada uno con lo suyo de siempre. Fuera, a mano, quedan Configuración, Día del evento, Mi cuenta y Multimedia.",
+      "El número de tu formulario pendiente marca el camino también desde «Logística».",
+      "El mapa de secciones se ha redibujado con el menú nuevo.",
+    ],
+  },
+  {
     version: "117.1",
     cambios: [
       "Multimedia → Vídeo: el botón «Abrir la pantalla» queda siempre a la vista, debajo del título de «Vídeos de este ordenador», aunque esté plegado. En la v117 se había quedado escondido dentro.",

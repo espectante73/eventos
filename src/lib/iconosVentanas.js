@@ -25,6 +25,7 @@ import {
   Clock3,
   Send,
   Timer,
+  PackageCheck,
 } from "lucide-react";
 import { IconoMovilQr } from "../components/IconoMovilQr";
 import { ETIQUETA_FORMULARIO_INVITADO } from "./menuAnfitrion";
@@ -49,6 +50,8 @@ export const ICONOS_VENTANAS = {
   // móvil y con su QR se entra. Antes, el sobre.
   invitaciones: IconoMovilQr,
   invitados: List,
+  // «Logística» (v118): la organización previa, ya preparada y cerrada.
+  logistica: PackageCheck,
   mesas: Utensils,
   // Multimedia: una pantalla con su botón de reproducir, sonido e imagen.
   musicaEvento: MonitorPlay,
