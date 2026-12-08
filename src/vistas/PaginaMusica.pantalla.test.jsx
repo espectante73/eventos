@@ -408,6 +408,8 @@ describe("la página de Música", () => {
     await pulsar(de('[data-estilo-pantalla="borde"]'));
     expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1).slice(0, 2)).toEqual(["marcador", 2]);
     expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1)[2].estilo).toBe("borde");
+    // Lo sigue la ventana «Acreditación» de este aparato (v115.1).
+    expect(localStorage.getItem("marcador-estilo")).toBe("borde");
     await pulsar(de('[data-marcador-pantalla="ninguna"]'));
     expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1).slice(0, 2)).toEqual(["marcador", null]);
     expect(de("[data-tarjeta-marcador]")).toBeNull();
@@ -466,4 +468,29 @@ describe("la página de Música", () => {
     expect(document.body.querySelector("[data-empezar-marcador]")).toBeNull();
     vista.desmontar();
   });
+
+  // v115.1 (él: «está el botón pero no lo abre»): una pantalla abierta antes
+  // de publicar no conoce el marcador. Lo dice, en vez de no hacer nada o de
+  // decir que le faltan los nombres.
+  it("«Marcador» con la pantalla en una versión anterior: dice que la cierre y la vuelva a abrir", async () => {
+    conCerrojos(true);
+    video.ordenes.length = 0;
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const de = (sel) => document.body.querySelector(sel);
+    await pulsar(boton("Vídeo"));
+    // La de antes no cuenta nada del marcador y lleva otro número de versión.
+    await act(async () => video.estado({ aparato: "a", version: "114.1", numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, mesas: { titulos: ["Mesa 9"], indice: null } }));
+    await pulsar(de("[data-empezar-marcador]"));
+    expect(document.body.textContent).toContain("La pantalla tiene una versión anterior");
+    expect(document.body.textContent).toContain("ciérrala y vuelve a abrirla");
+    expect(document.body.textContent).not.toContain("no tienen los nombres");
+    expect(video.ordenes.some(([accion]) => accion === "marcador")).toBe(false);
+    vista.desmontar();
+  });
 });
+

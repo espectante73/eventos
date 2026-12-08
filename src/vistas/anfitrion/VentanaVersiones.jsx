@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115.1",
+    cambios: [
+      "Marcador: las pastillas de las familias, pegadas a la esquina de la derecha, y los números «Ya están» y «Faltan», bastante más grandes.",
+      "La ventana «Acreditación» ya no lleva la franja «Cambiar»: con relleno o sin él se elige en el mando de Multimedia, y la ventana sigue lo elegido en ese aparato.",
+      "«Marcador» y «Mesas» con una pantalla abierta antes de publicar: el mando dice que la cierres y la vuelvas a abrir, en vez de no hacer nada o de decir que le faltan los nombres.",
+    ],
+  },
+  {
     version: "115",
     cambios: [
       "Marcador de la entrada nuevo: a la izquierda, «Ya están» y «Faltan», cada uno en su recuadro; a la derecha, en tres columnas, una pastilla por familia (la de su QR), de la A a la Z. Al acreditarla se pone verde; si falta alguien de la familia, lleva el borde verde y la cuenta («1/4»). Sin iconos y sin ninguna referencia a los pagos.",

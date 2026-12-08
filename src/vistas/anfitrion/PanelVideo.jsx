@@ -49,7 +49,7 @@ import { VERSION_APP } from "../../constants";
 import { PASO_VOLUMEN, ajustarPorcentaje } from "../../lib/volumen";
 import { formatearTiempo } from "../../lib/formato";
 import { useMantenerPulsado } from "../../lib/useMantenerPulsado";
-import { ESTILOS_MARCADOR, TEXTO_ESTILO, estiloValido } from "../../lib/marcadorPantalla";
+import { ESTILOS_MARCADOR, TEXTO_ESTILO, estiloValido, guardarEstiloMarcador } from "../../lib/marcadorPantalla";
 
 const REPASO_PANTALLAS = 3000; // cada cuánto se olvidan las que se cerraron
 const AVANCE = 1000; // cada cuánto se mueve la barra de avance
@@ -150,9 +150,20 @@ export function PanelVideo({
   const enMarcador = !estadoMarcador.terminado && marcador.en != null;
   // La tarjeta para elegir la pantalla, abierta al tocar «Marcador».
   const [eligiendoMarcador, setEligiendoMarcador] = useState(false);
+  // Una pantalla con una versión anterior no conoce lo nuevo: lo dice en
+  // vez de no hacer nada (v115.1, él: «está el botón pero no lo abre»).
+  const avisarAnterior = (numeros) =>
+    aviso(numeros.length === 1 ? "La pantalla tiene una versión anterior" : "Las pantallas tienen una versión anterior", textoAnteriores(numeros));
+  const todasAnteriores = r.cuantas > 0 && r.anteriores.length === r.cuantas;
   const ponerMarcador = (en, estilo = marcador.estilo) => {
+    if (en != null && r.anteriores.includes(en)) {
+      avisarAnterior([en]);
+      return;
+    }
     ajusteMarcadorRef.current = { valor: { en, estilo }, hasta: Date.now() + AJUSTE_MESA };
     setAhora(Date.now());
+    // Lo sigue la ventana «Acreditación» de este aparato (v115.1).
+    guardarEstiloMarcador(estilo);
     enviarOrden("marcador", en, { estilo, a: horaDeArranque() });
   };
 
@@ -196,6 +207,10 @@ export function PanelVideo({
       aviso("La pantalla no está abierta", "Ábrela en el ordenador de la tele: Multimedia → Vídeo → «Abrir la pantalla».");
       return;
     }
+    if (todasAnteriores) {
+      avisarAnterior(r.anteriores);
+      return;
+    }
     if (!r.mesas) {
       aviso("Las pantallas no tienen los nombres", "Ábrelas con la cuenta del anfitrión: los nombres de las mesas solo los ve él.");
       return;
@@ -214,6 +229,10 @@ export function PanelVideo({
     }
     if (!hayPantalla) {
       aviso("La pantalla no está abierta", "Ábrela en el ordenador de la tele: Multimedia → Vídeo → «Abrir la pantalla».");
+      return;
+    }
+    if (todasAnteriores) {
+      avisarAnterior(r.anteriores);
       return;
     }
     if (!r.marcador) {
@@ -356,6 +375,8 @@ export function PanelVideo({
           <div className="flex flex-wrap gap-2">
             {[{ numero: null }, ...r.numeradas].map(({ numero }) => {
               const activa = numero == null ? marcador.en == null : marcador.en === numero;
+              // La de una versión anterior no lo sabe enseñar: apagada.
+              const anterior = numero != null && r.anteriores.includes(numero);
               return (
                 <button
                   key={numero ?? "ninguna"}
@@ -363,7 +384,7 @@ export function PanelVideo({
                   onClick={() => (numero == null ? quitarMarcador() : ponerMarcador(numero))}
                   aria-pressed={activa}
                   className="flex items-center justify-center gap-2"
-                  style={{ minHeight: 44, minWidth: 56, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activa), color: activa ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto }}
+                  style={{ minHeight: 44, minWidth: 56, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activa), color: activa ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto, opacity: anterior ? 0.45 : 1 }}
                 >
                   {numero == null ? "Ninguna" : numero}
                   {activa && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}

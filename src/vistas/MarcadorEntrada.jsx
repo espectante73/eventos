@@ -16,12 +16,14 @@ import { cuentaLlegadas } from "../lib/invitados";
 import { familiasEnLaEntrada, llegadaFamilia, cifraLlegada, estiloValido, ESTILOS_MARCADOR } from "../lib/marcadorPantalla";
 
 // escala-libre: el lienzo de la tele y las medidas del boceto aprobado, en
-// sus puntos (1920 × 1080); no son medidas de la app.
+// sus puntos (1920 × 1080); no son medidas de la app. Las pastillas, en la
+// esquina de la derecha, para que los números crezcan (él, v115.1: «alinea
+// a la esquina para agrandar más los números»).
 const ANCHO = 1920;
 const ALTO = 1080;
-const NUMEROS = 610; // el ancho de la columna de los números
-const CAJA = { ancho: 470, aire: 90, rotulo: 56, numero: 230, arriba: 26, abajo: 34, hueco: 14, canto: 3, espacio: 4 };
-const LISTA = { columnas: 3, margen: 24, derecha: 28, fila: 8, columna: 12, letra: 24, alto: 0.62, canto: 2, aMedias: 3, relleno: 12 };
+const NUMEROS = 760; // el ancho de la columna de los números
+const CAJA = { ancho: 680, aire: 60, rotulo: 64, numero: 320, arriba: 26, abajo: 34, hueco: 14, canto: 3, espacio: 5 };
+const LISTA = { columnas: 3, margen: 12, derecha: 12, fila: 8, columna: 12, letra: 24, alto: 0.62, canto: 2, aMedias: 3, relleno: 12 };
 const CAMBIO = "background-color .6s ease, color .6s ease, border-color .6s ease";
 const MONO = "'IBM Plex Mono', monospace";
 const SERIF = "'Fraunces', serif";

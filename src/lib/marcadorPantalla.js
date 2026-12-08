@@ -27,9 +27,10 @@ export const estiloValido = (e) => (Object.values(ESTILOS_MARCADOR).includes(e) 
 export const TEXTO_ESTILO = { [ESTILOS_MARCADOR.RELLENO]: "Con relleno", [ESTILOS_MARCADOR.BORDE]: "Sin relleno" };
 export const otroEstilo = (e) => (estiloValido(e) === ESTILOS_MARCADOR.RELLENO ? ESTILOS_MARCADOR.BORDE : ESTILOS_MARCADOR.RELLENO);
 
-// El de la ventana «Acreditación», guardado en este aparato. El de la tele
-// lo elige el mando.
-const CLAVE_ESTILO = "marcador-estilo";
+// El que se eligió en el mando, guardado también en este aparato: lo sigue
+// la ventana «Acreditación» (v115.1). El de la tele se lo dice el mando.
+export const CLAVE_ESTILO_MARCADOR = "marcador-estilo";
+const CLAVE_ESTILO = CLAVE_ESTILO_MARCADOR;
 export function leerEstiloMarcador(almacen = globalThis.localStorage) {
   try {
     return estiloValido(almacen?.getItem(CLAVE_ESTILO));
