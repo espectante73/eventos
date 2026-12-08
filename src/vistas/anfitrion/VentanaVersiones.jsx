@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115.9",
+    cambios: [
+      "Multimedia: la paleta de arriba (la apariencia) no abría nada estando en Vídeo: su panel solo se dibujaba dentro de Audio. Ahora se abre en las dos partes y lo que se elige viste las dos. En Vídeo sale solo «Acabado»; «Colocación» sigue en Audio, que es donde están los paneles que ordena.",
+    ],
+  },
+  {
     version: "115.8",
     cambios: [
       "Multimedia → Vídeo, botón partido: estaba al revés. Ahora se resalta lo que hace el toque: con el vídeo en marcha, ⏸ (pausar); en pausa, ▶ (seguir). La mitad sigue en dorado mientras va.",

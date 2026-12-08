@@ -1832,6 +1832,10 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
           : "Tu imagen se guarda en la nube, así que se ve igual en el ordenador y en el móvil."}
       </p>
 
+      {/* Colocación ordena los paneles de Audio: en Vídeo no hay qué
+          colocar. El acabado, en cambio, viste las dos partes (v115.9). */}
+      {parte !== "video" && (
+      <>
       <span style={{ ...etiqueta, display: "block", marginBottom: 8 }}>Colocación</span>
       <div className="flex flex-wrap items-center gap-2">
         {esReproductor &&
@@ -1872,6 +1876,8 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         <p className="mt-2" style={{ fontSize: M.texto - 2, color: P.tenue }}>
           Arrastra un panel por su asa, o muévelo con las flechas (en el móvil, las flechas).
         </p>
+      )}
+      </>
       )}
     </div>
   ) : null;
@@ -2182,6 +2188,11 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
 
       {parte === "video" && !eligiendoPapel && (
         <div className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO }}>
+          {/* La paleta abre el MISMO panel que en Audio: un solo acabado
+              para las dos partes (él: «lo que yo escoja me valga para las
+              dos»). Antes solo se pintaba dentro de Audio, que en Vídeo
+              está oculto, y la paleta no abría nada. */}
+          {panelAspecto && <div style={{ maxWidth: M.ancho, margin: "0 auto" }}>{panelAspecto}</div>}
           <PanelVideo
             P={P}
             tecla={tecla}

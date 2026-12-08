@@ -193,6 +193,33 @@ describe("la página de Música", () => {
     vista.desmontar();
   });
 
+  // v115.9 (él: «cuando yo toque skin, que se me abra el panel y lo que yo
+  // escoja me valga para las dos»): antes el panel vivía dentro de Audio,
+  // oculto en Vídeo, y la paleta no abría nada.
+  it("en Vídeo, la paleta abre el acabado y lo elegido vale también para Audio", async () => {
+    conCerrojos(true);
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    await soloMando();
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    await pulsar(boton("Vídeo"));
+    await pulsar(document.body.querySelector('[aria-label="Acabado y colocación"]'));
+    const grafito = document.body.querySelector('button[title="Grafito"]');
+    expect(grafito).not.toBeNull();
+    // «Colocación» ordena los paneles de Audio: en Vídeo no sale.
+    expect(document.body.textContent).not.toContain("Mover paneles");
+    await pulsar(grafito);
+    expect(JSON.parse(localStorage.getItem("musica-evento-aspecto")).tema).toBe("grafito");
+    // En Audio, el mismo panel, con lo elegido marcado.
+    await pulsar(boton("Audio"));
+    expect(document.body.textContent).toContain("Mover paneles");
+    expect(document.body.querySelector('button[title="Grafito"] svg')).not.toBeNull();
+    vista.desmontar();
+  });
+
   // v115.2 (él: «que se abriera en multimedia como todo lo demás»):
   // «Acreditación» la pide en Vídeo, donde está el «Marcador»; ya abierta en
   // Audio, cambia sola.
