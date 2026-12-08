@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "116.1",
+    cambios: [
+      "Barra de ventanas del móvil: si hay ventanas que no caben, en ese lado sale una flecha dorada con cuántas hay escondidas («‹ 2»). Tocarla desliza la fila hasta ellas; con el dedo se sigue pudiendo deslizar. Sustituye al difuminado del borde.",
+      "Tocar el cuadradito de la ventana que ya está delante la minimiza: se va al inicio, como con la casita, sin cerrarla ni perder lo escrito. Tocarlo otra vez la trae de vuelta.",
+    ],
+  },
+  {
     version: "116",
     cambios: [
       "Contabilidad → A pagar → Entra: junto a «Propinas», el botón «+ Propina», para las propinas que llegan aparte, sin acuse. Abre una ventanita con el día (hoy, cambiable), de quién (si se quiere) y el importe.",

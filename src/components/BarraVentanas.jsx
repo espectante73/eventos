@@ -9,15 +9,17 @@
 // querer. Y si se le da, pregunta antes.
 //
 // Si no caben (él, v90.4: todas las ventanas van a la barra), la fila se
-// desliza de lado con el dedo, y el borde que esconde alguna se difumina
-// para que se note que hay más. La casita, quieta en la esquina del pulgar
-// (él, v90.5: «el icono inicio no debería moverse»).
+// desliza de lado con el dedo. En el lado que esconde alguna, una flecha
+// dorada con cuántas (v116.1, él: «‹ 2»; sustituye al difuminado del
+// borde): tocarla desliza la fila hasta ellas. La casita, quieta en la
+// esquina del pulgar (él, v90.5: «el icono inicio no debería moverse»).
+// Tocar el cuadradito de la ventana que ya está delante la minimiza
+// (v116.1): se va al inicio, como con la casita, sin cerrarla.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Home } from "lucide-react";
+import { ChevronLeft, ChevronRight, Home } from "lucide-react";
 import { Boton } from "./Boton";
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "./PreguntaSeguridad";
-import { mascaraFundida } from "./MenuFlotante";
-import { C } from "../theme";
+import { C, T } from "../theme";
 import { ICONOS_VENTANAS } from "../lib/iconosVentanas";
 import { useSinGuardar, PREGUNTA_DESCARTAR } from "../lib/cambiosSinGuardar";
 import { ContextoCapaBarra } from "../lib/capaBarra";
@@ -82,8 +84,21 @@ const INICIO = { clave: "inicio", titulo: "Inicio", icono: Home };
 // zona de toque de la X (44 px aunque se vea de 24, index.css); a los lados
 // y abajo, su sombra. Sin ello, el deslizamiento los recortaría.
 const RELLENO_FILA = { arriba: 10, lado: 4, abajo: 4 };
-// Cuánto se difumina el borde que esconde algún cuadradito.
-const FUNDIDO = 28;
+// La flecha de las escondidas: estrecha, del alto del cuadradito.
+const ANCHO_FLECHA = 30;
+
+// Cuántos cuadraditos esconde cada lado de la fila: los que tienen el
+// centro fuera de lo que se ve. `fila` y cada pieza, sus rectángulos.
+export function contarEscondidas(fila, piezas) {
+  let antes = 0;
+  let despues = 0;
+  for (const p of piezas) {
+    const centro = (p.left + p.right) / 2;
+    if (centro < fila.left) antes++;
+    else if (centro > fila.right) despues++;
+  }
+  return { antes, despues };
+}
 const IconoEquipo = ICONOS_VENTANAS.equipo;
 
 // `onEquipo` (él, v73.3): el cuadradito de Equipo, SIEMPRE, el primero y
@@ -107,13 +122,23 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
 
   // La fila que se desliza: qué lado esconde algún cuadradito.
   const fila = useRef(null);
-  const [escondidas, setEscondidas] = useState({ antes: false, despues: false });
+  const [escondidas, setEscondidas] = useState({ antes: 0, despues: 0 });
   const medir = () => {
     const el = fila.current;
-    if (!el) return;
-    const antes = el.scrollLeft > 1;
-    const despues = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    if (!el) return setEscondidas((e) => (e.antes || e.despues ? { antes: 0, despues: 0 } : e));
+    const { antes, despues } = contarEscondidas(el.getBoundingClientRect(), [...el.children].map((h) => h.getBoundingClientRect()));
     setEscondidas((e) => (e.antes === antes && e.despues === despues ? e : { antes, despues }));
+  };
+  // Al salir o irse una flecha, la fila cambia de ancho: se vuelve a contar.
+  useLayoutEffect(medir, [escondidas.antes > 0, escondidas.despues > 0]);
+  // La flecha desliza la fila casi un ancho entero hacia ese lado.
+  const deslizar = (lado) => {
+    const el = fila.current;
+    if (!el) return;
+    const destino = el.scrollLeft + lado * Math.max(TAM_CUADRITO, el.clientWidth - TAM_CUADRITO);
+    if (typeof el.scrollTo === "function") el.scrollTo({ left: destino, behavior: "smooth" });
+    else el.scrollLeft = destino;
+    medir();
   };
   // La que se pone delante (la recién abierta, sobre todo), siempre a la
   // vista: si quedaba escondida, la fila se desliza hasta ella.
@@ -145,6 +170,7 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
         {/* Sin halo detrás (v115.6, él: el difuminado «es excesivo… quitar
             difuminado y poner contorno dorado más grueso»): sobre Multimedia,
             oscura, era una mancha blanca. Se leen por su contorno. */}
+        {conVentanas && escondidas.antes > 0 && <Flecha lado={-1} cuantas={escondidas.antes} onClick={() => deslizar(-1)} />}
         {conVentanas && (
           <div
             ref={fila}
@@ -156,9 +182,6 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
               padding: `${RELLENO_FILA.arriba}px ${RELLENO_FILA.lado}px ${RELLENO_FILA.abajo}px`,
               scrollbarWidth: "none",
               overscrollBehavior: "contain",
-              ...(escondidas.antes || escondidas.despues
-                ? mascaraFundida({ izquierda: escondidas.antes ? FUNDIDO : 0, derecha: escondidas.despues ? FUNDIDO : 0, arriba: 0, abajo: 0 })
-                : {}),
             }}
           >
             {ventanas.map(({ clave, titulo, icono }) => (
@@ -168,11 +191,18 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
                   pregunta={haySinGuardar(clave) ? PREGUNTA_DESCARTAR : { titulo: `¿Cerrar ${titulo}?`, rotulo: "Sí", peligro: false }}
                   onClick={() => onCerrar(clave)}
                 />
-                <Cuadradito titulo={titulo} icono={icono} delante={clave === delante} onClick={() => onElegir(clave)} />
+                {/* La de delante, tocada otra vez, se minimiza (v116.1). */}
+                <Cuadradito
+                  titulo={titulo}
+                  icono={icono}
+                  delante={clave === delante}
+                  onClick={() => onElegir(clave === delante ? INICIO.clave : clave)}
+                />
               </div>
             ))}
           </div>
         )}
+        {conVentanas && escondidas.despues > 0 && <Flecha lado={1} cuantas={escondidas.despues} onClick={() => deslizar(1)} />}
         {/* En la esquina del pulgar, quieto, fuera de la fila que se
             desliza: el último (derecha) y, para el zurdo, el primero
             (izquierda). Con ventanas, la casita para volver al inicio (sin
@@ -191,6 +221,28 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// La flecha del lado que esconde ventanas, con cuántas (v116.1): del alto
+// del cuadradito, más estrecha, con el mismo contorno dorado.
+function Flecha({ lado, cuantas, onClick }) {
+  const Icono = lado < 0 ? ChevronLeft : ChevronRight;
+  const titulo = `${cuantas === 1 ? "1 ventana más" : `${cuantas} ventanas más`} a la ${lado < 0 ? "izquierda" : "derecha"}`;
+  return (
+    <div className="flex-shrink-0 pointer-events-auto" style={{ paddingBottom: RELLENO_FILA.abajo }}>
+      <Boton
+        variante="secundario"
+        titulo={titulo}
+        aria-label={titulo}
+        data-flecha-ventanas={lado < 0 ? "antes" : "despues"}
+        onClick={onClick}
+        style={{ width: ANCHO_FLECHA, height: TAM_CUADRITO, padding: 0, gap: 0, flexDirection: "column", border: `${CONTORNO_CUADRITO}px solid ${C.gold}`, background: C.paper }}
+      >
+        <Icono size={20} strokeWidth={2.6} />
+        <span style={{ fontSize: T.pequeno, fontWeight: 700, lineHeight: 1 }}>{cuantas}</span>
+      </Boton>
     </div>
   );
 }

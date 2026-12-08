@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { act } from "react";
 import { montar } from "../pruebas/dibujar";
-import { BarraVentanas, ALTO_BARRA } from "./BarraVentanas";
+import { BarraVentanas, ALTO_BARRA, contarEscondidas } from "./BarraVentanas";
 import { marcarSinGuardar } from "../lib/cambiosSinGuardar";
 
 function dibujar(props = {}) {
@@ -82,6 +82,42 @@ describe("la barra de ventanas", () => {
     const { vista, llamadas, boton } = dibujar();
     vista.pulsar(boton("Inicio"));
     expect(llamadas.elegir).toEqual(["inicio"]);
+    vista.desmontar();
+  });
+
+  // v116.1 (él): «que volver a tocar el icono con la ventana abierta haga
+  // que esta se minimice».
+  it("tocar la que ya está delante la minimiza: va al inicio, sin cerrarla", () => {
+    const { vista, llamadas, boton } = dibujar({ abiertas: ["cuentas", "musica"], delante: "musica" });
+    vista.pulsar(boton("Multimedia"));
+    vista.pulsar(boton("Contabilidad"));
+    expect(llamadas.elegir).toEqual(["inicio", "cuentas"]);
+    expect(llamadas.cerrar).toEqual([]);
+    vista.desmontar();
+  });
+
+  // v116.1 (él): una flecha lateral que diga que hay iconos escondidos.
+  it("cuenta las escondidas a cada lado por su centro", () => {
+    const fila = { left: 100, right: 300 };
+    const pieza = (left) => ({ left, right: left + 52 });
+    expect(contarEscondidas(fila, [pieza(20), pieza(84), pieza(150), pieza(280), pieza(340)])).toEqual({ antes: 1, despues: 2 });
+    expect(contarEscondidas(fila, [pieza(110), pieza(200)])).toEqual({ antes: 0, despues: 0 });
+  });
+
+  it("con ventanas escondidas, la flecha «‹ n» o «n ›» las dice y desliza la fila hasta ellas", () => {
+    const { vista, boton } = dibujar({ abiertas: ["cuentas", "invitaciones", "mesas", "progreso", "versiones"], delante: "cuentas" });
+    const fila = document.body.querySelector("[data-fila-ventanas]");
+    expect(document.body.querySelector("[data-flecha-ventanas]")).toBeNull();
+    // Se ven 3 de 5: las dos últimas, a la derecha.
+    fila.getBoundingClientRect = () => ({ left: 0, right: 200 });
+    [...fila.children].forEach((h, i) => (h.getBoundingClientRect = () => ({ left: i * 64 - fila.scrollLeft, right: i * 64 + 52 - fila.scrollLeft })));
+    Object.defineProperty(fila, "clientWidth", { configurable: true, value: 200 });
+    act(() => fila.dispatchEvent(new Event("scroll")));
+    const flecha = boton("2 ventanas más a la derecha");
+    expect(flecha.textContent).toBe("2");
+    expect(document.body.querySelector('[data-flecha-ventanas="antes"]')).toBeNull();
+    vista.pulsar(flecha);
+    expect(fila.scrollLeft).toBeGreaterThan(0);
     vista.desmontar();
   });
 
