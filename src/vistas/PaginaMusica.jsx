@@ -40,7 +40,7 @@ export function PaginaMusica({ data, comoPagina = true, botones = botonesDelVide
             Multimedia ya está abierta
           </h1>
           <p className="text-sm mb-4" style={{ color: C.charcoal, opacity: OP.secundario }}>
-            En otra ventana de este aparato. Usa esa: dos a la vez sonarían a destiempo.
+            En otra ventana de este dispositivo. Usa esa: dos a la vez sonarían a destiempo.
           </p>
           <div className="flex justify-center">
             <Boton variante="principal" onClick={() => window.close()}>

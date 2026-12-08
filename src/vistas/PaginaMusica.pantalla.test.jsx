@@ -64,6 +64,22 @@ afterEach(() => {
   presencia.reproductoresOtros = 0;
 });
 
+// Al marcar «Audio», la colocación en horizontal del ordenador mide con
+// ResizeObserver, que el navegador de pruebas no trae.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  disconnect() {}
+};
+
+// v115.3: el ordenador dice primero qué hace; para probar lo demás, «Solo
+// mando».
+async function soloMando() {
+  const pulsarEn = (sel) => act(async () => document.body.querySelector(sel).dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  // Lo de la última vez sale ya marcado: pulsarlo otra vez lo desmarcaría.
+  if (document.body.querySelector('[data-papel="mando"]').getAttribute("aria-pressed") !== "true") await pulsarEn('[data-papel="mando"]');
+  await pulsarEn("[data-confirmar-papel]");
+}
+
 async function dibujar() {
   let vista;
   await act(async () => {
@@ -75,20 +91,84 @@ async function dibujar() {
 }
 
 describe("la página de Música", () => {
-  it("la primera de este aparato abre la ventana de Música (VentanaMusicaEvento)", async () => {
+  it("en el ordenador, la primera de este dispositivo pregunta qué hace (VentanaMusicaEvento)", async () => {
     conCerrojos(true);
-    expect(await dibujar()).toContain("¿Qué papel tiene este aparato?");
+    expect(await dibujar()).toContain("¿Qué hace este ordenador?");
   });
 
-  it("un móvil que ya fue mando no vuelve a preguntar", async () => {
+  // v115.3 (él): «si el dispositivo es móvil siempre sea mando, y que solo
+  // pregunte si es Mac o PC».
+  it("el iPad y el móvil entran siempre como mando, sin preguntar", async () => {
     conCerrojos(true);
     const matchMediaAntes = window.matchMedia;
     window.matchMedia = () => ({ matches: true });
-    localStorage.setItem("musica-evento-rol", "mando");
+    let vista;
     try {
-      expect(await dibujar()).not.toContain("¿Qué papel tiene este aparato?");
+      await act(async () => {
+        vista = montar(<PaginaMusica data={data} />);
+      });
+      expect(document.body.textContent).not.toContain("¿Qué hace este ordenador?");
+      expect(document.body.querySelector("[data-papel-cabecera]").textContent).toBe("Mando");
+      vista.desmontar();
     } finally {
       window.matchMedia = matchMediaAntes;
+    }
+  });
+
+  it("el ordenador: Audio y Vídeo juntos, o Solo mando; sin nada marcado no sigue; lo elegido se recuerda", async () => {
+    conCerrojos(true);
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    const de = (sel) => document.body.querySelector(sel);
+    const pulsarEn = (sel) => act(async () => de(sel).dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    // Sin pestañas hasta contestar.
+    expect([...document.body.querySelectorAll("button")].some((b) => b.textContent.trim() === "Audio")).toBe(false);
+    expect(de("[data-confirmar-papel]").disabled).toBe(true);
+    await pulsarEn('[data-papel="audio"]');
+    await pulsarEn('[data-papel="video"]');
+    expect(de('[data-papel="audio"]').getAttribute("aria-pressed")).toBe("true");
+    expect(de('[data-papel="video"]').getAttribute("aria-pressed")).toBe("true");
+    await pulsarEn('[data-papel="mando"]');
+    expect(de('[data-papel="audio"]').getAttribute("aria-pressed")).toBe("false");
+    await pulsarEn('[data-papel="audio"]');
+    await pulsarEn("[data-confirmar-papel]");
+    expect(de("[data-pregunta-papel]")).toBeNull();
+    expect(de("[data-papel-cabecera]").textContent).toBe("Audio");
+    expect(JSON.parse(localStorage.getItem("multimedia-papel"))).toEqual({ audio: true, video: false, mando: false });
+    vista.desmontar();
+    // La próxima vez sale ya marcado.
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    expect(de('[data-papel="audio"]').getAttribute("aria-pressed")).toBe("true");
+    expect(de("[data-confirmar-papel]").disabled).toBe(false);
+    vista.desmontar();
+  });
+
+  it("con «VÍDEO», el «Listo» abre la pantalla de la tele y, si es solo Vídeo, va a su parte", async () => {
+    conCerrojos(true);
+    const abiertas = [];
+    const abrirAntes = window.open;
+    window.open = (...a) => {
+      abiertas.push(a[1]);
+      return { location: { search: "", href: "" }, focus: () => {} };
+    };
+    let vista;
+    try {
+      await act(async () => {
+        vista = montar(<PaginaMusica data={data} />);
+      });
+      const pulsarEn = (sel) => act(async () => document.body.querySelector(sel).dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      await pulsarEn('[data-papel="video"]');
+      await pulsarEn("[data-confirmar-papel]");
+      expect(abiertas).toEqual(["pantalla-evento"]);
+      expect(document.body.textContent).toContain("Vídeos de este ordenador");
+      expect(document.body.querySelector("[data-papel-cabecera]").textContent).toBe("Vídeo");
+      vista.desmontar();
+    } finally {
+      window.open = abrirAntes;
     }
   });
 
@@ -100,6 +180,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
+    await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     await act(async () => boton("Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const texto = document.body.textContent;
@@ -121,6 +202,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
+    await soloMando();
     expect(document.body.textContent).not.toContain("Vídeos de este ordenador");
     await act(async () => pedirParte("video"));
     expect(document.body.textContent).toContain("Vídeos de este ordenador");
@@ -138,14 +220,17 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
-    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.includes(texto));
-    expect(boton("Este reproduce el sonido").textContent).toContain("Ya suena otro ordenador");
-    await act(async () => boton("Este reproduce el sonido").dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(document.body.textContent).toContain("Ya hay otro ordenador que reproduce el sonido, y solo puede haber uno");
-    expect(document.body.textContent).toContain("¿Qué papel tiene este aparato?");
+    const de = (sel) => document.body.querySelector(sel);
+    const pulsarEn = (sel) => act(async () => de(sel).dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    expect(de('[data-papel="audio"]').textContent).toContain("Ya suena otro ordenador");
+    await pulsarEn('[data-papel="audio"]');
+    await pulsarEn("[data-confirmar-papel]");
+    expect(document.body.textContent).toContain("Ya hay otro ordenador que reproduce el audio, y solo puede haber uno");
+    expect(document.body.textContent).toContain("¿Qué hace este ordenador?");
     // Como mando, con uno solo que suena, todo normal.
-    await act(async () => boton("Mando a distancia").dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(document.body.querySelector("[data-dos-reproductores]")).toBeNull();
+    await soloMando();
+    expect(de("[data-pregunta-papel]")).toBeNull();
+    expect(de("[data-dos-reproductores]")).toBeNull();
     vista.desmontar();
   });
 
@@ -156,8 +241,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
-    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.includes(texto));
-    await act(async () => boton("Mando a distancia").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await soloMando();
     expect(document.body.querySelector("[data-dos-reproductores]").textContent).toContain("Hay dos ordenadores reproduciendo el sonido a la vez");
     vista.desmontar();
   });
@@ -166,7 +250,7 @@ describe("la página de Música", () => {
     conCerrojos(false);
     const texto = await dibujar();
     expect(texto).toContain("Multimedia ya está abierta");
-    expect(texto).not.toContain("¿Qué papel tiene este aparato?");
+    expect(texto).not.toContain("¿Qué hace este ordenador?");
   });
 
   // v113 (él): un solo mando, varias pantallas; el sonido, en la que se
@@ -178,6 +262,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
+    await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     await pulsar(boton("Vídeo"));
@@ -222,6 +307,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
+    await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const de = (sel) => document.body.querySelector(sel);
@@ -269,6 +355,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
+    await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     await act(async () => boton("Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     await act(async () => video.estado({ aparato: "a", numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true } }));
@@ -285,6 +372,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
+    await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const de = (sel) => document.body.querySelector(sel);
@@ -333,6 +421,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
+    await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     await act(async () => boton("Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     await act(async () =>
@@ -402,6 +491,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
+    await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const de = (sel) => document.body.querySelector(sel);
@@ -439,6 +529,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={conCoctel({})} />);
     });
+    await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const de = (sel) => document.body.querySelector(sel);
@@ -451,6 +542,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={conCoctel({ "paso:coctel": "2026-12-11T18:20:00Z" })} />);
     });
+    await soloMando();
     await pulsar(boton("Vídeo"));
     await act(async () => video.estado(pantallaConMarcador({ marcador: { en: 1, estilo: "relleno" } })));
     expect(de("[data-marcador-terminado]").textContent).toBe("Se quitó con «Cóctel»");
@@ -478,6 +570,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={{ ...data, esAnfitrion: false }} botones={{ todo: true, mesas: true, marcador: false }} />);
     });
+    await soloMando();
     await act(async () => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(document.body.querySelector("[data-empezar-mesas]")).not.toBeNull();
     expect(document.body.querySelector("[data-empezar-marcador]")).toBeNull();
@@ -494,6 +587,7 @@ describe("la página de Música", () => {
     await act(async () => {
       vista = montar(<PaginaMusica data={data} />);
     });
+    await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const de = (sel) => document.body.querySelector(sel);

@@ -80,6 +80,9 @@ it("pulsar «Marcador» en el mando lo pone en la pantalla", async () => {
   await act(async () => new Promise((r) => setTimeout(r, 50)));
   const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
   const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  // El ordenador dice primero qué hace (v115.3): este, solo mando.
+  await pulsar(document.body.querySelector('[data-papel="mando"]'));
+  await pulsar(document.body.querySelector("[data-confirmar-papel]"));
   await pulsar(boton("Vídeo"));
   // La pantalla cuenta su estado cada 3 s; aquí, al montar el mando le pide.
   await act(async () => new Promise((r) => setTimeout(r, 50)));

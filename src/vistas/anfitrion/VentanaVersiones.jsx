@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115.3",
+    cambios: [
+      "Multimedia: el iPad y el móvil entran siempre como mando, sin preguntar (no pueden reproducir: las canciones y los vídeos se cargan en el ordenador).",
+      "El ordenador pregunta al entrar «¿Qué hace este ordenador?»: AUDIO (la música, por los altavoces; solo uno), VÍDEO (abre la pantalla de la tele) o Solo mando. Audio y Vídeo pueden ir juntos, y lo elegido sale ya marcado la próxima vez.",
+      "Arriba, junto al título, se ve siempre qué hace cada dispositivo: «Audio · Vídeo», «Audio», «Vídeo» o «Mando».",
+    ],
+  },
+  {
     version: "115.2",
     cambios: [
       "El marcador se maneja solo desde Multimedia: en «Día del evento», abrir la «Acreditación» abre Multimedia en Vídeo (en el Mac, sola), donde está el botón «Marcador» para ponerlo en la tele. Si Multimedia ya estaba abierta, pasa sola a Vídeo sin cortar lo que suena.",

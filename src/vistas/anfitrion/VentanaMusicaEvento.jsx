@@ -63,7 +63,17 @@ import {
 } from "lucide-react";
 import { calcularHorasAbsolutas } from "../../lib/cronograma";
 import { useMandoMusica } from "../../lib/useMandoMusica";
-import { rolRecordado, recordarRol, parteRecordada, recordarParte, alPedirParte } from "../../lib/ventanaMusica";
+import {
+  parteRecordada,
+  recordarParte,
+  alPedirParte,
+  abrirVentanaPantalla,
+  alternarPapel,
+  papelElegido,
+  papelRecordado,
+  recordarPapel,
+  textoPapel,
+} from "../../lib/ventanaMusica";
 import { PanelVideo } from "./PanelVideo";
 import { mesasApagadas } from "../../lib/llamadaMesas";
 import { marcadorTerminado, pasoCoctel } from "../../lib/marcadorPantalla";
@@ -172,20 +182,16 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     [evento.cronogramaHoraInicio, bloques]
   );
 
-  // "sin-definir" hasta que alguien declare que este aparato es el que
-  // suena. Cualquier otro dispositivo que abra esta ventana se queda
-  // como mando (no emite sonido, solo manda órdenes). Un móvil que ya
-  // fue mando lo recuerda y no vuelve a preguntar (v56); el que suena
-  // siempre pregunta: ese primer clic es el que desbloquea el audio.
+  // El móvil y el iPad son siempre mando, sin preguntar (v115.3, él:
+  // «si el dispositivo es móvil siempre sea mando»): no pueden reproducir.
+  // El ordenador, "sin-definir" hasta que dice qué hace (Audio, Vídeo o
+  // Solo mando, lib/ventanaMusica.js): pregunta siempre, porque ese clic
+  // es el que desbloquea el audio.
   const esTactil = Boolean(ventana?.matchMedia?.("(pointer: coarse) and (hover: none)")?.matches);
-  const [rol, setRolEstado] = useState(() => (rolRecordado(esTactil) === "mando" ? "mando" : "sin-definir"));
-  const setRol = useCallback(
-    (nuevo) => {
-      setRolEstado(nuevo);
-      recordarRol(nuevo, esTactil);
-    },
-    [esTactil]
-  );
+  const [rol, setRol] = useState(() => (esTactil ? "mando" : "sin-definir"));
+  // Lo marcado en la pregunta (sale lo de la última vez) y lo confirmado.
+  const [papel, setPapel] = useState(papelRecordado);
+  const [papelConfirmado, setPapelConfirmado] = useState(null);
   // DOS conceptos distintos, y confundirlos fue un bug real (2026-08-31):
   // `seleccionado` es el bloque que estás MIRANDO (para comprobar que
   // tiene pista, ver su hora...), y `bloqueSonando` es el que de verdad
@@ -198,6 +204,8 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // de Audio se oculta pero sigue montado: la música no se corta.
   const [parteElegida, setParteEstado] = useState(parteRecordada);
   const parte = soloPantalla ? "video" : parteElegida;
+  // El ordenador aún no ha dicho qué hace: antes de nada, la pregunta.
+  const eligiendoPapel = rol === "sin-definir" && !soloPantalla;
   const setParte = (nueva) => {
     setParteEstado(nueva);
     recordarParte(nueva);
@@ -777,7 +785,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // puede sonar uno: el segundo ya no puede elegirlo, y si aun así coinciden
   // (los dos a la vez), se avisa en todos.
   const hayDosReproductores = reproductoresOtros + (esReproductor ? 1 : 0) >= 2;
-  const TEXTO_YA_SUENA_OTRO = "Ya hay otro ordenador que reproduce el sonido, y solo puede haber uno: con dos, el mando no sabe a cuál hacer caso. En este, elige «Mando a distancia»; para la tele, la pestaña Vídeo.";
+  const TEXTO_YA_SUENA_OTRO = "Ya hay otro ordenador que reproduce el audio, y solo puede haber uno: con dos, el mando no sabe a cuál hacer caso. En este, quita «Audio»: deja «Vídeo» o «Solo mando».";
 
   // El reproductor informa de su estado: al cambiar algo relevante, y
   // además cada 2s mientras suena (para que la barra de progreso del
@@ -884,11 +892,12 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     return () => ventana.removeEventListener("beforeunload", avisarAntesDeCerrar);
   }, [ventana, esReproductor, bloqueSonando]);
 
-  // ---------- El primer clic: declara el aparato Y desbloquea el audio ----------
+  // ---------- El primer clic: declara el ordenador Y desbloquea el audio ----------
+  // Devuelve si ha podido (con otro ordenador sonando, no).
   const declararReproductor = () => {
     if (reproductoresOtros > 0) {
       setAviso(TEXTO_YA_SUENA_OTRO);
-      return;
+      return false;
     }
     setRol("reproductor");
     setAviso("");
@@ -901,6 +910,33 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       el.volume = porcentajeAVolumen(volumen);
       const intento = el.play();
       if (intento?.then) intento.then(() => el.pause()).catch(() => {});
+    }
+    return true;
+  };
+
+  // «Listo» en la pregunta del ordenador, dentro del propio clic: el audio
+  // se desbloquea y la pantalla de la tele se abre (fuera del clic, Safari
+  // las bloquea, CLAUDE.md 2.2).
+  const confirmarPapel = () => {
+    if (!papelElegido(papel)) return;
+    if (papel.audio) {
+      if (!declararReproductor()) return;
+    } else {
+      setRol("mando");
+      setAviso("");
+    }
+    recordarPapel(papel);
+    setPapelConfirmado(papel);
+    if (papel.video) {
+      // Solo Vídeo: a su parte, la que va a manejar.
+      if (!papel.audio) setParte("video");
+      if (!abrirVentanaPantalla()) {
+        preguntar({
+          titulo: "El navegador no deja abrir la pantalla",
+          texto: "Permite las ventanas emergentes para esta web y pulsa Vídeo → «Abrir la pantalla».",
+          soloAviso: true,
+        });
+      }
     }
   };
 
@@ -1925,8 +1961,8 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       {esReproductor ? <Smartphone size={18} style={{ flexShrink: 0, marginTop: 2 }} /> : <Speaker size={18} style={{ flexShrink: 0, marginTop: 2 }} />}
       <span>
         {esReproductor
-          ? "Canal listo, pero el mando todavía no está. Abre \"Multimedia\" en el móvil y elige Mando a distancia."
-          : "Canal listo, pero el ordenador todavía no está. Ábrelo en el Mac y márcalo como el aparato que reproduce."}
+          ? "Canal listo, pero el mando todavía no está. Abre «Multimedia» en el iPad o el móvil: entra solo como mando."
+          : "Canal listo, pero el ordenador todavía no está. Abre «Multimedia» en el Mac y marca «Audio»."}
       </span>
     </div>
   ) : null;
@@ -2088,14 +2124,23 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
                   ? esReproductor
                     ? "Mando conectado"
                     : "Ordenador conectado"
-                  : "Canal listo, falta el otro aparato"
+                  : "Canal listo, falta el otro dispositivo"
             }
           >
             {conectado ? <Wifi size={16} /> : <WifiOff size={16} />}
           </span>
           {rol === "sin-definir" ? null : (
             <>
-              <span style={{ color: P.tenue }}>{esReproductor ? <Speaker size={16} /> : <Smartphone size={16} />}</span>
+              {/* Qué hace este dispositivo (v115.3): el iPad y el móvil,
+                  «Mando»; el ordenador, lo que eligió al entrar. */}
+              <span
+                data-papel-cabecera
+                className="flex items-center gap-1.5 rounded-full px-2.5"
+                style={{ minHeight: 28, border: `1px solid ${P.bordePanel}`, color: P.texto, fontSize: M.texto - 1, fontWeight: 600, whiteSpace: "nowrap" }}
+              >
+                {esReproductor ? <Speaker size={14} /> : papelConfirmado?.video ? <MonitorPlay size={14} /> : <Smartphone size={14} />}
+                {esTactil ? "Mando" : textoPapel(papelConfirmado)}
+              </span>
               <button
                 onClick={() => setAspectoAbierto((a) => !a)}
                 className="flex items-center justify-center"
@@ -2111,8 +2156,8 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       </div>
 
       {/* Audio | Vídeo: las dos partes de Multimedia, en teclas como las
-          del resto del mando. */}
-      {!soloPantalla && (
+          del resto del mando. El ordenador, antes, dice qué hace. */}
+      {!soloPantalla && !eligiendoPapel && (
       <div className="flex gap-2 px-4 pt-3" style={{ flexShrink: 0 }}>
         {[
           { clave: "audio", texto: "Audio", Icono: Music },
@@ -2131,7 +2176,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       </div>
       )}
 
-      {parte === "video" && (
+      {parte === "video" && !eligiendoPapel && (
         <div className="px-4 py-3" style={{ flex: 1, overflowY: "auto" }}>
           <PanelVideo
             P={P}
@@ -2152,34 +2197,72 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
           />
         </div>
       )}
-      <div className="px-4 py-3" style={{ flex: 1, overflowY: "auto", display: parte === "video" ? "none" : undefined }}>
-        {rol === "sin-definir" && (
-          <div className="flex flex-col gap-3" style={{ maxWidth: 420, margin: "0 auto" }}>
-            <p className="text-center mb-1" style={{ color: P.tenue, fontSize: M.texto }}>
-              ¿Qué papel tiene este aparato?
+      <div className="px-4 py-3" style={{ flex: 1, overflowY: "auto", display: parte === "video" && !eligiendoPapel ? "none" : undefined }}>
+        {/* ¿Qué hace este ordenador? (v115.3, él): Audio y Vídeo pueden ir
+            juntos; «Solo mando», solo. Sale lo de la última vez marcado. */}
+        {eligiendoPapel && (
+          <div className="flex flex-col gap-3" style={{ maxWidth: 460, margin: "0 auto", paddingTop: 8 }} data-pregunta-papel>
+            <p className="text-center" style={{ fontFamily: "'Fraunces', serif", fontSize: M.titulo + 5, fontWeight: 600, color: P.texto }}>
+              ¿Qué hace este ordenador?
             </p>
-            <button
-              onClick={declararReproductor}
-              className="flex flex-col items-center justify-center gap-1 px-4"
-              style={{ minHeight: 92, borderRadius: 18, background: P.oroRelleno, color: P.oscuro, boxShadow: RELIEVE, transition: SUAVE }}
-            >
-              <span className="flex items-center gap-2" style={{ fontSize: 17, fontWeight: 600 }}>
-                <Speaker size={20} /> Este reproduce el sonido
-              </span>
-              <span style={{ fontSize: 13, opacity: 0.7 }}>{reproductoresOtros > 0 ? "Ya suena otro ordenador" : "El ordenador conectado a los altavoces"}</span>
-            </button>
-            <button
-              onClick={() => setRol("mando")}
-              className="flex flex-col items-center justify-center gap-1 px-4"
-              style={{ minHeight: 92, borderRadius: 18, background: P.panel, color: P.texto, boxShadow: RELIEVE, transition: SUAVE }}
-            >
-              <span className="flex items-center gap-2" style={{ fontSize: 17, fontWeight: 600 }}>
-                <Smartphone size={20} /> Mando a distancia
-              </span>
-              <span style={{ fontSize: 13, color: P.tenue }}>Controla el sonido sin tocar el ordenador</span>
-            </button>
+            <p className="text-center" style={{ color: P.tenue, fontSize: M.texto, marginTop: -6 }}>
+              Audio y Vídeo pueden ir juntos.
+            </p>
+            {[
+              {
+                clave: "audio",
+                Icono: Music,
+                titulo: "AUDIO",
+                texto: reproductoresOtros > 0 ? "Ya suena otro ordenador: solo puede haber uno." : "La música, por los altavoces. Solo un ordenador.",
+              },
+              { clave: "video", Icono: MonitorPlay, titulo: "VÍDEO", texto: "Abre la pantalla de la tele." },
+              { clave: "mando", Icono: Smartphone, titulo: "Solo mando", texto: "Maneja Audio y Vídeo, sin reproducir nada." },
+            ].map(({ clave, Icono, titulo, texto }) => {
+              const marcada = papel[clave];
+              return (
+                <button
+                  key={clave}
+                  data-papel={clave}
+                  aria-pressed={marcada}
+                  onClick={() => setPapel((p) => alternarPapel(p, clave))}
+                  className="flex items-center gap-3 px-4 text-left"
+                  style={{ minHeight: 76, borderRadius: 18, ...tecla(marcada), ...(marcada ? { border: `2px solid ${P.oro}` } : {}), color: P.texto, transition: SUAVE }}
+                >
+                  <Icono size={24} style={{ color: P.oro, flexShrink: 0 }} />
+                  <span className="flex flex-col flex-1 min-w-0">
+                    <span style={{ fontFamily: "'Fraunces', serif", fontSize: 20, fontWeight: 600, letterSpacing: "0.02em" }}>{titulo}</span>
+                    <span style={{ fontSize: 13, color: P.tenue }}>{texto}</span>
+                  </span>
+                  <span
+                    className="flex items-center justify-center rounded-full"
+                    style={{ width: 28, height: 28, flexShrink: 0, ...(marcada ? { background: P.oroRelleno, color: P.oscuro } : { border: `2px solid ${P.bordePanel}` }) }}
+                  >
+                    {marcada && <Check size={16} />}
+                  </span>
+                </button>
+              );
+            })}
             {/* Por qué no deja ser el que suena (ya suena otro, v102.2). */}
             {avisoVisible}
+            <button
+              data-confirmar-papel
+              onClick={confirmarPapel}
+              disabled={!papelElegido(papel)}
+              className="flex items-center justify-center"
+              style={{
+                minHeight: 52,
+                borderRadius: 16,
+                background: P.oroRelleno,
+                color: P.oscuro,
+                boxShadow: RELIEVE,
+                fontWeight: 700,
+                fontSize: M.texto + 2,
+                opacity: papelElegido(papel) ? 1 : 0.45,
+                transition: SUAVE,
+              }}
+            >
+              Listo
+            </button>
           </div>
         )}
 

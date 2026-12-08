@@ -181,10 +181,13 @@ export function PanelVideo({
   }, [esTactil]);
 
   const aviso = (titulo, texto) => preguntar({ titulo, texto, soloAviso: true });
+  // Con la entrada de v115.3: el ordenador de la tele marca «Vídeo» al
+  // entrar y la pantalla se abre sola.
+  const TEXTO_SIN_PANTALLA = "Ábrela en el ordenador de la tele: entra en Multimedia y marca «VÍDEO».";
 
   const poner = (clave, titulo) => {
     if (!hayPantalla) {
-      aviso("La pantalla no está abierta", "Ábrela en el ordenador de la tele: Multimedia → Vídeo → «Abrir la pantalla».");
+      aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
       return;
     }
     // Si falta solo en alguna, se pone en las demás (el aviso sigue arriba).
@@ -202,7 +205,7 @@ export function PanelVideo({
       return;
     }
     if (!hayPantalla) {
-      aviso("La pantalla no está abierta", "Ábrela en el ordenador de la tele: Multimedia → Vídeo → «Abrir la pantalla».");
+      aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
       return;
     }
     if (todasAnteriores) {
@@ -226,7 +229,7 @@ export function PanelVideo({
       return;
     }
     if (!hayPantalla) {
-      aviso("La pantalla no está abierta", "Ábrela en el ordenador de la tele: Multimedia → Vídeo → «Abrir la pantalla».");
+      aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
       return;
     }
     if (todasAnteriores) {

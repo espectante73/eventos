@@ -12,8 +12,12 @@ import {
   esVistaMusica,
   abrirVentanaMusica,
   cogerCerrojoMusica,
-  rolRecordado,
-  recordarRol,
+  PAPEL_VACIO,
+  alternarPapel,
+  papelElegido,
+  papelRecordado,
+  recordarPapel,
+  textoPapel,
   NOMBRE_VENTANA_MUSICA,
 } from "./ventanaMusica";
 
@@ -86,17 +90,41 @@ describe("una sola Música por aparato", () => {
   });
 });
 
-describe("el móvil recuerda que es el mando", () => {
+// v115.3 (él): el móvil y el iPad, siempre mando; el ordenador elige.
+describe("qué hace el ordenador en Multimedia", () => {
   beforeEach(() => localStorage.clear());
 
-  it("en un aparato táctil, se guarda y se recuerda", () => {
-    recordarRol("mando", true);
-    expect(rolRecordado(true)).toBe("mando");
+  it("Audio y Vídeo van juntos; «Solo mando», solo", () => {
+    let p = alternarPapel(PAPEL_VACIO, "audio");
+    expect(p).toEqual({ audio: true, video: false, mando: false });
+    p = alternarPapel(p, "video");
+    expect(p).toEqual({ audio: true, video: true, mando: false });
+    p = alternarPapel(p, "mando");
+    expect(p).toEqual({ audio: false, video: false, mando: true });
+    p = alternarPapel(p, "video");
+    expect(p).toEqual({ audio: false, video: true, mando: false });
+    expect(alternarPapel(p, "video")).toEqual(PAPEL_VACIO);
   });
 
-  it("en el Mac, nunca: tiene que poder elegir siempre ser el que suena", () => {
-    recordarRol("mando", false);
-    expect(rolRecordado(false)).toBe(null);
+  it("sin nada marcado no se puede seguir", () => {
+    expect(papelElegido(PAPEL_VACIO)).toBe(false);
+    expect(papelElegido({ ...PAPEL_VACIO, mando: true })).toBe(true);
+  });
+
+  it("lo de la última vez sale ya marcado; lo raro o vacío, sin marcar", () => {
+    expect(papelRecordado()).toEqual(PAPEL_VACIO);
+    recordarPapel({ audio: true, video: true, mando: false });
+    expect(papelRecordado()).toEqual({ audio: true, video: true, mando: false });
+    localStorage.setItem("multimedia-papel", "{roto");
+    expect(papelRecordado()).toEqual(PAPEL_VACIO);
+    expect(papelRecordado({ getItem: () => { throw new Error("privado"); } })).toEqual(PAPEL_VACIO);
+  });
+
+  it("la cabecera lo dice en corto", () => {
+    expect(textoPapel({ audio: true, video: true })).toBe("Audio · Vídeo");
+    expect(textoPapel({ video: true })).toBe("Vídeo");
+    expect(textoPapel({ mando: true })).toBe("Mando");
+    expect(textoPapel(null)).toBe("Mando");
   });
 });
 

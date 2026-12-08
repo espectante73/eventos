@@ -6,7 +6,6 @@
 // canciones a destiempo (él, en una prueba). Ahora sigue sonando y
 // obedeciendo aunque se cierre la app, y Música trae al frente la misma.
 export const NOMBRE_VENTANA_MUSICA = "musica-evento";
-const CLAVE_ROL = "musica-evento-rol";
 
 export function esVistaMusica(busqueda = window.location.search) {
   try {
@@ -118,25 +117,42 @@ export function cogerCerrojoMusica(alResultado, cerrojos = globalThis.navigator?
   };
 }
 
-// Un móvil que hizo de mando lo recuerda y no vuelve a preguntar (v56).
-// Solo en aparatos táctiles: el Mac tiene que poder elegir siempre ser
-// el que suena, y un mando no se puede deshacer desde la ventana.
-export function rolRecordado(esTactil) {
-  if (!esTactil) return null;
+// Qué hace cada dispositivo en Multimedia (v115.3, él: «si el dispositivo
+// es móvil siempre sea mando, y que solo pregunte si es Mac o PC»). El
+// móvil y el iPad son siempre mando, sin preguntar: no pueden reproducir
+// (las canciones y los vídeos se cargan en el ordenador). El ordenador
+// elige al entrar: «Audio» (la música, por los altavoces), «Vídeo» (abre
+// la pantalla de la tele), los dos, o «Solo mando». Pregunta siempre: el
+// clic de «Listo» es el que deja sonar al navegador; lo de la última vez
+// sale ya marcado.
+const CLAVE_PAPEL = "multimedia-papel";
+export const PAPEL_VACIO = { audio: false, video: false, mando: false };
+export const papelElegido = (p) => Boolean(p?.audio || p?.video || p?.mando);
+// «Solo mando» no va con los otros dos; Audio y Vídeo, sí.
+export function alternarPapel(papel, clave) {
+  const marcada = !papel[clave];
+  if (clave === "mando") return { audio: false, video: false, mando: marcada };
+  return { ...papel, [clave]: marcada, mando: false };
+}
+export function papelRecordado(almacen = globalThis.localStorage) {
   try {
-    return localStorage.getItem(CLAVE_ROL);
+    const p = JSON.parse(almacen?.getItem(CLAVE_PAPEL) || "null");
+    return p && papelElegido(p) ? { audio: Boolean(p.audio), video: Boolean(p.video), mando: Boolean(p.mando) } : PAPEL_VACIO;
   } catch {
-    return null;
+    return PAPEL_VACIO;
   }
 }
-
-export function recordarRol(rol, esTactil) {
-  if (!esTactil) return;
+export function recordarPapel(papel, almacen = globalThis.localStorage) {
   try {
-    localStorage.setItem(CLAVE_ROL, rol);
+    almacen?.setItem(CLAVE_PAPEL, JSON.stringify(papel));
   } catch {
-    // Sin almacenamiento (modo privado): volverá a preguntar, nada más.
+    // Sin almacenamiento (modo privado): la próxima vez sale sin marcar.
   }
+}
+// Lo que dice la cabecera: «Audio · Vídeo», «Audio», «Vídeo» o «Mando».
+export function textoPapel(papel) {
+  const partes = [papel?.audio && "Audio", papel?.video && "Vídeo"].filter(Boolean);
+  return partes.length ? partes.join(" · ") : "Mando";
 }
 
 // Cada aparato recuerda su pestaña de Multimedia (Audio o Vídeo): el móvil
