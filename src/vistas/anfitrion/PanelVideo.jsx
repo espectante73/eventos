@@ -202,7 +202,7 @@ export function PanelVideo({
   const [guardados, setGuardados] = useState({});
   // Su tarjeta nace PLEGADA, como «Pistas por bloque» en Audio (v117, él:
   // «esto plegado, no debe estar a la vista»): se usa antes de la fiesta,
-  // no en directo.
+  // no en directo. «Abrir la pantalla» queda fuera, siempre a la vista.
   const [videosAbierto, setVideosAbierto] = useState(false);
   const leerGuardados = () =>
     leerTodosLosVideos()
@@ -773,17 +773,22 @@ export function PanelVideo({
               </label>
             </div>
           ))}
-          <button
-            onClick={() => {
-              if (!abrirVentanaPantalla()) aviso("El navegador no deja abrir la pantalla", "Permite las ventanas emergentes para esta web y vuelve a pulsar.");
-            }}
-            className="flex items-center justify-center gap-2 mt-1"
-            style={{ minHeight: 44, borderRadius: 12, ...tecla(true), color: P.texto, fontWeight: 600, fontSize: M.texto }}
-          >
-            <Monitor size={16} /> Abrir la pantalla
-          </button>
           </div>
           )}
+          {/* «Abrir la pantalla», siempre a la vista, fuera de lo plegado
+              (v117.1, él: «ese botón tiene que quedar por fuera»). */}
+          <div className="px-4 pb-3">
+            <button
+              data-abrir-pantalla
+              onClick={() => {
+                if (!abrirVentanaPantalla()) aviso("El navegador no deja abrir la pantalla", "Permite las ventanas emergentes para esta web y vuelve a pulsar.");
+              }}
+              className="w-full flex items-center justify-center gap-2"
+              style={{ minHeight: 44, borderRadius: 12, ...tecla(true), color: P.texto, fontWeight: 600, fontSize: M.texto }}
+            >
+              <Monitor size={16} /> Abrir la pantalla
+            </button>
+          </div>
         </div>
   );
 

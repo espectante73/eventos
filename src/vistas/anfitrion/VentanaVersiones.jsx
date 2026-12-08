@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "117.1",
+    cambios: [
+      "Multimedia → Vídeo: el botón «Abrir la pantalla» queda siempre a la vista, debajo del título de «Vídeos de este ordenador», aunque esté plegado. En la v117 se había quedado escondido dentro.",
+    ],
+  },
+  {
     version: "117",
     cambios: [
       "Multimedia → Apariencia, un único sitio de mando: arriba, «Audio | Vídeo» elige qué parte se configura (la ventana la enseña detrás). Cada parte guarda su acabado, su imagen, si va en horizontal o en vertical y el orden de sus paneles.",

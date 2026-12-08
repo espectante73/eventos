@@ -193,9 +193,11 @@ describe("la página de Música", () => {
     await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     await act(async () => boton("Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    // Plegada (v117, él): solo el título y la cuenta, hasta abrirla.
+    // Plegada (v117, él): solo el título y la cuenta, hasta abrirla; «Abrir
+    // la pantalla», fuera de lo plegado (v117.1, él).
     expect(document.body.textContent).toContain("Vídeos de este ordenador1/3");
     expect(document.body.textContent).not.toContain("logo.mp4");
+    expect(document.body.querySelector("[data-abrir-pantalla]")).not.toBeNull();
     await act(async () => document.body.querySelector("[data-plegar-videos]").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const texto = document.body.textContent;
     for (const t of ["Logo", "Fotos 1", "Fotos 2", "Vídeos de este ordenador", "logo.mp4", "Abrir la pantalla", "La pantalla no está abierta"]) {
