@@ -241,6 +241,23 @@ function Reproductor({ data }) {
     else arrancar();
   }, []);
 
+  // Al principio (v115.7, el ⏮ del mando): en marcha, todas vuelven a
+  // empezar a la vez, como al reanudar desde 0; en pausa, se quedan en
+  // pausa, al principio.
+  const alPrincipio = useCallback(
+    (a) => {
+      const el = videos.current[visibleRef.current];
+      if (!el || !hayVideoPuesto()) return;
+      if (sonidoRef.current.pausado) {
+        clearTimeout(arranqueRef.current);
+        el.currentTime = 0;
+        return;
+      }
+      reanudar(a, 0);
+    },
+    [reanudar]
+  );
+
   // Si cambia lo elegido o el volumen mientras se ve un vídeo, se nota ya.
   useEffect(() => {
     ajustarSonido(videos.current[visibleRef.current], poniendoRef.current, { numero, elegida, puedeSonar, volumen, silenciado });
@@ -359,6 +376,11 @@ function Reproductor({ data }) {
       else if (accion === "sonido") setElegida(valor ?? null);
       else if (accion === "pausa") pausar();
       else if (accion === "reanudar") reanudar(a, desde);
+      else if (accion === "principio") {
+        alPrincipio(a);
+        // Para que el mando vea ya por dónde va (la posición sola no avisa).
+        setTimeout(() => enviarEstado(estado()), esperaHasta(a) + 100);
+      }
       else if (accion === "volumen") {
         setVolumen(limitar(valor));
         setSilenciado(false);

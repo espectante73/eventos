@@ -324,21 +324,31 @@ describe("la página de Música", () => {
     expect(de('[data-paso-volumen-video="1"]').disabled).toBe(true);
     // Sin el botón grande: el ▶ / ⏸ va en cada botón.
     expect(de("[data-play-video]")).toBeNull();
-    const icono = (clave) => de(`[data-boton-video="${clave}"] svg`).getAttribute("class");
-    expect(icono("fotos1")).toContain("lucide-pause");
-    expect(icono("fotos2")).toContain("lucide-play");
+    // v115.7 (él, boceto 3): el puesto, partido en ⏮ | ⏸ / ▶, con el estado
+    // resaltado; los demás, enteros con su ▶.
+    const enMarcha = (clave) => de(`[data-boton-video="${clave}"]`).getAttribute("data-en-marcha");
+    expect(de('[data-tecla-puesta="fotos1"]').textContent).toContain("Fotos 1");
+    expect(de('[data-tecla-puesta="fotos1"] [data-principio-video]')).not.toBeNull();
+    expect(enMarcha("fotos1")).toBe("true");
+    expect(de('[data-boton-video="fotos2"]').textContent).toBe("Fotos 2");
+    expect(de('[data-boton-video="fotos2"] svg').getAttribute("class")).toContain("lucide-play");
+    expect(de('[data-tecla-puesta="fotos2"]')).toBeNull();
     // Pausar: tocando el que está puesto, en todas.
     await pulsar(de('[data-boton-video="fotos1"]'));
     expect(video.ordenes).toContainEqual(["pausa"]);
     expect(video.ordenes.some(([accion]) => accion === "poner")).toBe(false);
     await act(async () => video.estado(pantalla({ pausado: true })));
     expect(de("[data-estado-video]").textContent).toBe("Fotos 1 · En pausa");
-    expect(icono("fotos1")).toContain("lucide-play");
+    expect(enMarcha("fotos1")).toBe("false");
     // Reanudar: todas desde el mismo punto y a la misma hora.
     await pulsar(de('[data-boton-video="fotos1"]'));
     const reanudar = video.ordenes.find(([accion]) => accion === "reanudar");
     expect(reanudar[2].desde).toBe(72);
     expect(reanudar[2].a).toBeGreaterThan(Date.now());
+    // ⏮: al principio, en todas a la vez.
+    await pulsar(de("[data-principio-video]"));
+    const principio = video.ordenes.find(([accion]) => accion === "principio");
+    expect(principio[2].a).toBeGreaterThan(Date.now());
     // Con la 1 sonando, el volumen: + sube un paso, y silenciar.
     await act(async () => video.estado(pantalla({ sonido: true })));
     expect(de("[data-cifra-volumen-video]").textContent).toBe("80%");
@@ -352,12 +362,12 @@ describe("la página de Música", () => {
     video.ordenes.length = 0;
     await act(async () => video.estado(pantalla({ poniendo: "logo", sonido: true, pausado: true })));
     expect(de("[data-estado-video]").textContent).toBe("Logo · En pausa");
-    expect(icono("logo")).toContain("lucide-play");
+    expect(enMarcha("logo")).toBe("false");
     await pulsar(de('[data-boton-video="logo"]'));
     expect(video.ordenes.find(([accion]) => accion === "reanudar")).toBeTruthy();
     await act(async () => video.estado(pantalla({ poniendo: "logo", sonido: true, pausado: false })));
     expect(de("[data-estado-video]").textContent).toBe("Logo · En bucle");
-    expect(icono("logo")).toContain("lucide-pause");
+    expect(enMarcha("logo")).toBe("true");
     // Otro vídeo, que no está puesto: se pone.
     await pulsar(de('[data-boton-video="fotos2"]'));
     expect(video.ordenes.find(([accion]) => accion === "poner").slice(0, 2)).toEqual(["poner", "fotos2"]);

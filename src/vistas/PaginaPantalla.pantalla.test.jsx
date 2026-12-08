@@ -234,6 +234,29 @@ describe("pausa y volumen desde el mando", () => {
     vista.desmontar();
   });
 
+  // v115.7 (él: «lo que me falta es retroceder»): el ⏮ del mando.
+  it("al principio: en marcha, vuelve a empezar a la hora del mando; en pausa, se queda en pausa al principio", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+    guardados = conFotos;
+    const vista = await abrir();
+    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    const fotos = visible();
+    fotos.currentTime = 40;
+    await act(async () => ordenes({ accion: "principio", a: Date.now() + 800 }));
+    expect(fotos.currentTime).toBe(0);
+    await act(async () => vi.advanceTimersByTime(900));
+    // Sigue en marcha, ya desde el principio; y se lo cuenta al mando.
+    expect(estados.at(-1)).toMatchObject({ pausado: false, posicion: 0 });
+    // En pausa: al principio y quieto.
+    await act(async () => ordenes({ accion: "pausa" }));
+    fotos.currentTime = 25;
+    await act(async () => ordenes({ accion: "principio", a: Date.now() + 800 }));
+    await act(async () => vi.advanceTimersByTime(900));
+    expect(fotos.currentTime).toBe(0);
+    expect(estados.at(-1).pausado).toBe(true);
+    vista.desmontar();
+  });
+
   it("el volumen, con la curva de la música; silenciar calla aunque sea la elegida", async () => {
     guardados = conFotos;
     localStorage.setItem("pantalla-evento-numero", "1");

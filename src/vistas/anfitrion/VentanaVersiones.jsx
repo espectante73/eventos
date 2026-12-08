@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115.7",
+    cambios: [
+      "Multimedia → Vídeo: en los cinco botones, el nombre va arriba y el icono debajo. El vídeo que está en la tele se parte por la mitad: a la izquierda ⏮, que lo vuelve a empezar en todas las pantallas (si está en pausa, se queda en pausa, al principio); a la derecha ⏸ / ▶, que lo pausa o lo sigue.",
+      "En esa mitad se resalta el estado: en marcha, ▶ y la mitad rellena de dorado; en pausa, ⏸ resaltado sobre oscuro. El dorado y el oscuro son los de la apariencia elegida, así que cambian con ella.",
+    ],
+  },
+  {
     version: "115.6",
     cambios: [
       "En el móvil y el iPad, Multimedia llega hasta abajo del todo: desaparece la franja blanca que quedaba bajo la barra de ventanas. Lo último de la página (el volumen) se puede subir por encima de la barra.",

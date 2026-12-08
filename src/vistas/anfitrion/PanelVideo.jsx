@@ -14,9 +14,12 @@
 // «mantener pulsado» (useMantenerPulsado).
 //
 // Cada botón lleva su ▶ / ⏸ (v115.4, él: «play o pausa son iconos que
-// deberían verse en los cinco botones»): en un vídeo, tocar el que está
-// puesto lo pausa o lo sigue; «Acomodación» y «Marcador», ▶ los pone y ■
-// los quita. Sin el botón grande de debajo, que hacía lo mismo (él).
+// deberían verse en los cinco botones»); «Acomodación» y «Marcador», ▶ los
+// pone y ■ los quita. Sin el botón grande de debajo, que hacía lo mismo
+// (él). El nombre, arriba y fuera de los iconos; el vídeo que está puesto
+// se parte por la mitad (v115.7, él, su dibujo y el boceto 3): ⏮ vuelve al
+// principio en todas y ⏸ / ▶ pausa o sigue, con el estado resaltado y, en
+// marcha, esa mitad rellena del dorado de la apariencia elegida.
 //
 // La llamada a las mesas (v114, lib/llamadaMesas.js): el cuarto botón,
 // «Acomodación» (se llamaba «Mesas»), pone en todas las pantallas la primera mesa del orden de la
@@ -34,7 +37,7 @@
 // él. Se quita con «Ninguna» o, solo, al marcar «Cóctel» en Tiempo real
 // (`estadoMarcador`: { terminado, sinPaso }).
 import { useEffect, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Square, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
 import { VIDEOS, VIDEO_REPOSO, abrirVentanaPantalla } from "../../lib/ventanaMusica";
@@ -261,6 +264,9 @@ export function PanelVideo({
     }
     enviarOrden("sonido", numero);
   };
+  // Al principio, en todas a la vez; si está en pausa, se queda en pausa
+  // (v115.7: retroceder no arranca nada sin querer).
+  const alPrincipio = () => enviarOrden("principio", null, { a: horaDeArranque() });
   // Pausar o seguir el que está puesto, también el Logo (v115.4).
   const alternar = () => {
     if (!ref) return;
@@ -288,12 +294,24 @@ export function PanelVideo({
     }
   };
 
-  // El rótulo de los cinco botones: su ▶ / ⏸ / ■ y el nombre, en una línea.
-  const rotulo = (Icono, titulo, activo) => (
-    <span className="flex items-center gap-1.5" style={{ fontSize: M.nombre, fontWeight: 600, color: activo ? P.texto : P.tenue, whiteSpace: "nowrap" }}>
-      <Icono size={M.nombre} fill="currentColor" aria-hidden style={{ color: activo ? P.oro : P.tenue, flexShrink: 0 }} />
+  // Los cinco botones: el nombre arriba y, debajo, su icono (v115.7).
+  const ALTO_TECLA = M.bloque + 14;
+  const ICONO_TECLA = M.nombre + 3;
+  const nombreTecla = (titulo, activo) => (
+    <span className="block text-center truncate px-2" style={{ paddingTop: 9, fontSize: M.nombre, fontWeight: 600, color: activo ? P.texto : P.tenue }}>
       {titulo}
     </span>
+  );
+  const teclaEntera = { minHeight: ALTO_TECLA, borderRadius: 14, transition: SUAVE, padding: 0 };
+  // Un botón entero: el nombre, su icono y, si lo hay, por qué está apagado.
+  const contenidoTecla = (titulo, Icono, activo, nota = null) => (
+    <>
+      {nombreTecla(titulo, activo)}
+      <span className="flex-1 flex flex-col items-center justify-center gap-1 pb-2">
+        <Icono size={ICONO_TECLA} fill="currentColor" aria-hidden style={{ color: activo ? P.oro : P.tenue }} />
+        {nota}
+      </span>
+    </>
   );
 
   return (
@@ -321,41 +339,81 @@ export function PanelVideo({
           const enPantalla = !enMesas && r.poniendo === clave;
           const enMarcha = enPantalla && !ref?.pausado;
           const falta = r.faltaEnTodas(clave);
+          if (!enPantalla) {
+            return (
+              <button
+                key={clave}
+                data-boton-video={clave}
+                onClick={() => poner(clave, titulo)}
+                className="relative flex flex-col items-stretch"
+                style={{ ...teclaEntera, ...tecla(false), opacity: falta ? 0.45 : 1 }}
+                aria-pressed={false}
+                title="Poner en todas las pantallas"
+              >
+                {contenidoTecla(titulo, Play, false)}
+              </button>
+            );
+          }
+          // El puesto, partido: ⏮ | ⏸ / ▶ (el estado, resaltado).
           return (
-            <button
+            <div
               key={clave}
-              data-boton-video={clave}
-              onClick={() => (enPantalla ? alternar() : poner(clave, titulo))}
-              className="relative flex flex-col items-center justify-center gap-1 p-2"
-              style={{
-                minHeight: M.bloque + 14,
-                borderRadius: 14,
-                transition: SUAVE,
-                ...tecla(enPantalla),
-                opacity: falta ? 0.45 : 1,
-              }}
-              aria-pressed={enPantalla}
-              title={enMarcha ? "Pausar en todas las pantallas" : enPantalla ? "Seguir en todas las pantallas" : "Poner en todas las pantallas"}
+              data-tecla-puesta={clave}
+              role="group"
+              aria-label={titulo}
+              className="relative flex flex-col overflow-hidden"
+              style={{ minHeight: ALTO_TECLA, borderRadius: 14, transition: SUAVE, ...tecla(true), opacity: falta ? 0.45 : 1 }}
             >
-              {rotulo(enMarcha ? Pause : Play, titulo, enPantalla)}
-            </button>
+              {nombreTecla(titulo, true)}
+              <div className="flex-1 flex" style={{ minHeight: 44 }}>
+                <button
+                  data-principio-video
+                  onClick={alPrincipio}
+                  className="flex-1 flex items-center justify-center"
+                  style={{ color: P.oro, touchAction: "manipulation" }}
+                  aria-label={`${titulo}: al principio`}
+                  title="Al principio, en todas las pantallas"
+                >
+                  <SkipBack size={ICONO_TECLA} fill="currentColor" aria-hidden />
+                </button>
+                <span aria-hidden style={{ width: 1, background: P.linea, marginBottom: 8 }} />
+                <button
+                  data-boton-video={clave}
+                  data-en-marcha={enMarcha}
+                  onClick={alternar}
+                  className="flex-1 flex items-center justify-center gap-1.5"
+                  style={{ ...(enMarcha ? { background: P.oroRelleno, color: P.oscuro } : { color: P.oro }), transition: SUAVE, touchAction: "manipulation" }}
+                  aria-pressed={true}
+                  aria-label={enMarcha ? `${titulo}: en marcha; pausar` : `${titulo}: en pausa; seguir`}
+                  title={enMarcha ? "Pausar en todas las pantallas" : "Seguir en todas las pantallas"}
+                >
+                  <Pause size={ICONO_TECLA} fill="currentColor" aria-hidden style={{ opacity: enMarcha ? 0.3 : 1 }} />
+                  <span aria-hidden style={{ fontSize: M.nombre, fontWeight: 600, opacity: 0.5 }}>/</span>
+                  <Play size={ICONO_TECLA} fill="currentColor" aria-hidden style={{ opacity: enMarcha ? 1 : 0.3 }} />
+                </button>
+              </div>
+            </div>
           );
         })}
         {botones.mesas && (
         <button
           data-empezar-mesas
           onClick={enMesas ? () => irAMesa(null) : empezarMesas}
-          className="relative flex flex-col items-center justify-center gap-1 p-2"
-          style={{ minHeight: M.bloque + 14, borderRadius: 14, transition: SUAVE, ...tecla(enMesas), opacity: apagadoMesas || (hayPantalla && !titulosMesas.length) ? 0.45 : 1 }}
+          className="relative flex flex-col items-stretch"
+          style={{ ...teclaEntera, ...tecla(enMesas), opacity: apagadoMesas || (hayPantalla && !titulosMesas.length) ? 0.45 : 1 }}
           aria-pressed={enMesas}
           aria-disabled={Boolean(apagadoMesas)}
         >
-          {rotulo(enMesas ? Square : Play, "Acomodación", enMesas)}
           {/* Apagado, dice cuándo se enciende sin tener que tocarlo. */}
-          {apagadoMesas && (
-            <span data-mesas-apagadas style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
-              Se enciende en Tiempo real
-            </span>
+          {contenidoTecla(
+            "Acomodación",
+            enMesas ? Square : Play,
+            enMesas,
+            apagadoMesas && (
+              <span data-mesas-apagadas style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
+                Se enciende en Tiempo real
+              </span>
+            )
           )}
         </button>
         )}
@@ -363,16 +421,20 @@ export function PanelVideo({
           <button
             data-empezar-marcador
             onClick={enMarcador ? quitarMarcador : empezarMarcador}
-            className="relative flex flex-col items-center justify-center gap-1 p-2"
-            style={{ minHeight: M.bloque + 14, borderRadius: 14, transition: SUAVE, ...tecla(enMarcador), opacity: estadoMarcador.terminado ? 0.45 : 1 }}
+            className="relative flex flex-col items-stretch"
+            style={{ ...teclaEntera, ...tecla(enMarcador), opacity: estadoMarcador.terminado ? 0.45 : 1 }}
             aria-pressed={enMarcador}
             aria-disabled={estadoMarcador.terminado}
           >
-            {rotulo(enMarcador ? Square : Play, "Marcador", enMarcador)}
-            {estadoMarcador.terminado && (
-              <span data-marcador-terminado style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
-                Se quitó con «Cóctel»
-              </span>
+            {contenidoTecla(
+              "Marcador",
+              enMarcador ? Square : Play,
+              enMarcador,
+              estadoMarcador.terminado && (
+                <span data-marcador-terminado style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
+                  Se quitó con «Cóctel»
+                </span>
+              )
             )}
           </button>
         )}
