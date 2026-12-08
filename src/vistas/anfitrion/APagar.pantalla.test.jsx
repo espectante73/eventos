@@ -281,7 +281,7 @@ it("«+ Propina»: la ventanita la apunta, suma en Entra sin tocar el cuadre, y 
   pulsar(boton("Propina"));
   expect(document.body.querySelector('input[aria-label="Día de la propina"]').value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   escribir(document.body.querySelector('input[aria-label="Día de la propina"]'), "2026-12-08");
-  escribir(document.body.querySelector('input[aria-label="De quién es la propina"]'), "Familia Pérez");
+  escribir(document.body.querySelector('input[aria-label="Concepto de la propina"]'), "Familia Pérez");
   escribir(document.body.querySelector('input[aria-label="Importe de la propina"]'), "20");
   pulsar(boton("Guardar"));
   expect(eventos.at(-1).aPagar.propinas).toEqual([{ id: expect.any(String), fecha: "2026-12-08", deQuien: "Familia Pérez", importe: "20" }]);
@@ -305,27 +305,30 @@ it("«+ Propina» sin importe no guarda y dice por qué", () => {
   act(() => boton("Propina").dispatchEvent(new MouseEvent("click", { bubbles: true })));
   act(() => boton("Guardar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
   expect(eventos).toHaveLength(0);
-  expect(document.body.textContent).toContain("El importe de la propina");
+  expect(document.body.textContent).toContain("El importe: escribe solo el número");
   vista.desmontar();
 });
 
 // v116.2 (él: «que se reflejara con una nota que estamos corrigiendo un
-// error de asiento… un menos 10 euros»).
-it("«Corrección»: un asiento aparte en negativo, con su motivo; los acuses no cambian", () => {
+// error de asiento… un menos 10 euros»); v116.3 (él: «que me permitieras
+// poner en el importe un menos delante… y ahorramos muchos botones»).
+it("con un menos delante, un asiento aparte que corrige; los acuses no cambian", () => {
   const colaboradores = [{ id: "c1", nombre: "Sierra, Raúl", entregas: [{ id: "e1", fecha: "2026-11-20", importe: 94, propina: 20, invitados: [] }] }];
   const { vista, eventos, boton } = dibujar({ colaboradores });
   const pulsar = (el) => act(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
   pulsar(boton("Propina"));
-  pulsar(boton("Corrección"));
-  escribir(document.body.querySelector('input[aria-label="Día de la corrección"]'), "2026-12-08");
-  escribir(document.body.querySelector('input[aria-label="Motivo de la corrección"]'), "Propina contada de más");
-  escribir(document.body.querySelector('input[aria-label="Lo que resta la corrección"]'), "10");
+  // Sin botones de más, y el campo sin el teclado de números (no trae el menos).
+  expect(boton("Corrección")).toBeUndefined();
+  const importe = document.body.querySelector('input[aria-label="Importe de la propina"]');
+  expect(importe.getAttribute("inputmode")).toBeNull();
+  escribir(document.body.querySelector('input[aria-label="Día de la propina"]'), "2026-12-08");
+  escribir(document.body.querySelector('input[aria-label="Concepto de la propina"]'), "Propina contada de más");
+  escribir(importe, "-10");
   pulsar(boton("Guardar"));
-  expect(eventos.at(-1).aPagar.propinas).toEqual([{ id: expect.any(String), fecha: "2026-12-08", correccion: true, nota: "Propina contada de más", importe: "-10" }]);
+  expect(eventos.at(-1).aPagar.propinas).toEqual([{ id: expect.any(String), fecha: "2026-12-08", deQuien: "Propina contada de más", importe: "-10" }]);
   const texto = document.body.textContent;
-  // La del acuse sigue tal cual; la corrección, su línea, en negativo.
   expect(texto).toContain(`Sierra, Raúl · ${fechaCorta("2026-11-20")}${euros(20)}`);
-  expect(texto).toContain(`Corrección: Propina contada de más · ${fechaCorta("2026-12-08")}${euros(-10)}`);
+  expect(texto).toContain(`Propina contada de más · ${fechaCorta("2026-12-08")}${euros(-10)}`);
   // Propinas: 10 de la prueba − 10.
   expect(texto).toContain(`Total bruto que entra${euros(129)}`);
   vista.desmontar();

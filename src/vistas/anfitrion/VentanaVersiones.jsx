@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "116.3",
+    cambios: [
+      "Contabilidad → «+ Propina», más sencillo: fuera los botones «Propina / Corrección». El importe acepta un menos delante (−10), con el teclado normal, que el de números del iPhone no lo trae. Así se corrige algo contado de más, en su propia línea, sin tocar el asiento de antes.",
+      "El segundo campo se llama ahora «Concepto»: de quién es la propina o, si va en negativo, el motivo (sin él, no se guarda).",
+    ],
+  },
+  {
     version: "116.2",
     cambios: [
       "Contabilidad → A pagar: la ventanita de «+ Propina» tiene arriba dos botones, «Propina» y «Corrección». La corrección es otro asiento que corrige uno anterior sin tocarlo: día, motivo (por ejemplo, «propina contada de más») y lo que resta.",

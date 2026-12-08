@@ -12,10 +12,9 @@
 //                                                   // o invita (v115.5)
 //     dj: "600",                                    // lo que dice el DJ
 //     propinas: [{ id, fecha, deQuien, importe }] } // las que llegan aparte
-//                                                   // (v116), sin acuse; o una
-//                                                   // corrección (v116.2):
-//                                                   // { correccion: true, nota,
-//                                                   //   importe: "-10" }
+//                                                   // (v116), sin acuse; en
+//                                                   // negativo, la corrección
+//                                                   // de un asiento (v116.3)
 // Los importes, como texto, igual que los gastos (parsePrecio al sumar).
 // Las personas las cuenta la app: los confirmados de la Lista, el DJ también
 // (el local le sirve como a uno más); sin año, como adulto.
@@ -230,25 +229,24 @@ export function limpiarLocal(borrador, actual) {
 }
 
 // Una propina que llega aparte, desde su ventanita. Devuelve { valor, aviso }.
-// `correccion` (v116.2, él: «otro asiento que corrige un asiento anterior;
-// así no hay que tocar todo lo que ya está registrado»): un asiento en
-// negativo con su motivo (`nota`), para lo contado de más. Lo que resta se
-// escribe sin signo; se guarda con él.
-export function conPropina(actual, { id, fecha, deQuien, importe, correccion = false, nota = "" }) {
-  const limpio = importeValido(importe);
-  if (!limpio || !(parsePrecio(limpio) > 0)) {
-    return { valor: actual, aviso: correccion ? "Lo que resta la corrección: escribe solo el número, por ejemplo 10." : "El importe de la propina: escribe solo el número, por ejemplo 20 o 7,50." };
+// En negativo (v116.3, él: «que me permitieras poner en el importe un menos
+// delante… lo veo todo más simple»), corrige un asiento anterior sin
+// tocarlo: lo contado de más. Entonces el concepto dice el motivo.
+export function conPropina(actual, { id, fecha, deQuien, importe }) {
+  const limpio = importeValido(importe, { negativo: true });
+  if (!limpio || parsePrecio(limpio) === 0) {
+    return { valor: actual, aviso: "El importe: escribe solo el número, por ejemplo 20 o 7,50; con un menos delante (−10) si corrige algo contado de más." };
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto(fecha))) return { valor: actual, aviso: correccion ? "Falta el día de la corrección." : "Falta el día de la propina." };
-  if (correccion && !texto(nota)) return { valor: actual, aviso: "Escribe el motivo de la corrección, por ejemplo «propina contada de más»." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto(fecha))) return { valor: actual, aviso: "Falta el día." };
+  if (parsePrecio(limpio) < 0 && !texto(deQuien)) {
+    return { valor: actual, aviso: "En negativo corrige un asiento anterior: escribe en «Concepto» el motivo, por ejemplo «propina contada de más»." };
+  }
   const a = aPagarDe({ aPagar: actual });
-  const asiento = correccion
-    ? { id, fecha: texto(fecha), correccion: true, nota: texto(nota), importe: `-${limpio}` }
-    : { id, fecha: texto(fecha), deQuien: texto(deQuien), importe: limpio };
-  return { valor: { ...a, propinas: [...a.propinas, asiento] }, aviso: "" };
+  return { valor: { ...a, propinas: [...a.propinas, { id, fecha: texto(fecha), deQuien: texto(deQuien), importe: limpio }] }, aviso: "" };
 }
 
-// Lo que dice la línea de un asiento de propinas aparte, sin el día.
+// Lo que dice la línea de un asiento de propinas aparte, sin el día. Las
+// correcciones de la v116.2 (con su `nota`) se siguen leyendo.
 export const conceptoPropinaSuelta = (p) => (p.correccion ? `Corrección: ${p.nota || "sin motivo"}` : p.deQuien || "Sin nombre");
 
 // Borrar una propina apuntada aparte. Devuelve { valor, aviso }.

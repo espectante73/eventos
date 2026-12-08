@@ -108,7 +108,7 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
           <span className="px-2 flex items-center gap-2 min-w-0">
             <span className="truncate">Propinas</span>
             {!soloLectura && !faltaSql && (
-              <Boton variante="secundario" tamano="pequeno" icono={Plus} titulo="Apuntar una propina que llega aparte, sin acuse, o una corrección" onClick={() => setAnadiendoPropina(true)}>
+              <Boton variante="secundario" tamano="pequeno" icono={Plus} titulo="Apuntar una propina que llega aparte, sin acuse (con un menos delante, una corrección)" onClick={() => setAnadiendoPropina(true)}>
                 Propina
               </Boton>
             )}
@@ -223,7 +223,7 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
           Cómo se calcula
         </summary>
         <p className="mt-2" style={{ opacity: OP.secundario }}>
-          Entra lo ya recaudado —cada pagado por el precio de su entrada, según su edad— y las propinas: las de los acuses y las que llegan aparte, que se apuntan con «+ Propina» (con papelera para borrarlas), y las correcciones: un asiento en negativo con su motivo, para lo contado de más, sin tocar el asiento que corrige. Es el total bruto que tiene que haber. Las de aparte no pasan por ningún acuse, así que no cuentan en «Ya entregado». Debajo, lo que dicen los acuses y lo que aún tienen los colaboradores; si no suman lo mismo, sale la diferencia en rosa y, si la app la ve, la causa: pagados que no lleva ningún colaborador, invitados de un acuse que ya no figuran como pagados, o acuses con otro importe que el de hoy (cambiado a mano, o cambió después un precio o una edad). Quien tiene en la Lista el regalo de «Lo invita el evento» —el DJ también— cuenta como pagado (invitación con el sello, QR y entrada), pero nadie se lo cobra: en Entra no aparece, porque de él no llega dinero. Sale lo del local (los confirmados de la Lista por lo que cobra el local por persona, más lo demás del local), con lo de quien invita el evento en su propio apunte: «Invitación del DJ» y una por familia; lo que cobra el DJ y la suma de tu hoja de Gastos. El precio de la entrada de los invitados no cambia nada de esto: solo se comparten las edades.
+          Entra lo ya recaudado —cada pagado por el precio de su entrada, según su edad— y las propinas: las de los acuses y las que llegan aparte, que se apuntan con «+ Propina» (con papelera para borrarlas), y las correcciones: el mismo «+ Propina» con un menos delante (−10) y el motivo en «Concepto», para lo contado de más, sin tocar el asiento que corrige. Es el total bruto que tiene que haber. Las de aparte no pasan por ningún acuse, así que no cuentan en «Ya entregado». Debajo, lo que dicen los acuses y lo que aún tienen los colaboradores; si no suman lo mismo, sale la diferencia en rosa y, si la app la ve, la causa: pagados que no lleva ningún colaborador, invitados de un acuse que ya no figuran como pagados, o acuses con otro importe que el de hoy (cambiado a mano, o cambió después un precio o una edad). Quien tiene en la Lista el regalo de «Lo invita el evento» —el DJ también— cuenta como pagado (invitación con el sello, QR y entrada), pero nadie se lo cobra: en Entra no aparece, porque de él no llega dinero. Sale lo del local (los confirmados de la Lista por lo que cobra el local por persona, más lo demás del local), con lo de quien invita el evento en su propio apunte: «Invitación del DJ» y una por familia; lo que cobra el DJ y la suma de tu hoja de Gastos. El precio de la entrada de los invitados no cambia nada de esto: solo se comparten las edades.
         </p>
       </details>
     </div>
@@ -256,33 +256,26 @@ function edadesDeTramos(evento) {
 
 // Una propina que llega aparte, sin acuse (v116, él: «ya me han dado
 // propina y no tengo cómo registrar esa entrada»): el día (hoy, cambiable),
-// de quién (si se quiere) y el importe, cada uno en su línea (norma 6).
-// O una corrección (v116.2, él: «otro asiento que corrige un asiento
-// anterior… aclarar que hay un menos 10 euros»): el motivo y lo que resta.
+// el concepto (de quién, si se quiere) y el importe, cada uno en su línea
+// (norma 6). Con un menos delante (v116.3), corrige un asiento anterior.
 const ANCHO_ROTULO = 70;
 export function VentanaPropina({ data, onCerrar }) {
   const { evento, persistEvento } = data;
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
-  const [correccion, setCorreccion] = useState(false);
   const [fecha, setFecha] = useState(hoyISO);
   const [deQuien, setDeQuien] = useState("");
-  const [nota, setNota] = useState("");
   const [importe, setImporte] = useState("");
   const [aviso, setAviso] = useState("");
-  const hayCambios = Boolean(deQuien.trim() || nota.trim() || importe.trim());
+  const hayCambios = Boolean(deQuien.trim() || importe.trim());
 
   const guardar = () => {
-    const { valor, aviso: motivo } = conPropina(evento?.aPagar, { id: uid(), fecha, deQuien, importe, correccion, nota });
+    const { valor, aviso: motivo } = conPropina(evento?.aPagar, { id: uid(), fecha, deQuien, importe });
     setAviso(motivo);
     if (motivo) return;
     persistEvento({ ...evento, aPagar: valor });
     onCerrar();
   };
   const salir = () => (hayCambios ? preguntar({ ...PREGUNTA_DESCARTAR, alConfirmar: onCerrar, otra: { rotulo: "No" } }) : onCerrar());
-  const elegir = (esCorreccion) => {
-    setCorreccion(esCorreccion);
-    setAviso("");
-  };
   const rotulo = (texto) => (
     <span className="flex-shrink-0" style={{ width: ANCHO_ROTULO, color: C.charcoal }}>
       {texto}
@@ -290,38 +283,23 @@ export function VentanaPropina({ data, onCerrar }) {
   );
 
   return (
-    <VentanaFlotante clave="propinaSuelta" titulo={correccion ? "Corrección" : "Propina"} onCerrar={salir} ancho="min(340px, calc(100vw - 48px))">
+    <VentanaFlotante clave="propinaSuelta" titulo="Propina" onCerrar={salir} ancho="min(340px, calc(100vw - 48px))">
       <div className="space-y-2 text-sm">
-        {/* Qué se apunta: los dos botones iguales (norma 4). */}
-        <div className="grid grid-cols-2 gap-2 pb-1">
-          <Boton variante={correccion ? "secundario" : "principal"} tamano="pequeno" aria-pressed={!correccion} onClick={() => elegir(false)}>
-            Propina
-          </Boton>
-          <Boton variante={correccion ? "principal" : "secundario"} tamano="pequeno" aria-pressed={correccion} onClick={() => elegir(true)}>
-            Corrección
-          </Boton>
-        </div>
         <label className="flex items-center gap-2">
           {rotulo("Día")}
-          <TextInput type="date" aria-label={correccion ? "Día de la corrección" : "Día de la propina"} value={fecha} onChange={(e) => setFecha(e.target.value)} style={{ width: 160 }} />
+          <TextInput type="date" aria-label="Día de la propina" value={fecha} onChange={(e) => setFecha(e.target.value)} style={{ width: 160 }} />
         </label>
-        {correccion ? (
-          <label className="flex items-center gap-2">
-            {rotulo("Motivo")}
-            <TextInput aria-label="Motivo de la corrección" placeholder="Propina contada de más" value={nota} onChange={(e) => setNota(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
-          </label>
-        ) : (
-          <label className="flex items-center gap-2">
-            {rotulo("De quién")}
-            <TextInput aria-label="De quién es la propina" placeholder="Opcional" value={deQuien} onChange={(e) => setDeQuien(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
-          </label>
-        )}
         <label className="flex items-center gap-2">
-          {rotulo(correccion ? "Resta" : "Importe")}
+          {rotulo("Concepto")}
+          <TextInput aria-label="Concepto de la propina" placeholder="De quién, o el motivo" value={deQuien} onChange={(e) => setDeQuien(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+        </label>
+        <label className="flex items-center gap-2">
+          {rotulo("Importe")}
+          {/* Sin el teclado de números: el del iPhone no trae el signo
+              menos, y aquí cabe una corrección (v116.3, como en v115.5). */}
           <TextInput
-            aria-label={correccion ? "Lo que resta la corrección" : "Importe de la propina"}
+            aria-label="Importe de la propina"
             placeholder="€"
-            inputMode="decimal"
             value={importe}
             onChange={(e) => setImporte(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && guardar()}
@@ -339,9 +317,7 @@ export function VentanaPropina({ data, onCerrar }) {
           </Boton>
         </div>
         <p className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
-          {correccion
-            ? "Un asiento aparte, en negativo, que corrige uno anterior sin tocarlo: resta en «Propinas» y en lo que entra. Los acuses siguen como se apuntaron."
-            : "Suma en «Propinas» y en lo que entra, pero no en «Ya entregado»: no pasa por ningún colaborador ni acuse."}
+          Suma en «Propinas» y en lo que entra, pero no en «Ya entregado»: no pasa por ningún colaborador ni acuse. Con un menos delante (−10) resta: corrige algo contado de más sin tocar el asiento de antes; en «Concepto», el motivo.
         </p>
       </div>
       {ventanaPregunta}

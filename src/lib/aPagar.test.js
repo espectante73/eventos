@@ -290,8 +290,8 @@ describe("propinas que llegan aparte, sin acuse (v116)", () => {
     expect(valor.dj).toBe("600");
     expect(conPropina(actual, { id: "p2", fecha: "2026-12-08", deQuien: "", importe: "7,50" }).valor.propinas[0].importe).toBe("7,50");
   });
-  it("sin importe, a cero, en negativo o sin día, no se apunta y dice por qué", () => {
-    for (const importe of ["", "0", "-5", "veinte"]) {
+  it("sin importe, a cero o sin día, no se apunta y dice por qué", () => {
+    for (const importe of ["", "0", "veinte", "5-"]) {
       expect(conPropina(actual, { id: "p", fecha: "2026-12-08", importe })).toEqual({ valor: actual, aviso: expect.stringContaining("importe") });
     }
     expect(conPropina(actual, { id: "p", fecha: "", importe: "20" }).aviso).toContain("día");
@@ -313,19 +313,22 @@ describe("propinas que llegan aparte, sin acuse (v116)", () => {
 });
 
 // v116.2 (él: «otro asiento que corrige un asiento anterior; así no hay que
-// tocar todo lo que ya está registrado»).
-describe("corrección de propinas: un asiento aparte, en negativo, con su motivo (v116.2)", () => {
+// tocar todo lo que ya está registrado»); v116.3 (él: «que me permitieras
+// poner en el importe un menos delante»).
+describe("corrección de propinas: el mismo asiento, con un menos delante (v116.3)", () => {
   const actual = { partidas: [], otros: [], dj: "" };
-  it("se guarda en negativo con su motivo; sin motivo o sin cifra, no", () => {
-    const { valor, aviso } = conPropina(actual, { id: "c1", fecha: "2026-12-08", importe: "10", correccion: true, nota: " Propina contada de más " });
+  it("en negativo, con el menos de cualquier teclado, y con su motivo en el concepto", () => {
+    const { valor, aviso } = conPropina(actual, { id: "c1", fecha: "2026-12-08", deQuien: " Propina contada de más ", importe: "−10" });
     expect(aviso).toBe("");
-    expect(valor.propinas).toEqual([{ id: "c1", fecha: "2026-12-08", correccion: true, nota: "Propina contada de más", importe: "-10" }]);
-    expect(conceptoPropinaSuelta(valor.propinas[0])).toBe("Corrección: Propina contada de más");
-    expect(conPropina(actual, { id: "c", fecha: "2026-12-08", importe: "10", correccion: true, nota: "" }).aviso).toContain("motivo");
-    expect(conPropina(actual, { id: "c", fecha: "2026-12-08", importe: "-10", correccion: true, nota: "x" }).aviso).toContain("resta");
+    expect(valor.propinas).toEqual([{ id: "c1", fecha: "2026-12-08", deQuien: "Propina contada de más", importe: "-10" }]);
+    expect(conceptoPropinaSuelta(valor.propinas[0])).toBe("Propina contada de más");
+    expect(conPropina(actual, { id: "c", fecha: "2026-12-08", deQuien: "", importe: "-10" }).aviso).toContain("motivo");
+  });
+  it("las de la v116.2, con su nota, se siguen leyendo", () => {
+    expect(conceptoPropinaSuelta({ correccion: true, nota: "x", importe: "-10" })).toBe("Corrección: x");
   });
   it("resta en «Propinas» y en lo que entra", () => {
-    const aPagar = { propinas: [{ id: "c1", fecha: "2026-12-08", correccion: true, nota: "x", importe: "-10" }] };
+    const aPagar = { propinas: [{ id: "c1", fecha: "2026-12-08", deQuien: "x", importe: "-10" }] };
     const r = resumenAPagar({ evento: { ...evento, aPagar }, invitados: [], gastos: [], recaudado: 100, propinas: 30 });
     expect(r.propinas).toBe(20);
     expect(r.entra).toBe(120);
