@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { aPagarDe, faltaSqlAPagar, personasDelLocal, precioPorPersona, costeLocal, cuentaDelLocal, resumenAPagar, limpiarLocal, conDj, conPropina, sinPropina, propinasSueltas, desgloseRecaudado, invitacionesDelEvento } from "./aPagar";
+import { aPagarDe, faltaSqlAPagar, personasDelLocal, precioPorPersona, costeLocal, cuentaDelLocal, resumenAPagar, limpiarLocal, conDj, conPropina, sinPropina, propinasSueltas, conceptoPropinaSuelta, desgloseRecaudado, invitacionesDelEvento } from "./aPagar";
 import { importeEsperadoInvitado, tramoDeEdad, calcularEdad } from "./invitados";
 
 // Las edades de la app: 0-3 gratis, 4-7 niño, 8 en adelante adulto.
@@ -309,5 +309,25 @@ describe("propinas que llegan aparte, sin acuse (v116)", () => {
     expect(r.propinas).toBe(36.5);
     expect(r.entra).toBe(136.5);
     expect(r.diferencia).toBe(136.5);
+  });
+});
+
+// v116.2 (él: «otro asiento que corrige un asiento anterior; así no hay que
+// tocar todo lo que ya está registrado»).
+describe("corrección de propinas: un asiento aparte, en negativo, con su motivo (v116.2)", () => {
+  const actual = { partidas: [], otros: [], dj: "" };
+  it("se guarda en negativo con su motivo; sin motivo o sin cifra, no", () => {
+    const { valor, aviso } = conPropina(actual, { id: "c1", fecha: "2026-12-08", importe: "10", correccion: true, nota: " Propina contada de más " });
+    expect(aviso).toBe("");
+    expect(valor.propinas).toEqual([{ id: "c1", fecha: "2026-12-08", correccion: true, nota: "Propina contada de más", importe: "-10" }]);
+    expect(conceptoPropinaSuelta(valor.propinas[0])).toBe("Corrección: Propina contada de más");
+    expect(conPropina(actual, { id: "c", fecha: "2026-12-08", importe: "10", correccion: true, nota: "" }).aviso).toContain("motivo");
+    expect(conPropina(actual, { id: "c", fecha: "2026-12-08", importe: "-10", correccion: true, nota: "x" }).aviso).toContain("resta");
+  });
+  it("resta en «Propinas» y en lo que entra", () => {
+    const aPagar = { propinas: [{ id: "c1", fecha: "2026-12-08", correccion: true, nota: "x", importe: "-10" }] };
+    const r = resumenAPagar({ evento: { ...evento, aPagar }, invitados: [], gastos: [], recaudado: 100, propinas: 30 });
+    expect(r.propinas).toBe(20);
+    expect(r.entra).toBe(120);
   });
 });

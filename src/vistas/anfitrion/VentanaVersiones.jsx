@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "116.2",
+    cambios: [
+      "Contabilidad → A pagar: la ventanita de «+ Propina» tiene arriba dos botones, «Propina» y «Corrección». La corrección es otro asiento que corrige uno anterior sin tocarlo: día, motivo (por ejemplo, «propina contada de más») y lo que resta.",
+      "Sale bajo «Propinas» como su propia línea, «Corrección: …», en negativo y con su papelera. Resta en Propinas, en lo que entra y en el Balance; los acuses siguen tal como se apuntaron.",
+    ],
+  },
+  {
     version: "116.1",
     cambios: [
       "Barra de ventanas del móvil: si hay ventanas que no caben, en ese lado sale una flecha dorada con cuántas hay escondidas («‹ 2»). Tocarla desliza la fila hasta ellas; con el dedo se sigue pudiendo deslizar. Sustituye al difuminado del borde.",

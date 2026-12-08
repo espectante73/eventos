@@ -12,7 +12,10 @@
 //                                                   // o invita (v115.5)
 //     dj: "600",                                    // lo que dice el DJ
 //     propinas: [{ id, fecha, deQuien, importe }] } // las que llegan aparte
-//                                                   // (v116), sin acuse
+//                                                   // (v116), sin acuse; o una
+//                                                   // corrección (v116.2):
+//                                                   // { correccion: true, nota,
+//                                                   //   importe: "-10" }
 // Los importes, como texto, igual que los gastos (parsePrecio al sumar).
 // Las personas las cuenta la app: los confirmados de la Lista, el DJ también
 // (el local le sirve como a uno más); sin año, como adulto.
@@ -227,13 +230,26 @@ export function limpiarLocal(borrador, actual) {
 }
 
 // Una propina que llega aparte, desde su ventanita. Devuelve { valor, aviso }.
-export function conPropina(actual, { id, fecha, deQuien, importe }) {
+// `correccion` (v116.2, él: «otro asiento que corrige un asiento anterior;
+// así no hay que tocar todo lo que ya está registrado»): un asiento en
+// negativo con su motivo (`nota`), para lo contado de más. Lo que resta se
+// escribe sin signo; se guarda con él.
+export function conPropina(actual, { id, fecha, deQuien, importe, correccion = false, nota = "" }) {
   const limpio = importeValido(importe);
-  if (!limpio || !(parsePrecio(limpio) > 0)) return { valor: actual, aviso: "El importe de la propina: escribe solo el número, por ejemplo 20 o 7,50." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto(fecha))) return { valor: actual, aviso: "Falta el día de la propina." };
+  if (!limpio || !(parsePrecio(limpio) > 0)) {
+    return { valor: actual, aviso: correccion ? "Lo que resta la corrección: escribe solo el número, por ejemplo 10." : "El importe de la propina: escribe solo el número, por ejemplo 20 o 7,50." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto(fecha))) return { valor: actual, aviso: correccion ? "Falta el día de la corrección." : "Falta el día de la propina." };
+  if (correccion && !texto(nota)) return { valor: actual, aviso: "Escribe el motivo de la corrección, por ejemplo «propina contada de más»." };
   const a = aPagarDe({ aPagar: actual });
-  return { valor: { ...a, propinas: [...a.propinas, { id, fecha: texto(fecha), deQuien: texto(deQuien), importe: limpio }] }, aviso: "" };
+  const asiento = correccion
+    ? { id, fecha: texto(fecha), correccion: true, nota: texto(nota), importe: `-${limpio}` }
+    : { id, fecha: texto(fecha), deQuien: texto(deQuien), importe: limpio };
+  return { valor: { ...a, propinas: [...a.propinas, asiento] }, aviso: "" };
 }
+
+// Lo que dice la línea de un asiento de propinas aparte, sin el día.
+export const conceptoPropinaSuelta = (p) => (p.correccion ? `Corrección: ${p.nota || "sin motivo"}` : p.deQuien || "Sin nombre");
 
 // Borrar una propina apuntada aparte. Devuelve { valor, aviso }.
 export function sinPropina(actual, id) {
