@@ -91,7 +91,8 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
   // está pagado»).
   const totalGastos = sumaGastos(gastos);
   // Las propinas (v85.9, él: «es parte de la contabilidad»), las de todas
-  // las entregas (v87); suman al balance.
+  // las entregas (v87); suman al balance. Las que llegan aparte (v116) las
+  // suma resumenAPagar: `aPagar.propinas` es el total de las dos.
   const propinas = propinasTotales(colaboradores);
   // Lo que sale al local, al DJ y a sus gastos (v88). El Balance del
   // Resumen es el mismo «Sobran/Faltan» de «A pagar»: UNA cuenta (norma 7),
@@ -289,7 +290,7 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
         </div>
         <div className="p-2 rounded text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
           <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: T.destacado, color: C.ink }}>
-            {euros(propinas)}
+            {euros(aPagar.propinas)}
           </div>
           <div className="text-xs uppercase" style={{ color: C.gold, fontFamily: "'IBM Plex Mono', monospace" }}>
             Propinas

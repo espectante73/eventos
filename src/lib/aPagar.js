@@ -10,7 +10,9 @@
 //     otros:    [{ id, concepto, importe }],        // del local, a mano; en
 //                                                   // negativo, lo que descuenta
 //                                                   // o invita (v115.5)
-//     dj: "600" }                                   // lo que dice el DJ
+//     dj: "600",                                    // lo que dice el DJ
+//     propinas: [{ id, fecha, deQuien, importe }] } // las que llegan aparte
+//                                                   // (v116), sin acuse
 // Los importes, como texto, igual que los gastos (parsePrecio al sumar).
 // Las personas las cuenta la app: los confirmados de la Lista, el DJ también
 // (el local le sirve como a uno más); sin año, como adulto.
@@ -30,6 +32,7 @@ export function aPagarDe(evento) {
     partidas: Array.isArray(a.partidas) ? a.partidas : [],
     otros: Array.isArray(a.otros) ? a.otros : [],
     dj: texto(a.dj),
+    propinas: Array.isArray(a.propinas) ? a.propinas : [],
   };
 }
 
@@ -161,15 +164,28 @@ export function desgloseRecaudado(invitados = [], evento) {
 
 // Todo junto: lo que entra, lo que sale a cada uno y lo que sobra (o falta,
 // si `diferencia` es negativa).
+// `propinas`: las de los acuses. Las que llegan aparte (propinasSueltas) se
+// suman aquí: `propinas` del resultado es el total de las dos, el que se
+// enseña; el cuadre con los acuses (lib/entregas.js) usa solo las suyas.
 export function resumenAPagar({ evento, invitados, gastos = [], recaudado = 0, propinas = 0 }) {
   const aPagar = aPagarDe(evento);
   const personas = personasDelLocal(invitados, evento);
   const local = costeLocal(aPagar, personas);
   const dj = parsePrecio(aPagar.dj);
   const tusGastos = redondear(totalGastos(gastos));
-  const entra = redondear(recaudado + propinas);
+  const sueltas = propinasSueltas(aPagar);
+  const todasLasPropinas = redondear(propinas + sueltas.total);
+  const entra = redondear(recaudado + todasLasPropinas);
   const sale = redondear(local.total + dj + tusGastos);
-  return { personas, local, dj, tusGastos, entra, sale, diferencia: redondear(entra - sale) };
+  return { personas, local, dj, tusGastos, propinas: todasLasPropinas, sueltas, entra, sale, diferencia: redondear(entra - sale) };
+}
+
+// Las propinas que llegan aparte (v116, él: «ya me han dado propina y no
+// tengo cómo registrar esa entrada»): sin colaborador ni acuse, así que no
+// tocan el cuadre de «Ya entregado». Por fecha, la más antigua arriba.
+export function propinasSueltas(aPagar) {
+  const lista = [...aPagarDe({ aPagar }).propinas].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+  return { lista, total: suma(lista, "importe") };
 }
 
 // Un importe escrito a mano: vacío vale (aún no se sabe); si hay algo, tiene
@@ -208,6 +224,21 @@ export function limpiarLocal(borrador, actual) {
     otros.push({ id: o.id, concepto, importe });
   }
   return { valor: { ...aPagarDe({ aPagar: actual }), partidas, otros }, aviso: "" };
+}
+
+// Una propina que llega aparte, desde su ventanita. Devuelve { valor, aviso }.
+export function conPropina(actual, { id, fecha, deQuien, importe }) {
+  const limpio = importeValido(importe);
+  if (!limpio || !(parsePrecio(limpio) > 0)) return { valor: actual, aviso: "El importe de la propina: escribe solo el número, por ejemplo 20 o 7,50." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto(fecha))) return { valor: actual, aviso: "Falta el día de la propina." };
+  const a = aPagarDe({ aPagar: actual });
+  return { valor: { ...a, propinas: [...a.propinas, { id, fecha: texto(fecha), deQuien: texto(deQuien), importe: limpio }] }, aviso: "" };
+}
+
+// Borrar una propina apuntada aparte. Devuelve { valor, aviso }.
+export function sinPropina(actual, id) {
+  const a = aPagarDe({ aPagar: actual });
+  return { valor: { ...a, propinas: a.propinas.filter((p) => p.id !== id) }, aviso: "" };
 }
 
 // Lo que cobra el DJ, escrito en su línea. Devuelve { valor, aviso }.

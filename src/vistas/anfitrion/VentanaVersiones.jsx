@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "116",
+    cambios: [
+      "Contabilidad → A pagar → Entra: junto a «Propinas», el botón «+ Propina», para las propinas que llegan aparte, sin acuse. Abre una ventanita con el día (hoy, cambiable), de quién (si se quiere) y el importe.",
+      "Cada una sale debajo de las de los acuses, con su papelera a la izquierda (pregunta antes de eliminar). Suman en «Propinas», en lo que entra y en el Balance, pero no en «Ya entregado»: no pasan por ningún colaborador.",
+    ],
+  },
+  {
     version: "115.9",
     cambios: [
       "Multimedia: la paleta de arriba (la apariencia) no abría nada estando en Vídeo: su panel solo se dibujaba dentro de Audio. Ahora se abre en las dos partes y lo que se elige viste las dos. En Vídeo sale solo «Acabado»; «Colocación» sigue en Audio, que es donde están los paneles que ordena.",

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { aPagarDe, faltaSqlAPagar, personasDelLocal, precioPorPersona, costeLocal, cuentaDelLocal, resumenAPagar, limpiarLocal, conDj, desgloseRecaudado, invitacionesDelEvento } from "./aPagar";
+import { aPagarDe, faltaSqlAPagar, personasDelLocal, precioPorPersona, costeLocal, cuentaDelLocal, resumenAPagar, limpiarLocal, conDj, conPropina, sinPropina, propinasSueltas, desgloseRecaudado, invitacionesDelEvento } from "./aPagar";
 import { importeEsperadoInvitado, tramoDeEdad, calcularEdad } from "./invitados";
 
 // Las edades de la app: 0-3 gratis, 4-7 niño, 8 en adelante adulto.
@@ -33,8 +33,8 @@ describe("tramoDeEdad (la misma para la entrada y para el local)", () => {
 
 describe("aPagarDe", () => {
   it("sin nada guardado, vacío y con su forma", () => {
-    expect(aPagarDe({})).toEqual({ partidas: [], otros: [], dj: "" });
-    expect(aPagarDe({ aPagar: null })).toEqual({ partidas: [], otros: [], dj: "" });
+    expect(aPagarDe({})).toEqual({ partidas: [], otros: [], dj: "", propinas: [] });
+    expect(aPagarDe({ aPagar: null })).toEqual({ partidas: [], otros: [], dj: "", propinas: [] });
   });
   it("sin el SQL de la v88 no hay dónde guardar", () => {
     expect(faltaSqlAPagar({ fecha: "2026-12-11" })).toBe(true);
@@ -216,7 +216,7 @@ describe("limpiarLocal", () => {
       { dj: "600" }
     );
     expect(aviso).toBe("");
-    expect(valor).toEqual({ partidas: [{ id: "1", concepto: "Menú", adulto: "65", nino: "30" }], otros: [{ id: "3", concepto: "Montaje", importe: "200" }], dj: "600" });
+    expect(valor).toEqual({ partidas: [{ id: "1", concepto: "Menú", adulto: "65", nino: "30" }], otros: [{ id: "3", concepto: "Montaje", importe: "200" }], dj: "600", propinas: [] });
   });
   it("una partida sin nombre o con un precio que no es un número no se guarda", () => {
     const actual = { partidas: [], otros: [], dj: "" };
@@ -252,8 +252,8 @@ describe("lo que el local descuenta o invita, en negativo (v115.5)", () => {
 describe("conDj", () => {
   it("guarda el número y deja lo demás", () => {
     const actual = { partidas: [{ id: "1", concepto: "Menú", adulto: "65", nino: "" }], otros: [], dj: "" };
-    expect(conDj(actual, " 600 ")).toEqual({ valor: { ...actual, dj: "600" }, aviso: "" });
-    expect(conDj(actual, "")).toEqual({ valor: { ...actual, dj: "" }, aviso: "" });
+    expect(conDj(actual, " 600 ")).toEqual({ valor: { ...actual, dj: "600", propinas: [] }, aviso: "" });
+    expect(conDj(actual, "")).toEqual({ valor: { ...actual, dj: "", propinas: [] }, aviso: "" });
     expect(conDj(actual, "seiscientos")).toEqual({ valor: actual, aviso: expect.stringContaining("DJ") });
   });
 });
@@ -277,5 +277,37 @@ describe("desgloseRecaudado (v94.5: cuántos pagaron como adultos y como niños)
     expect(d.precioNino).toBe(35);
     const recaudado = invitados.filter((g) => g.confirmado && g.pagado).reduce((s, g) => s + importeEsperadoInvitado(g, evento), 0);
     expect(d.adulto.importe + d.nino.importe).toBe(recaudado);
+  });
+});
+
+// v116 (él: «ya me han dado propina y no tengo cómo registrar esa entrada»).
+describe("propinas que llegan aparte, sin acuse (v116)", () => {
+  const actual = { partidas: [{ id: "1", concepto: "Menú", adulto: "42", nino: "" }], otros: [], dj: "600" };
+  it("se apuntan con día, de quién (si se quiere) e importe", () => {
+    const { valor, aviso } = conPropina(actual, { id: "p1", fecha: "2026-12-08", deQuien: " Familia Pérez ", importe: "20 €" });
+    expect(aviso).toBe("");
+    expect(valor.propinas).toEqual([{ id: "p1", fecha: "2026-12-08", deQuien: "Familia Pérez", importe: "20" }]);
+    expect(valor.dj).toBe("600");
+    expect(conPropina(actual, { id: "p2", fecha: "2026-12-08", deQuien: "", importe: "7,50" }).valor.propinas[0].importe).toBe("7,50");
+  });
+  it("sin importe, a cero, en negativo o sin día, no se apunta y dice por qué", () => {
+    for (const importe of ["", "0", "-5", "veinte"]) {
+      expect(conPropina(actual, { id: "p", fecha: "2026-12-08", importe })).toEqual({ valor: actual, aviso: expect.stringContaining("importe") });
+    }
+    expect(conPropina(actual, { id: "p", fecha: "", importe: "20" }).aviso).toContain("día");
+  });
+  it("guardar lo del local o lo del DJ no las pierde; y se borran", () => {
+    const conUna = conPropina(actual, { id: "p1", fecha: "2026-12-08", importe: "20" }).valor;
+    expect(limpiarLocal({ partidas: conUna.partidas, otros: [] }, conUna).valor.propinas).toHaveLength(1);
+    expect(conDj(conUna, "650").valor.propinas).toHaveLength(1);
+    expect(sinPropina(conUna, "p1")).toEqual({ valor: { ...conUna, propinas: [] }, aviso: "" });
+  });
+  it("suman en «Propinas» y en lo que entra, por fecha", () => {
+    const aPagar = { propinas: [{ id: "b", fecha: "2026-12-08", importe: "10" }, { id: "a", fecha: "2026-12-01", importe: "20,50" }] };
+    expect(propinasSueltas(aPagar)).toEqual({ lista: [aPagar.propinas[1], aPagar.propinas[0]], total: 30.5 });
+    const r = resumenAPagar({ evento: { ...evento, aPagar }, invitados: [], gastos: [], recaudado: 100, propinas: 6 });
+    expect(r.propinas).toBe(36.5);
+    expect(r.entra).toBe(136.5);
+    expect(r.diferencia).toBe(136.5);
   });
 });

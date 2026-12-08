@@ -10,7 +10,8 @@ import { Plus, Settings } from "lucide-react";
 import { C, R, T, OP, DEDO, inputStyle } from "../../theme";
 import { euros, parsePrecio, fechaCorta, listaConY } from "../../lib/formato";
 import { uid } from "../../lib/id";
-import { aPagarDe, faltaSqlAPagar, precioPorPersona, limpiarLocal, conDj, personasDelLocal, cuentaDelLocal, desgloseRecaudado, invitacionesDelEvento } from "../../lib/aPagar";
+import { aPagarDe, faltaSqlAPagar, precioPorPersona, limpiarLocal, conDj, conPropina, sinPropina, personasDelLocal, cuentaDelLocal, desgloseRecaudado, invitacionesDelEvento } from "../../lib/aPagar";
+import { hoyISO } from "../../lib/impagos";
 import { cuadreEntregas, desglosePropinas } from "../../lib/entregas";
 import { PREGUNTA_DESCARTAR } from "../../lib/cambiosSinGuardar";
 import { TextInput } from "../../components/Formulario";
@@ -67,10 +68,16 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
   const edades = edadesDeTramos(evento);
   const faltaSql = faltaSqlAPagar(evento);
   const [aviso, setAviso] = useState("");
-  const { personas, local, tusGastos, entra, sale, diferencia } = resumen;
+  const [anadiendoPropina, setAnadiendoPropina] = useState(false);
+  const { personas, local, tusGastos, entra, sale, diferencia, sueltas } = resumen;
   const guardado = aPagarDe(evento);
   // Cada familia que invita el evento, su apunte (v103).
   const invitaciones = invitacionesDelEvento(invitados, evento, local.porPersona);
+
+  const borrarPropina = (id) => {
+    const { valor } = sinPropina(evento?.aPagar, id);
+    persistEvento({ ...evento, aPagar: valor });
+  };
 
   const guardarDj = (texto) => {
     const { valor, aviso: motivo } = conDj(evento?.aPagar, texto);
@@ -95,12 +102,49 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
           <Linea detalle concepto={`${plural(desglose.nino.personas, "niño", "niños")}${edades.nino} × ${euros(desglose.precioNino)}`} importe={euros(desglose.nino.importe)} />
         )}
         {desglose.bebe.personas > 0 && <Linea detalle concepto={`${plural(desglose.bebe.personas, "bebé", "bebés")}${edades.bebe}`} importe="gratis" />}
-        <Linea concepto="Propinas" importe={euros(propinas)} fondo={C.paperDark} />
+        {/* «+ Propina», pegado a su rótulo (v116): las que llegan aparte,
+            sin acuse. Las de los acuses y estas, juntas en la cifra. */}
+        <div style={fila(C.paperDark)}>
+          <span className="px-2 flex items-center gap-2 min-w-0">
+            <span className="truncate">Propinas</span>
+            {!soloLectura && !faltaSql && (
+              <Boton variante="secundario" tamano="pequeno" icono={Plus} titulo="Apuntar una propina que llega aparte, sin acuse" onClick={() => setAnadiendoPropina(true)}>
+                Propina
+              </Boton>
+            )}
+          </span>
+          <span className="px-2 text-right truncate">{euros(resumen.propinas)}</span>
+        </div>
         {/* Cada propina, de qué colaborador y de qué día (v94.6), para
             comprobarlas con lo apuntado. */}
         {desglosePropinas(colaboradores).map((p) => (
           <Linea key={p.id} detalle fondo={C.paperDark} concepto={`${p.colaborador} · ${fechaCorta(p.fecha)}`} importe={euros(p.propina)} />
         ))}
+        {/* Las que llegan aparte, con su papelera a la izquierda, lejos del
+            pulgar (él); no se invierte para el zurdo (1.4.3). */}
+        {sueltas.lista.map((p) => {
+          const texto = `${p.deQuien || "Sin nombre"} · ${fechaCorta(p.fecha)}`;
+          return (
+            <div key={p.id} style={fila(C.paperDark, { fontSize: T.pequeno, color: C.charcoal })}>
+              <span className="pl-5 pr-2 flex items-center gap-2 min-w-0">
+                {!soloLectura && (
+                  <BotonQuitar
+                    borrar
+                    titulo="Eliminar esta propina"
+                    pregunta={{ titulo: `¿Eliminar la propina de ${p.deQuien ? `«${p.deQuien}»` : "sin nombre"} (${euros(parsePrecio(p.importe))})?`, texto: "Deja de sumar en Entra.", rotulo: "Sí, eliminar" }}
+                    onClick={() => borrarPropina(p.id)}
+                  />
+                )}
+                <span className="truncate" style={{ opacity: OP.secundario }} title={texto}>
+                  {texto}
+                </span>
+              </span>
+              <span className="px-2 text-right truncate" style={{ opacity: OP.secundario }}>
+                {euros(parsePrecio(p.importe))}
+              </span>
+            </div>
+          );
+        })}
         <Total concepto="Total bruto que entra" importe={euros(entra)} />
         {/* Lo que dicen los acuses: entregado + lo que aún tienen los
             colaboradores = el total bruto. Si no, la diferencia, rosa como
@@ -162,6 +206,7 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
           estilo={{ borderTop: `2px solid ${C.ink}`, color: C.ink, ...SERIF, fontSize: T.destacado }}
         />
       </div>
+      {anadiendoPropina && <VentanaPropina data={data} onCerrar={() => setAnadiendoPropina(false)} />}
       {personas.sinAnio > 0 && (
         <p className="text-xs mt-2" style={{ color: C.charcoal, opacity: OP.secundario }}>
           {plural(personas.sinAnio, "persona sin año de nacimiento: cuenta", "personas sin año de nacimiento: cuentan")} como adulto en el local.
@@ -173,7 +218,7 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
           Cómo se calcula
         </summary>
         <p className="mt-2" style={{ opacity: OP.secundario }}>
-          Entra lo ya recaudado —cada pagado por el precio de su entrada, según su edad— y las propinas de los acuses: el total bruto que tiene que haber. Debajo, lo que dicen los acuses y lo que aún tienen los colaboradores; si no suman lo mismo, sale la diferencia en rosa y, si la app la ve, la causa: pagados que no lleva ningún colaborador, invitados de un acuse que ya no figuran como pagados, o acuses con otro importe que el de hoy (cambiado a mano, o cambió después un precio o una edad). Quien tiene en la Lista el regalo de «Lo invita el evento» —el DJ también— cuenta como pagado (invitación con el sello, QR y entrada), pero nadie se lo cobra: en Entra no aparece, porque de él no llega dinero. Sale lo del local (los confirmados de la Lista por lo que cobra el local por persona, más lo demás del local), con lo de quien invita el evento en su propio apunte: «Invitación del DJ» y una por familia; lo que cobra el DJ y la suma de tu hoja de Gastos. El precio de la entrada de los invitados no cambia nada de esto: solo se comparten las edades.
+          Entra lo ya recaudado —cada pagado por el precio de su entrada, según su edad— y las propinas: las de los acuses y las que llegan aparte, que se apuntan con «+ Propina» (con papelera para borrarlas): el total bruto que tiene que haber. Las de aparte no pasan por ningún acuse, así que no cuentan en «Ya entregado». Debajo, lo que dicen los acuses y lo que aún tienen los colaboradores; si no suman lo mismo, sale la diferencia en rosa y, si la app la ve, la causa: pagados que no lleva ningún colaborador, invitados de un acuse que ya no figuran como pagados, o acuses con otro importe que el de hoy (cambiado a mano, o cambió después un precio o una edad). Quien tiene en la Lista el regalo de «Lo invita el evento» —el DJ también— cuenta como pagado (invitación con el sello, QR y entrada), pero nadie se lo cobra: en Entra no aparece, porque de él no llega dinero. Sale lo del local (los confirmados de la Lista por lo que cobra el local por persona, más lo demás del local), con lo de quien invita el evento en su propio apunte: «Invitación del DJ» y una por familia; lo que cobra el DJ y la suma de tu hoja de Gastos. El precio de la entrada de los invitados no cambia nada de esto: solo se comparten las edades.
         </p>
       </details>
     </div>
@@ -202,6 +247,67 @@ function edadesDeTramos(evento) {
   const hasta = parseInt(evento?.edadNinoHasta, 10);
   if (isNaN(desde) || isNaN(hasta)) return { adulto: "", nino: "", bebe: "" };
   return { adulto: ` (${hasta} años o más)`, nino: ` (de ${desde} a ${hasta - 1} años)`, bebe: ` (hasta ${desde - 1} años)` };
+}
+
+// Una propina que llega aparte, sin acuse (v116, él: «ya me han dado
+// propina y no tengo cómo registrar esa entrada»): el día (hoy, cambiable),
+// de quién (si se quiere) y el importe, cada uno en su línea (norma 6).
+const ANCHO_ROTULO = 70;
+export function VentanaPropina({ data, onCerrar }) {
+  const { evento, persistEvento } = data;
+  const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
+  const [fecha, setFecha] = useState(hoyISO);
+  const [deQuien, setDeQuien] = useState("");
+  const [importe, setImporte] = useState("");
+  const [aviso, setAviso] = useState("");
+  const hayCambios = Boolean(deQuien.trim() || importe.trim());
+
+  const guardar = () => {
+    const { valor, aviso: motivo } = conPropina(evento?.aPagar, { id: uid(), fecha, deQuien, importe });
+    setAviso(motivo);
+    if (motivo) return;
+    persistEvento({ ...evento, aPagar: valor });
+    onCerrar();
+  };
+  const salir = () => (hayCambios ? preguntar({ ...PREGUNTA_DESCARTAR, alConfirmar: onCerrar, otra: { rotulo: "No" } }) : onCerrar());
+  const rotulo = (texto) => (
+    <span className="flex-shrink-0" style={{ width: ANCHO_ROTULO, color: C.charcoal }}>
+      {texto}
+    </span>
+  );
+
+  return (
+    <VentanaFlotante clave="propinaSuelta" titulo="Propina" onCerrar={salir} ancho="min(340px, calc(100vw - 48px))">
+      <div className="space-y-2 text-sm">
+        <label className="flex items-center gap-2">
+          {rotulo("Día")}
+          <TextInput type="date" aria-label="Día de la propina" value={fecha} onChange={(e) => setFecha(e.target.value)} style={{ width: 160 }} />
+        </label>
+        <label className="flex items-center gap-2">
+          {rotulo("De quién")}
+          <TextInput aria-label="De quién es la propina" placeholder="Opcional" value={deQuien} onChange={(e) => setDeQuien(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+        </label>
+        <label className="flex items-center gap-2">
+          {rotulo("Importe")}
+          <TextInput aria-label="Importe de la propina" placeholder="€" inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} onKeyDown={(e) => e.key === "Enter" && guardar()} style={{ width: 110, textAlign: "right" }} />
+        </label>
+        {aviso && <LineaAviso className="text-sm">{aviso}</LineaAviso>}
+        {/* Al pie, Cancelar y Guardar, iguales (normas 4 y 5); «Guardar», del lado del pulgar. */}
+        <div className="grid grid-cols-2 gap-2 pt-3" style={{ borderTop: `1px solid ${C.line}` }}>
+          <Boton variante="secundario" onClick={salir} style={{ minHeight: DEDO }}>
+            Cancelar
+          </Boton>
+          <Boton variante="principal" onClick={guardar} className="zurdo:order-first" style={{ minHeight: DEDO }}>
+            Guardar
+          </Boton>
+        </div>
+        <p className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
+          Suma en «Propinas» y en lo que entra, pero no en «Ya entregado»: no pasa por ningún colaborador ni acuse.
+        </p>
+      </div>
+      {ventanaPregunta}
+    </VentanaFlotante>
+  );
 }
 
 // Lo que se le debe al local, para enseñárselo al pagarle (él, v93.1), sin

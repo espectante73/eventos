@@ -136,7 +136,7 @@ it("lo del DJ se escribe en su línea y se guarda", () => {
   escribir(dj, "600");
   act(() => dj.dispatchEvent(new FocusEvent("blur", { bubbles: true })));
   act(() => dj.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
-  expect(eventos.at(-1).aPagar).toEqual({ partidas: [], otros: [], dj: "600" });
+  expect(eventos.at(-1).aPagar).toEqual({ partidas: [], otros: [], dj: "600", propinas: [] });
   expect(document.body.textContent).toContain(`Total que sale${euros(630)}`);
   vista.desmontar();
 });
@@ -266,6 +266,45 @@ it("bajo «Propinas», cada propina con su colaborador y su día", () => {
   // Y van justo debajo de «Propinas», antes del total.
   const lineas = todos("span").map((s) => s.textContent);
   const i = lineas.indexOf("Propinas");
-  expect(lineas[i + 2]).toBe(`Abreu, Ana · ${fechaCorta("2026-11-02")}`);
+  const abreu = lineas.indexOf(`Abreu, Ana · ${fechaCorta("2026-11-02")}`);
+  expect(abreu).toBeGreaterThan(i);
+  expect(abreu).toBeLessThan(lineas.indexOf("Total bruto que entra"));
+  vista.desmontar();
+});
+
+// v116 (él: «ya me han dado propina y no tengo cómo registrar esa entrada
+// de liquidez»): «+ Propina», pegado a su rótulo, abre la ventanita; cada
+// una sale debajo con su papelera a la izquierda.
+it("«+ Propina»: la ventanita la apunta, suma en Entra sin tocar el cuadre, y la papelera la borra", () => {
+  const { vista, eventos, todos, boton } = dibujar();
+  const pulsar = (el) => act(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  pulsar(boton("Propina"));
+  expect(document.body.querySelector('input[aria-label="Día de la propina"]').value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  escribir(document.body.querySelector('input[aria-label="Día de la propina"]'), "2026-12-08");
+  escribir(document.body.querySelector('input[aria-label="De quién es la propina"]'), "Familia Pérez");
+  escribir(document.body.querySelector('input[aria-label="Importe de la propina"]'), "20");
+  pulsar(boton("Guardar"));
+  expect(eventos.at(-1).aPagar.propinas).toEqual([{ id: expect.any(String), fecha: "2026-12-08", deQuien: "Familia Pérez", importe: "20" }]);
+  const texto = document.body.textContent;
+  expect(document.body.querySelector('input[aria-label="Importe de la propina"]')).toBeNull();
+  // 10 de los acuses + 20 aparte; entra 129 + 30.
+  expect(texto).toContain(`Familia Pérez · ${fechaCorta("2026-12-08")}${euros(20)}`);
+  expect(texto).toContain(`Total bruto que entra${euros(159)}`);
+  // El cuadre con los acuses no cambia: no pasa por ningún colaborador.
+  expect(texto).toContain(`No cuadra: diferencia${euros(139)}`);
+  pulsar(todos("button").find((b) => b.getAttribute("aria-label") === "Eliminar esta propina"));
+  expect(document.body.textContent).toContain("¿Eliminar la propina de «Familia Pérez»");
+  pulsar(boton("Sí, eliminar"));
+  expect(eventos.at(-1).aPagar.propinas).toEqual([]);
+  expect(document.body.textContent).not.toContain("Familia Pérez");
+  vista.desmontar();
+});
+
+it("«+ Propina» sin importe no guarda y dice por qué", () => {
+  const { vista, eventos, boton } = dibujar();
+  act(() => boton("Propina").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  act(() => boton("Guardar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(eventos).toHaveLength(0);
+  expect(document.body.textContent).toContain("El importe de la propina");
   vista.desmontar();
 });
