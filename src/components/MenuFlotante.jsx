@@ -378,6 +378,11 @@ function FilaMenu({ opcion, cerrarTodo, abierto, onAbrir, onCerrarPropio, conFon
 // la usa; mantener pulsado y mover lo arrastra, y recuerda dónde se dejó
 // (`clave`). Vive DENTRO de la ventana que lo abre, no en <body>: así
 // cerrarla lo cierra, y queda por debajo de sus preguntas y modales.
+// Con `contenido` en vez de `opciones` (v116.5, la Apariencia de Multimedia:
+// él, «copiar la ventana auxiliar flotante de la lista de invitados… pero
+// en horizontal»), el panel lleva lo suyo dentro; `persistente.ancho`, su
+// ancho, y `persistente.barra`, algo más en su barra de título, antes de
+// la X.
 // El borde del velo, desvaneciéndose (v63.7): opaco donde están los
 // botones y transparente al final de cada margen (en px). UNA receta para
 // el velo del menú abierto y el halo de «Abrir sección…» cerrado (v88.3).
@@ -597,7 +602,7 @@ export function MenuFlotante({ render, opciones = [], contenido = null, anchor =
           className="fixed rounded-xl select-none flex flex-col"
           style={{
             ...pos,
-            width: ANCHO_PANEL,
+            width: persistente.ancho || ANCHO_PANEL,
             maxWidth: "calc(100vw - 2rem)",
             // Por encima de la lista, por debajo de sus preguntas y modales.
             zIndex: 30,
@@ -617,6 +622,8 @@ export function MenuFlotante({ render, opciones = [], contenido = null, anchor =
             </span>
             {/* La misma X que las ventanas de la app. Cierra el panel, nunca
                 la ventana de detrás. */}
+            <span className="flex items-center">
+            {persistente.barra}
             <button
               data-cerrar-panel
               onClick={() => setOpen(false)}
@@ -627,9 +634,10 @@ export function MenuFlotante({ render, opciones = [], contenido = null, anchor =
             >
               <X size={18} />
             </button>
+            </span>
           </div>
           <div data-lista-panel className="overflow-y-auto min-h-0" style={{ touchAction: "pan-y" }}>
-            {opciones.map((o) => (
+            {contenido ? contenido({ cerrar: () => setOpen(false) }) : opciones.map((o) => (
               <FilaMenu
                 key={o.id}
                 opcion={o}

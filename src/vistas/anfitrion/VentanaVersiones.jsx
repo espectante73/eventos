@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "116.5",
+    cambios: [
+      "Multimedia: la paleta abre la «Apariencia» en un panel flotante como el de «Acciones» de la Lista (verde, borde dorado, título y X), con los acabados en fila: Verde, Champán, Grafito, Marfil y Mi imagen, cada uno con su color de muestra. «Restablecer», en su barra.",
+      "Se queda abierto mientras eliges —el cambio se ve detrás al momento—, se arrastra por su barra y recuerda dónde lo dejaste; lo cierra su X o la paleta. Vale para Audio y Vídeo; en Audio lleva además «Mover paneles» (y, en el ordenador que suena, «En horizontal / En vertical»).",
+    ],
+  },
+  {
     version: "116.4",
     cambios: [
       "Barra de ventanas del móvil, como un submenú: con ventanas abiertas, abajo solo se ve una flecha «« 3», quieta en la esquina del pulgar, con cuántas hay. Lo de detrás queda a la vista.",

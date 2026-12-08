@@ -196,7 +196,9 @@ describe("la página de Música", () => {
   // v115.9 (él: «cuando yo toque skin, que se me abra el panel y lo que yo
   // escoja me valga para las dos»): antes el panel vivía dentro de Audio,
   // oculto en Vídeo, y la paleta no abría nada.
-  it("en Vídeo, la paleta abre el acabado y lo elegido vale también para Audio", async () => {
+  // v116.5 (él: «copiar la ventana auxiliar flotante de la lista de
+  // invitados… pero en horizontal»): el panel flota, como «Acciones».
+  it("en Vídeo, la paleta abre la Apariencia flotante y lo elegido vale también para Audio", async () => {
     conCerrojos(true);
     let vista;
     await act(async () => {
@@ -206,17 +208,24 @@ describe("la página de Música", () => {
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     await pulsar(boton("Vídeo"));
-    await pulsar(document.body.querySelector('[aria-label="Acabado y colocación"]'));
-    const grafito = document.body.querySelector('button[title="Grafito"]');
-    expect(grafito).not.toBeNull();
+    await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
+    const panel = document.body.querySelector("[data-menu-panel]");
+    expect(panel.textContent).toContain("Apariencia");
+    // Los cinco en fila, con el nombre corto.
+    expect([...panel.querySelectorAll("[data-panel-aspecto] button[title]")].map((b) => b.textContent.trim()).slice(0, 4)).toEqual(["Verde", "Champán", "Grafito", "Marfil"]);
+    expect(panel.textContent).toContain("Mi imagen");
     // «Colocación» ordena los paneles de Audio: en Vídeo no sale.
-    expect(document.body.textContent).not.toContain("Mover paneles");
-    await pulsar(grafito);
+    expect(panel.textContent).not.toContain("Mover paneles");
+    await pulsar(panel.querySelector('button[title="Grafito"]'));
     expect(JSON.parse(localStorage.getItem("musica-evento-aspecto")).tema).toBe("grafito");
-    // En Audio, el mismo panel, con lo elegido marcado.
+    // Se queda abierto; en Audio, el mismo panel, con lo elegido marcado.
     await pulsar(boton("Audio"));
-    expect(document.body.textContent).toContain("Mover paneles");
-    expect(document.body.querySelector('button[title="Grafito"] svg')).not.toBeNull();
+    const enAudio = document.body.querySelector("[data-menu-panel]");
+    expect(enAudio.textContent).toContain("Mover paneles");
+    expect(enAudio.querySelector('button[title="Grafito"]').getAttribute("aria-pressed")).toBe("true");
+    // La X lo cierra.
+    await pulsar(enAudio.querySelector("[data-cerrar-panel]"));
+    expect(document.body.querySelector("[data-menu-panel]")).toBeNull();
     vista.desmontar();
   });
 
