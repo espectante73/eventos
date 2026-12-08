@@ -38,10 +38,23 @@
 // pone en la pantalla que se elija (las demás, el Logo), con relleno o sin
 // él. Se quita con «Ninguna» o, solo, al marcar «Cóctel» en Tiempo real
 // (`estadoMarcador`: { terminado, sinPaso }).
+//
+// Paneles que se colocan (v117, él: «si estoy configurando vídeo, que yo
+// pueda mover los paneles, ponerlo en vertical, ponerlo en horizontal»):
+// «En pantalla», «Botones» (con las tarjetas que salen al usarlos:
+// Marcador, Acomodación y la barra de avance), «Sonido del vídeo» y
+// «Vídeos de este ordenador». Los coloca `colocar` (VentanaMusicaEvento),
+// el mismo que coloca los de Audio, con el orden y la disposición que se
+// eligen en la Apariencia.
+//
+// La papelera de cada vídeo cargado (v117, su boceto 2): a la izquierda del
+// todo; borra la copia guardada en este ordenador, no el archivo. Si el que
+// se quita es el que se ve, las pantallas vuelven al Logo.
 import { useEffect, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume2, VolumeX, ChevronLeft, ChevronRight } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
-import { guardarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
+import { guardarVideo, borrarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
 import { VIDEOS, VIDEO_REPOSO, abrirVentanaPantalla } from "../../lib/ventanaMusica";
 import {
   apuntarEstado,
@@ -85,6 +98,12 @@ export function PanelVideo({
   botones = { todo: true, mesas: true, marcador: false },
   apagadoMesas = null,
   estadoMarcador = { terminado: false, sinPaso: false },
+  // Sin él (pruebas, otro uso), en columna y en el orden de siempre.
+  colocar = (partes) => (
+    <div className="flex flex-col gap-3" style={{ maxWidth: M.ancho, margin: "0 auto" }}>
+      {Object.entries(partes).map(([clave, contenido]) => contenido && <div key={clave}>{contenido}</div>)}
+    </div>
+  ),
 }) {
   const soloPantalla = !botones.todo;
   // Lo último que ha contado cada pantalla, por aparato.
@@ -181,6 +200,10 @@ export function PanelVideo({
 
   // Los vídeos guardados en ESTE ordenador (solo sus nombres).
   const [guardados, setGuardados] = useState({});
+  // Su tarjeta nace PLEGADA, como «Pistas por bloque» en Audio (v117, él:
+  // «esto plegado, no debe estar a la vista»): se usa antes de la fiesta,
+  // no en directo.
+  const [videosAbierto, setVideosAbierto] = useState(false);
   const leerGuardados = () =>
     leerTodosLosVideos()
       .then((t) => setGuardados(Object.fromEntries(Object.entries(t).map(([c, v]) => [c, v.nombre]))))
@@ -295,6 +318,17 @@ export function PanelVideo({
       preguntar({ titulo: "No se pudo guardar el vídeo", texto: "Puede que el navegador no tenga sitio para un archivo tan grande.", detalle: error?.message, soloAviso: true });
     }
   };
+  const quitar = async (clave) => {
+    try {
+      // El que se ve, fuera: las pantallas vuelven al Logo (si lo hay).
+      if (r.poniendo === clave && clave !== VIDEO_REPOSO && guardados[VIDEO_REPOSO]) enviarOrden("poner", VIDEO_REPOSO, { a: horaDeArranque() });
+      await borrarVideo(clave);
+      await leerGuardados();
+      enviarOrden("recargar");
+    } catch (error) {
+      preguntar({ titulo: "No se pudo eliminar el vídeo", texto: "Vuelve a probar.", detalle: error?.message, soloAviso: true });
+    }
+  };
 
   // Los cinco botones: el nombre arriba y, debajo, su icono (v115.7).
   const ALTO_TECLA = M.bloque + 14;
@@ -316,8 +350,8 @@ export function PanelVideo({
     </>
   );
 
-  return (
-    <div className="flex flex-col gap-3" style={{ maxWidth: M.ancho, margin: "0 auto" }}>
+  const pantalla = (
+    <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue, fontSize: M.texto }}>
         {hayPantalla ? <Monitor size={18} /> : <MonitorOff size={18} />}
         <span data-resumen-pantallas>
@@ -333,7 +367,11 @@ export function PanelVideo({
           ))}
         </div>
       )}
+    </div>
+  );
 
+  const botonesYTarjetas = (
+    <div className="flex flex-col gap-3">
       {/* Los tres vídeos, «Mesas» y «Marcador»: en el móvil, de dos en dos
           (en una fila no caben sus nombres); en el ordenador, todos en una. */}
       <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${esTactil ? Math.min(2, cuantosBotones) : cuantosBotones}, minmax(0, 1fr))` }}>
@@ -576,9 +614,12 @@ export function PanelVideo({
         </div>
       )}
 
-      {/* El sonido (v113, él: «que haya que elegirla expresamente»): por
-          defecto, ninguna. Apagada, la que aún no ha tenido su toque. */}
-      {r.cuantas > 0 && !soloPantalla && (
+    </div>
+  );
+
+  // El sonido (v113, él: «que haya que elegirla expresamente»): por
+  // defecto, ninguna. Apagada, la que aún no ha tenido su toque.
+  const sonido = r.cuantas > 0 && !soloPantalla && (
         <div className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
           <span style={etiqueta}>Sonido del vídeo</span>
           <div className="flex flex-wrap gap-2">
@@ -679,22 +720,58 @@ export function PanelVideo({
             </div>
           </div>
         </div>
-      )}
+  );
 
-      {!esTactil && !soloPantalla && (
-        <div className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
-          <span style={etiqueta}>Vídeos de este ordenador</span>
+  const videos = !esTactil && !soloPantalla && (
+        <div className="flex flex-col" style={tarjeta}>
+          <button
+            data-plegar-videos
+            onClick={() => setVideosAbierto((a) => !a)}
+            aria-expanded={videosAbierto}
+            className="w-full flex items-center justify-between px-4"
+            style={{ minHeight: 48, color: P.texto }}
+          >
+            <span style={etiqueta}>Vídeos de este ordenador</span>
+            <span className="flex items-center gap-2" style={{ fontSize: M.texto - 1, color: P.tenue }}>
+              {VIDEOS.filter((v) => guardados[v.clave]).length}/{VIDEOS.length}
+              <ChevronDown size={16} style={{ transform: videosAbierto ? "rotate(180deg)" : "none", transition: SUAVE }} />
+            </span>
+          </button>
+          {videosAbierto && (
+          <div className="flex flex-col gap-2 px-4 pb-3">
           {VIDEOS.map(({ clave, titulo }) => (
-            <label key={clave} className="flex items-center gap-3" style={{ fontSize: M.texto, color: P.texto, cursor: "pointer" }}>
-              <span style={{ width: 70, flexShrink: 0, fontWeight: 600 }}>{titulo}</span>
-              <span className="truncate flex-1" style={{ color: guardados[clave] ? P.texto : P.tenue }}>
-                {guardados[clave] || "Sin cargar"}
+            // La papelera, delante del nombre y fuera de la etiqueta: tocarla
+            // no abre el selector de archivos. Sin cargar, solo su hueco.
+            <div key={clave} className="flex items-center gap-3">
+              <span className="flex items-center justify-center" style={{ width: 24, flexShrink: 0 }}>
+                {guardados[clave] && (
+                  <BotonQuitar
+                    borrar
+                    data-quitar-video={clave}
+                    titulo={`Eliminar «${titulo}» de este ordenador`}
+                    pregunta={{
+                      titulo: `¿Eliminar «${titulo}» de este ordenador?`,
+                      texto:
+                        r.poniendo === clave && clave !== VIDEO_REPOSO
+                          ? "Es el que se ve ahora: las pantallas vuelven al Logo. El archivo de tu Mac no se toca: se puede volver a elegir."
+                          : "Se borra la copia guardada en Multimedia. El archivo de tu Mac no se toca: se puede volver a elegir.",
+                      rotulo: "Sí, eliminar",
+                    }}
+                    onClick={() => quitar(clave)}
+                  />
+                )}
               </span>
-              <span className="flex items-center gap-1 px-3 py-1.5" style={{ borderRadius: 10, ...tecla(false), color: P.texto }}>
-                <Upload size={14} /> Elegir
-              </span>
-              <input type="file" accept="video/*" className="hidden" onChange={(e) => cargar(clave, e.target.files?.[0])} />
-            </label>
+              <label className="flex-1 min-w-0 flex items-center gap-3" style={{ fontSize: M.texto, color: P.texto, cursor: "pointer" }}>
+                <span style={{ width: 70, flexShrink: 0, fontWeight: 600 }}>{titulo}</span>
+                <span className="truncate flex-1" style={{ color: guardados[clave] ? P.texto : P.tenue }}>
+                  {guardados[clave] || "Sin cargar"}
+                </span>
+                <span className="flex items-center gap-1 px-3 py-1.5" style={{ borderRadius: 10, ...tecla(false), color: P.texto }}>
+                  <Upload size={14} /> Elegir
+                </span>
+                <input type="file" accept="video/*" className="hidden" onChange={(e) => cargar(clave, e.target.files?.[0])} />
+              </label>
+            </div>
           ))}
           <button
             onClick={() => {
@@ -705,8 +782,10 @@ export function PanelVideo({
           >
             <Monitor size={16} /> Abrir la pantalla
           </button>
+          </div>
+          )}
         </div>
-      )}
-    </div>
   );
+
+  return colocar({ pantalla, botones: botonesYTarjetas, sonido, videos });
 }

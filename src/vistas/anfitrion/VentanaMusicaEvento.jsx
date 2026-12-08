@@ -53,6 +53,8 @@ import {
   GripVertical,
   ArrowUp,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   Rows3,
   Columns3,
   ImagePlus,
@@ -89,18 +91,20 @@ import {
   REALCE_CORTINILLA_MAXIMO,
   PASO_VOLUMEN,
 } from "../../lib/volumen";
-import { guardarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
+import { guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { leerFondo, subirFondo, borrarFondo, nombreParaMostrar, PESO_EXCESIVO } from "../../lib/fondoMusica";
-import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
+import { usePreguntaSeguridad, BotonQuitar } from "../../components/PreguntaSeguridad";
+import { useOrdenArrastrable } from "../../lib/useOrdenArrastrable";
 import { MenuFlotante } from "../../components/MenuFlotante";
 // TIPO: la escala de letra de la app (aquí T es el acabado de Multimedia).
 import { T as TIPO, R } from "../../theme";
 import {
   TEMAS_MUSICA,
   PANELES,
-  ASPECTO_POR_DEFECTO,
+  aspectoDeFabrica,
   leerAspecto,
   guardarAspecto,
+  fusionarOrden,
 } from "../../lib/temasMusica";
 
 // Qué decir de cada estado del canal de Realtime. El icono de wifi
@@ -118,19 +122,24 @@ const ESTADOS_CANAL = {
   CLOSED: { texto: "Canal del mando cerrado", grave: true },
 };
 
-// Cómo se llama cada panel en el modo "mover paneles".
+// Cómo se llama cada panel en el modo "mover paneles" (los de Vídeo,
+// v117: PanelVideo.jsx).
 const NOMBRES_PANEL = {
   bloques: "Bloques del cronograma",
   reproductor: "Reproducción",
   volumen: "Volumen",
   pistas: "Pistas por bloque",
+  pantalla: "En pantalla",
+  botones: "Botones",
+  sonido: "Sonido del vídeo",
+  videos: "Vídeos de este ordenador",
 };
 
 // Ancho mínimo de cada panel al colocarlos en horizontal. Debajo de
 // eso el contenido se apelotona, así que la fila se parte sola en vez
 // de encogerlos: en el MacBook abierto del todo caben los cuatro, y en
 // una ventana estrecha bajan a dos filas por su cuenta.
-const ANCHO_MINIMO_PANEL = { bloques: 300, reproductor: 300, volumen: 250, pistas: 280 };
+const ANCHO_MINIMO_PANEL = { bloques: 300, reproductor: 300, volumen: 250, pistas: 280, pantalla: 280, botones: 440, sonido: 300, videos: 340 };
 
 // Opciones del desplegable de salto, en segundos -- a petición del
 // usuario: al menos tres, no un salto fijo.
@@ -255,12 +264,29 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // Acabado, disposición y orden de los paneles. Se lee UNA vez al
   // montar y se guarda en cada cambio: son preferencias de este
   // ordenador, no datos del evento, así que no tocan Supabase.
-  const [aspecto, setAspecto] = useState(leerAspecto);
+  // Uno por parte (v117, él: «un botón que diga vídeo y configuro vídeo;
+  // audio y configuro audio»): manda el de la parte que se ve.
+  const [aspectos, setAspectos] = useState(() => ({ audio: leerAspecto("audio"), video: leerAspecto("video") }));
+  const aspecto = aspectos[parte] || aspectos.audio;
   // Modo "mover paneles": mientras está activo, cada panel enseña su
   // asa. Fuera de él la pantalla queda limpia -- el usuario reordena
   // una vez y no vuelve a verlo.
   const [organizando, setOrganizando] = useState(false);
-  const [arrastrado, setArrastrado] = useState(null);
+  // En el ordenador, cada parte en fila o en columna; el móvil y el iPad,
+  // siempre en columna.
+  const enFilaDe = (cual) => !esTactil && aspectos[cual]?.disposicion === "horizontal";
+  // Arrastrar un panel (lib/useOrdenArrastrable.js, v117): uno por parte,
+  // cada una con su orden y su caja que se desplaza.
+  const desplazableAudioRef = useRef(null);
+  const desplazableVideoRef = useRef(null);
+  const ordenarPaneles = (cual) => (visibles) =>
+    setAspectos((previos) => {
+      const nuevo = { ...previos[cual], orden: fusionarOrden(previos[cual].orden, visibles) };
+      guardarAspecto(nuevo, cual);
+      return { ...previos, [cual]: nuevo };
+    });
+  const moverAudio = useOrdenArrastrable({ alCambiar: ordenarPaneles("audio"), desplazable: desplazableAudioRef, enFila: enFilaDe("audio") });
+  const moverVideo = useOrdenArrastrable({ alCambiar: ordenarPaneles("video"), desplazable: desplazableVideoRef, enFila: enFilaDe("video") });
   // Imagen de fondo propia: { nombre, url }. Vive en Supabase Storage,
   // no en el navegador: si no, solo existiría en el aparato donde se
   // subió -- ver lib/fondoMusica.js.
@@ -961,34 +987,54 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     );
   };
 
+  // La papelera de cada pista y de la cortinilla (v117, su boceto 2): se
+  // borra la copia que guarda el navegador; el archivo del Mac, no. Si es
+  // la que suena, antes se para: sin archivo no puede seguir.
+  const quitarArchivo = (indice) => {
+    if (indice === "cortinilla") setCortinilla(null);
+    else {
+      if (bloqueSonando === indice && sonando) pausar();
+      setPistas((previas) => {
+        const quedan = { ...previas };
+        delete quedan[indice];
+        return quedan;
+      });
+    }
+    borrarPista(indice).catch(() => setAviso("No se ha podido borrar del navegador: vuelve a probar."));
+  };
+  const papeleraArchivo = (indice, nombre) => (
+    <BotonQuitar
+      borrar
+      data-quitar-pista={indice}
+      titulo={`Eliminar «${nombre}» de este ordenador`}
+      pregunta={{
+        titulo: `¿Eliminar «${nombre}» de este ordenador?`,
+        texto: "Se borra la copia guardada en Multimedia. El archivo de tu Mac no se toca: se puede volver a elegir.",
+        rotulo: "Sí, eliminar",
+      }}
+      onClick={() => quitarArchivo(indice)}
+    />
+  );
+
   // ---------- Aspecto ----------
-  const cambiarAspecto = (cambios) => {
-    setAspecto((previo) => {
-      const nuevo = { ...previo, ...cambios };
-      guardarAspecto(nuevo);
-      return nuevo;
+  // Lo de la parte que se ve, salvo que se diga otra.
+  const cambiarAspecto = (cambios, cual = parte) => {
+    setAspectos((previos) => {
+      const nuevo = { ...previos[cual], ...cambios };
+      guardarAspecto(nuevo, cual);
+      return { ...previos, [cual]: nuevo };
     });
   };
 
-  // Mover un panel una posición arriba o abajo. Es el camino PRINCIPAL
-  // en el móvil, no un apaño accesible: el arrastre nativo del
-  // navegador (draggable) no existe en iOS, así que sin estos botones
-  // el mando no se podría reordenar de ninguna manera.
-  const moverPanel = (clave, direccion) => {
-    const orden = [...aspecto.orden];
+  // Mover un panel un puesto antes o después entre los que se ven: las
+  // flechas del asa, para quien no quiera arrastrar.
+  const moverPanel = (cual, visibles, clave, direccion) => {
+    const orden = [...visibles];
     const desde = orden.indexOf(clave);
     const hasta = desde + direccion;
     if (desde < 0 || hasta < 0 || hasta >= orden.length) return;
     orden.splice(hasta, 0, orden.splice(desde, 1)[0]);
-    cambiarAspecto({ orden });
-  };
-
-  const soltarSobre = (clave) => {
-    if (!arrastrado || arrastrado === clave) return;
-    const orden = aspecto.orden.filter((p) => p !== arrastrado);
-    orden.splice(orden.indexOf(clave), 0, arrastrado);
-    cambiarAspecto({ orden });
-    setArrastrado(null);
+    ordenarPaneles(cual)(orden);
   };
 
   // Cada intento de subida lleva su propia ficha. Si se abandona (botón
@@ -1647,36 +1693,44 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         <div className="px-3 pb-3">
           <div style={{ maxHeight: 240, overflowY: "auto" }}>
             {bloques.map((b, i) => (
-              <label
+              // La papelera, a la izquierda del todo (lejos del pulgar) y
+              // fuera de la etiqueta: tocarla no abre el selector de archivos.
+              // Sin pista, su hueco, para que todo quede en columna.
+              <div
                 key={i}
-                className="flex items-center gap-3 cursor-pointer px-2"
-                style={{
-                  minHeight: 38,
-                  borderRadius: 10,
-                  background: i === seleccionado ? P.panelVivo : "transparent",
-                  fontSize: M.texto,
-                  color: P.texto,
-                  transition: SUAVE,
-                }}
+                className="flex items-center gap-2.5 px-2"
+                style={{ minHeight: 38, borderRadius: 10, background: i === seleccionado ? P.panelVivo : "transparent", transition: SUAVE }}
               >
-                <span style={{ ...cifra, fontSize: 11, color: P.tenue, width: 36, flexShrink: 0 }}>{horas[i]}</span>
-                <span style={{ width: 76, flexShrink: 0, fontWeight: 500 }}>{b.texto || `Bloque ${i + 1}`}</span>
-                <span className="flex-1 truncate" style={{ color: pistas[i] ? P.texto : P.tenue }}>
-                  {pistas[i] ? pistas[i].nombre : "sin pista"}
+                <span className="flex items-center justify-center" style={{ width: 24, flexShrink: 0 }}>
+                  {pistas[i] && papeleraArchivo(i, pistas[i].nombre)}
                 </span>
-                <Upload size={15} style={{ color: P.oro, flexShrink: 0, opacity: 0.8 }} />
-                <input type="file" accept="audio/*" onChange={elegirArchivo(i)} className="sr-only" />
-              </label>
+                <label className="flex-1 min-w-0 flex items-center gap-3 cursor-pointer" style={{ minHeight: 38, fontSize: M.texto, color: P.texto }}>
+                  <span style={{ ...cifra, fontSize: 11, color: P.tenue, width: 36, flexShrink: 0 }}>{horas[i]}</span>
+                  <span style={{ width: 76, flexShrink: 0, fontWeight: 500 }}>{b.texto || `Bloque ${i + 1}`}</span>
+                  <span className="flex-1 truncate" style={{ color: pistas[i] ? P.texto : P.tenue }}>
+                    {pistas[i] ? pistas[i].nombre : "sin pista"}
+                  </span>
+                  <Upload size={15} style={{ color: P.oro, flexShrink: 0, opacity: 0.8 }} />
+                  <input type="file" accept="audio/*" onChange={elegirArchivo(i)} className="sr-only" />
+                </label>
+              </div>
             ))}
           </div>
-          <label
-            className="flex items-center gap-2.5 cursor-pointer px-3 mt-2"
-            style={{ background: P.panelVivo, borderRadius: 12, color: P.texto, minHeight: 44, fontSize: M.texto, transition: SUAVE }}
+          <div
+            className="flex items-center gap-2.5 px-2 mt-2"
+            style={{ background: P.panelVivo, borderRadius: 12, minHeight: 44, transition: SUAVE }}
           >
-            <Radio size={16} style={{ flexShrink: 0, color: P.oro }} />
-            <span className="truncate">{cortinilla ? `Cortinilla: ${cortinilla.nombre}` : "Elegir cortinilla"}</span>
-            <input type="file" accept="audio/*" onChange={elegirArchivo("cortinilla")} className="sr-only" />
-          </label>
+            {cortinilla && (
+              <span className="flex items-center justify-center" style={{ width: 24, flexShrink: 0 }}>
+                {papeleraArchivo("cortinilla", cortinilla.nombre)}
+              </span>
+            )}
+            <label className={`flex-1 min-w-0 flex items-center gap-2.5 cursor-pointer ${cortinilla ? "" : "px-1"}`} style={{ color: P.texto, minHeight: 44, fontSize: M.texto }}>
+              <Radio size={16} style={{ flexShrink: 0, color: P.oro }} />
+              <span className="truncate">{cortinilla ? `Cortinilla: ${cortinilla.nombre}` : "Elegir cortinilla"}</span>
+              <input type="file" accept="audio/*" onChange={elegirArchivo("cortinilla")} className="sr-only" />
+            </label>
+          </div>
         </div>
       )}
     </div>
@@ -1701,7 +1755,20 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   const nombreCorto = (t) => t.nombre.split(" ")[0];
   const contenidoAspecto = () => (
     <div className="px-1.5 pb-2" data-panel-aspecto>
-      <div className="flex gap-1.5 pt-1.5">
+      {/* Qué se configura (v117, él: «un botón que diga vídeo y configuro
+          vídeo; audio y configuro audio… un único lugar de mando»). Cada
+          parte guarda lo suyo; al elegirla, la ventana la enseña detrás. */}
+      <div className="flex gap-1.5 pt-1.5" data-parte-aspecto>
+        {[
+          { clave: "audio", texto: "Audio", Icono: Music },
+          { clave: "video", texto: "Vídeo", Icono: MonitorPlay },
+        ].map(({ clave, texto, Icono }) => (
+          <button key={clave} onClick={() => setParte(clave)} aria-pressed={parte === clave} style={{ ...pastilla(parte === clave), flex: 1, justifyContent: "center" }}>
+            <Icono size={14} /> {texto}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-1.5 pt-2">
         {Object.entries(TEMAS_MUSICA).map(([clave, t]) => {
           // Con la foto puesta, el acabado NO se pinta: marcarlo como
           // elegido haría creer que se están combinando los dos.
@@ -1793,73 +1860,137 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         <p className="mt-2 px-1" style={ayudaPanel}>Cargando tu imagen…</p>
       )}
 
-      {/* Colocación ordena los paneles de Audio: en Vídeo no hay qué
-          colocar (v115.9). */}
-      {parte !== "video" && (
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          {esReproductor &&
+      {/* Colocación de la parte elegida (v117: también Vídeo). En fila o
+          en columna, solo en el ordenador: el móvil va siempre en columna. */}
+      {
+        // Los tres en una línea (norma de la casa): «Horizontal» y
+        // «Vertical» a secas, que el icono ya lo dice.
+        <div className="flex gap-1.5 mt-2">
+          {!esTactil &&
             [
-              { clave: "horizontal", icono: <Columns3 size={14} />, texto: "En horizontal" },
-              { clave: "vertical", icono: <Rows3 size={14} />, texto: "En vertical" },
+              { clave: "horizontal", icono: <Columns3 size={14} />, texto: "Horizontal", titulo: "Los paneles, uno al lado de otro" },
+              { clave: "vertical", icono: <Rows3 size={14} />, texto: "Vertical", titulo: "Los paneles, uno debajo de otro" },
             ].map((opcion) => (
-              <button key={opcion.clave} onClick={() => cambiarAspecto({ disposicion: opcion.clave })} style={pastilla(aspecto.disposicion === opcion.clave)} aria-pressed={aspecto.disposicion === opcion.clave}>
+              <button key={opcion.clave} onClick={() => cambiarAspecto({ disposicion: opcion.clave })} style={{ ...pastilla(aspecto.disposicion === opcion.clave), padding: "6px 10px", flex: "1 1 auto", justifyContent: "center" }} aria-pressed={aspecto.disposicion === opcion.clave} title={opcion.titulo}>
                 {opcion.icono} {opcion.texto}
               </button>
             ))}
-          <button onClick={() => setOrganizando((o) => !o)} style={pastilla(organizando)} aria-pressed={organizando}>
+          <button onClick={() => setOrganizando((o) => !o)} style={{ ...pastilla(organizando), padding: "6px 10px", flex: "1 1 auto", justifyContent: "center" }} aria-pressed={organizando}>
             <GripVertical size={14} /> {organizando ? "Listo" : "Mover paneles"}
           </button>
         </div>
-      )}
-      {parte !== "video" && organizando && (
+      }
+      {organizando && (
         <p className="mt-2 px-1" style={ayudaPanel}>
-          Arrastra un panel por su asa, o muévelo con las flechas (en el móvil, las flechas).
+          Coge un panel por su barra y arrástralo: los demás se apartan. También con las flechas.
         </p>
       )}
     </div>
   );
 
-  // Cada panel se envuelve en el asa de mover. Fuera del modo
-  // "organizar" el envoltorio no pinta nada: la pantalla queda igual de
-  // limpia que antes -- se reordena una vez y no se vuelve a ver.
-  const conAsa = (clave, contenido) => {
-    const posicion = aspecto.orden.indexOf(clave);
-    if (!organizando) return <div key={clave} style={{ flex: 1, display: "flex", flexDirection: "column" }}>{contenido}</div>;
+  // Los paneles de una parte, en su orden, en fila o en columna (v117: lo
+  // mismo para Audio y para Vídeo; PanelVideo le pasa los suyos). En
+  // «Mover paneles», cada uno lleva arriba su barra: se coge por ella y se
+  // arrastra (lib/useOrdenArrastrable.js), o se mueve con sus flechas.
+  // Fuera de ese modo no se ve nada de esto: la pantalla queda limpia.
+  // `partes`: { clave: contenido } (null, el que no sale ahora);
+  // `arriba`: lo que va siempre lo primero y no se mueve (los avisos).
+  const colocarPaneles = (cual, partes, { arriba = null } = {}) => {
+    const mover = cual === "video" ? moverVideo : moverAudio;
+    const enFila = enFilaDe(cual);
+    const visibles = (aspectos[cual] || aspectos.audio).orden.filter((clave) => partes[clave]);
+    const Antes = enFila ? ArrowLeft : ArrowUp;
+    const Despues = enFila ? ArrowRight : ArrowDown;
+    const flecha = (clave, direccion, Icono, texto) => {
+      const posicion = visibles.indexOf(clave);
+      const tope = direccion < 0 ? posicion === 0 : posicion === visibles.length - 1;
+      return (
+        <button
+          onClick={() => moverPanel(cual, visibles, clave, direccion)}
+          disabled={tope}
+          className="flex items-center justify-center"
+          style={{ width: 34, height: 34, borderRadius: 10, ...tecla(false), color: P.texto, opacity: tope ? 0.35 : 1 }}
+          title={texto}
+          aria-label={texto}
+        >
+          <Icono size={15} />
+        </button>
+      );
+    };
     return (
       <div
-        key={clave}
-        // El arrastre nativo solo se activa desde el asa: con
-        // `draggable` fijo en todo el panel, arrastrar la barra de
-        // volumen movería el panel en vez de subir el volumen.
-        draggable={arrastrado === clave}
-        onDragEnd={() => setArrastrado(null)}
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={() => soltarSobre(clave)}
-        style={{
-          borderRadius: 20,
-          border: `1px dashed ${P.oro}`,
-          padding: 6,
-          opacity: arrastrado === clave ? 0.5 : 1,
-          transition: SUAVE,
-        }}
+        className={enFila ? "flex flex-wrap gap-4 items-start" : "flex flex-col gap-2.5"}
+        style={{ maxWidth: enFila ? "100%" : M.ancho, margin: "0 auto" }}
+        data-paneles={cual}
       >
-        <div className="flex items-center gap-1 px-1 pb-1.5">
-          <span
-            onPointerDown={() => setArrastrado(clave)}
-            style={{ cursor: "grab", color: P.oro, touchAction: "none" }}
-            title="Arrastrar este panel"
-          >
-            <GripVertical size={16} />
-          </span>
-          <span className="flex-1 truncate" style={etiqueta}>{NOMBRES_PANEL[clave]}</span>
-          <button onClick={() => moverPanel(clave, -1)} disabled={posicion === 0} className="flex items-center justify-center" style={{ width: 34, height: 34, borderRadius: 10, ...tecla(false), color: P.texto, opacity: posicion === 0 ? 0.35 : 1 }} title="Moverlo antes" aria-label="Moverlo antes">
-            <ArrowUp size={15} />
-          </button>
-          <button onClick={() => moverPanel(clave, 1)} disabled={posicion === aspecto.orden.length - 1} className="flex items-center justify-center" style={{ width: 34, height: 34, borderRadius: 10, ...tecla(false), color: P.texto, opacity: posicion === aspecto.orden.length - 1 ? 0.35 : 1 }} title="Moverlo después" aria-label="Moverlo después">
-            <ArrowDown size={15} />
-          </button>
-        </div>
-        {contenido}
+        {arriba}
+        {visibles.map((clave) => {
+          const cogido = mover.arrastrando === clave;
+          return (
+            <Fragment key={clave}>
+              {/* Raya fina que separa los mandos de la sección de
+                  pistas, con margen a los lados para que no toque los
+                  bordes de la ventana -- a petición del usuario. Va
+                  a ancho completo, así que además obliga a que
+                  "Pistas por bloque" caiga a su propia fila. */}
+              {clave === "pistas" && (
+                <div className="w-full" style={{ marginTop: 14, marginBottom: 14, paddingLeft: 24, paddingRight: 24 }}>
+                  <div style={{ height: 1, background: P.linea }} />
+                </div>
+              )}
+              <div
+                ref={(nodo) => {
+                  if (cual === "audio") panelesRef.current[clave] = nodo;
+                  mover.nodo(clave)(nodo);
+                }}
+                data-panel-movible={clave}
+                style={{
+                  position: "relative",
+                  display: "flex",
+                  flexDirection: "column",
+                  ...(enFila
+                    ? {
+                        flex: `1 1 ${ANCHO_MINIMO_PANEL[clave]}px`,
+                        minWidth: ANCHO_MINIMO_PANEL[clave],
+                        // Altura MÍNIMA, no fija: si el contenido cabe, la
+                        // tarjeta llega justo a la par de los bloques; si
+                        // necesita más (el Volumen con la cortinilla, en una
+                        // ventana ancha y baja), crece en vez de salirse de su
+                        // tarjeta (él, captura de v56).
+                        ...(cual === "audio" && alturasPanel[clave] ? { minHeight: alturasPanel[clave] } : {}),
+                      }
+                    : {}),
+                  ...(organizando
+                    ? {
+                        borderRadius: 20,
+                        border: `1px dashed ${P.oro}`,
+                        padding: 6,
+                        // Cogido, opaco y con sombra: pasa por encima de los
+                        // demás sin mezclarse con ellos.
+                        ...(cogido ? { background: T.fondo, boxShadow: "0 18px 44px rgba(0,0,0,0.38)" } : {}),
+                      }
+                    : {}),
+                }}
+              >
+                {organizando && (
+                  <div
+                    {...mover.asa(clave)}
+                    data-asa-panel={clave}
+                    className="flex items-center gap-1 px-1 pb-1.5"
+                    style={{ cursor: cogido ? "grabbing" : "grab", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
+                    title="Arrastra para moverlo"
+                  >
+                    <GripVertical size={16} style={{ color: P.oro, flexShrink: 0 }} />
+                    <span className="flex-1 truncate" style={etiqueta}>{NOMBRES_PANEL[clave]}</span>
+                    {flecha(clave, -1, Antes, "Moverlo antes")}
+                    {flecha(clave, 1, Despues, "Moverlo después")}
+                  </div>
+                )}
+                {partes[clave]}
+              </div>
+            </Fragment>
+          );
+        })}
       </div>
     );
   };
@@ -1925,17 +2056,21 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // Los cuatro paneles reordenables. "pistas" solo existe en el
   // ordenador: en el móvil no se eligen archivos (la lección de la
   // primera prueba fue justo esa, que el mando no gestiona ficheros).
-  const panelesVisibles = aspecto.orden.filter((clave) => (clave === "pistas" ? esReproductor : PANELES.includes(clave)));
+  const panelesVisibles = aspectos.audio.orden.filter((clave) => (clave === "pistas" ? esReproductor : PANELES.includes(clave)));
 
   // Mide y reparte. Se vuelve a medir con cada cambio de tamaño de la
   // ventana (ResizeObserver) y cuando cambia el número de bloques.
-  const enHorizontalAhora = esReproductor && aspecto.disposicion === "horizontal";
+  const enHorizontalAhora = enFilaDe("audio");
+  // Mientras se arrastra un panel no se mide: el que va cogido está
+  // desplazado y daría alturas falsas. Al soltarlo, se vuelve a medir.
+  const midiendoPaneles = enHorizontalAhora && !moverAudio.arrastrando;
   useEffect(() => {
     const rejilla = rejillaRef.current;
     if (!enHorizontalAhora || !rejilla) {
       setAlturasPanel((previas) => (Object.keys(previas).length ? {} : previas));
       return;
     }
+    if (!midiendoPaneles) return;
     const GAP = 12; // gap-3 de Tailwind
     const medir = () => {
       const filas = Math.max(1, Math.ceil(bloques.length / 3));
@@ -1965,7 +2100,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     const observador = new ResizeObserver(medir);
     observador.observe(rejilla);
     return () => observador.disconnect();
-  }, [enHorizontalAhora, bloques.length, panelesVisibles.join("|")]);
+  }, [enHorizontalAhora, midiendoPaneles, bloques.length, panelesVisibles.join("|")]);
 
   const contenidoPanel = {
     bloques: (
@@ -1976,11 +2111,11 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     ),
     reproductor,
     volumen: controlVolumen,
-    pistas: gestionPistas,
+    // "pistas" solo existe en el ordenador que suena: en el móvil no se
+    // eligen archivos (la lección de la primera prueba fue justo esa, que
+    // el mando no gestiona ficheros).
+    pistas: esReproductor ? gestionPistas : null,
   };
-  // El móvil va siempre en vertical: la colocación en horizontal es
-  // para la ventana abierta del todo en el MacBook Air de 13".
-  const enHorizontal = enHorizontalAhora;
 
   return (
     <div
@@ -2097,7 +2232,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
                   colores: { fondo: P.fondo, borde: P.oro, titulo: P.texto },
                   barra: (
                     <button
-                      onClick={() => cambiarAspecto(ASPECTO_POR_DEFECTO)}
+                      onClick={() => cambiarAspecto(aspectoDeFabrica(parte))}
                       className="boton-3d rounded-full flex items-center gap-1 px-2 py-1.5"
                       style={{ color: P.texto, fontSize: TIPO.pequeno, fontWeight: 600 }}
                       title="Volver al aspecto de fábrica"
@@ -2147,7 +2282,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       )}
 
       {parte === "video" && !eligiendoPapel && (
-        <div className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO }}>
+        <div ref={desplazableVideoRef} className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO }}>
           <PanelVideo
             P={P}
             tecla={tecla}
@@ -2163,10 +2298,11 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             botones={botones}
             apagadoMesas={apagadoMesas}
             estadoMarcador={estadoMarcador}
+            colocar={(partes) => colocarPaneles("video", partes)}
           />
         </div>
       )}
-      <div className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO, display: parte === "video" && !eligiendoPapel ? "none" : undefined }}>
+      <div ref={desplazableAudioRef} className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO, display: parte === "video" && !eligiendoPapel ? "none" : undefined }}>
         {/* ¿Qué hace este ordenador? (v115.3, él): Audio y Vídeo pueden ir
             juntos; «Solo mando», solo. Sale lo de la última vez marcado. */}
         {eligiendoPapel && (
@@ -2235,62 +2371,19 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
           </div>
         )}
 
-        {rol !== "sin-definir" && (
-          <div
-            className={enHorizontal ? "flex flex-wrap gap-4 items-start" : "flex flex-col gap-2.5"}
-            style={{ maxWidth: enHorizontal ? "100%" : M.ancho, margin: "0 auto" }}
-          >
-            {/* Los avisos van SIEMPRE los primeros y ocupan la fila entera:
-                no son paneles reordenables, son cosas que hay que ver antes
-                de tocar nada. La apariencia flota aparte (v116.5). */}
-            {(avisoDosOrdenadores || avisoCanal || avisoVisible) && (
-              <div className="w-full flex flex-col gap-2.5" style={{ marginBottom: enHorizontal ? 0 : -4 }}>
+        {/* Los avisos van SIEMPRE los primeros y ocupan la fila entera:
+            no son paneles reordenables, son cosas que hay que ver antes
+            de tocar nada. La apariencia flota aparte (v116.5). */}
+        {rol !== "sin-definir" &&
+          colocarPaneles("audio", contenidoPanel, {
+            arriba: (avisoDosOrdenadores || avisoCanal || avisoVisible) && (
+              <div className="w-full flex flex-col gap-2.5" style={{ marginBottom: enHorizontalAhora ? 0 : -4 }}>
                 {avisoDosOrdenadores}
                 {avisoCanal}
                 {avisoVisible}
               </div>
-            )}
-
-            {panelesVisibles.map((clave) => (
-              <Fragment key={clave}>
-                {/* Raya fina que separa los mandos de la sección de
-                    pistas, con margen a los lados para que no toque los
-                    bordes de la ventana -- a petición del usuario. Va
-                    a ancho completo, así que además obliga a que
-                    "Pistas por bloque" caiga a su propia fila. */}
-                {clave === "pistas" && (
-                  <div className="w-full" style={{ marginTop: 14, marginBottom: 14, paddingLeft: 24, paddingRight: 24 }}>
-                    <div style={{ height: 1, background: P.linea }} />
-                  </div>
-                )}
-                {
-                enHorizontal ? (
-                <div
-                  ref={(nodo) => {
-                    panelesRef.current[clave] = nodo;
-                  }}
-                  style={{
-                    flex: `1 1 ${ANCHO_MINIMO_PANEL[clave]}px`,
-                    minWidth: ANCHO_MINIMO_PANEL[clave],
-                    // Altura MÍNIMA, no fija: si el contenido cabe, la
-                    // tarjeta llega justo a la par de los bloques; si
-                    // necesita más (el Volumen con la cortinilla, en una
-                    // ventana ancha y baja), crece en vez de salirse de su
-                    // tarjeta (él, captura de v56).
-                    ...(alturasPanel[clave] ? { minHeight: alturasPanel[clave] } : {}),
-                    display: "flex",
-                    flexDirection: "column",
-                  }}
-                >
-                  {conAsa(clave, contenidoPanel[clave])}
-                </div>
-              ) : (
-                conAsa(clave, contenidoPanel[clave])
-              )}
-              </Fragment>
-            ))}
-          </div>
-        )}
+            ),
+          })}
       </div>
       {ventanaPregunta}
     </div>

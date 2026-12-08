@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "117",
+    cambios: [
+      "Multimedia → Apariencia, un único sitio de mando: arriba, «Audio | Vídeo» elige qué parte se configura (la ventana la enseña detrás). Cada parte guarda su acabado, su imagen, si va en horizontal o en vertical y el orden de sus paneles.",
+      "Vídeo también tiene paneles que se colocan: «En pantalla», «Botones» (con Marcador, Acomodación y la barra de avance), «Sonido del vídeo» y «Vídeos de este ordenador».",
+      "«Mover paneles», rehecho: se coge un panel por su barra y sigue al dedo o al ratón; los demás se apartan deslizándose y, cerca del borde, la ventana se desplaza sola. Funciona también en el iPhone y el iPad. Siguen las flechas.",
+      "Papelera roja a la izquierda en cada vídeo cargado, en cada pista y en la cortinilla. Pregunta antes «¿Eliminar… de este ordenador?»; borra la copia guardada, no el archivo del Mac. Si se quita el vídeo que se ve, las pantallas vuelven al Logo.",
+      "«Vídeos de este ordenador» nace plegado, como «Pistas por bloque»: se abre tocando su título.",
+    ],
+  },
+  {
     version: "116.7",
     cambios: [
       "Multimedia → Apariencia: el propio panel flotante cambia con lo que eliges. Con Champán se pone champán, con Grafito, grafito… (su fondo, sus teclas y sus letras), en vez de quedarse siempre verde.",

@@ -68,6 +68,7 @@ export const leerTodasLasPistas = () => leerTodo(PISTAS);
 
 // Los vídeos de la pantalla: "logo", "fotos1", "fotos2".
 export const guardarVideo = (clave, archivo) => guardar(VIDEOS, clave, archivo);
+export const borrarVideo = (clave) => conAlmacen(VIDEOS, "readwrite", (almacen) => almacen.delete(String(clave)));
 export const leerTodosLosVideos = () => leerTodo(VIDEOS);
 
 // Devuelve { clave: { nombre, datos } } con todo lo guardado. Quien lo

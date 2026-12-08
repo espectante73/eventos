@@ -104,6 +104,13 @@ export const CLAVE_FONDO_PROPIO = "fondo-propio";
 // lado de la pantalla); "horizontal" = uno al lado de otro, para la
 // ventana abierta del todo en el MacBook Air de 13".
 export const PANELES = ["bloques", "reproductor", "volumen", "pistas"];
+// Los de Vídeo (v117, él: «si estoy configurando vídeo, que yo pueda mover
+// los paneles, ponerlo en vertical, ponerlo en horizontal»). Las tarjetas
+// que salen solo al usarse (Marcador, Acomodación, la barra de avance) van
+// con los botones: si fueran paneles sueltos, no se podrían colocar hasta
+// verlas.
+export const PANELES_VIDEO = ["pantalla", "botones", "sonido", "videos"];
+const PANELES_DE = { audio: PANELES, video: PANELES_VIDEO };
 export const ASPECTO_POR_DEFECTO = {
   tema: TEMA_POR_DEFECTO,
   // ¿Está puesta la imagen de fondo propia? Es una opción MÁS del
@@ -120,38 +127,63 @@ export const ASPECTO_POR_DEFECTO = {
   disposicion: "horizontal",
   orden: PANELES,
 };
-const CLAVE_ASPECTO = "musica-evento-aspecto";
+// Vídeo nace en columna: es como se ha visto siempre.
+export const ASPECTO_VIDEO_POR_DEFECTO = { ...ASPECTO_POR_DEFECTO, disposicion: "vertical", orden: PANELES_VIDEO };
+export const aspectoDeFabrica = (parte) => (parte === "video" ? ASPECTO_VIDEO_POR_DEFECTO : ASPECTO_POR_DEFECTO);
+// Cada parte, el suyo (v117, él: «un botón que diga vídeo y configuro
+// vídeo; audio y configuro audio»). Audio conserva su clave de siempre.
+const CLAVES_ASPECTO = { audio: "musica-evento-aspecto", video: "multimedia-aspecto-video" };
+
+const leerGuardado = (clave) => JSON.parse(localStorage.getItem(clave) || "null");
 
 // ⚠️ `localStorage` a secas es correcto aquí, igual que `indexedDB` en
 // almacenPistas.js: pertenece al ORIGEN, no a una ventana concreta, así
 // que la pestaña y la ventana emergente ven lo mismo. No cambiarlo a
 // `ventana.localStorage` pensando que es un olvido.
-export function leerAspecto() {
+export function leerAspecto(parte = "audio") {
+  const fabrica = aspectoDeFabrica(parte);
+  const paneles = PANELES_DE[parte] || PANELES;
   try {
-    const guardado = JSON.parse(localStorage.getItem(CLAVE_ASPECTO) || "{}");
+    let guardado = leerGuardado(CLAVES_ASPECTO[parte] || CLAVES_ASPECTO.audio);
+    // Hasta la v117, Vídeo vestía el acabado de Audio (v115.9): sin nada
+    // suyo guardado, arranca con ese, para que nada cambie solo.
+    if (!guardado && parte === "video") {
+      const audio = leerGuardado(CLAVES_ASPECTO.audio) || {};
+      guardado = { tema: audio.tema, fondoPropioActivo: audio.fondoPropioActivo, imagenClara: audio.imagenClara };
+    }
+    guardado = guardado || {};
     const orden = Array.isArray(guardado.orden)
-      ? // Se filtra y se completa contra PANELES: si algún día se añade
-        // o se quita un panel, una preferencia vieja no puede dejar la
+      ? // Se filtra y se completa contra la lista de paneles: si algún día
+        // se añade o se quita uno, una preferencia vieja no puede dejar la
         // ventana a medias ni pintar un panel que ya no existe.
-        [...guardado.orden.filter((p) => PANELES.includes(p)), ...PANELES.filter((p) => !guardado.orden.includes(p))]
-      : PANELES;
+        [...guardado.orden.filter((p) => paneles.includes(p)), ...paneles.filter((p) => !guardado.orden.includes(p))]
+      : paneles;
     return {
       tema: TEMAS_MUSICA[guardado.tema] ? guardado.tema : TEMA_POR_DEFECTO,
       fondoPropioActivo: guardado.fondoPropioActivo === true,
       imagenClara: guardado.imagenClara === true,
-      disposicion: guardado.disposicion === "vertical" ? "vertical" : "horizontal",
+      disposicion: ["vertical", "horizontal"].includes(guardado.disposicion) ? guardado.disposicion : fabrica.disposicion,
       orden,
     };
   } catch {
-    return ASPECTO_POR_DEFECTO;
+    return fabrica;
   }
 }
 
-export function guardarAspecto(aspecto) {
+export function guardarAspecto(aspecto, parte = "audio") {
   try {
-    localStorage.setItem(CLAVE_ASPECTO, JSON.stringify(aspecto));
+    localStorage.setItem(CLAVES_ASPECTO[parte] || CLAVES_ASPECTO.audio, JSON.stringify(aspecto));
   } catch {
     // Sin almacenamiento (navegación privada) la ventana sigue
     // funcionando: solo se olvida el aspecto al cerrarla.
   }
+}
+
+// El orden nuevo de los paneles QUE SE VEN, metido en el orden completo:
+// los que no se ven ahora (las pistas en el móvil, el sonido sin pantalla
+// abierta) se quedan en su sitio.
+export function fusionarOrden(completo, visibles) {
+  const cola = [...visibles];
+  const vistos = new Set(visibles);
+  return completo.map((p) => (vistos.has(p) ? cola.shift() : p));
 }

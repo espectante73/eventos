@@ -26,11 +26,18 @@ vi.mock("../lib/useMandoMusica", () => ({
     };
   },
 }));
+// Lo guardado en el navegador; las papeleras (v117) apuntan lo que borran.
+const almacen = vi.hoisted(() => ({ pistas: {}, videos: null, borrados: [] }));
 vi.mock("../lib/almacenPistas", () => ({
   guardarPista: async () => {},
-  leerTodasLasPistas: async () => ({}),
+  borrarPista: async (clave) => almacen.borrados.push(["pista", String(clave)]),
+  leerTodasLasPistas: async () => almacen.pistas,
   guardarVideo: async () => {},
-  leerTodosLosVideos: async () => ({ logo: { nombre: "logo.mp4" } }),
+  borrarVideo: async (clave) => {
+    almacen.borrados.push(["video", clave]);
+    almacen.videos = {};
+  },
+  leerTodosLosVideos: async () => almacen.videos ?? { logo: { nombre: "logo.mp4" } },
 }));
 vi.mock("../lib/fondoMusica", async (original) => ({ ...(await original()), leerFondo: async () => null }));
 
@@ -62,6 +69,9 @@ afterEach(() => {
   delete navigator.locks;
   localStorage.clear();
   presencia.reproductoresOtros = 0;
+  almacen.pistas = {};
+  almacen.videos = null;
+  almacen.borrados = [];
 });
 
 // Al marcar «Audio», la colocación en horizontal del ordenador mide con
@@ -183,6 +193,10 @@ describe("la página de Música", () => {
     await soloMando();
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     await act(async () => boton("Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    // Plegada (v117, él): solo el título y la cuenta, hasta abrirla.
+    expect(document.body.textContent).toContain("Vídeos de este ordenador1/3");
+    expect(document.body.textContent).not.toContain("logo.mp4");
+    await act(async () => document.body.querySelector("[data-plegar-videos]").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const texto = document.body.textContent;
     for (const t of ["Logo", "Fotos 1", "Fotos 2", "Vídeos de este ordenador", "logo.mp4", "Abrir la pantalla", "La pantalla no está abierta"]) {
       expect(texto).toContain(t);
@@ -193,12 +207,89 @@ describe("la página de Música", () => {
     vista.desmontar();
   });
 
-  // v115.9 (él: «cuando yo toque skin, que se me abra el panel y lo que yo
-  // escoja me valga para las dos»): antes el panel vivía dentro de Audio,
-  // oculto en Vídeo, y la paleta no abría nada.
-  // v116.5 (él: «copiar la ventana auxiliar flotante de la lista de
-  // invitados… pero en horizontal»): el panel flota, como «Acciones».
-  it("en Vídeo, la paleta abre la Apariencia flotante y lo elegido vale también para Audio", async () => {
+  // v115.9 (él: «cuando yo toque skin, que se me abra el panel»): la paleta
+  // abre el panel también en Vídeo. v116.5: el panel flota, como «Acciones».
+  // v117 (él: «un botón que diga vídeo y configuro vídeo; audio y configuro
+  // audio… un único lugar de mando»): el panel elige la parte, y cada una
+  // guarda su acabado, su colocación y su orden.
+  it("la Apariencia elige qué parte se configura, y cada una guarda su acabado", async () => {
+    conCerrojos(true);
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    await soloMando();
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
+    const panel = () => document.body.querySelector("[data-menu-panel]");
+    expect(panel().textContent).toContain("Apariencia");
+    const parteDelPanel = (texto) => [...panel().querySelectorAll("[data-parte-aspecto] button")].find((b) => b.textContent.trim() === texto);
+    expect(parteDelPanel("Audio").getAttribute("aria-pressed")).toBe("true");
+    // Desde el panel, «Vídeo»: la ventana lo enseña detrás.
+    await pulsar(parteDelPanel("Vídeo"));
+    expect(parteDelPanel("Vídeo").getAttribute("aria-pressed")).toBe("true");
+    expect(document.body.textContent).toContain("Vídeos de este ordenador");
+    // Los cinco en fila, con el nombre corto; y la colocación, también en Vídeo.
+    expect([...panel().querySelectorAll("[data-panel-aspecto] button[title]")].map((b) => b.textContent.trim()).slice(0, 4)).toEqual(["Verde", "Champán", "Grafito", "Marfil"]);
+    expect(panel().textContent).toContain("Mi imagen");
+    for (const t of ["Horizontal", "Vertical", "Mover paneles"]) expect(panel().textContent).toContain(t);
+    await pulsar(panel().querySelector('button[title="Grafito"]'));
+    expect(JSON.parse(localStorage.getItem("multimedia-aspecto-video")).tema).toBe("grafito");
+    expect(localStorage.getItem("musica-evento-aspecto")).toBeNull();
+    // En Audio, lo suyo: Grafito no está marcado.
+    await pulsar(parteDelPanel("Audio"));
+    expect(panel().querySelector('button[title="Grafito"]').getAttribute("aria-pressed")).toBe("false");
+    expect(panel().querySelector('button[title="Verde anodizado"]').getAttribute("aria-pressed")).toBe("true");
+    // v116.7 (él: «la propia ventana debería de cambiar con la selección»):
+    // el panel se viste con el acabado, también su título.
+    const colorTitulo = () => document.body.querySelector("[data-barra-panel] span").style.color;
+    const antes = colorTitulo();
+    await pulsar(panel().querySelector('button[title="Champán"]'));
+    expect(colorTitulo()).not.toBe(antes);
+    expect(JSON.parse(localStorage.getItem("musica-evento-aspecto")).tema).toBe("champan");
+    expect(JSON.parse(localStorage.getItem("multimedia-aspecto-video")).tema).toBe("grafito");
+    // La X lo cierra.
+    await pulsar(panel().querySelector("[data-cerrar-panel]"));
+    expect(panel()).toBeNull();
+    vista.desmontar();
+  });
+
+  // v117 (él: «si estoy configurando vídeo, que yo pueda mover los paneles,
+  // ponerlo en vertical, ponerlo en horizontal»).
+  it("en Vídeo, «Mover paneles» pone su barra a cada panel y «Horizontal» los pone en fila", async () => {
+    conCerrojos(true);
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    await soloMando();
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const boton = (texto, dentro = document.body) => [...dentro.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
+    const panel = document.body.querySelector("[data-menu-panel]");
+    await pulsar(boton("Vídeo", panel.querySelector("[data-parte-aspecto]")));
+    const asas = () => [...document.body.querySelectorAll('[data-paneles="video"] [data-asa-panel]')].map((a) => a.dataset.asaPanel);
+    expect(asas()).toEqual([]);
+    await pulsar(boton("Mover paneles", panel));
+    // Sin pantalla abierta no hay «Sonido del vídeo»: no sale.
+    expect(asas()).toEqual(["pantalla", "botones", "videos"]);
+    await pulsar(document.body.querySelector('[data-asa-panel="pantalla"] [aria-label="Moverlo después"]'));
+    expect(asas()).toEqual(["botones", "pantalla", "videos"]);
+    expect(JSON.parse(localStorage.getItem("multimedia-aspecto-video")).orden).toEqual(["botones", "pantalla", "sonido", "videos"]);
+    // Audio no se ha movido.
+    expect(localStorage.getItem("musica-evento-aspecto")).toBeNull();
+    const enFila = () => document.body.querySelector('[data-paneles="video"]').className.includes("flex-wrap");
+    expect(enFila()).toBe(false);
+    await pulsar(boton("Horizontal", panel));
+    expect(enFila()).toBe(true);
+    // «Listo»: las barras se van.
+    await pulsar(boton("Listo", panel));
+    expect(asas()).toEqual([]);
+    vista.desmontar();
+  });
+
+  // v117, su boceto 2: la papelera a la izquierda de cada vídeo cargado.
+  it("la papelera de un vídeo cargado pregunta y lo borra de este ordenador", async () => {
     conCerrojos(true);
     let vista;
     await act(async () => {
@@ -208,31 +299,47 @@ describe("la página de Música", () => {
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     await pulsar(boton("Vídeo"));
-    await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
-    const panel = document.body.querySelector("[data-menu-panel]");
-    expect(panel.textContent).toContain("Apariencia");
-    // Los cinco en fila, con el nombre corto.
-    expect([...panel.querySelectorAll("[data-panel-aspecto] button[title]")].map((b) => b.textContent.trim()).slice(0, 4)).toEqual(["Verde", "Champán", "Grafito", "Marfil"]);
-    expect(panel.textContent).toContain("Mi imagen");
-    // «Colocación» ordena los paneles de Audio: en Vídeo no sale.
-    expect(panel.textContent).not.toContain("Mover paneles");
-    await pulsar(panel.querySelector('button[title="Grafito"]'));
-    expect(JSON.parse(localStorage.getItem("musica-evento-aspecto")).tema).toBe("grafito");
-    // Se queda abierto; en Audio, el mismo panel, con lo elegido marcado.
-    await pulsar(boton("Audio"));
-    const enAudio = document.body.querySelector("[data-menu-panel]");
-    expect(enAudio.textContent).toContain("Mover paneles");
-    expect(enAudio.querySelector('button[title="Grafito"]').getAttribute("aria-pressed")).toBe("true");
-    // v116.7 (él: «la propia ventana debería de cambiar con la selección»):
-    // el panel se viste con el acabado, también su título.
-    const colorTitulo = () => document.body.querySelector("[data-barra-panel] span").style.color;
-    const antes = colorTitulo();
-    await pulsar(enAudio.querySelector('button[title="Champán"]'));
-    expect(colorTitulo()).not.toBe(antes);
-    // La X lo cierra.
-    await pulsar(enAudio.querySelector("[data-cerrar-panel]"));
-    expect(document.body.querySelector("[data-menu-panel]")).toBeNull();
+    await pulsar(document.body.querySelector("[data-plegar-videos]"));
+    // Solo el que está cargado lleva papelera.
+    expect([...document.body.querySelectorAll("[data-quitar-video]")].map((b) => b.dataset.quitarVideo)).toEqual(["logo"]);
+    video.ordenes = [];
+    await pulsar(document.body.querySelector('[data-quitar-video="logo"]'));
+    expect(document.body.textContent).toContain("¿Eliminar «Logo» de este ordenador?");
+    expect(almacen.borrados).toEqual([]);
+    await pulsar(boton("Sí, eliminar"));
+    expect(almacen.borrados).toEqual([["video", "logo"]]);
+    expect(video.ordenes).toContainEqual(["recargar"]);
+    expect(document.body.querySelector("[data-quitar-video]")).toBeNull();
+    expect(document.body.textContent).toContain("Sin cargar");
     vista.desmontar();
+  });
+
+  it("la papelera de una pista, en el ordenador que suena, la borra del navegador", async () => {
+    conCerrojos(true);
+    const crearAntes = URL.createObjectURL;
+    URL.createObjectURL = () => "blob:prueba";
+    almacen.pistas = { 0: { nombre: "jazz-suave.mp3", datos: {} }, cortinilla: { nombre: "campanilla.mp3", datos: {} } };
+    let vista;
+    try {
+      await act(async () => {
+        vista = montar(<PaginaMusica data={data} />);
+      });
+      const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      if (document.body.querySelector('[data-papel="audio"]').getAttribute("aria-pressed") !== "true") await pulsar(document.body.querySelector('[data-papel="audio"]'));
+      if (document.body.querySelector('[data-papel="mando"]')?.getAttribute("aria-pressed") === "true") await pulsar(document.body.querySelector('[data-papel="mando"]'));
+      await pulsar(document.body.querySelector("[data-confirmar-papel]"));
+      const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(texto));
+      await pulsar(boton("Pistas por bloque"));
+      expect([...document.body.querySelectorAll("[data-quitar-pista]")].map((b) => b.dataset.quitarPista)).toEqual(["0", "cortinilla"]);
+      await pulsar(document.body.querySelector('[data-quitar-pista="0"]'));
+      expect(document.body.textContent).toContain("¿Eliminar «jazz-suave.mp3» de este ordenador?");
+      await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Sí, eliminar"));
+      expect(almacen.borrados).toEqual([["pista", "0"]]);
+      expect([...document.body.querySelectorAll("[data-quitar-pista]")].map((b) => b.dataset.quitarPista)).toEqual(["cortinilla"]);
+      vista.desmontar();
+    } finally {
+      URL.createObjectURL = crearAntes;
+    }
   });
 
   // v115.2 (él: «que se abriera en multimedia como todo lo demás»):
