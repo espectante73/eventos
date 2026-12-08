@@ -1,7 +1,8 @@
 // El marcador de la entrada (v115, él: «el formato de Acomodación de 67
 // pastillas… al lado de los números grandes del marcador… que se vayan
-// marcando al acreditarlos»). Lo enseñan la ventana «Acreditación» y la
-// pantalla de la tele (MarcadorEntrada.jsx).
+// marcando al acreditarlos»). Lo enseña la pantalla de la tele
+// (MarcadorEntrada.jsx), y se maneja desde Multimedia → Vídeo, como lo
+// demás que sale en ella (v115.2).
 //
 // - Una pastilla por familia, la misma que su QR (claveFamiliaQr): solo
 //   quien se espera en la entrada, los mismos que cuenta el marcador
@@ -26,25 +27,6 @@ export const ESTILOS_MARCADOR = { RELLENO: "relleno", BORDE: "borde" };
 export const estiloValido = (e) => (Object.values(ESTILOS_MARCADOR).includes(e) ? e : ESTILOS_MARCADOR.RELLENO);
 export const TEXTO_ESTILO = { [ESTILOS_MARCADOR.RELLENO]: "Con relleno", [ESTILOS_MARCADOR.BORDE]: "Sin relleno" };
 export const otroEstilo = (e) => (estiloValido(e) === ESTILOS_MARCADOR.RELLENO ? ESTILOS_MARCADOR.BORDE : ESTILOS_MARCADOR.RELLENO);
-
-// El que se eligió en el mando, guardado también en este aparato: lo sigue
-// la ventana «Acreditación» (v115.1). El de la tele se lo dice el mando.
-export const CLAVE_ESTILO_MARCADOR = "marcador-estilo";
-const CLAVE_ESTILO = CLAVE_ESTILO_MARCADOR;
-export function leerEstiloMarcador(almacen = globalThis.localStorage) {
-  try {
-    return estiloValido(almacen?.getItem(CLAVE_ESTILO));
-  } catch {
-    return ESTILOS_MARCADOR.RELLENO;
-  }
-}
-export function guardarEstiloMarcador(estilo, almacen = globalThis.localStorage) {
-  try {
-    almacen?.setItem(CLAVE_ESTILO, estiloValido(estilo));
-  } catch {
-    // Sin almacén (modo privado), dura lo que la ventana.
-  }
-}
 
 // Las familias de la entrada: { clave, nombre, cuantos, llegados }.
 export function familiasEnLaEntrada(invitados = [], evento = {}) {

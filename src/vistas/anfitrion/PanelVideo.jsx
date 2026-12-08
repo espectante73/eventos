@@ -49,7 +49,7 @@ import { VERSION_APP } from "../../constants";
 import { PASO_VOLUMEN, ajustarPorcentaje } from "../../lib/volumen";
 import { formatearTiempo } from "../../lib/formato";
 import { useMantenerPulsado } from "../../lib/useMantenerPulsado";
-import { ESTILOS_MARCADOR, TEXTO_ESTILO, estiloValido, guardarEstiloMarcador } from "../../lib/marcadorPantalla";
+import { ESTILOS_MARCADOR, TEXTO_ESTILO, estiloValido } from "../../lib/marcadorPantalla";
 
 const REPASO_PANTALLAS = 3000; // cada cuánto se olvidan las que se cerraron
 const AVANCE = 1000; // cada cuánto se mueve la barra de avance
@@ -162,8 +162,6 @@ export function PanelVideo({
     }
     ajusteMarcadorRef.current = { valor: { en, estilo }, hasta: Date.now() + AJUSTE_MESA };
     setAhora(Date.now());
-    // Lo sigue la ventana «Acreditación» de este aparato (v115.1).
-    guardarEstiloMarcador(estilo);
     enviarOrden("marcador", en, { estilo, a: horaDeArranque() });
   };
 

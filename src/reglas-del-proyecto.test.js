@@ -249,7 +249,6 @@ describe("las tildes en las ventanas que se abren aparte", () => {
     "src/vistas/anfitrion/VentanaNovedades.jsx",
     "src/vistas/anfitrion/SeccionInvitados.jsx",
     "src/vistas/anfitrion/VentanaMesas.jsx",
-    "src/vistas/anfitrion/VentanaMarcador.jsx",
   ];
   it("ningún campo de texto guarda directamente fuera de su ventana", () => {
     const culpables = [];

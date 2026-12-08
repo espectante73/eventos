@@ -63,7 +63,7 @@ import {
 } from "lucide-react";
 import { calcularHorasAbsolutas } from "../../lib/cronograma";
 import { useMandoMusica } from "../../lib/useMandoMusica";
-import { rolRecordado, recordarRol, parteRecordada, recordarParte } from "../../lib/ventanaMusica";
+import { rolRecordado, recordarRol, parteRecordada, recordarParte, alPedirParte } from "../../lib/ventanaMusica";
 import { PanelVideo } from "./PanelVideo";
 import { mesasApagadas } from "../../lib/llamadaMesas";
 import { marcadorTerminado, pasoCoctel } from "../../lib/marcadorPantalla";
@@ -202,6 +202,9 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     setParteEstado(nueva);
     recordarParte(nueva);
   };
+  // «Acreditación» (Día del evento) la pide en Vídeo, donde está el
+  // «Marcador» (v115.2): ya abierta, cambia sola.
+  useEffect(() => alPedirParte(setParteEstado, ventana || window), [ventana]);
   const [seleccionado, setSeleccionado] = useState(0);
   const [bloqueSonando, setBloqueSonando] = useState(null);
   const [sonando, setSonando] = useState(false);

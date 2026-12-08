@@ -56,12 +56,11 @@ const NOMBRES_DEL_ANFITRION = {
   diaEvento: "Día del evento",
   invitaciones: "Invitaciones",
   invitados: "Lista de invitados",
-  marcador: "Acreditación",
   mesas: "Acomodación",
   "nuevo-invitado": "Nuevo invitado",
   permisos: "Permisos",
   progreso: "Progreso",
-  // Se abre desde «Día del evento» (v109.2), como el marcador.
+  // Se abre desde «Día del evento» (v109.2).
   tiempoReal: "Tiempo real",
   versiones: "Versiones",
   "config-datos-evento": "Datos del evento",

@@ -156,3 +156,32 @@ export function recordarParte(parte) {
     // Sin almacenamiento: abrirá en Audio, nada más.
   }
 }
+
+// Abrir Multimedia en una parte desde fuera (v115.2: «Acreditación» lleva
+// al «Marcador», en Vídeo; él: «que se abriera en multimedia como todo lo
+// demás»). Si ya estaba abierta —su página en el Mac, o montada dentro de
+// la app en el móvil—, cambia de parte sola; si no, abre en ella. La marca
+// lleva la hora para que la otra página se entere aunque repita la parte.
+const CLAVE_PEDIDA = "multimedia-parte-pedida";
+const parteValida = (p) => (p === "video" ? "video" : "audio");
+export function pedirParte(parte, win = globalThis.window) {
+  recordarParte(parte);
+  try {
+    win.localStorage.setItem(CLAVE_PEDIDA, `${parte}:${Date.now()}`);
+  } catch {
+    // Sin almacenamiento: la otra página no se entera; esta, sí.
+  }
+  win.dispatchEvent(new win.CustomEvent(CLAVE_PEDIDA, { detail: parte }));
+}
+export function alPedirParte(alPedir, win = globalThis.window) {
+  const deOtraPagina = (e) => {
+    if (e.key === CLAVE_PEDIDA && e.newValue) alPedir(parteValida(e.newValue.split(":")[0]));
+  };
+  const deEstaPagina = (e) => alPedir(parteValida(e.detail));
+  win.addEventListener("storage", deOtraPagina);
+  win.addEventListener(CLAVE_PEDIDA, deEstaPagina);
+  return () => {
+    win.removeEventListener("storage", deOtraPagina);
+    win.removeEventListener(CLAVE_PEDIDA, deEstaPagina);
+  };
+}

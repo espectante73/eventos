@@ -14,7 +14,6 @@ import {
   KeyRound,
   ClipboardList,
   CalendarHeart,
-  UserCheck,
   ClipboardPen,
   Gauge,
   History,
@@ -45,7 +44,6 @@ export const ICONOS_VENTANAS = {
   diaEvento: CalendarHeart,
   // El equipo de colaboradores del panel de cada uno (v73.1): el mismo grupo de personas.
   equipo: Users,
-  marcador: UserCheck,
   formulario: ClipboardList,
   // Un móvil con el QR en la pantalla (él, v90.6): la invitación llega al
   // móvil y con su QR se entra. Antes, el sobre.

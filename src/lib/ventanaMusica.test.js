@@ -7,6 +7,8 @@ import {
   despuesDe,
   parteRecordada,
   recordarParte,
+  pedirParte,
+  alPedirParte,
   esVistaMusica,
   abrirVentanaMusica,
   cogerCerrojoMusica,
@@ -129,5 +131,22 @@ describe("la pantalla de la tele (?pantalla)", () => {
     expect(parteRecordada()).toBe("audio");
     recordarParte("video");
     expect(parteRecordada()).toBe("video");
+  });
+
+  // v115.2: «Acreditación» abre Multimedia en Vídeo, donde está el «Marcador».
+  it("pedir una pestaña: se recuerda y la oye Multimedia, en esta página o en otra", () => {
+    localStorage.clear();
+    const oidas = [];
+    const soltar = alPedirParte((p) => oidas.push(p));
+    pedirParte("video");
+    expect(parteRecordada()).toBe("video");
+    // La otra página se entera por el almacén, aunque repita la pestaña.
+    window.dispatchEvent(new StorageEvent("storage", { key: "multimedia-parte-pedida", newValue: "video:123" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "otra-cosa", newValue: "video:1" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "multimedia-parte-pedida", newValue: "rara:1" }));
+    expect(oidas).toEqual(["video", "video", "audio"]);
+    soltar();
+    pedirParte("audio");
+    expect(oidas).toHaveLength(3);
   });
 });

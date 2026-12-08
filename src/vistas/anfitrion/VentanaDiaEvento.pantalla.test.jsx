@@ -93,41 +93,47 @@ it("«Descargar» las fotos solo sale con alguna", async () => {
   con.desmontar();
 });
 
-// v70.8 (él): llegadas y marcador, una sola fila «Acreditación».
-it("«Abrir» la acreditación abre también el marcador; «Cerrar», tras el «Sí», cierra los dos", () => {
+// v70.8 (él): llegadas y marcador, una sola fila «Acreditación». Desde
+// v115.2 el marcador vive en Multimedia → Vídeo (él: «que se abriera en
+// multimedia como todo lo demás»).
+it("«Abrir» la acreditación lleva al marcador de Multimedia; «Cerrar», tras el «Sí», solo deja de acreditar", () => {
   const hechos = [];
-  const marcador = { abierto: false, abrirAlAcreditar: () => hechos.push("abrir marcador"), cerrar: () => hechos.push("cerrar marcador"), abrir: () => {} };
+  const marcador = { abrirAlAcreditar: () => hechos.push("multimedia"), abrir: () => hechos.push("enlace") };
   const guardados = [];
   const cerrada = montar(
     <VentanaDiaEvento data={{ evento: { asistenciaAbierta: false }, persistEvento: (e) => guardados.push(e), obtenerFotosFiesta: sinFotos }} onCerrar={() => {}} marcador={marcador} />
   );
   expect(document.body.textContent).not.toContain("Marcador");
   cerrada.pulsar(boton("Abrir"));
-  expect(hechos).toEqual(["abrir marcador"]);
+  expect(hechos).toEqual(["multimedia"]);
   expect(guardados).toEqual([{ asistenciaAbierta: true }]);
   cerrada.desmontar();
 
   const abierta = montar(
-    <VentanaDiaEvento data={{ evento: { asistenciaAbierta: true }, persistEvento: (e) => guardados.push(e), obtenerFotosFiesta: sinFotos }} onCerrar={() => {}} marcador={{ ...marcador, abierto: true }} />
+    <VentanaDiaEvento data={{ evento: { asistenciaAbierta: true }, persistEvento: (e) => guardados.push(e), obtenerFotosFiesta: sinFotos }} onCerrar={() => {}} marcador={marcador} />
   );
   abierta.pulsar(boton("Cerrar"));
+  expect(document.body.textContent).not.toContain("se cierra el marcador");
   abierta.pulsar(boton("Sí"));
-  expect(hechos).toEqual(["abrir marcador", "cerrar marcador"]);
+  expect(hechos).toEqual(["multimedia"]);
   expect(guardados.at(-1)).toEqual({ asistenciaAbierta: false });
   abierta.desmontar();
 });
 
-it("con la acreditación abierta y el marcador cerrado, «Ver marcador» lo abre sin tocar nada más", () => {
+it("con la acreditación abierta, «Marcador en Multimedia» siempre a mano, sin tocar nada más", () => {
   let abierto = 0;
+  const guardados = [];
   const vista = montar(
     <VentanaDiaEvento
-      data={{ evento: { asistenciaAbierta: true }, persistEvento: () => {}, obtenerFotosFiesta: sinFotos }}
+      data={{ evento: { asistenciaAbierta: true }, persistEvento: (e) => guardados.push(e), obtenerFotosFiesta: sinFotos }}
       onCerrar={() => {}}
-      marcador={{ abierto: false, abrir: () => (abierto += 1) }}
+      marcador={{ abrir: () => (abierto += 1) }}
     />
   );
-  vista.pulsar(boton("Ver marcador"));
+  vista.pulsar(document.body.querySelector("[data-marcador-multimedia]"));
+  expect(document.body.querySelector("[data-marcador-multimedia]").textContent).toBe("Marcador en Multimedia");
   expect(abierto).toBe(1);
+  expect(guardados).toEqual([]);
   vista.desmontar();
 });
 

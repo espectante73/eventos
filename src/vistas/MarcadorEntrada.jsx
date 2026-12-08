@@ -7,9 +7,8 @@
 // y «1/4».
 //
 // Se dibuja en un lienzo fijo de 1920 × 1080 (la tele) que se escala
-// entero a lo que tenga alrededor: la pantalla o la ventana «Acreditación».
-// En vertical (el móvil), solo los dos números: las pastillas no se
-// leerían.
+// entero a la pantalla. En vertical, solo los dos números: las pastillas
+// no se leerían. Se pone y se quita desde Multimedia → Vídeo (v115.2).
 import { useEffect, useRef, useState } from "react";
 import { C, R } from "../theme";
 import { cuentaLlegadas } from "../lib/invitados";
@@ -28,7 +27,7 @@ const CAMBIO = "background-color .6s ease, color .6s ease, border-color .6s ease
 const MONO = "'IBM Plex Mono', monospace";
 const SERIF = "'Fraunces', serif";
 
-// Lo que mide lo de alrededor (la pantalla o la ventana).
+// Lo que mide la pantalla.
 function useMedida(ref) {
   const [medida, setMedida] = useState({ ancho: 0, alto: 0 });
   useEffect(() => {

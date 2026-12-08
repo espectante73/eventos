@@ -132,7 +132,8 @@ function FilaAbrirCerrar({ fila, abierta, Icono, IconoCerrada, rotulo, estados =
   );
 }
 
-// `marcador` (desde VistaAnfitrion): { abierto, abrir, abrirAlAcreditar, cerrar }.
+// `marcador` (desde VistaAnfitrion): { abrir, abrirAlAcreditar }: lleva a
+// Multimedia → Vídeo, donde está el «Marcador» de la tele (v115.2).
 // `abrirTiempoReal`: abre la ventana «Tiempo real» (también de la barra).
 export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoReal }) {
   const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum, enviarEmailAlbum, recargarAvisosEnviados, programarAlbum, verColaAlbum } = data;
@@ -140,21 +141,19 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
 
   // La acreditación (él, v70.8): las llegadas y el marcador grande, que
   // siempre van juntos, en UNA fila. Abrir deja acreditar y, en el Mac,
-  // abre el marcador (dentro del propio clic, o Safari lo bloquea). Cerrar
-  // pregunta antes (en pleno evento, los acomodadores dejarían de poder
-  // acreditar con el QR) y cierra los dos.
+  // abre Multimedia en Vídeo, donde se pone el marcador en la tele (dentro
+  // del propio clic, o Safari lo bloquea). Cerrar pregunta antes (en pleno
+  // evento, los acomodadores dejarían de poder acreditar con el QR); el
+  // marcador de la tele se quita con «Cóctel» o desde el mando.
   const llegadasAbiertas = Boolean(evento.asistenciaAbierta);
   const fijarLlegadas = (abiertas) => persistEvento({ ...evento, asistenciaAbierta: abiertas });
   const alternarLlegadas = () => {
     if (llegadasAbiertas) {
       preguntar({
         titulo: "¿Cerrar la acreditación?",
-        texto: "Los acomodadores de la entrada dejarán de poder acreditar con el QR, y se cierra el marcador.",
+        texto: "Los acomodadores de la entrada dejarán de poder acreditar con el QR.",
         peligro: false,
-        alConfirmar: () => {
-          fijarLlegadas(false);
-          marcador.cerrar?.();
-        },
+        alConfirmar: () => fijarLlegadas(false),
       });
       return;
     }
@@ -383,11 +382,13 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
           onAlternar={alternarLlegadas}
         >
           {llegadasAbiertas ? "Dejar de permitir acreditar invitados." : "Permitir acreditar invitados."}
-          {/* Si el marcador se cerró aparte (o en el móvil, que no lo abre
-              solo), se vuelve a abrir sin tocar la acreditación. */}
-          {llegadasAbiertas && !marcador.abierto && (
+          {/* Para volver al mando del marcador sin tocar la acreditación
+              (en el móvil, que no lo abre solo, o si se cerró). */}
+          {llegadasAbiertas && (
             <div>
-              <EnlaceTexto onClick={() => marcador.abrir?.()}>Ver marcador</EnlaceTexto>
+              <EnlaceTexto onClick={() => marcador.abrir?.()} data-marcador-multimedia>
+                Marcador en Multimedia
+              </EnlaceTexto>
             </div>
           )}
         </FilaAbrirCerrar>

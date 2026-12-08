@@ -4,8 +4,8 @@
 // resto de ajustes de su ventana. Lo marcado es lo mismo que allí (una sola
 // pieza: CronogramaVertical y evento.cronogramaReales).
 //
-// Una ventana de la barra del móvil, como el marcador: se deja abierta
-// toda la noche y se vuelve a ella de un toque.
+// Una ventana de la barra del móvil: se deja abierta toda la noche y se
+// vuelve a ella de un toque.
 //
 // Arriba, la alarma de los que faltan por entrar (v111.5): salta al marcar
 // el paso de después de la Recepción (AlarmaLlegadas).

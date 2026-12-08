@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115.2",
+    cambios: [
+      "El marcador se maneja solo desde Multimedia: en «Día del evento», abrir la «Acreditación» abre Multimedia en Vídeo (en el Mac, sola), donde está el botón «Marcador» para ponerlo en la tele. Si Multimedia ya estaba abierta, pasa sola a Vídeo sin cortar lo que suena.",
+      "Con la acreditación abierta, «Marcador en Multimedia» lleva allí cuando haga falta (en el móvil, que no lo abre solo). Desaparece la ventana «Acreditación» aparte, que no estaba conectada con la tele.",
+    ],
+  },
+  {
     version: "115.1",
     cambios: [
       "Marcador: las pastillas de las familias, pegadas a la esquina de la derecha, y los números «Ya están» y «Faltan», bastante más grandes.",

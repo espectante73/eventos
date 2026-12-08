@@ -7,7 +7,7 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { enlaceNovedades } from "../lib/url";
 import { usePopupWindow } from "../lib/usePopupWindow";
-import { abrirMusica } from "../lib/ventanaMusica";
+import { abrirMusica, pedirParte } from "../lib/ventanaMusica";
 // La página de Música (?musica) viaja en el trozo de esta vista: ver App.jsx.
 export { PaginaMusica } from "./PaginaMusica";
 export { PaginaPantalla } from "./PaginaPantalla";
@@ -41,7 +41,6 @@ import { avisoFaltaRol } from "../lib/edicionInvitados";
 import { VentanaCuentas } from "./anfitrion/VentanaCuentas";
 import { VentanaDiaEvento } from "./anfitrion/VentanaDiaEvento";
 import { VentanaTiempoReal } from "./anfitrion/VentanaTiempoReal";
-import { VentanaMarcador } from "./anfitrion/VentanaMarcador";
 import { VentanaInvitaciones } from "./anfitrion/VentanaInvitaciones";
 import { SeccionInvitados } from "./anfitrion/SeccionInvitados";
 import { Boton } from "../components/Boton";
@@ -171,25 +170,6 @@ export function VistaAnfitrion({ data, setRol, anfitrionToken, onCerrarSesion, e
           ventana={ventanaInvitados}
           fijo
         />
-      </ErrorBoundary>
-    );
-  });
-
-  // El marcador de llegadas (v69.2): en el Mac, ventana propia del sistema
-  // (para llevarla a otra pantalla o a la tele), repintada con cada cambio
-  // de datos como la Lista; en el móvil, dentro de la app.
-  const {
-    abrir: abrirMarcadorPopup,
-    cerrar: cerrarMarcadorPopup,
-    actualizar: actualizarMarcador,
-    abierta: marcadorEnVentana,
-    ventana: ventanaMarcador,
-  } = usePopupWindow({ nombreVentana: "marcador-llegadas", ancho: 1000, alto: 600 });
-  useEffect(() => {
-    if (!marcadorEnVentana) return;
-    actualizarMarcador(
-      <ErrorBoundary ventana={ventanaMarcador}>
-        <VentanaMarcador data={data} fijo onCerrar={() => ventanaMarcador?.close()} />
       </ErrorBoundary>
     );
   });
@@ -331,25 +311,24 @@ export function VistaAnfitrion({ data, setRol, anfitrionToken, onCerrarSesion, e
   const abrirInvitados = useCallback(() => {
     if (esAparatoTactil() || !abrirInvitadosPopup()) toggle("invitados");
   }, [abrirInvitadosPopup]);
-  // Dentro del propio clic (si no, Safari bloquea la ventana): ver usePopupWindow.
-  // El marcador va con la acreditación (v70.8): al abrirla, en el Mac se
-  // abre solo (en el móvil no, para no tapar la pantalla); al cerrarla, se
-  // cierra; y «Ver marcador» lo abre aparte, también en el móvil.
   // Dentro del propio clic, como la Lista: si no, Safari bloquea la ventana.
   const abrirMesas = useCallback(() => {
     if (esAparatoTactil() || !abrirMesasPopup()) toggle("mesas");
   }, [abrirMesasPopup]);
+  // El marcador va con la acreditación (v70.8) y vive en Multimedia →
+  // Vídeo, como todo lo que sale en la tele (él, v115.2: «que se abriera en
+  // multimedia como todo lo demás»; antes, una ventana aparte que no la
+  // movía). Al abrir la acreditación, en el Mac se abre sola (en el móvil
+  // no, para no tapar la pantalla); «Marcador en Multimedia», cuando sea.
+  // Dentro del propio clic: si no, Safari bloquea la ventana.
+  const verMarcador = () => {
+    pedirParte("video");
+    abrirMusicaEvento();
+  };
   const marcador = {
-    abierto: marcadorEnVentana || estaAbierta("marcador"),
-    abrir: () => {
-      if (esAparatoTactil() || !abrirMarcadorPopup()) abrir("marcador");
-    },
+    abrir: verMarcador,
     abrirAlAcreditar: () => {
-      if (!esAparatoTactil()) abrirMarcadorPopup();
-    },
-    cerrar: () => {
-      cerrarMarcadorPopup();
-      cerrar("marcador");
+      if (!esAparatoTactil()) verMarcador();
     },
   };
   // null | "tabla" | "canciones" | "alergias" | "avisosMesas" — controla la
@@ -497,7 +476,6 @@ export function VistaAnfitrion({ data, setRol, anfitrionToken, onCerrarSesion, e
       {/* Día del evento: las llegadas y, después, las fotos (v66) */}
       {ventana("diaEvento", <VentanaDiaEvento data={data} onCerrar={() => cerrar("diaEvento")} marcador={marcador} abrirTiempoReal={() => abrir("tiempoReal")} />)}
       {ventana("tiempoReal", <VentanaTiempoReal data={data} onCerrar={() => cerrar("tiempoReal")} />)}
-      {ventana("marcador", <VentanaMarcador data={data} onCerrar={() => cerrar("marcador")} />)}
 
       {/* Configuración ya no tiene ventana propia: se abre directo desde el
           submenú "Configuración" de "Abrir sección…" (ver DesplegableSecciones.jsx) */}

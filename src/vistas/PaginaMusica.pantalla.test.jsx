@@ -36,6 +36,7 @@ vi.mock("../lib/fondoMusica", async (original) => ({ ...(await original()), leer
 
 const { PaginaMusica } = await import("./PaginaMusica");
 const { VERSION_APP } = await import("../constants");
+const { pedirParte } = await import("../lib/ventanaMusica");
 
 const data = {
   esAnfitrion: true,
@@ -108,6 +109,22 @@ describe("la página de Música", () => {
     // Sin pantalla abierta, un botón lo dice en vez de no hacer nada.
     await act(async () => boton("Fotos 1").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(document.body.textContent).toContain("Ábrela en el ordenador de la tele");
+    vista.desmontar();
+  });
+
+  // v115.2 (él: «que se abriera en multimedia como todo lo demás»):
+  // «Acreditación» la pide en Vídeo, donde está el «Marcador»; ya abierta en
+  // Audio, cambia sola.
+  it("abierta en Audio, al pedirla desde «Acreditación» pasa sola a Vídeo", async () => {
+    conCerrojos(true);
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    expect(document.body.textContent).not.toContain("Vídeos de este ordenador");
+    await act(async () => pedirParte("video"));
+    expect(document.body.textContent).toContain("Vídeos de este ordenador");
+    expect(document.body.querySelector("[data-empezar-marcador]")).not.toBeNull();
     vista.desmontar();
   });
 
@@ -408,8 +425,6 @@ describe("la página de Música", () => {
     await pulsar(de('[data-estilo-pantalla="borde"]'));
     expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1).slice(0, 2)).toEqual(["marcador", 2]);
     expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1)[2].estilo).toBe("borde");
-    // Lo sigue la ventana «Acreditación» de este aparato (v115.1).
-    expect(localStorage.getItem("marcador-estilo")).toBe("borde");
     await pulsar(de('[data-marcador-pantalla="ninguna"]'));
     expect(video.ordenes.filter(([accion]) => accion === "marcador").at(-1).slice(0, 2)).toEqual(["marcador", null]);
     expect(de("[data-tarjeta-marcador]")).toBeNull();

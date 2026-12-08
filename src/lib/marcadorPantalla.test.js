@@ -8,8 +8,6 @@ import {
   pasoCoctel,
   estiloValido,
   otroEstilo,
-  leerEstiloMarcador,
-  guardarEstiloMarcador,
   ESTILOS_MARCADOR,
 } from "./marcadorPantalla";
 import { cuentaLlegadas } from "./invitados";
@@ -86,14 +84,5 @@ describe("con relleno o sin él", () => {
     expect(estiloValido(ESTILOS_MARCADOR.BORDE)).toBe(ESTILOS_MARCADOR.BORDE);
     expect(otroEstilo(ESTILOS_MARCADOR.RELLENO)).toBe(ESTILOS_MARCADOR.BORDE);
     expect(otroEstilo(ESTILOS_MARCADOR.BORDE)).toBe(ESTILOS_MARCADOR.RELLENO);
-  });
-
-  it("el de la ventana se queda guardado en el aparato", () => {
-    const guardado = {};
-    const almacen = { getItem: (k) => guardado[k] ?? null, setItem: (k, v) => (guardado[k] = v) };
-    expect(leerEstiloMarcador(almacen)).toBe(ESTILOS_MARCADOR.RELLENO);
-    guardarEstiloMarcador(ESTILOS_MARCADOR.BORDE, almacen);
-    expect(leerEstiloMarcador(almacen)).toBe(ESTILOS_MARCADOR.BORDE);
-    expect(leerEstiloMarcador({ getItem: () => { throw new Error("privado"); } })).toBe(ESTILOS_MARCADOR.RELLENO);
   });
 });
