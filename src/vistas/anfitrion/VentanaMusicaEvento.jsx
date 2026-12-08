@@ -132,6 +132,10 @@ const ANCHO_MINIMO_PANEL = { bloques: 300, reproductor: 300, volumen: 250, pista
 // Opciones del desplegable de salto, en segundos -- a petición del
 // usuario: al menos tres, no un salto fijo.
 const SALTOS = [10, 30, 60];
+// Lo que deja abajo lo que se desliza: en el móvil, la barra de ventanas
+// flota encima (v115.6) y deja su hueco (--hueco-barra-ventanas); en el
+// ordenador, solo el aire de siempre (py-3).
+const HUECO_ABAJO = "calc(12px + var(--hueco-barra-ventanas, 0px))";
 
 function minutosDesdeMedianoche(hhmm) {
   const [h, m] = String(hhmm || "0:0").split(":").map(Number);
@@ -2177,7 +2181,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       )}
 
       {parte === "video" && !eligiendoPapel && (
-        <div className="px-4 py-3" style={{ flex: 1, overflowY: "auto" }}>
+        <div className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO }}>
           <PanelVideo
             P={P}
             tecla={tecla}
@@ -2196,7 +2200,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
           />
         </div>
       )}
-      <div className="px-4 py-3" style={{ flex: 1, overflowY: "auto", display: parte === "video" && !eligiendoPapel ? "none" : undefined }}>
+      <div className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO, display: parte === "video" && !eligiendoPapel ? "none" : undefined }}>
         {/* ¿Qué hace este ordenador? (v115.3, él): Audio y Vídeo pueden ir
             juntos; «Solo mando», solo. Sale lo de la última vez marcado. */}
         {eligiendoPapel && (

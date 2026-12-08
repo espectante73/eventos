@@ -16,7 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Home } from "lucide-react";
 import { Boton } from "./Boton";
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "./PreguntaSeguridad";
-import { mascaraFundida, HALO } from "./MenuFlotante";
+import { mascaraFundida } from "./MenuFlotante";
 import { C } from "../theme";
 import { ICONOS_VENTANAS } from "../lib/iconosVentanas";
 import { useSinGuardar, PREGUNTA_DESCARTAR } from "../lib/cambiosSinGuardar";
@@ -24,6 +24,7 @@ import { ContextoCapaBarra } from "../lib/capaBarra";
 
 // Al menos 44, el mínimo del dedo; algo más, que se usa de pie y deprisa.
 export const TAM_CUADRITO = 52;
+const CONTORNO_CUADRITO = 2;
 const SEPARACION_ABAJO = 16;
 // De la X al cuadradito: la zona de toque de la X (44) no llega al icono.
 const HUECO_X = 14;
@@ -141,9 +142,9 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
       style={{ bottom: SEPARACION_ABAJO - RELLENO_FILA.abajo, zIndex: conVentanas ? Z_BARRA : Z_INICIO }}
     >
       <div className="relative flex items-end min-w-0" style={{ gap: GAP - RELLENO_FILA.lado }}>
-        {/* Detrás, el halo claro de «Abrir sección…» (él, v90.4): los
-            cuadraditos se leen bien encima de lo que haya. */}
-        <span aria-hidden="true" data-halo-barra className="absolute pointer-events-none" style={HALO} />
+        {/* Sin halo detrás (v115.6, él: el difuminado «es excesivo… quitar
+            difuminado y poner contorno dorado más grueso»): sobre Multimedia,
+            oscura, era una mancha blanca. Se leen por su contorno. */}
         {conVentanas && (
           <div
             ref={fila}
@@ -195,7 +196,9 @@ export function BarraVentanas({ abiertas, delante, onElegir, onCerrar, onEquipo 
 }
 
 // Un cuadradito de la barra: el que está delante, en verde (principal); los
-// demás, sobre fondo opaco, que la barra flota encima del contenido.
+// demás, sobre fondo opaco, que la barra flota encima del contenido. Todos
+// con su contorno dorado grueso, que los despega de lo que haya detrás,
+// claro u oscuro (v115.6).
 // `delante` undefined (Equipo): no es una ventana, no lleva aria-pressed.
 function Cuadradito({ titulo, icono: Icono, delante, onClick }) {
   return (
@@ -205,7 +208,7 @@ function Cuadradito({ titulo, icono: Icono, delante, onClick }) {
       aria-label={titulo}
       aria-pressed={delante}
       onClick={onClick}
-      style={{ width: TAM_CUADRITO, height: TAM_CUADRITO, padding: 0, ...(delante ? {} : { background: C.paper }) }}
+      style={{ width: TAM_CUADRITO, height: TAM_CUADRITO, padding: 0, border: `${CONTORNO_CUADRITO}px solid ${C.gold}`, ...(delante ? {} : { background: C.paper }) }}
     >
       <Icono size={26} />
     </Boton>
@@ -218,10 +221,13 @@ function Cuadradito({ titulo, icono: Icono, delante, onClick }) {
 // `marco`: una ventana de la app (el formulario) llega hasta abajo del todo,
 // con un poco de margen a los lados para que se vean sus bordes; la barra
 // flota encima y la ventana le deja el hueco dentro (VentanaFlotante
-// pantallaEntera). Multimedia, sin marco: es una página entera.
+// pantallaEntera). Multimedia, sin marco y también hasta abajo
+// (`hastaAbajo`, v115.6, él: «la barra blanca del fondo hay que quitarla»):
+// la barra flota sobre su fondo y ella deja el hueco dentro, al final de lo
+// que se desliza (--hueco-barra-ventanas).
 // `clave`: la ventana que va en ella; esa VentanaFlotante se pone a
 // pantalla entera sola (lib/capaBarra.js).
-export function CapaBarra({ activa, delante, arriba = 0, marco = false, clave = null, children }) {
+export function CapaBarra({ activa, delante, arriba = 0, marco = false, hastaAbajo = false, clave = null, children }) {
   if (!activa) return children;
   return (
     <ContextoCapaBarra.Provider value={clave}>
@@ -229,7 +235,7 @@ export function CapaBarra({ activa, delante, arriba = 0, marco = false, clave = 
         className="fixed left-0 right-0"
         style={{
           top: arriba,
-          bottom: marco ? 0 : ALTO_BARRA,
+          bottom: marco || hastaAbajo ? 0 : ALTO_BARRA,
           ...(marco ? { padding: "6px 6px 0" } : {}),
           zIndex: 40,
           display: delante ? undefined : "none",

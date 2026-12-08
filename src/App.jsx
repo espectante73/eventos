@@ -649,7 +649,7 @@ export default function App() {
           a pantalla entera. Cerrada la vista no se desmonta: el mando
           sigue conectado mientras esté en la barra. */}
       {ventanasMovil.includes("musica") && (puedeMultimedia || soloPantalla) && (
-        <CapaBarra activa delante={delante === "musica"} arriba={alturaBanners}>
+        <CapaBarra activa hastaAbajo delante={delante === "musica"} arriba={alturaBanners}>
           <Suspense fallback={<PantallaCargando />}>
             <PaginaMusica data={data} comoPagina={false} botones={botonesVideo} />
           </Suspense>

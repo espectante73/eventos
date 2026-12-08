@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "115.6",
+    cambios: [
+      "En el móvil y el iPad, Multimedia llega hasta abajo del todo: desaparece la franja blanca que quedaba bajo la barra de ventanas. Lo último de la página (el volumen) se puede subir por encima de la barra.",
+      "La barra de ventanas de abajo, en toda la app: sin el difuminado blanco detrás de sus botones, que sobre Multimedia se veía como una mancha; cada botón lleva ahora un contorno dorado más grueso.",
+    ],
+  },
+  {
     version: "115.5",
     cambios: [
       "Contabilidad → «Lo que cobra el local» → «Otros del local»: un importe se puede escribir en negativo, con el signo menos (−84), para lo que el local descuenta o invita. En el iPhone, ese campo abre el teclado normal, que sí trae el signo menos.",

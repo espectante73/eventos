@@ -68,13 +68,13 @@ describe("la barra de ventanas", () => {
     vista.desmontar();
   });
 
-  it("detrás de los cuadraditos, el halo claro de «Abrir sección…»", async () => {
-    const { HALO } = await import("./MenuFlotante");
-    const { vista } = dibujar({ onEquipo: () => {} });
-    const halo = document.body.querySelector("[data-halo-barra]");
-    expect(halo).toBeTruthy();
-    expect(halo.style.backdropFilter).toBe(HALO.backdropFilter);
-    expect(halo.className).toContain("pointer-events-none");
+  // v115.6 (él): el difuminado «es excesivo… quitar difuminado y poner
+  // contorno dorado más grueso».
+  it("sin halo detrás: cada cuadradito, con su contorno dorado grueso", () => {
+    const { vista, boton } = dibujar({ onEquipo: () => {} });
+    expect(document.body.querySelector("[data-halo-barra]")).toBeNull();
+    expect(boton("Inicio").style.border).toMatch(/^2px solid/);
+    expect(boton("Multimedia").style.border).toMatch(/^2px solid/);
     vista.desmontar();
   });
 
