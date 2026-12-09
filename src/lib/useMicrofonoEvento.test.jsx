@@ -6,7 +6,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { act } from "react";
 import { montar } from "../pruebas/dibujar";
-import { useMicroEmisor, useMicroReceptor, AVISOS_MICRO, ESPERA_RESPUESTA, ESPERA_RECONEXION, GANANCIA_MICRO } from "./useMicrofonoEvento";
+import { useMicroEmisor, useMicroReceptor, AVISOS_MICRO, ESPERA_RESPUESTA, ESPERA_RECONEXION } from "./useMicrofonoEvento";
+import { MANTENER_PUERTA } from "./ajustesMicro";
 
 const conexiones = [];
 class ConexionFalsa {
@@ -53,6 +54,8 @@ function ventanaFalsa({ permiso = true } = {}) {
     MediaStream: class {},
     setTimeout: (...a) => setTimeout(...a),
     clearTimeout: (...a) => clearTimeout(...a),
+    setInterval: (...a) => setInterval(...a),
+    clearInterval: (...a) => clearInterval(...a),
     navigator: {
       mediaDevices: {
         getUserMedia: async (que) => {
@@ -86,8 +89,8 @@ function Movil({ bus, ventana, salida }) {
   salida.movil = micro;
   return null;
 }
-function Ordenador({ nombre = "mac", bus, ventana, salida, activo = true, audio, contexto, alEmpezar, alTerminar }) {
-  const micro = useMicroReceptor({ enviarSenal: bus.enviar(nombre), ventana, activo, audio, contexto, alEmpezar, alTerminar, id: nombre });
+function Ordenador({ nombre = "mac", bus, ventana, salida, activo = true, audio, contexto, ajustes, alEmpezar, alTerminar }) {
+  const micro = useMicroReceptor({ enviarSenal: bus.enviar(nombre), ventana, activo, audio, contexto, ajustes, alEmpezar, alTerminar, id: nombre });
   bus.oyentes[nombre] = micro.alSenal;
   salida[nombre] = micro;
   return null;
@@ -146,51 +149,106 @@ describe("micrófono de emergencia", () => {
     expect(avisos).toEqual(["baja", "sube"]);
   });
 
-  // v119.1 (él: «con el volumen al máximo se oye muy, muy débil»): el
-  // iPhone, con su tratamiento de voz (volumen automático), y el ordenador
-  // la sube ×3 con un tope; al terminar, lo suelta todo.
-  it("la voz llega con el volumen automático del móvil y el ordenador la sube con tope", async () => {
-    const bus = canal();
-    const salida = {};
-    const ventana = ventanaFalsa();
-    const audio = audioFalso();
+  // El sonido del navegador, de mentira: cada pieza apunta a qué se conecta
+  // y lo que le ponen; el «oído» de la puerta oye lo que diga `oye.nivel`.
+  function contextoFalso() {
     const piezas = [];
+    const oye = { nivel: 0.5 };
     const pieza = (extra = {}) => {
       const p = { conectadas: [], connect: (otra) => p.conectadas.push(otra), disconnect: vi.fn(), ...extra };
       piezas.push(p);
       return p;
     };
-    const param = () => ({ value: 0 });
+    const param = () => ({ value: 0, setTargetAtTime: vi.fn() });
     const contexto = {
       current: {
         state: "running",
+        currentTime: 0,
         destination: "altavoces",
         createMediaStreamSource: (voz) => pieza({ voz }),
+        createBiquadFilter: () => pieza({ type: "", Q: param(), frequency: param() }),
         createGain: () => pieza({ gain: param() }),
         createDynamicsCompressor: () => pieza({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }),
+        createAnalyser: () => pieza({ fftSize: 0, getFloatTimeDomainData: (m) => m.fill(oye.nivel) }),
       },
     };
+    return { contexto, piezas, oye };
+  }
+
+  // v119.1 (él: «con el volumen al máximo se oye muy, muy débil»): el
+  // iPhone, con su tratamiento de voz (volumen automático). v119.2 (él: «una
+  // ruedita de configuración para el micro»): el ordenador la pasa por los
+  // ajustes, que se notan al momento; al terminar, lo suelta todo.
+  it("la voz llega con el volumen automático del móvil y pasa por los ajustes del micro, al momento", async () => {
+    const bus = canal();
+    const salida = {};
+    const ventana = ventanaFalsa();
+    const audio = audioFalso();
+    const { contexto, piezas } = contextoFalso();
+    const sala = (ajustes) => (
+      <>
+        <Movil bus={bus} ventana={ventana} salida={salida} />
+        <Ordenador bus={bus} ventana={ventana} salida={salida} audio={audio} contexto={contexto} ajustes={ajustes} />
+      </>
+    );
+    vista = montar(sala({ volumen: 6, filtro: 0, graves: 0, bajada: 7 }));
+    await act(async () => salida.movil.abrir());
+    await esperar();
+    expect(ventana.pedido[0].audio).toEqual({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+    const [fuente, graves, puerta, subir, tope, oido] = piezas;
+    expect(fuente.voz).toBe("voz");
+    // voz → cortar graves → puerta → volumen → tope → altavoces; la puerta
+    // escucha después de cortar graves.
+    expect(fuente.conectadas).toEqual([graves]);
+    expect(graves.conectadas).toEqual([puerta, oido]);
+    expect(puerta.conectadas).toEqual([subir]);
+    expect(subir.conectadas).toEqual([tope]);
+    expect(tope.conectadas).toEqual(["altavoces"]);
+    expect(graves.type).toBe("highpass");
+    expect(tope.threshold.value).toBe(-6);
+    // El 6 es la subida de la v119.1 (×3); sin cortar graves ni puerta.
+    expect(subir.gain.value).toBe(3);
+    expect(graves.frequency.value).toBe(10);
+    expect(puerta.gain.value).toBe(1);
+    // Sale por Web Audio: el <audio> va mudo.
+    expect(audio.current.muted).toBe(true);
+
+    // Tocado con el micro abierto: se nota ya, sin volver a conectar.
+    vista.pintar(sala({ volumen: 10, filtro: 0, graves: 4, bajada: 7 }));
+    expect(subir.gain.value).toBe(5);
+    expect(graves.frequency.value).toBe(150);
+    expect(piezas).toHaveLength(6);
+
+    await act(async () => salida.movil.cerrar());
+    for (const p of piezas) expect(p.disconnect).toHaveBeenCalled();
+    expect(audio.current.muted).toBe(false);
+  });
+
+  it("con el filtro de eco puesto, en silencio se cierra al rato y con voz se abre", async () => {
+    vi.useFakeTimers();
+    const bus = canal();
+    const salida = {};
+    const ventana = ventanaFalsa();
+    const { contexto, piezas, oye } = contextoFalso();
     vista = montar(
       <>
         <Movil bus={bus} ventana={ventana} salida={salida} />
-        <Ordenador bus={bus} ventana={ventana} salida={salida} audio={audio} contexto={contexto} />
+        <Ordenador bus={bus} ventana={ventana} salida={salida} audio={audioFalso()} contexto={contexto} ajustes={{ volumen: 6, filtro: 5, graves: 0, bajada: 7 }} />
       </>
     );
     await act(async () => salida.movil.abrir());
     await esperar();
-    expect(ventana.pedido[0].audio).toEqual({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
-    const [fuente, subir, tope] = piezas;
-    expect(fuente.voz).toBe("voz");
-    expect(subir.gain.value).toBe(GANANCIA_MICRO);
-    expect(tope.threshold.value).toBe(-6);
-    expect(fuente.conectadas).toEqual([subir]);
-    expect(subir.conectadas).toEqual([tope]);
-    expect(tope.conectadas).toEqual(["altavoces"]);
-    // Sale por Web Audio, ya subida: el <audio> va mudo.
-    expect(audio.current.muted).toBe(true);
-    await act(async () => salida.movil.cerrar());
-    for (const p of piezas) expect(p.disconnect).toHaveBeenCalled();
-    expect(audio.current.muted).toBe(false);
+    await pasar(conexiones[0], "connected");
+    await pasar(conexiones[1], "connected");
+    const puerta = piezas[2];
+    // Un eco flojo (≈ −60 dB, por debajo de los −40 del 5): se cierra.
+    oye.nivel = 0.001;
+    await act(async () => vi.advanceTimersByTime(MANTENER_PUERTA + 100));
+    expect(puerta.gain.setTargetAtTime.mock.calls.at(-1)[0]).toBe(0);
+    // La voz directa (≈ −6 dB): se abre.
+    oye.nivel = 0.5;
+    await act(async () => vi.advanceTimersByTime(40));
+    expect(puerta.gain.setTargetAtTime.mock.calls.at(-1)[0]).toBe(1);
   });
 
   it("sin el sonido del navegador en marcha, la voz suena tal cual por el <audio>", async () => {

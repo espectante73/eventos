@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "119.2",
+    cambios: [
+      "Multimedia → cabecera: una ruedita junto a «Micro» abre «Ajustes del micro», cuatro líneas con − y +: «Volumen del micro» (1 a 10; el 6 es lo de antes), «Filtro de eco» (deja pasar la voz directa y calla el eco en las pausas), «Cortar graves» (lo grave es lo que más rebota en una sala) y «Bajada de la música» mientras se habla (de «No baja» a «Se apaga»; antes, fija a un tercio).",
+      "Se nota al momento, con el micro abierto. Se puede tocar desde el móvil o desde el ordenador que suena, y se guarda en ese ordenador. «Restablecer» vuelve a los de fábrica; al pie, «Cómo ajustarlo».",
+    ],
+  },
+  {
     version: "119.1",
     cambios: [
       "Micrófono de emergencia, más fuerte: el móvil vuelve a usar su volumen automático de voz, como en una llamada (en la v119 estaba quitado y el micro de solapa casi no se oía), y el ordenador la sube tres veces, con un tope para que no sature.",

@@ -24,6 +24,7 @@
 // Sin goteo de candidatos: cada lado espera a tener sus caminos (o 2,5 s)
 // y los manda todos de una vez. Menos mensajes, menos cosas que fallen.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { normalizarAjustesMicro, gananciaMicro, corteGraves, umbralPuerta, nivelDb, siguientePuerta, AJUSTES_MICRO_DE_FABRICA } from "./ajustesMicro";
 
 // El servidor público de Google que solo le dice a cada dispositivo su
 // dirección vista desde fuera: gratis y sin cuenta. Hace falta cuando el
@@ -34,9 +35,8 @@ export const ESPERA_CANDIDATOS = 2500;
 export const ESPERA_RESPUESTA = 10000;
 // Un corte breve del wifi se recupera solo; pasado esto, se da por perdido.
 export const ESPERA_RECONEXION = 8000;
-// v119.1 (él: «con el volumen al máximo se oye muy, muy débil»): el
-// ordenador sube la voz ×3 y le pone un tope justo antes de saturar.
-export const GANANCIA_MICRO = 3;
+// Cada cuánto escucha la puerta del filtro de eco.
+const OIDO_PUERTA = 20;
 
 // Norma 13: qué ha podido pasar y qué hacer.
 export const AVISOS_MICRO = {
@@ -209,25 +209,76 @@ export function useMicroEmisor({ enviarSenal, ventana, id = ID_MICRO } = {}) {
   return { estado, aviso, abrir, cerrar, alSenal };
 }
 
-// Sube la voz ×GANANCIA_MICRO con un tope (un compresor que no deja pasar
-// de −6 dB: subir sin tope saturaría en los picos). Devuelve las piezas,
-// para soltarlas al terminar, o null si este navegador no puede.
-export function subirVoz(contexto, stream) {
+// La voz, por Web Audio, con los ajustes del micro (lib/ajustesMicro.js):
+//   voz → cortar graves → puerta (filtro de eco) → volumen → tope → altavoces
+// El tope es un compresor que no deja pasar de −6 dB: subir sin él
+// saturaría en los picos (v119.1, él: «se oye muy, muy débil»). La puerta
+// escucha después de cortar graves, para que un golpe sordo no la abra.
+// Devuelve { aplicar(ajustes), soltar() }, o null si este navegador no
+// puede (entonces la voz suena tal cual por el <audio>).
+export function montarVoz(contexto, stream, ajustes, win = window) {
   if (!contexto || contexto.state !== "running") return null;
   try {
     const fuente = contexto.createMediaStreamSource(stream);
+    const graves = contexto.createBiquadFilter();
+    graves.type = "highpass";
+    graves.Q.value = 0.707;
+    const puerta = contexto.createGain();
     const subir = contexto.createGain();
-    subir.gain.value = GANANCIA_MICRO;
     const tope = contexto.createDynamicsCompressor();
     tope.threshold.value = -6;
     tope.knee.value = 0;
     tope.ratio.value = 20;
     tope.attack.value = 0.003;
     tope.release.value = 0.1;
-    fuente.connect(subir);
+    const oido = contexto.createAnalyser();
+    oido.fftSize = 1024;
+    fuente.connect(graves);
+    graves.connect(puerta);
+    puerta.connect(subir);
     subir.connect(tope);
     tope.connect(contexto.destination);
-    return [fuente, subir, tope];
+    graves.connect(oido);
+
+    let actuales = normalizarAjustesMicro(ajustes);
+    let estadoPuerta = { abierta: true, ultimoFuerte: 0 };
+    const aplicar = (nuevos) => {
+      actuales = normalizarAjustesMicro(nuevos);
+      subir.gain.value = gananciaMicro(actuales.volumen);
+      // Sin cortar: 10 Hz, por debajo de lo que se oye.
+      graves.frequency.value = corteGraves(actuales.graves) || 10;
+      if (umbralPuerta(actuales.filtro) == null) {
+        estadoPuerta = { abierta: true, ultimoFuerte: 0 };
+        puerta.gain.value = 1;
+      }
+    };
+    aplicar(ajustes);
+
+    const muestras = new Float32Array(oido.fftSize);
+    const escuchar = win.setInterval(() => {
+      const umbral = umbralPuerta(actuales.filtro);
+      if (umbral == null) return;
+      oido.getFloatTimeDomainData(muestras);
+      const antes = estadoPuerta.abierta;
+      estadoPuerta = siguientePuerta(estadoPuerta, nivelDb(muestras), umbral, Date.now());
+      // Se abre de golpe (no comerse la palabra) y se cierra suave.
+      if (estadoPuerta.abierta !== antes) puerta.gain.setTargetAtTime(estadoPuerta.abierta ? 1 : 0, contexto.currentTime, estadoPuerta.abierta ? 0.005 : 0.05);
+    }, OIDO_PUERTA);
+
+    const piezas = [fuente, graves, puerta, subir, tope, oido];
+    return {
+      aplicar,
+      soltar: () => {
+        win.clearInterval(escuchar);
+        for (const pieza of piezas) {
+          try {
+            pieza.disconnect();
+          } catch {
+            // Ya suelta.
+          }
+        }
+      },
+    };
   } catch {
     return null;
   }
@@ -237,14 +288,15 @@ export function subirVoz(contexto, stream) {
 // `audio` (un <audio> FIJO, desbloqueado en el primer clic con los demás:
 // Safari no deja sonar uno creado sobre la marcha). `contexto`: el sonido
 // del navegador (Web Audio), creado en ese mismo clic, para subir la voz;
-// sin él, suena tal cual por el <audio>. `alEmpezar` y `alTerminar`: para
-// bajar la música y volver a subirla.
-export function useMicroReceptor({ enviarSenal, ventana, activo, audio, contexto, alEmpezar, alTerminar, id = ID_MICRO } = {}) {
+// sin él, suena tal cual por el <audio>. `ajustes`: los de la ruedita del
+// micro, que se notan al momento. `alEmpezar` y `alTerminar`: para bajar
+// la música y volver a subirla.
+export function useMicroReceptor({ enviarSenal, ventana, activo, audio, contexto, ajustes = AJUSTES_MICRO_DE_FABRICA, alEmpezar, alTerminar, id = ID_MICRO } = {}) {
   const win = ventana || window;
   const [escuchando, setEscuchando] = useState(false);
   const actual = useRef(null);
   const refs = useRef({});
-  refs.current = { enviarSenal, activo, audio, contexto, alEmpezar, alTerminar };
+  refs.current = { enviarSenal, activo, audio, contexto, ajustes, alEmpezar, alTerminar };
 
   const terminar = useCallback(
     (sesion) => {
@@ -257,13 +309,7 @@ export function useMicroReceptor({ enviarSenal, ventana, activo, audio, contexto
       } catch {
         // Ya estaba cerrada.
       }
-      a.cadena?.forEach((pieza) => {
-        try {
-          pieza.disconnect();
-        } catch {
-          // Ya suelta.
-        }
-      });
+      a.cadena?.soltar();
       const el = refs.current.audio?.current;
       if (el?.srcObject) {
         el.pause?.();
@@ -303,8 +349,8 @@ export function useMicroReceptor({ enviarSenal, ventana, activo, audio, contexto
           // Con Web Audio, la voz sale subida por él y el <audio> queda
           // mudo (Chrome no pasa una voz que llega por la red a Web Audio
           // si no la está reproduciendo también un <audio>).
-          a.cadena?.forEach((pieza) => pieza.disconnect?.());
-          a.cadena = subirVoz(refs.current.contexto?.current, voz);
+          a.cadena?.soltar();
+          a.cadena = montarVoz(refs.current.contexto?.current, voz, refs.current.ajustes, win);
           el.muted = Boolean(a.cadena);
           el.play?.()?.catch?.(() => {});
           // Lo menos posible de colchón: es un aviso en directo.
@@ -341,6 +387,10 @@ export function useMicroReceptor({ enviarSenal, ventana, activo, audio, contexto
   useEffect(() => {
     if (!activo) terminar();
   }, [activo, terminar]);
+  // Lo que se toca en la ruedita, al momento, con el micro abierto.
+  useEffect(() => {
+    actual.current?.cadena?.aplicar(ajustes);
+  }, [ajustes]);
   useEffect(() => () => terminar(), [terminar]);
 
   return { escuchando, alSenal };

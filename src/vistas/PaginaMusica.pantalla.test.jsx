@@ -10,6 +10,8 @@ import { montar } from "../pruebas/dibujar";
 const presencia = vi.hoisted(() => ({ reproductoresOtros: 0 }));
 // El canal del vídeo (v113): lo que cuentan las pantallas y las órdenes.
 const video = vi.hoisted(() => ({ estado: null, ordenes: [] }));
+// El de la música: las órdenes del mando (v119.2, los ajustes del micro).
+const musica = vi.hoisted(() => ({ ordenes: [] }));
 vi.mock("../lib/useMandoMusica", () => ({
   CANAL_VIDEO: "video-evento",
   useMandoMusica: ({ canal, onEstado } = {}) => {
@@ -21,7 +23,7 @@ vi.mock("../lib/useMandoMusica", () => ({
     hayReproductor: presencia.reproductoresOtros > 0,
     hayMando: false,
     reproductoresOtros: presencia.reproductoresOtros,
-    enviarOrden: (...orden) => canal === "video-evento" && video.ordenes.push(orden),
+    enviarOrden: (...orden) => (canal === "video-evento" ? video : musica).ordenes.push(orden),
     enviarEstado: () => {},
     };
   },
@@ -72,6 +74,7 @@ afterEach(() => {
   almacen.pistas = {};
   almacen.videos = null;
   almacen.borrados = [];
+  musica.ordenes = [];
 });
 
 // Al marcar «Audio», la colocación en horizontal del ordenador mide con
@@ -153,6 +156,49 @@ describe("la página de Música", () => {
     } finally {
       window.matchMedia = matchMediaAntes;
     }
+  });
+
+  // v119.2 (él: «una ruedita de configuración para el micro»): cuatro
+  // líneas con − y +. Desde el mando van al ordenador que suena como una
+  // orden; en él, se aplican y se guardan.
+  it("la ruedita del micro: en el móvil manda el ajuste al ordenador; en el ordenador se guarda", async () => {
+    conCerrojos(true);
+    const pulsarEn = (sel) => act(async () => document.body.querySelector(sel).dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const matchMediaAntes = window.matchMedia;
+    window.matchMedia = () => ({ matches: true });
+    presencia.reproductoresOtros = 1;
+    let vista;
+    try {
+      await act(async () => {
+        vista = montar(<PaginaMusica data={data} />);
+      });
+      await pulsarEn("[data-ruedita-micro]");
+      const panel = document.body.querySelector("[data-panel-ajustes-micro]");
+      expect(panel.textContent).toContain("Volumen del micro");
+      expect(panel.textContent).toContain("Filtro de eco");
+      expect(panel.textContent).toContain("Cortar graves");
+      expect(panel.textContent).toContain("Bajada de la música");
+      expect(document.body.querySelector('[data-valor-micro="filtro"]').textContent).toBe("Apagado");
+      await pulsarEn('[data-ajuste-micro="graves-mas"]');
+      expect(document.body.querySelector('[data-valor-micro="graves"]').textContent).toBe("1");
+      expect(musica.ordenes.filter(([accion]) => accion === "ajustesMicro")).toEqual([["ajustesMicro", { volumen: 6, filtro: 0, graves: 1, bajada: 7 }]]);
+      vista.desmontar();
+    } finally {
+      window.matchMedia = matchMediaAntes;
+    }
+
+    // En el ordenador que suena: se aplica aquí y se guarda.
+    presencia.reproductoresOtros = 0;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    await pulsarEn('[data-papel="audio"]');
+    await pulsarEn("[data-confirmar-papel]");
+    await pulsarEn("[data-ruedita-micro]");
+    await pulsarEn('[data-ajuste-micro="bajada-mas"]');
+    expect(document.body.querySelector('[data-valor-micro="bajada"]').textContent).toBe("8");
+    expect(JSON.parse(localStorage.getItem("multimedia-ajustes-micro")).bajada).toBe(8);
+    vista.desmontar();
   });
 
   it("el ordenador: Audio y Vídeo juntos, o Solo mando; sin nada marcado no sigue; lo elegido se recuerda", async () => {

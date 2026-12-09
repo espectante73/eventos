@@ -63,10 +63,22 @@ import {
   RotateCcw,
   MonitorPlay,
   Mic,
+  Settings,
+  Minus,
+  Plus,
 } from "lucide-react";
 import { calcularHorasAbsolutas } from "../../lib/cronograma";
 import { useMandoMusica } from "../../lib/useMandoMusica";
 import { useMicroEmisor, useMicroReceptor } from "../../lib/useMicrofonoEvento";
+import {
+  AJUSTES_MICRO_DE_FABRICA,
+  leerAjustesMicro,
+  guardarAjustesMicro,
+  normalizarAjustesMicro,
+  pasoAjusteMicro,
+  textoAjusteMicro,
+  factorBajada,
+} from "../../lib/ajustesMicro";
 import {
   parteRecordada,
   recordarParte,
@@ -239,6 +251,16 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   const [bloqueSonando, setBloqueSonando] = useState(null);
   const [sonando, setSonando] = useState(false);
   const [volumen, setVolumen] = useState(70);
+  // Los de la ruedita del micro (v119.2, lib/ajustesMicro.js): el ordenador
+  // que suena los guarda y los aplica; el mando los ve en su estado.
+  const [ajustesMicro, setAjustesMicro] = useState(() => leerAjustesMicro());
+  const ajustesMicroRef = useRef(ajustesMicro);
+  ajustesMicroRef.current = ajustesMicro;
+  // Tras tocar − o +, el mando no hace caso un rato al latido del ordenador
+  // (traería el valor de antes): como con el volumen.
+  const ajustandoMicroHastaRef = useRef(0);
+  // Las órdenes del mando llegan antes de que exista fijarAjustesMicro.
+  const fijarAjustesMicroRef = useRef(null);
   const [silenciado, setSilenciado] = useState(false);
   const [volumenPrevio, setVolumenPrevio] = useState(70);
   const [posicion, setPosicion] = useState(0);
@@ -786,6 +808,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       else if (accion === "volumen") aplicarVolumen(valor);
       else if (accion === "silencio") alternarSilencio();
       else if (accion === "cortinilla") sonarCortinilla();
+      else if (accion === "ajustesMicro") fijarAjustesMicroRef.current?.(valor);
     },
     [esReproductor, sonando, bloqueSonando, reproducir, pausar, verBloque, reproducirBloque, saltarSegundos, aplicarVolumen, alternarSilencio, sonarCortinilla]
   );
@@ -810,6 +833,10 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       setDuracion(estado.duracion ?? 0);
       setPistas(estado.pistas || {});
       setPosiciones(estado.posiciones || {});
+      if (estado.micro && Date.now() > ajustandoMicroHastaRef.current) {
+        const llegados = normalizarAjustesMicro(estado.micro);
+        setAjustesMicro((previos) => (JSON.stringify(previos) === JSON.stringify(llegados) ? previos : llegados));
+      }
     },
     [esReproductor]
   );
@@ -822,7 +849,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   const alEmpezarMicro = useCallback(() => {
     if (silenciadoRef.current) return;
     const antes = volumenRef.current;
-    const bajo = Math.round(antes / 3);
+    const bajo = Math.round(antes * factorBajada(ajustesMicroRef.current.bajada));
     bajadaMicroRef.current = { antes, bajo };
     aplicarVolumen(bajo);
   }, [aplicarVolumen]);
@@ -831,6 +858,22 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     bajadaMicroRef.current = null;
     if (bajada && volumenRef.current === bajada.bajo && !silenciadoRef.current) aplicarVolumen(bajada.antes);
   }, [aplicarVolumen]);
+  // La «Bajada de la música» cambiada con el micro abierto: se nota ya.
+  useEffect(() => {
+    const bajada = bajadaMicroRef.current;
+    if (!bajada || volumenRef.current !== bajada.bajo) return;
+    const bajo = Math.round(bajada.antes * factorBajada(ajustesMicro.bajada));
+    if (bajo === bajada.bajo) return;
+    bajadaMicroRef.current = { antes: bajada.antes, bajo };
+    aplicarVolumen(bajo);
+  }, [ajustesMicro.bajada, aplicarVolumen]);
+  // En el ordenador que suena: se guardan y se aplican.
+  const fijarAjustesMicro = useCallback((nuevos) => {
+    const limpios = normalizarAjustesMicro(nuevos);
+    setAjustesMicro(limpios);
+    guardarAjustesMicro(limpios);
+  }, []);
+  fijarAjustesMicroRef.current = fijarAjustesMicro;
   // El canal se abre más abajo: las señales salen por esta ref.
   const enviarSenalRef = useRef(null);
   const enviarSenalMicro = useCallback((senal) => enviarSenalRef.current?.(senal), []);
@@ -841,6 +884,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     activo: esReproductor,
     audio: microAudioRef,
     contexto: microContextoRef,
+    ajustes: ajustesMicro,
     alEmpezar: alEmpezarMicro,
     alTerminar: alTerminarMicro,
   });
@@ -887,8 +931,10 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       // Solo los nombres, nunca las URLs: son direcciones de memoria
       // locales del Mac, no significan nada en otro aparato.
       pistas: Object.fromEntries(Object.entries(pistas).map(([i, p]) => [i, { nombre: p.nombre }])),
+      // Los de la ruedita del micro (v119.2), para que el mando los vea.
+      micro: ajustesMicro,
     });
-  }, [esReproductor, seleccionado, bloqueSonando, sonando, volumen, silenciado, posicion, duracion, posiciones, pistas, enviarEstado]);
+  }, [esReproductor, seleccionado, bloqueSonando, sonando, volumen, silenciado, posicion, duracion, posiciones, pistas, ajustesMicro, enviarEstado]);
 
   useEffect(() => {
     enviarOrdenRef.current = enviarOrden;
@@ -1808,6 +1854,77 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   const elegida = { border: `2px solid ${P.oro}`, padding: "5px 2px 4px" };
   // Los nombres, cortos: caben cinco en el móvil («Verde», no «Verde anodizado»).
   const nombreCorto = (t) => t.nombre.split(" ")[0];
+  // ---------- Ajustes del micro (v119.2) ----------
+  // La ruedita junto a «Micro»: cuatro líneas con − y +, el número en
+  // medio, como el volumen de la música. En el ordenador que suena se
+  // aplican y se guardan; desde el mando van como una orden.
+  const puedeAjustarMicro = esReproductor || hayReproductor;
+  const cambiarAjustesMicro = (nuevos) => {
+    if (esReproductor) return fijarAjustesMicro(nuevos);
+    setAjustesMicro(normalizarAjustesMicro(nuevos));
+    ajustandoMicroHastaRef.current = Date.now() + 1500;
+    enviarOrden("ajustesMicro", normalizarAjustesMicro(nuevos));
+  };
+  const FILAS_AJUSTES_MICRO = [
+    { clave: "volumen", texto: "Volumen del micro" },
+    { clave: "filtro", texto: "Filtro de eco" },
+    { clave: "graves", texto: "Cortar graves" },
+    { clave: "bajada", texto: "Bajada de la música" },
+  ];
+  const teclaAjuste = { height: 38, borderRadius: 11, ...tecla(false), color: P.texto, display: "flex", alignItems: "center", justifyContent: "center", transition: SUAVE };
+  const contenidoAjustesMicro = () => (
+    <div className="px-1.5 pb-2" data-panel-ajustes-micro>
+      {!puedeAjustarMicro && (
+        <p className="pt-1.5" style={{ fontSize: TIPO.pequeno, color: P.texto }}>
+          Falta el ordenador que reproduce el sonido: los ajustes se guardan en él.
+        </p>
+      )}
+      {/* Columnas fijas, las mismas en las cuatro (norma 6). */}
+      <div className="grid items-center gap-x-1.5 gap-y-1.5 pt-1.5" style={{ gridTemplateColumns: "1fr 38px 74px 38px" }}>
+        {FILAS_AJUSTES_MICRO.map(({ clave, texto }) => (
+          <Fragment key={clave}>
+            <span style={{ fontSize: TIPO.pequeno + 1, fontWeight: 600, color: P.texto, whiteSpace: "nowrap" }}>{texto}</span>
+            <button
+              data-ajuste-micro={`${clave}-menos`}
+              onClick={() => cambiarAjustesMicro(pasoAjusteMicro(ajustesMicro, clave, -1))}
+              disabled={!puedeAjustarMicro}
+              style={{ ...teclaAjuste, opacity: puedeAjustarMicro ? 1 : 0.5 }}
+              aria-label={`${texto}: menos`}
+            >
+              <Minus size={16} />
+            </button>
+            <span
+              data-valor-micro={clave}
+              className="flex items-center justify-center rounded-xl"
+              style={{ ...hueco, height: 38, fontSize: TIPO.pequeno + 1, fontWeight: 600, color: P.texto, whiteSpace: "nowrap" }}
+            >
+              {textoAjusteMicro(clave, ajustesMicro[clave])}
+            </span>
+            <button
+              data-ajuste-micro={`${clave}-mas`}
+              onClick={() => cambiarAjustesMicro(pasoAjusteMicro(ajustesMicro, clave, 1))}
+              disabled={!puedeAjustarMicro}
+              style={{ ...teclaAjuste, opacity: puedeAjustarMicro ? 1 : 0.5 }}
+              aria-label={`${texto}: más`}
+            >
+              <Plus size={16} />
+            </button>
+          </Fragment>
+        ))}
+      </div>
+      <details className="pt-2.5" style={ayudaPanel}>
+        <summary style={{ cursor: "pointer" }}>Cómo ajustarlo</summary>
+        <ul className="pt-1.5 pl-4" style={{ listStyle: "disc", lineHeight: 1.4 }}>
+          <li>Se nota al momento, con el micro abierto: lo más cómodo es que alguien hable mientras se ajusta.</li>
+          <li>Si rebota: sube «Cortar graves» y luego el «Filtro de eco».</li>
+          <li>Si se come el principio de las palabras, baja el «Filtro de eco».</li>
+          <li>Si se oye flojo, sube el «Volumen del micro»; si pita, bájalo y aléjate de los altavoces.</li>
+          <li>«Bajada de la música»: cuánto baja mientras se habla, de «No baja» a «Se apaga».</li>
+        </ul>
+      </details>
+    </div>
+  );
+
   const contenidoAspecto = () => (
     <div className="px-1.5 pb-2" data-panel-aspecto>
       {/* Qué se configura (v117, él: «un botón que diga vídeo y configuro
@@ -2370,6 +2487,43 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
               <Mic size={16} /> {microEmisor.estado === "conectando" ? "Micro…" : "Micro"}
             </button>
           )}
+          {/* La ruedita del micro (v119.2, él: «una ruedita de configuración
+              para el micro»): en el mando y en el ordenador que suena. */}
+          <MenuFlotante
+            anchor="bottom-left"
+            persistente={{
+              titulo: "Ajustes del micro",
+              clave: "ajustes-micro",
+              ancho: 340,
+              colores: { fondo: P.fondo, borde: P.oro, titulo: P.texto },
+              barra: (
+                <button
+                  onClick={() => cambiarAjustesMicro(AJUSTES_MICRO_DE_FABRICA)}
+                  disabled={!puedeAjustarMicro}
+                  className="boton-3d rounded-full flex items-center gap-1 px-2 py-1.5"
+                  style={{ color: P.texto, fontSize: TIPO.pequeno, fontWeight: 600 }}
+                  title="Volver a los ajustes de fábrica"
+                >
+                  <RotateCcw size={13} /> Restablecer
+                </button>
+              ),
+            }}
+            contenido={contenidoAjustesMicro}
+            render={({ ref, open, toggle }) => (
+              <button
+                ref={ref}
+                data-ruedita-micro
+                onClick={toggle}
+                className="flex items-center justify-center"
+                style={{ width: 44, minHeight: 44, flexShrink: 0, borderRadius: 11, ...tecla(open), color: open ? P.oro : P.tenue, transition: SUAVE }}
+                title="Ajustes del micro"
+                aria-label="Ajustes del micro"
+                aria-expanded={open}
+              >
+                <Settings size={17} />
+              </button>
+            )}
+          />
         </div>
         {!esReproductor && microEmisor.aviso && (
           <p data-aviso-micro className="mt-2" style={{ fontSize: M.texto - 1, color: P.texto, lineHeight: 1.35 }}>
