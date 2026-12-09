@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "120",
+    cambios: [
+      "Multimedia → Vídeo: los botones se pueden ordenar y renombrar, y se pueden añadir vídeos nuevos (antes, tres como mucho y con su nombre fijo). Se hace desde la Apariencia, en Vídeo, con «Ordenar botones»: cada botón en una línea, con su asa para arrastrarlo, el nombre tras el lápiz (se escribe encima), las flechas y la papelera.",
+      "El Logo, «Acomodación» y «Marcador» se ordenan y se renombran, pero no se quitan. «+ Añadir vídeo» crea el botón; su archivo se carga después en «Vídeos de este ordenador», en cada ordenador que pone vídeo.",
+      "El orden y los nombres se guardan en la base: los mismos en todos los dispositivos. Solo los cambia el anfitrión. Si la app trae algún botón nuevo, entra al final.",
+    ],
+  },
+  {
     version: "119.3",
     cambios: [
       "Multimedia → Vídeo → «Acomodación»: en la diapositiva de cada mesa, las sillas alrededor de la mesa se dibujan como en el Plano de Acomodación (rectángulos redondeados, de cara a la mesa), en dorado sobre el verde. Antes eran puntos. Es la misma pieza en los dos sitios.",

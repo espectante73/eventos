@@ -195,6 +195,11 @@ CREATE TABLE public.evento (
     -- tamaño, [{ sitios, cuantas }], el máximo de Acomodación (ver
     -- lib/mesasLocal.js). Vacío = sin límites. Público: no es nada personal.
     "mesasLocal" jsonb,
+    -- Los botones de Multimedia → Vídeo (v120, lib/botonesVideo.js): su
+    -- nombre y su orden, [{ clave, titulo }], los mismos en todos los
+    -- dispositivos. Vacío = los de fábrica. Público: no es nada personal.
+    -- Sin «not null» (1.7.7).
+    "botonesVideo" jsonb,
     CONSTRAINT evento_id_check CHECK (id)
 );
 

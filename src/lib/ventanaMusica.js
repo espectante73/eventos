@@ -70,13 +70,9 @@ export function abrirVentanaPantalla({ abrir = (...a) => window.open(...a), url 
   return abrirPaginaPropia({ nombre: NOMBRE_VENTANA_PANTALLA, url, tamano: "width=960,height=540", esLaSuya: esVistaPantalla, abrir });
 }
 
-// Los tres vídeos, como mucho (él): el logo manda; las fotos se ven una
-// vez y, al terminar, la pantalla vuelve sola al logo.
-export const VIDEOS = [
-  { clave: "logo", titulo: "Logo" },
-  { clave: "fotos1", titulo: "Fotos 1" },
-  { clave: "fotos2", titulo: "Fotos 2" },
-];
+// El logo manda: los demás vídeos se ven una vez y, al terminar, la
+// pantalla vuelve sola al logo. Los botones, en lib/botonesVideo.js (v120:
+// ya sin el tope de tres).
 export const VIDEO_REPOSO = "logo";
 
 // Qué se pone cuando un vídeo termina: el logo no termina nunca (bucle).

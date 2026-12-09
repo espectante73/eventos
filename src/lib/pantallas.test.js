@@ -17,7 +17,9 @@ import {
   textoSinNombres,
   OLVIDAR_PANTALLA,
 } from "./pantallas";
-import { VIDEOS } from "./ventanaMusica";
+import { BOTONES_DE_FABRICA, videosDe } from "./botonesVideo";
+
+const VIDEOS = videosDe(BOTONES_DE_FABRICA);
 
 const almacen = () => {
   const datos = {};
@@ -86,11 +88,20 @@ describe("lo que sabe el mando", () => {
     expect(resumenPantallas(apuntarEstado({}, pantalla("b", 2, { hay: { fotos1: false } }), 0), VIDEOS).faltaEnTodas("fotos1")).toBe(true);
   });
 
+  it("un vídeo añadido después falta en la pantalla que no lo tiene (v120)", () => {
+    let p = {};
+    p = apuntarEstado(p, pantalla("a", 1, { hay: { logo: true, fotos1: true, fotos2: true, vnuevo: true } }), 0);
+    p = apuntarEstado(p, pantalla("b", 2), 0);
+    const r = resumenPantallas(p, [...VIDEOS, { clave: "vnuevo", titulo: "Nuestra historia" }]);
+    expect(r.faltas.map(textoFalta)).toEqual(["Falta «Nuestra historia» en la pantalla 2."]);
+    expect(r.faltaEnTodas("vnuevo")).toBe(false);
+  });
+
   it("dos con el mismo número, y las que aún no tienen", () => {
     let p = {};
     p = apuntarEstado(p, pantalla("a", 2), 0);
     p = apuntarEstado(p, pantalla("b", 2), 0);
-    p = apuntarEstado(p, pantalla("c", null, { hay: { fotos1: false } }), 0);
+    p = apuntarEstado(p, pantalla("c", null, { hay: { logo: true, fotos2: true } }), 0);
     const r = resumenPantallas(p, VIDEOS);
     expect(r.repetidos).toEqual([2]);
     expect(r.sinNumero).toBe(1);

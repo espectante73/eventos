@@ -111,7 +111,7 @@ describe("la pantalla de la tele", () => {
       version: VERSION_APP,
       numero: null,
       poniendo: "logo",
-      hay: { logo: true, fotos1: false, fotos2: false },
+      hay: { logo: true },
       sonido: false,
       puedeSonar: false,
       pausado: true,

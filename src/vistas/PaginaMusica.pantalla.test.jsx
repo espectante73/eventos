@@ -3,7 +3,7 @@
 // almacén de pistas del navegador, el fondo en Supabase) se simula: aquí
 // se comprueba que la página y la ventana se pueden abrir.
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { act } from "react";
+import { act, useState } from "react";
 import { montar } from "../pruebas/dibujar";
 
 // Cuántos OTROS aparatos del canal dicen que suenan (v102.2).
@@ -363,6 +363,115 @@ describe("la página de Música", () => {
     // «Listo»: las barras se van.
     await pulsar(boton("Listo", panel));
     expect(asas()).toEqual([]);
+    vista.desmontar();
+  });
+
+  // v120 (él: «quiero cambiar el orden de los botones… ni cambiar de
+  // nombre»; «los 5 que ya hay y los posibles futuros»).
+  it("«Ordenar botones»: mover, renombrar, añadir y quitar, guardado en el evento para todos", async () => {
+    conCerrojos(true);
+    const guardados = [];
+    function ConEvento() {
+      const [evento, setEvento] = useState({ ...data.evento, botonesVideo: null });
+      const persistEvento = (e) => {
+        guardados.push(e.botonesVideo);
+        setEvento(e);
+      };
+      return <PaginaMusica data={{ ...data, evento, persistEvento }} />;
+    }
+    let vista;
+    await act(async () => {
+      vista = montar(<ConEvento />);
+    });
+    await soloMando();
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const boton = (texto, dentro = document.body) => [...dentro.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    const escribir = async (input, valor) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, valor);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => input.dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+    };
+    await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
+    const panel = document.body.querySelector("[data-menu-panel]");
+    await pulsar(boton("Vídeo", panel.querySelector("[data-parte-aspecto]")));
+    const filas = () => [...document.body.querySelectorAll("[data-fila-boton]")].map((f) => f.dataset.filaBoton);
+    expect(filas()).toEqual([]);
+    await pulsar(panel.querySelector("[data-ordenar-botones]"));
+    expect(filas()).toEqual(["logo", "fotos1", "fotos2", "mesas", "marcador"]);
+    // Mientras se ordena, la rejilla no está: nada se pone sin querer.
+    expect(document.body.querySelector("[data-boton-video]")).toBeNull();
+    // Las flechas.
+    await pulsar(document.body.querySelector('[data-mover-boton="mesas-antes"]'));
+    expect(filas()).toEqual(["logo", "fotos1", "mesas", "fotos2", "marcador"]);
+    expect(guardados.at(-1).map((b) => b.clave)).toEqual(["logo", "fotos1", "mesas", "fotos2", "marcador"]);
+    // El nombre, escribiendo encima; repetido, no se guarda y lo dice.
+    await escribir(document.body.querySelector('[data-nombre-boton="fotos1"]'), "Nuestra historia");
+    expect(guardados.at(-1).find((b) => b.clave === "fotos1").titulo).toBe("Nuestra historia");
+    const cuantos = guardados.length;
+    await escribir(document.body.querySelector('[data-nombre-boton="fotos2"]'), "nuestra HISTORIA");
+    expect(guardados).toHaveLength(cuantos);
+    expect(document.body.querySelector("[data-aviso-botones]").textContent).toContain("Ya hay un botón «Nuestra historia»");
+    expect(document.body.querySelector('[data-nombre-boton="fotos2"]').value).toBe("Fotos 2");
+    // Añadir: al final, «Vídeo 4».
+    await pulsar(document.body.querySelector("[data-anadir-video]"));
+    const nuevo = guardados.at(-1).at(-1);
+    expect(nuevo.titulo).toBe("Vídeo 4");
+    expect(filas().at(-1)).toBe(nuevo.clave);
+    // Solo los vídeos llevan papelera: el Logo, Acomodación y Marcador, no.
+    expect([...document.body.querySelectorAll("[data-quitar-boton]")].map((b) => b.dataset.quitarBoton)).toEqual(["fotos1", "fotos2", nuevo.clave]);
+    await pulsar(document.body.querySelector('[data-quitar-boton="fotos2"]'));
+    expect(document.body.textContent).toContain("¿Eliminar el botón «Fotos 2»?");
+    await pulsar(boton("Sí, eliminar"));
+    expect(filas()).not.toContain("fotos2");
+    // «Listo»: la rejilla vuelve, en el orden y con los nombres nuevos.
+    await pulsar(panel.querySelector("[data-ordenar-botones]"));
+    const rejilla = [...document.body.querySelectorAll("[data-boton-video], [data-empezar-mesas], [data-empezar-marcador]")].map((b) => b.textContent.trim());
+    expect(rejilla).toEqual(["Logo", "Nuestra historia", "Acomodación", "Marcador", "Vídeo 4"]);
+    // Y en «Vídeos de este ordenador», el nuevo para cargarle su archivo.
+    await pulsar(document.body.querySelector("[data-plegar-videos]"));
+    expect(document.body.textContent).toContain("Vídeos de este ordenador1/3");
+    expect(document.body.textContent).toContain("Vídeo 4");
+    vista.desmontar();
+  });
+
+  it("«Ordenar botones» sin el SQL de la v120: lo dice y no guarda", async () => {
+    conCerrojos(true);
+    const guardados = [];
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={{ ...data, persistEvento: (e) => guardados.push(e) }} />);
+    });
+    await soloMando();
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
+    const panel = document.body.querySelector("[data-menu-panel]");
+    await pulsar([...panel.querySelectorAll("[data-parte-aspecto] button")].find((b) => b.textContent.trim() === "Vídeo"));
+    await pulsar(panel.querySelector("[data-ordenar-botones]"));
+    expect(document.body.querySelector("[data-falta-sql-botones]").textContent).toContain("Falta subir el SQL de la versión 120");
+    await pulsar(document.body.querySelector('[data-mover-boton="mesas-antes"]'));
+    expect(guardados).toEqual([]);
+    vista.desmontar();
+  });
+
+  it("un colaborador con Multimedia ve los botones en el orden del anfitrión, sin «Ordenar botones»", async () => {
+    conCerrojos(true);
+    const evento = { ...data.evento, botonesVideo: [{ clave: "fotos1", titulo: "Historia" }, { clave: "logo", titulo: "Portada" }] };
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={{ ...data, esAnfitrion: false, evento }} botones={{ todo: true, mesas: true, marcador: false }} />);
+    });
+    await soloMando();
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
+    const panel = document.body.querySelector("[data-menu-panel]");
+    await pulsar([...panel.querySelectorAll("[data-parte-aspecto] button")].find((b) => b.textContent.trim() === "Vídeo"));
+    expect(panel.querySelector("[data-ordenar-botones]")).toBeNull();
+    // El nombre, el primer rótulo de cada botón (debajo puede ir por qué
+    // está apagado).
+    const rejilla = [...document.body.querySelectorAll("[data-boton-video], [data-empezar-mesas], [data-empezar-marcador]")].map((b) => b.querySelector("span").textContent.trim());
+    expect(rejilla).toEqual(["Historia", "Portada", "Acomodación"]);
     vista.desmontar();
   });
 

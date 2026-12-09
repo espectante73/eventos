@@ -31,7 +31,7 @@ import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos } from "../lib/almacenPistas";
 import { porcentajeAVolumen } from "../lib/volumen";
 import { VERSION_APP } from "../constants";
-import { cogerCerrojoMusica, NOMBRE_VENTANA_PANTALLA, VIDEOS, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
+import { cogerCerrojoMusica, NOMBRE_VENTANA_PANTALLA, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
 import {
   NUMEROS_PANTALLA,
   leerNumeroPantalla,
@@ -327,7 +327,9 @@ function Reproductor({ data }) {
       version: VERSION_APP,
       numero: ahora.numero,
       poniendo: poniendoRef.current,
-      hay: Object.fromEntries(VIDEOS.map(({ clave }) => [clave, Boolean(urlsRef.current[clave])])),
+      // Los que tiene cargados (v120): el mando da por que falta el que
+      // no está, también uno añadido después.
+      hay: Object.fromEntries(Object.keys(urlsRef.current).map((clave) => [clave, true])),
       sonido: ahora.numero != null && ahora.elegida === ahora.numero,
       puedeSonar: ahora.puedeSonar,
       pausado: ahora.pausado,

@@ -1,6 +1,7 @@
-// Multimedia → Vídeo (v58): el mando de la pantalla de la tele. Tres
-// botones (Logo, Fotos 1, Fotos 2) y, en el ordenador, cargar los tres
-// vídeos y abrir la pantalla (PaginaPantalla.jsx). Mismo lenguaje que el
+// Multimedia → Vídeo (v58): el mando de la pantalla de la tele. Los botones
+// de los vídeos (Logo, Fotos 1, Fotos 2 y, desde la v120, los que se
+// añadan) y, en el ordenador, cargar sus vídeos y abrir la pantalla
+// (PaginaPantalla.jsx). Mismo lenguaje que el
 // mando de la música, ya aprobado: recibe sus materiales (paleta, tecla,
 // tarjeta y medidas) de VentanaMusicaEvento en vez de copiarlos.
 //
@@ -50,12 +51,36 @@
 // La papelera de cada vídeo cargado (v117, su boceto 2): a la izquierda del
 // todo; borra la copia guardada en este ordenador, no el archivo. Si el que
 // se quita es el que se ve, las pantallas vuelven al Logo.
+//
+// Los botones, de la base (v120, lib/botonesVideo.js): su nombre y su
+// orden, los mismos en todos los dispositivos. Con «Ordenar botones» (la
+// Apariencia, solo el anfitrión: `editandoBotones`), la rejilla pasa a una
+// lista, una fila por botón: el asa para arrastrarlo (como «Mover
+// paneles»), el nombre tras el lápiz (se escribe encima), las flechas y la
+// papelera de los que se pueden quitar. Debajo, «+ Añadir vídeo».
 import { useEffect, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
-import { BotonQuitar } from "../../components/PreguntaSeguridad";
+import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus } from "lucide-react";
+import { BotonQuitar, TAMANO_BOTON_QUITAR } from "../../components/PreguntaSeguridad";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, borrarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
-import { VIDEOS, VIDEO_REPOSO, abrirVentanaPantalla } from "../../lib/ventanaMusica";
+import { VIDEO_REPOSO, abrirVentanaPantalla } from "../../lib/ventanaMusica";
+import {
+  BOTON_MESAS,
+  BOTON_MARCADOR,
+  MAX_TITULO_BOTON,
+  botonesVideo,
+  videosDe,
+  tituloBoton,
+  sePuedeQuitarBoton,
+  faltaSqlBotonesVideo,
+  renombrarBoton,
+  moverBoton,
+  ordenarBotones,
+  anadirBotonVideo,
+  quitarBoton,
+} from "../../lib/botonesVideo";
+import { useOrdenArrastrable } from "../../lib/useOrdenArrastrable";
+import { useGuardarAlCerrar } from "../../lib/useGuardarAlCerrar";
 import {
   apuntarEstado,
   vigentes,
@@ -82,6 +107,90 @@ const AJUSTE_VISIBLE = 1500;
 // Igual con la mesa: la pantalla cambia un segundo después (todas a la
 // vez) y lo cuenta un instante más tarde.
 const AJUSTE_MESA = 2500;
+// En el ordenador, hasta cinco botones por fila; en el móvil, dos (en una
+// fila no caben sus nombres).
+const POR_FILA = { tactil: 2, ordenador: 5 };
+// La columna del nombre en «Vídeos de este ordenador» (v120: ya no son
+// solo «Logo» y «Fotos 1»).
+const ANCHO_NOMBRE_VIDEO = 120;
+
+const TEXTO_SIN_SQL = "Falta subir el SQL de la versión 120: hasta entonces, los cambios de los botones no se guardan.";
+
+// «al Logo» o, renombrado, «a «Portada»».
+const alReposo = (titulo) => (titulo === "Logo" ? "al Logo" : `a «${titulo}»`);
+
+// Una fila de «Ordenar botones» (v120). El nombre se guarda al salir del
+// campo o con Intro, y también al cerrar (trampa 2.4); Esc lo deja como
+// estaba. `onRenombrar` dice si se guardó (si no, vuelve el de antes).
+function FilaBoton({ boton, primero, ultimo, cogido, nodo, asa, onRenombrar, onMover, onQuitar, preguntaQuitar, P, tecla, hueco, M }) {
+  const [texto, setTexto] = useState(boton.titulo);
+  const guardarSiCambio = () => {
+    if (texto.trim() === boton.titulo) return;
+    if (!onRenombrar(texto)) setTexto(boton.titulo);
+  };
+  useGuardarAlCerrar(guardarSiCambio);
+  const flecha = (direccion, Icono, rotulo, tope) => (
+    <button
+      data-mover-boton={`${boton.clave}${direccion < 0 ? "-antes" : "-despues"}`}
+      onClick={() => onMover(direccion)}
+      disabled={tope}
+      className="flex items-center justify-center"
+      style={{ width: 34, height: 34, borderRadius: 10, ...tecla(false), color: P.texto, opacity: tope ? 0.35 : 1, flexShrink: 0 }}
+      title={rotulo}
+      aria-label={`${boton.titulo}: ${rotulo.toLowerCase()}`}
+    >
+      <Icono size={15} />
+    </button>
+  );
+  return (
+    <div
+      ref={nodo}
+      data-fila-boton={boton.clave}
+      className="flex items-center gap-2"
+      style={{
+        position: "relative",
+        minHeight: 48,
+        borderRadius: 14,
+        padding: "4px 6px 4px 0",
+        // Cogido, opaco y con sombra, como un panel de «Mover paneles».
+        ...(cogido ? { background: P.panel, boxShadow: "0 18px 44px rgba(0,0,0,0.38)" } : {}),
+      }}
+    >
+      <span
+        {...asa}
+        data-asa-boton={boton.clave}
+        className="flex items-center justify-center"
+        style={{ width: 28, alignSelf: "stretch", flexShrink: 0, color: P.oro, cursor: cogido ? "grabbing" : "grab", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
+        title="Arrastra para moverlo"
+      >
+        <GripVertical size={18} />
+      </span>
+      <label className="flex-1 min-w-0 flex items-center gap-2 px-3" style={{ ...hueco, minHeight: 40, borderRadius: 10, cursor: "text" }}>
+        <Pencil size={14} aria-hidden style={{ color: P.tenue, flexShrink: 0 }} />
+        <input
+          data-nombre-boton={boton.clave}
+          value={texto}
+          maxLength={MAX_TITULO_BOTON}
+          onChange={(e) => setTexto(e.target.value)}
+          onBlur={guardarSiCambio}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") setTexto(boton.titulo);
+          }}
+          aria-label={`Nombre del botón «${boton.titulo}»`}
+          className="flex-1 min-w-0 bg-transparent outline-none"
+          // 16 como mínimo: con menos, el iPhone amplía la página al escribir.
+          style={{ color: P.texto, fontSize: Math.max(16, M.texto), fontWeight: 600 }}
+        />
+      </label>
+      {flecha(-1, ArrowUp, "Moverlo antes", primero)}
+      {flecha(1, ArrowDown, "Moverlo después", ultimo)}
+      <span className="flex items-center justify-center" style={{ width: TAMANO_BOTON_QUITAR, flexShrink: 0 }}>
+        {onQuitar && <BotonQuitar borrar data-quitar-boton={boton.clave} titulo={`Eliminar el botón «${boton.titulo}»`} pregunta={preguntaQuitar} onClick={onQuitar} />}
+      </span>
+    </div>
+  );
+}
 
 export function PanelVideo({
   P,
@@ -98,6 +207,13 @@ export function PanelVideo({
   botones = { todo: true, mesas: true, marcador: false },
   apagadoMesas = null,
   estadoMarcador = { terminado: false, sinPaso: false },
+  // Los botones (v120): su nombre y su orden salen de `evento`; los cambia
+  // solo quien tiene `persistEvento` (el anfitrión), con `editandoBotones`.
+  // `desplazable`: la caja que se desplaza sola al arrastrar cerca del borde.
+  evento = null,
+  persistEvento = null,
+  editandoBotones = false,
+  desplazable = null,
   // Sin él (pruebas, otro uso), en columna y en el orden de siempre.
   colocar = (partes) => (
     <div className="flex flex-col gap-3" style={{ maxWidth: M.ancho, margin: "0 auto" }}>
@@ -122,15 +238,24 @@ export function PanelVideo({
     const avance = setInterval(() => setAhora(Date.now()), AVANCE);
     return () => clearInterval(avance);
   }, []);
-  const r = resumenPantallas(pantallas, VIDEOS, VERSION_APP);
-  const cuantosBotones = (soloPantalla ? 0 : VIDEOS.length) + (botones.mesas ? 1 : 0) + (botones.marcador ? 1 : 0);
+  // Los botones, en su orden (v120), y los que ve este: sin `todo`, solo
+  // «Acomodación» y/o «Marcador».
+  const lista = botonesVideo(evento);
+  const listaVideos = videosDe(lista);
+  const tituloDe = (clave) => tituloBoton(lista, clave);
+  const tituloReposo = tituloDe(VIDEO_REPOSO);
+  const visibles = lista.filter((b) => (b.clave === BOTON_MESAS ? botones.mesas : b.clave === BOTON_MARCADOR ? botones.marcador : !soloPantalla));
+  const r = resumenPantallas(pantallas, listaVideos, VERSION_APP);
+  const cuantosBotones = visibles.length;
+  const filasBotones = Math.ceil(cuantosBotones / (esTactil ? POR_FILA.tactil : POR_FILA.ordenador));
+  const columnasBotones = filasBotones > 0 ? Math.ceil(cuantosBotones / filasBotones) : 1;
   const hayPantalla = hayPresente || r.cuantas > 0;
 
   // El transporte, el de la pantalla que manda (la que suena o la 1).
   const ref = r.referencia;
   const puesto = ref?.poniendo || null;
   const esLogo = !puesto || puesto === VIDEO_REPOSO;
-  const tituloPuesto = VIDEOS.find((v) => v.clave === puesto)?.titulo || "";
+  const tituloPuesto = puesto ? tituloDe(puesto) : "";
   const posicion = posicionAhora(ref, ahora);
   const duracion = ref?.duracion || null;
 
@@ -330,7 +455,85 @@ export function PanelVideo({
     }
   };
 
-  // Los cinco botones: el nombre arriba y, debajo, su icono (v115.7).
+  // «Ordenar botones» (v120): cada cambio va a la base. Sin el SQL de la
+  // v120 no se guardaría nada (guardar_evento se salta lo que no conoce),
+  // así que lo dice en vez de fingir que se guardó.
+  const puedeEditar = Boolean(persistEvento) && editandoBotones;
+  const sinSql = faltaSqlBotonesVideo(evento);
+  const [avisoBotones, setAvisoBotones] = useState("");
+  const guardarLista = ({ lista: nueva, aviso: motivo }) => {
+    const porQue = sinSql ? TEXTO_SIN_SQL : motivo;
+    setAvisoBotones(porQue || "");
+    if (porQue) return false;
+    persistEvento({ ...evento, botonesVideo: nueva });
+    return true;
+  };
+  // El arrastre (lib/useOrdenArrastrable.js, el de «Mover paneles»):
+  // mientras dura, el orden nuevo solo se ve; al soltar, se guarda una vez.
+  const [ordenArrastre, setOrdenArrastre] = useState(null);
+  const moverBotones = useOrdenArrastrable({ alCambiar: setOrdenArrastre, desplazable });
+  const listaVista = ordenArrastre ? ordenarBotones(lista, ordenArrastre).lista : lista;
+  useEffect(() => {
+    if (moverBotones.arrastrando || !ordenArrastre) return;
+    setOrdenArrastre(null);
+    guardarLista(ordenarBotones(lista, ordenArrastre));
+  });
+  // Quitar un botón: de la lista y, si está en este ordenador, su vídeo.
+  // Si es el que se ve, las pantallas vuelven al Logo.
+  const quitarDeLista = async (clave) => {
+    if (!guardarLista(quitarBoton(lista, clave))) return;
+    if (guardados[clave]) await quitar(clave);
+    else if (r.poniendo === clave) enviarOrden("poner", VIDEO_REPOSO, { a: horaDeArranque() });
+  };
+  const editor = (
+    <div data-editar-botones className="flex flex-col gap-1 px-3 py-3" style={tarjeta}>
+      {sinSql && (
+        <p data-falta-sql-botones className="px-1 pb-1" style={{ fontSize: M.texto, color: P.oro }}>
+          {TEXTO_SIN_SQL}
+        </p>
+      )}
+      {listaVista.map((b, i) => (
+        <FilaBoton
+          key={b.clave}
+          boton={b}
+          primero={i === 0}
+          ultimo={i === listaVista.length - 1}
+          cogido={moverBotones.arrastrando === b.clave}
+          nodo={moverBotones.nodo(b.clave)}
+          asa={moverBotones.asa(b.clave)}
+          onRenombrar={(titulo) => guardarLista(renombrarBoton(lista, b.clave, titulo))}
+          onMover={(direccion) => guardarLista(moverBoton(lista, b.clave, direccion))}
+          onQuitar={sePuedeQuitarBoton(b.clave) ? () => quitarDeLista(b.clave) : null}
+          preguntaQuitar={{
+            titulo: `¿Eliminar el botón «${b.titulo}»?`,
+            texto: esTactil
+              ? "Desaparece del mando en todos los dispositivos. El archivo del vídeo no se toca."
+              : "Desaparece del mando en todos los dispositivos y su vídeo se borra de este ordenador. El archivo de tu Mac no se toca.",
+            rotulo: "Sí, eliminar",
+          }}
+          P={P}
+          tecla={tecla}
+          hueco={hueco}
+          M={M}
+        />
+      ))}
+      {avisoBotones && (
+        <p data-aviso-botones className="px-1 pt-1" style={{ fontSize: M.texto, color: P.oro }}>
+          {avisoBotones}
+        </p>
+      )}
+      <button
+        data-anadir-video
+        onClick={() => guardarLista(anadirBotonVideo(lista))}
+        className="w-full flex items-center justify-center gap-2 mt-2"
+        style={{ minHeight: 44, borderRadius: 12, ...tecla(false), color: P.texto, fontWeight: 600, fontSize: M.texto }}
+      >
+        <Plus size={16} /> Añadir vídeo
+      </button>
+    </div>
+  );
+
+  // Cada botón: el nombre arriba y, debajo, su icono (v115.7).
   const ALTO_TECLA = M.bloque + 14;
   const ICONO_TECLA = M.nombre + 3;
   const nombreTecla = (titulo, activo) => (
@@ -356,7 +559,7 @@ export function PanelVideo({
         {hayPantalla ? <Monitor size={18} /> : <MonitorOff size={18} />}
         <span data-resumen-pantallas>
           {hayPantalla
-            ? `En pantalla: ${enMesas ? titulosMesas[indiceMesa] : VIDEOS.find((v) => v.clave === r.poniendo)?.titulo || "nada todavía"}${enMarcador ? ` · marcador en la ${marcador.en}` : ""}${r.cuantas > 0 ? ` · ${textoPantallas(r.cuantas)}` : ""}`
+            ? `En pantalla: ${enMesas ? titulosMesas[indiceMesa] : (r.poniendo && tituloDe(r.poniendo)) || "nada todavía"}${enMarcador ? ` · marcador en la ${marcador.en}` : ""}${r.cuantas > 0 ? ` · ${textoPantallas(r.cuantas)}` : ""}`
             : "La pantalla no está abierta"}
         </span>
       </div>
@@ -370,114 +573,118 @@ export function PanelVideo({
     </div>
   );
 
-  const botonesYTarjetas = (
-    <div className="flex flex-col gap-3">
-      {/* Los tres vídeos, «Mesas» y «Marcador»: en el móvil, de dos en dos
-          (en una fila no caben sus nombres); en el ordenador, todos en una. */}
-      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${esTactil ? Math.min(2, cuantosBotones) : cuantosBotones}, minmax(0, 1fr))` }}>
-        {!soloPantalla && VIDEOS.map(({ clave, titulo }) => {
-          const enPantalla = !enMesas && r.poniendo === clave;
-          const enMarcha = enPantalla && !ref?.pausado;
-          const falta = r.faltaEnTodas(clave);
-          if (!enPantalla) {
-            return (
-              <button
-                key={clave}
-                data-boton-video={clave}
-                onClick={() => poner(clave, titulo)}
-                className="relative flex flex-col items-stretch"
-                style={{ ...teclaEntera, ...tecla(false), opacity: falta ? 0.45 : 1 }}
-                aria-pressed={false}
-                title="Poner en todas las pantallas"
-              >
-                {contenidoTecla(titulo, Play, false)}
-              </button>
-            );
-          }
-          // El puesto, partido: ⏮ | ⏸ / ▶ (resaltado, lo que hace el toque).
-          return (
-            <div
-              key={clave}
-              data-tecla-puesta={clave}
-              role="group"
-              aria-label={titulo}
-              className="relative flex flex-col overflow-hidden"
-              style={{ minHeight: ALTO_TECLA, borderRadius: 14, transition: SUAVE, ...tecla(true), opacity: falta ? 0.45 : 1 }}
-            >
-              {nombreTecla(titulo, true)}
-              <div className="flex-1 flex" style={{ minHeight: 44 }}>
-                <button
-                  data-principio-video
-                  onClick={alPrincipio}
-                  className="flex-1 flex items-center justify-center"
-                  style={{ color: P.oro, touchAction: "manipulation" }}
-                  aria-label={`${titulo}: al principio`}
-                  title="Al principio, en todas las pantallas"
-                >
-                  <SkipBack size={ICONO_TECLA} fill="currentColor" aria-hidden />
-                </button>
-                <span aria-hidden style={{ width: 1, background: P.linea, marginBottom: 8 }} />
-                <button
-                  data-boton-video={clave}
-                  data-en-marcha={enMarcha}
-                  onClick={alternar}
-                  className="flex-1 flex items-center justify-center gap-1.5"
-                  style={{ ...(enMarcha ? { background: P.oroRelleno, color: P.oscuro } : { color: P.oro }), transition: SUAVE, touchAction: "manipulation" }}
-                  aria-pressed={true}
-                  aria-label={enMarcha ? `${titulo}: en marcha; pausar` : `${titulo}: en pausa; seguir`}
-                  title={enMarcha ? "Pausar en todas las pantallas" : "Seguir en todas las pantallas"}
-                >
-                  <Pause size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={enMarcha} style={{ opacity: enMarcha ? 1 : 0.3 }} />
-                  <span aria-hidden style={{ fontSize: M.nombre, fontWeight: 600, opacity: 0.5 }}>/</span>
-                  <Play size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={!enMarcha} style={{ opacity: enMarcha ? 0.3 : 1 }} />
-                </button>
-              </div>
-            </div>
-          );
-        })}
-        {botones.mesas && (
+  // Cada botón (v120: de la lista, en su orden): un vídeo, «Acomodación»
+  // o «Marcador», con su nombre.
+  const teclaVideo = ({ clave, titulo }) => {
+    const enPantalla = !enMesas && r.poniendo === clave;
+    const enMarcha = enPantalla && !ref?.pausado;
+    const falta = r.faltaEnTodas(clave);
+    if (!enPantalla) {
+      return (
         <button
-          data-empezar-mesas
-          onClick={enMesas ? () => irAMesa(null) : empezarMesas}
+          key={clave}
+          data-boton-video={clave}
+          onClick={() => poner(clave, titulo)}
           className="relative flex flex-col items-stretch"
-          style={{ ...teclaEntera, ...tecla(enMesas), opacity: apagadoMesas || (hayPantalla && !titulosMesas.length) ? 0.45 : 1 }}
-          aria-pressed={enMesas}
-          aria-disabled={Boolean(apagadoMesas)}
+          style={{ ...teclaEntera, ...tecla(false), opacity: falta ? 0.45 : 1 }}
+          aria-pressed={false}
+          title="Poner en todas las pantallas"
         >
-          {/* Apagado, dice cuándo se enciende sin tener que tocarlo. */}
-          {contenidoTecla(
-            "Acomodación",
-            enMesas ? Square : Play,
-            enMesas,
-            apagadoMesas && (
-              <span data-mesas-apagadas style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
-                Se enciende en Tiempo real
-              </span>
-            )
-          )}
+          {contenidoTecla(titulo, Play, false)}
         </button>
-        )}
-        {botones.marcador && (
+      );
+    }
+    // El puesto, partido: ⏮ | ⏸ / ▶ (resaltado, lo que hace el toque).
+    return (
+      <div
+        key={clave}
+        data-tecla-puesta={clave}
+        role="group"
+        aria-label={titulo}
+        className="relative flex flex-col overflow-hidden"
+        style={{ minHeight: ALTO_TECLA, borderRadius: 14, transition: SUAVE, ...tecla(true), opacity: falta ? 0.45 : 1 }}
+      >
+        {nombreTecla(titulo, true)}
+        <div className="flex-1 flex" style={{ minHeight: 44 }}>
           <button
-            data-empezar-marcador
-            onClick={enMarcador ? quitarMarcador : empezarMarcador}
-            className="relative flex flex-col items-stretch"
-            style={{ ...teclaEntera, ...tecla(enMarcador), opacity: estadoMarcador.terminado ? 0.45 : 1 }}
-            aria-pressed={enMarcador}
-            aria-disabled={estadoMarcador.terminado}
+            data-principio-video
+            onClick={alPrincipio}
+            className="flex-1 flex items-center justify-center"
+            style={{ color: P.oro, touchAction: "manipulation" }}
+            aria-label={`${titulo}: al principio`}
+            title="Al principio, en todas las pantallas"
           >
-            {contenidoTecla(
-              "Marcador",
-              enMarcador ? Square : Play,
-              enMarcador,
-              estadoMarcador.terminado && (
-                <span data-marcador-terminado style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
-                  Se quitó con «Cóctel»
-                </span>
-              )
-            )}
+            <SkipBack size={ICONO_TECLA} fill="currentColor" aria-hidden />
           </button>
-        )}
+          <span aria-hidden style={{ width: 1, background: P.linea, marginBottom: 8 }} />
+          <button
+            data-boton-video={clave}
+            data-en-marcha={enMarcha}
+            onClick={alternar}
+            className="flex-1 flex items-center justify-center gap-1.5"
+            style={{ ...(enMarcha ? { background: P.oroRelleno, color: P.oscuro } : { color: P.oro }), transition: SUAVE, touchAction: "manipulation" }}
+            aria-pressed={true}
+            aria-label={enMarcha ? `${titulo}: en marcha; pausar` : `${titulo}: en pausa; seguir`}
+            title={enMarcha ? "Pausar en todas las pantallas" : "Seguir en todas las pantallas"}
+          >
+            <Pause size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={enMarcha} style={{ opacity: enMarcha ? 1 : 0.3 }} />
+            <span aria-hidden style={{ fontSize: M.nombre, fontWeight: 600, opacity: 0.5 }}>/</span>
+            <Play size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={!enMarcha} style={{ opacity: enMarcha ? 0.3 : 1 }} />
+          </button>
+        </div>
+      </div>
+    );
+  };
+  const teclaMesas = ({ clave, titulo }) => (
+    <button
+      key={clave}
+      data-empezar-mesas
+      onClick={enMesas ? () => irAMesa(null) : empezarMesas}
+      className="relative flex flex-col items-stretch"
+      style={{ ...teclaEntera, ...tecla(enMesas), opacity: apagadoMesas || (hayPantalla && !titulosMesas.length) ? 0.45 : 1 }}
+      aria-pressed={enMesas}
+      aria-disabled={Boolean(apagadoMesas)}
+    >
+      {/* Apagado, dice cuándo se enciende sin tener que tocarlo. */}
+      {contenidoTecla(
+        titulo,
+        enMesas ? Square : Play,
+        enMesas,
+        apagadoMesas && (
+          <span data-mesas-apagadas style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
+            Se enciende en Tiempo real
+          </span>
+        )
+      )}
+    </button>
+  );
+  const teclaMarcador = ({ clave, titulo }) => (
+    <button
+      key={clave}
+      data-empezar-marcador
+      onClick={enMarcador ? quitarMarcador : empezarMarcador}
+      className="relative flex flex-col items-stretch"
+      style={{ ...teclaEntera, ...tecla(enMarcador), opacity: estadoMarcador.terminado ? 0.45 : 1 }}
+      aria-pressed={enMarcador}
+      aria-disabled={estadoMarcador.terminado}
+    >
+      {contenidoTecla(
+        titulo,
+        enMarcador ? Square : Play,
+        enMarcador,
+        estadoMarcador.terminado && (
+          <span data-marcador-terminado style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
+            Se quitó con «Cóctel»
+          </span>
+        )
+      )}
+    </button>
+  );
+
+  const botonesYTarjetas = puedeEditar ? editor : (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columnasBotones}, minmax(0, 1fr))` }}>
+        {visibles.map((b) => (b.clave === BOTON_MESAS ? teclaMesas(b) : b.clave === BOTON_MARCADOR ? teclaMarcador(b) : teclaVideo(b)))}
       </div>
 
       {/* El marcador: en qué pantalla (las demás, el Logo) y con relleno o
@@ -578,7 +785,7 @@ export function PanelVideo({
             className="flex items-center justify-center"
             style={{ minHeight: 44, borderRadius: 12, ...tecla(false), color: P.texto, fontWeight: 600, fontSize: M.texto }}
           >
-            Terminar · vuelve al Logo
+            Terminar · vuelve {alReposo(tituloReposo)}
           </button>
         </div>
       )}
@@ -733,13 +940,13 @@ export function PanelVideo({
           >
             <span style={etiqueta}>Vídeos de este ordenador</span>
             <span className="flex items-center gap-2" style={{ fontSize: M.texto - 1, color: P.tenue }}>
-              {VIDEOS.filter((v) => guardados[v.clave]).length}/{VIDEOS.length}
+              {listaVideos.filter((v) => guardados[v.clave]).length}/{listaVideos.length}
               <ChevronDown size={16} style={{ transform: videosAbierto ? "rotate(180deg)" : "none", transition: SUAVE }} />
             </span>
           </button>
           {videosAbierto && (
           <div className="flex flex-col gap-2 px-4 pb-3">
-          {VIDEOS.map(({ clave, titulo }) => (
+          {listaVideos.map(({ clave, titulo }) => (
             // La papelera, delante del nombre y fuera de la etiqueta: tocarla
             // no abre el selector de archivos. Sin cargar, solo su hueco.
             <div key={clave} className="flex items-center gap-3">
@@ -753,7 +960,7 @@ export function PanelVideo({
                       titulo: `¿Eliminar «${titulo}» de este ordenador?`,
                       texto:
                         r.poniendo === clave && clave !== VIDEO_REPOSO
-                          ? "Es el que se ve ahora: las pantallas vuelven al Logo. El archivo de tu Mac no se toca: se puede volver a elegir."
+                          ? `Es el que se ve ahora: las pantallas vuelven ${alReposo(tituloReposo)}. El archivo de tu Mac no se toca: se puede volver a elegir.`
                           : "Se borra la copia guardada en Multimedia. El archivo de tu Mac no se toca: se puede volver a elegir.",
                       rotulo: "Sí, eliminar",
                     }}
@@ -762,7 +969,9 @@ export function PanelVideo({
                 )}
               </span>
               <label className="flex-1 min-w-0 flex items-center gap-3" style={{ fontSize: M.texto, color: P.texto, cursor: "pointer" }}>
-                <span style={{ width: 70, flexShrink: 0, fontWeight: 600 }}>{titulo}</span>
+                <span className="truncate" style={{ width: ANCHO_NOMBRE_VIDEO, flexShrink: 0, fontWeight: 600 }}>
+                  {titulo}
+                </span>
                 <span className="truncate flex-1" style={{ color: guardados[clave] ? P.texto : P.tenue }}>
                   {guardados[clave] || "Sin cargar"}
                 </span>

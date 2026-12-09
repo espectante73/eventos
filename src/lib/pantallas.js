@@ -83,8 +83,11 @@ function masRepetido(valores) {
 // pausa). Una de antes de la v113.3 no dice su versión: es anterior.
 export const esAnterior = (p, version) => !(Number(p?.version) >= Number(version));
 
-// El resumen para el mando. `videos`: los de ventanaMusica (VIDEOS);
-// `version`: la del mando.
+// El resumen para el mando. `videos`: los botones de vídeo
+// (lib/botonesVideo.js); `version`: la del mando.
+// Le falta un vídeo a una pantalla si no dice tenerlo (v120: cuenta los
+// que tiene; así vale también para los que se añadan después).
+const leFalta = (p, clave) => Boolean(p.hay) && p.hay[clave] !== true;
 export function resumenPantallas(pantallas = {}, videos = [], version = null) {
   const lista = Object.values(pantallas).sort((a, b) => (a.numero ?? 99) - (b.numero ?? 99));
   const numeros = lista.map((p) => p.numero).filter((n) => n != null);
@@ -100,9 +103,9 @@ export function resumenPantallas(pantallas = {}, videos = [], version = null) {
     sinNumero: lista.filter((p) => p.numero == null).length,
     suena: lista.filter((p) => p.sonido).map((p) => p.numero),
     faltas: videos
-      .map(({ clave, titulo }) => ({ clave, titulo, en: lista.filter((p) => p.hay?.[clave] === false).map((p) => p.numero) }))
+      .map(({ clave, titulo }) => ({ clave, titulo, en: lista.filter((p) => leFalta(p, clave)).map((p) => p.numero) }))
       .filter((f) => f.en.length > 0),
-    faltaEnTodas: (clave) => lista.length > 0 && lista.every((p) => p.hay?.[clave] === false),
+    faltaEnTodas: (clave) => lista.length > 0 && lista.every((p) => leFalta(p, clave)),
     anteriores: version == null ? [] : lista.filter((p) => esAnterior(p, version)).map((p) => p.numero ?? null),
     // La llamada a las mesas: la de la que suena o, si no, la primera que
     // tiene los nombres. Y las que no los tienen (las de antes no lo dicen:

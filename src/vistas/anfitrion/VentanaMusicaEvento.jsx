@@ -51,6 +51,7 @@ import {
   WifiOff,
   Palette,
   GripVertical,
+  ListOrdered,
   ArrowUp,
   ArrowDown,
   ArrowLeft,
@@ -300,6 +301,9 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // asa. Fuera de él la pantalla queda limpia -- el usuario reordena
   // una vez y no vuelve a verlo.
   const [organizando, setOrganizando] = useState(false);
+  // «Ordenar botones» de Vídeo (v120, solo el anfitrión): uno de los dos
+  // modos a la vez, como mucho.
+  const [ordenandoBotones, setOrdenandoBotones] = useState(false);
   // En el ordenador, cada parte en fila o en columna; el móvil y el iPad,
   // siempre en columna.
   const enFilaDe = (cual) => !esTactil && aspectos[cual]?.disposicion === "horizontal";
@@ -2047,7 +2051,14 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
                 {opcion.icono} {opcion.texto}
               </button>
             ))}
-          <button onClick={() => setOrganizando((o) => !o)} style={{ ...pastilla(organizando), padding: "6px 10px", flex: "1 1 auto", justifyContent: "center" }} aria-pressed={organizando}>
+          <button
+            onClick={() => {
+              setOrganizando((o) => !o);
+              setOrdenandoBotones(false);
+            }}
+            style={{ ...pastilla(organizando), padding: "6px 10px", flex: "1 1 auto", justifyContent: "center" }}
+            aria-pressed={organizando}
+          >
             <GripVertical size={14} /> {organizando ? "Listo" : "Mover paneles"}
           </button>
         </div>
@@ -2055,6 +2066,28 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       {organizando && (
         <p className="mt-2 px-1" style={ayudaPanel}>
           Coge un panel por su barra y arrástralo: los demás se apartan. También con las flechas.
+        </p>
+      )}
+      {/* Los botones de Vídeo (v120): su orden y su nombre, para todos los
+          dispositivos (lib/botonesVideo.js). Solo el anfitrión. */}
+      {parte === "video" && data.esAnfitrion && (
+        <div className="flex gap-1.5 mt-2">
+          <button
+            data-ordenar-botones
+            onClick={() => {
+              setOrdenandoBotones((o) => !o);
+              setOrganizando(false);
+            }}
+            style={{ ...pastilla(ordenandoBotones), padding: "6px 10px", flex: "1 1 auto", justifyContent: "center" }}
+            aria-pressed={ordenandoBotones}
+          >
+            <ListOrdered size={14} /> {ordenandoBotones ? "Listo" : "Ordenar botones"}
+          </button>
+        </div>
+      )}
+      {parte === "video" && ordenandoBotones && (
+        <p className="mt-2 px-1" style={ayudaPanel}>
+          Arrastra cada botón por su asa o muévelo con las flechas; el nombre se cambia escribiendo encima. Vale para todos los dispositivos.
         </p>
       )}
     </div>
@@ -2560,6 +2593,10 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             apagadoMesas={apagadoMesas}
             estadoMarcador={estadoMarcador}
             colocar={(partes) => colocarPaneles("video", partes)}
+            evento={evento}
+            persistEvento={data.esAnfitrion ? persistEvento : null}
+            editandoBotones={ordenandoBotones}
+            desplazable={desplazableVideoRef}
           />
         </div>
       )}
