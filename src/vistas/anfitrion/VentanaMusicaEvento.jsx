@@ -63,7 +63,6 @@ import {
   RotateCcw,
   MonitorPlay,
   Mic,
-  MicOff,
 } from "lucide-react";
 import { calcularHorasAbsolutas } from "../../lib/cronograma";
 import { useMandoMusica } from "../../lib/useMandoMusica";
@@ -323,6 +322,9 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // La voz del micrófono de emergencia (v119): un <audio> fijo más, que se
   // desbloquea en el primer clic con los otros tres.
   const microAudioRef = useRef(null);
+  // Y el sonido del navegador (Web Audio) que la sube (v119.1): también
+  // nace en el primer clic, que es cuando el navegador lo deja sonar.
+  const microContextoRef = useRef(null);
   // Fundido en curso: { temporizador, saliente }. Se guarda para poder
   // cortarlo en seco si llega otro cambio de bloque encima.
   const fundidoRef = useRef(null);
@@ -838,6 +840,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     ventana,
     activo: esReproductor,
     audio: microAudioRef,
+    contexto: microContextoRef,
     alEmpezar: alEmpezarMicro,
     alTerminar: alTerminarMicro,
   });
@@ -989,6 +992,13 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       el.volume = porcentajeAVolumen(volumen);
       const intento = el.play();
       if (intento?.then) intento.then(() => el.pause()).catch(() => {});
+    }
+    try {
+      const Contexto = (ventana || window).AudioContext || (ventana || window).webkitAudioContext;
+      if (Contexto && !microContextoRef.current) microContextoRef.current = new Contexto();
+      microContextoRef.current?.resume?.().catch(() => {});
+    } catch {
+      // Sin él, la voz suena igual, sin subirla.
     }
     return true;
   };
@@ -1676,50 +1686,6 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         {botonVolumen(1)}
       </div>
 
-      {/* Micrófono de emergencia (v119, él: «solo para avisos y como una
-          medida auxiliar»). En el mando, el botón; en el ordenador, el
-          aviso de que está sonando. */}
-      {!esReproductor && (
-        <>
-          <div style={{ height: 1, background: P.linea, marginTop: 6, marginBottom: 6 }} />
-          <button
-            data-microfono={microEmisor.estado}
-            onClick={() => (microEmisor.estado === "cerrado" ? microEmisor.abrir() : microEmisor.cerrar())}
-            disabled={microEmisor.estado === "cerrado" && !hayReproductor}
-            className="flex items-center justify-center gap-2"
-            style={{
-              minHeight: 44,
-              borderRadius: 14,
-              ...tecla(microEmisor.estado === "conectando"),
-              ...(microEmisor.estado === "abierto" ? ENCENDIDO_ROJO : {}),
-              color: microEmisor.estado === "abierto" ? LETRA_SOBRE_ROJO : P.texto,
-              fontWeight: 600,
-              fontSize: M.texto,
-              opacity: microEmisor.estado === "cerrado" && !hayReproductor ? 0.5 : 1,
-              transition: SUAVE,
-            }}
-            title={hayReproductor ? "Lo que oye este móvil sale por los altavoces del ordenador" : "Falta el ordenador que reproduce el sonido"}
-          >
-            {microEmisor.estado === "abierto" ? <MicOff size={esMovil ? 20 : 17} /> : <Mic size={esMovil ? 20 : 17} />}
-            {microEmisor.estado === "cerrado" ? "Micrófono" : microEmisor.estado === "conectando" ? "Conectando…" : "Cerrar micrófono"}
-          </button>
-          {microEmisor.aviso && (
-            <span data-aviso-micro style={{ fontSize: M.texto - 1, color: P.texto, lineHeight: 1.35 }}>
-              {microEmisor.aviso}
-            </span>
-          )}
-        </>
-      )}
-      {esReproductor && microReceptor.escuchando && (
-        <div
-          data-micro-sonando
-          className="flex items-center justify-center gap-2"
-          style={{ minHeight: 40, borderRadius: 14, ...ENCENDIDO_ROJO, color: LETRA_SOBRE_ROJO, fontWeight: 600, fontSize: M.texto }}
-        >
-          <Mic size={esMovil ? 20 : 17} /> Suena el micrófono del móvil
-        </div>
-      )}
-
       {/* Cuánto destaca la cortinilla sobre la música. Solo en el
           reproductor: es un ajuste de una vez, de oído, y el número se
           guarda en el evento para poder consultarlo desde fuera.
@@ -2350,24 +2316,75 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         )}
       </div>
 
-      {/* Audio | Vídeo: las dos partes de Multimedia, en teclas como las
-          del resto del mando. El ordenador, antes, dice qué hace. */}
+      {/* Audio | Vídeo | Micro (v119.1, él: «un tercer botón de cabecera…
+          juntos en un mismo recuadro»), en teclas como las del resto del
+          mando. Lo encendido, en rojo: la parte que se ve y el micrófono
+          abierto. El ordenador, antes, dice qué hace. El micro, solo en el
+          mando: el ordenador que suena es el que lo pone por los altavoces. */}
       {!soloPantalla && !eligiendoPapel && (
-      <div className="flex gap-2 px-4 pt-3" style={{ flexShrink: 0 }}>
-        {[
-          { clave: "audio", texto: "Audio", Icono: Music },
-          { clave: "video", texto: "Vídeo", Icono: MonitorPlay },
-        ].map(({ clave, texto, Icono }) => (
-          <button
-            key={clave}
-            onClick={() => setParte(clave)}
-            aria-pressed={parte === clave}
-            className="flex-1 flex items-center justify-center gap-2"
-            style={{ minHeight: 44, borderRadius: 12, ...tecla(parte === clave), color: parte === clave ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto, transition: SUAVE }}
+      <div className="px-4 pt-3" style={{ flexShrink: 0 }}>
+        <div data-cabecera-partes className="flex gap-1.5" style={{ ...hueco, borderRadius: 14, padding: 4 }}>
+          {[
+            { clave: "audio", texto: "Audio", Icono: Music },
+            { clave: "video", texto: "Vídeo", Icono: MonitorPlay },
+          ].map(({ clave, texto, Icono }) => (
+            <button
+              key={clave}
+              onClick={() => setParte(clave)}
+              aria-pressed={parte === clave}
+              className="flex-1 flex items-center justify-center gap-2"
+              style={{
+                minHeight: 44,
+                borderRadius: 11,
+                ...tecla(false),
+                ...(parte === clave ? ENCENDIDO_ROJO : {}),
+                color: parte === clave ? LETRA_SOBRE_ROJO : P.tenue,
+                fontWeight: 600,
+                fontSize: M.texto,
+                transition: SUAVE,
+              }}
+            >
+              <Icono size={16} /> {texto}
+            </button>
+          ))}
+          {!esReproductor && (
+            <button
+              data-microfono={microEmisor.estado}
+              onClick={() => (microEmisor.estado === "cerrado" ? microEmisor.abrir() : microEmisor.cerrar())}
+              disabled={microEmisor.estado === "cerrado" && !hayReproductor}
+              aria-pressed={microEmisor.estado === "abierto"}
+              className="flex-1 flex items-center justify-center gap-2"
+              style={{
+                minHeight: 44,
+                borderRadius: 11,
+                ...tecla(microEmisor.estado === "conectando"),
+                ...(microEmisor.estado === "abierto" ? ENCENDIDO_ROJO : {}),
+                color: microEmisor.estado === "abierto" ? LETRA_SOBRE_ROJO : P.tenue,
+                fontWeight: 600,
+                fontSize: M.texto,
+                opacity: microEmisor.estado === "cerrado" && !hayReproductor ? 0.5 : 1,
+                transition: SUAVE,
+              }}
+              title={hayReproductor ? "Micrófono de emergencia: lo que oye este móvil sale por los altavoces del ordenador" : "Falta el ordenador que reproduce el sonido"}
+            >
+              <Mic size={16} /> {microEmisor.estado === "conectando" ? "Micro…" : "Micro"}
+            </button>
+          )}
+        </div>
+        {!esReproductor && microEmisor.aviso && (
+          <p data-aviso-micro className="mt-2" style={{ fontSize: M.texto - 1, color: P.texto, lineHeight: 1.35 }}>
+            {microEmisor.aviso}
+          </p>
+        )}
+        {esReproductor && microReceptor.escuchando && (
+          <div
+            data-micro-sonando
+            className="flex items-center justify-center gap-2 mt-2"
+            style={{ minHeight: 40, borderRadius: 14, ...ENCENDIDO_ROJO, color: LETRA_SOBRE_ROJO, fontWeight: 600, fontSize: M.texto }}
           >
-            <Icono size={16} /> {texto}
-          </button>
-        ))}
+            <Mic size={16} /> Suena el micrófono del móvil
+          </div>
+        )}
       </div>
       )}
 

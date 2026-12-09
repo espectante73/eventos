@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "119.1",
+    cambios: [
+      "Micrófono de emergencia, más fuerte: el móvil vuelve a usar su volumen automático de voz, como en una llamada (en la v119 estaba quitado y el micro de solapa casi no se oía), y el ordenador la sube tres veces, con un tope para que no sature.",
+      "Multimedia → cabecera: Audio, Vídeo y Micro juntos en un mismo recuadro. La parte que se ve y el micro abierto se encienden en rojo. El micro sale solo en el mando; en el ordenador que suena, debajo, en rojo, «Suena el micrófono del móvil».",
+    ],
+  },
+  {
     version: "119",
     cambios: [
       "Multimedia → en el móvil (el mando), dentro de «Volumen», un botón «Micrófono» de emergencia, para avisos. Tocado, lo que oye el móvil (o el micrófono de solapa enchufado) sale por los altavoces del ordenador que reproduce el sonido. Tocado otra vez, se cierra.",

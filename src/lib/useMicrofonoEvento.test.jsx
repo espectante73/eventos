@@ -6,7 +6,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { act } from "react";
 import { montar } from "../pruebas/dibujar";
-import { useMicroEmisor, useMicroReceptor, AVISOS_MICRO, ESPERA_RESPUESTA, ESPERA_RECONEXION } from "./useMicrofonoEvento";
+import { useMicroEmisor, useMicroReceptor, AVISOS_MICRO, ESPERA_RESPUESTA, ESPERA_RECONEXION, GANANCIA_MICRO } from "./useMicrofonoEvento";
 
 const conexiones = [];
 class ConexionFalsa {
@@ -45,15 +45,18 @@ const pasar = (pc, estado) => act(async () => {
 const pistaFalsa = () => ({ stop: vi.fn(), onended: null });
 function ventanaFalsa({ permiso = true } = {}) {
   const pista = pistaFalsa();
+  const pedido = [];
   return {
     pista,
+    pedido,
     RTCPeerConnection: ConexionFalsa,
     MediaStream: class {},
     setTimeout: (...a) => setTimeout(...a),
     clearTimeout: (...a) => clearTimeout(...a),
     navigator: {
       mediaDevices: {
-        getUserMedia: async () => {
+        getUserMedia: async (que) => {
+          pedido.push(que);
           if (!permiso) throw new Error("NotAllowedError");
           return { getTracks: () => [pista] };
         },
@@ -83,8 +86,8 @@ function Movil({ bus, ventana, salida }) {
   salida.movil = micro;
   return null;
 }
-function Ordenador({ nombre = "mac", bus, ventana, salida, activo = true, audio, alEmpezar, alTerminar }) {
-  const micro = useMicroReceptor({ enviarSenal: bus.enviar(nombre), ventana, activo, audio, alEmpezar, alTerminar, id: nombre });
+function Ordenador({ nombre = "mac", bus, ventana, salida, activo = true, audio, contexto, alEmpezar, alTerminar }) {
+  const micro = useMicroReceptor({ enviarSenal: bus.enviar(nombre), ventana, activo, audio, contexto, alEmpezar, alTerminar, id: nombre });
   bus.oyentes[nombre] = micro.alSenal;
   salida[nombre] = micro;
   return null;
@@ -141,6 +144,70 @@ describe("micrófono de emergencia", () => {
     expect(salida.mac.escuchando).toBe(false);
     expect(audio.current.srcObject).toBeNull();
     expect(avisos).toEqual(["baja", "sube"]);
+  });
+
+  // v119.1 (él: «con el volumen al máximo se oye muy, muy débil»): el
+  // iPhone, con su tratamiento de voz (volumen automático), y el ordenador
+  // la sube ×3 con un tope; al terminar, lo suelta todo.
+  it("la voz llega con el volumen automático del móvil y el ordenador la sube con tope", async () => {
+    const bus = canal();
+    const salida = {};
+    const ventana = ventanaFalsa();
+    const audio = audioFalso();
+    const piezas = [];
+    const pieza = (extra = {}) => {
+      const p = { conectadas: [], connect: (otra) => p.conectadas.push(otra), disconnect: vi.fn(), ...extra };
+      piezas.push(p);
+      return p;
+    };
+    const param = () => ({ value: 0 });
+    const contexto = {
+      current: {
+        state: "running",
+        destination: "altavoces",
+        createMediaStreamSource: (voz) => pieza({ voz }),
+        createGain: () => pieza({ gain: param() }),
+        createDynamicsCompressor: () => pieza({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }),
+      },
+    };
+    vista = montar(
+      <>
+        <Movil bus={bus} ventana={ventana} salida={salida} />
+        <Ordenador bus={bus} ventana={ventana} salida={salida} audio={audio} contexto={contexto} />
+      </>
+    );
+    await act(async () => salida.movil.abrir());
+    await esperar();
+    expect(ventana.pedido[0].audio).toEqual({ echoCancellation: true, noiseSuppression: true, autoGainControl: true });
+    const [fuente, subir, tope] = piezas;
+    expect(fuente.voz).toBe("voz");
+    expect(subir.gain.value).toBe(GANANCIA_MICRO);
+    expect(tope.threshold.value).toBe(-6);
+    expect(fuente.conectadas).toEqual([subir]);
+    expect(subir.conectadas).toEqual([tope]);
+    expect(tope.conectadas).toEqual(["altavoces"]);
+    // Sale por Web Audio, ya subida: el <audio> va mudo.
+    expect(audio.current.muted).toBe(true);
+    await act(async () => salida.movil.cerrar());
+    for (const p of piezas) expect(p.disconnect).toHaveBeenCalled();
+    expect(audio.current.muted).toBe(false);
+  });
+
+  it("sin el sonido del navegador en marcha, la voz suena tal cual por el <audio>", async () => {
+    const bus = canal();
+    const salida = {};
+    const ventana = ventanaFalsa();
+    const audio = audioFalso();
+    vista = montar(
+      <>
+        <Movil bus={bus} ventana={ventana} salida={salida} />
+        <Ordenador bus={bus} ventana={ventana} salida={salida} audio={audio} contexto={{ current: { state: "suspended" } }} />
+      </>
+    );
+    await act(async () => salida.movil.abrir());
+    await esperar();
+    expect(audio.current.srcObject).toBe("voz");
+    expect(audio.current.muted).toBe(false);
   });
 
   it("sin ordenador que suene, al rato se cierra y dice qué mirar", async () => {

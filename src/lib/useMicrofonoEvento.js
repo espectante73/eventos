@@ -34,6 +34,9 @@ export const ESPERA_CANDIDATOS = 2500;
 export const ESPERA_RESPUESTA = 10000;
 // Un corte breve del wifi se recupera solo; pasado esto, se da por perdido.
 export const ESPERA_RECONEXION = 8000;
+// v119.1 (él: «con el volumen al máximo se oye muy, muy débil»): el
+// ordenador sube la voz ×3 y le pone un tope justo antes de saturar.
+export const GANANCIA_MICRO = 3;
 
 // Norma 13: qué ha podido pasar y qué hacer.
 export const AVISOS_MICRO = {
@@ -130,10 +133,11 @@ export function useMicroEmisor({ enviarSenal, ventana, id = ID_MICRO } = {}) {
     setEstado("conectando");
     let stream;
     try {
-      // Sin «arreglos» del navegador: el control automático de volumen y
-      // el quitaecos, por altavoces, hacen que la voz suba y baje sola y
-      // que pite antes.
-      stream = await medios.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      // ⚠️ Con el tratamiento de voz del móvil, como en una llamada. La
+      // v119 lo quitaba (para que no pitara) y en el iPhone eso apaga
+      // también el volumen automático: el micro de solapa llegaba casi
+      // sin señal (él, v119.1: «apenas imperceptible»).
+      stream = await medios.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch {
       if (actual.current === a) {
         actual.current = null;
@@ -205,16 +209,42 @@ export function useMicroEmisor({ enviarSenal, ventana, id = ID_MICRO } = {}) {
   return { estado, aviso, abrir, cerrar, alSenal };
 }
 
+// Sube la voz ×GANANCIA_MICRO con un tope (un compresor que no deja pasar
+// de −6 dB: subir sin tope saturaría en los picos). Devuelve las piezas,
+// para soltarlas al terminar, o null si este navegador no puede.
+export function subirVoz(contexto, stream) {
+  if (!contexto || contexto.state !== "running") return null;
+  try {
+    const fuente = contexto.createMediaStreamSource(stream);
+    const subir = contexto.createGain();
+    subir.gain.value = GANANCIA_MICRO;
+    const tope = contexto.createDynamicsCompressor();
+    tope.threshold.value = -6;
+    tope.knee.value = 0;
+    tope.ratio.value = 20;
+    tope.attack.value = 0.003;
+    tope.release.value = 0.1;
+    fuente.connect(subir);
+    subir.connect(tope);
+    tope.connect(contexto.destination);
+    return [fuente, subir, tope];
+  } catch {
+    return null;
+  }
+}
+
 // El ordenador que reproduce el sonido: contesta, y lo que llega suena en
 // `audio` (un <audio> FIJO, desbloqueado en el primer clic con los demás:
-// Safari no deja sonar uno creado sobre la marcha). `alEmpezar` y
-// `alTerminar`: para bajar la música y volver a subirla.
-export function useMicroReceptor({ enviarSenal, ventana, activo, audio, alEmpezar, alTerminar, id = ID_MICRO } = {}) {
+// Safari no deja sonar uno creado sobre la marcha). `contexto`: el sonido
+// del navegador (Web Audio), creado en ese mismo clic, para subir la voz;
+// sin él, suena tal cual por el <audio>. `alEmpezar` y `alTerminar`: para
+// bajar la música y volver a subirla.
+export function useMicroReceptor({ enviarSenal, ventana, activo, audio, contexto, alEmpezar, alTerminar, id = ID_MICRO } = {}) {
   const win = ventana || window;
   const [escuchando, setEscuchando] = useState(false);
   const actual = useRef(null);
   const refs = useRef({});
-  refs.current = { enviarSenal, activo, audio, alEmpezar, alTerminar };
+  refs.current = { enviarSenal, activo, audio, contexto, alEmpezar, alTerminar };
 
   const terminar = useCallback(
     (sesion) => {
@@ -227,10 +257,18 @@ export function useMicroReceptor({ enviarSenal, ventana, activo, audio, alEmpeza
       } catch {
         // Ya estaba cerrada.
       }
+      a.cadena?.forEach((pieza) => {
+        try {
+          pieza.disconnect();
+        } catch {
+          // Ya suelta.
+        }
+      });
       const el = refs.current.audio?.current;
       if (el?.srcObject) {
         el.pause?.();
         el.srcObject = null;
+        el.muted = false;
       }
       if (a.sonando) {
         setEscuchando(false);
@@ -259,8 +297,15 @@ export function useMicroReceptor({ enviarSenal, ventana, activo, audio, alEmpeza
         pc.ontrack = (e) => {
           const el = refs.current.audio?.current;
           if (actual.current !== a || !el) return;
-          el.srcObject = e.streams?.[0] || new win.MediaStream([e.track]);
+          const voz = e.streams?.[0] || new win.MediaStream([e.track]);
+          el.srcObject = voz;
           el.volume = 1;
+          // Con Web Audio, la voz sale subida por él y el <audio> queda
+          // mudo (Chrome no pasa una voz que llega por la red a Web Audio
+          // si no la está reproduciendo también un <audio>).
+          a.cadena?.forEach((pieza) => pieza.disconnect?.());
+          a.cadena = subirVoz(refs.current.contexto?.current, voz);
+          el.muted = Boolean(a.cadena);
           el.play?.()?.catch?.(() => {});
           // Lo menos posible de colchón: es un aviso en directo.
           if (e.receiver && "jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0;
