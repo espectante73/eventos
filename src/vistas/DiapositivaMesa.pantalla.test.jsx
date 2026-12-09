@@ -25,7 +25,9 @@ describe("la diapositiva de una mesa", () => {
     });
     expect(document.body.textContent).toContain("MESA");
     expect(document.body.querySelector("[data-numero-mesa]").textContent).toBe("9");
-    expect(document.body.querySelectorAll("[data-mesa-sillas] circle")).toHaveLength(9 + 1);
+    // Nueve sillas como las del Plano de Acomodación (v119.3) y la mesa.
+    expect(document.body.querySelectorAll("[data-mesa-sillas] [data-silla]")).toHaveLength(9);
+    expect(document.body.querySelectorAll("[data-mesa-sillas] circle")).toHaveLength(1);
     expect(document.body.querySelector("[data-mesa-sillas]").textContent).toBe("7/9");
     expect(lineas().map((l) => l.textContent)).toEqual(["Rodríguez: Ana, Luis y Pablo", "Pérez: Eva y Juan · también mesa 4"]);
     const [apellido, nombres] = lineas()[0].querySelectorAll("span span");

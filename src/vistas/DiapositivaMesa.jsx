@@ -13,6 +13,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { C, R, CIRCULO_MESA } from "../theme";
 import { textoOtras } from "../lib/llamadaMesas";
+import { SillasMesa } from "../components/SillasMesa";
 
 // escala-libre: el lienzo de la tele y las medidas del boceto aprobado, en
 // sus puntos (1600 × 900); no son medidas de la app.
@@ -26,7 +27,7 @@ const CIRCULO = { centro: 335, radio: CIRCULO_MESA.radio * VECES, canto: CIRCULO
 // En la lista del EQUIPO, delante de cada familia: del alto de la línea, y
 // la cifra algo menor que en la tarjeta, para que quepan dos («13»).
 const CIRCULO_EQUIPO = { diametro: "1.2em", letra: "0.6em" };
-const MESA_DIBUJO = { centro: 650, diametro: 220, silla: 0.075, sillasMax: 16, letra: 0.22 };
+const MESA_DIBUJO = { centro: 650, diametro: 220, silla: 0.075, letra: 0.22 };
 const LISTA = { izquierda: 640, derecha: 80, arriba: 80, abajo: 140 };
 const LOGO = { ancho: 120, derecha: 30, abajo: 34 };
 const OTRAS = "0.6em"; // «también mesa 10», más pequeño
@@ -95,20 +96,19 @@ function Circulo({ numero, diametro, canto, letra }) {
 }
 
 // La mesa con todas sus sillas y «los de aquí / sitios» en medio (como en
-// la lista para acomodadores, lib/pdfAcomodadores.js).
+// la lista para acomodadores, lib/pdfAcomodadores.js). Las sillas, como
+// en el Plano de Acomodación (v119.3, él: antes eran puntos): la misma
+// pieza, SillasMesa, en dorado sobre el verde.
 function MesaConSillas({ aqui, sitios }) {
   const d = MESA_DIBUJO.diametro;
   const silla = d * MESA_DIBUJO.silla;
   const lado = d + 2 * silla;
   const c = lado / 2;
-  const sillas = Math.max(0, Math.min(sitios, MESA_DIBUJO.sillasMax));
+  const radioMesa = d / 2 - silla * 2.2;
   return (
     <svg width={lado} height={lado} viewBox={`0 0 ${lado} ${lado}`} aria-hidden data-mesa-sillas={`${aqui}/${sitios}`}>
-      {Array.from({ length: sillas }, (_, i) => {
-        const a = (2 * Math.PI * i) / sillas - Math.PI / 2;
-        return <circle key={i} cx={c + (d / 2) * Math.cos(a)} cy={c + (d / 2) * Math.sin(a)} r={silla} fill={C.goldClaro} />;
-      })}
-      <circle cx={c} cy={c} r={d / 2 - silla * 2.2} fill={C.champanPastel} />
+      <SillasMesa centro={c} radioMesa={radioMesa} sillas={sitios} relleno={C.goldClaro} borde={C.gold} grueso={radioMesa / 21} />
+      <circle cx={c} cy={c} r={radioMesa} fill={C.champanPastel} />
       <text x={c} y={c} textAnchor="middle" dominantBaseline="central" fill={C.ink} style={{ font: `700 ${d * MESA_DIBUJO.letra}px Helvetica, Arial, sans-serif` }}>
         {`${aqui}/${sitios}`}
       </text>

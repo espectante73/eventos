@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import { C, T } from "../theme";
 import { realmDe } from "../lib/realm";
 import { ANCHO_MESA_PLANO } from "../lib/planoMesas";
+import { SillasMesa } from "./SillasMesa";
 
 // Mesa arrastrable dentro del lienzo del plano — la posición se guarda como
 // porcentaje (0-100) del ancho/alto del lienzo, no en píxeles, para que
@@ -65,8 +66,6 @@ export function MesaPlano({ m, ocupados, canvasRef, onMover, ancho = ANCHO_MESA_
   // de la caja, con letras y sillas en la misma proporción.
   const lado = 60;
   const diametro = 44;
-  const sillas = Math.max(0, Math.min(m.capacidad, 16));
-  const radioSillas = diametro / 2 + 6;
   const centro = lado / 2;
 
   const pastilla = turno ? `${turno}.º` : "";
@@ -93,26 +92,9 @@ export function MesaPlano({ m, ocupados, canvasRef, onMover, ancho = ANCHO_MESA_
     >
       <svg viewBox={`0 0 ${lado} ${lado}`} width="100%" height="100%" className="block" aria-hidden="true">
         {/* Sillas alrededor — su número sigue a la capacidad, igual que en
-            la sección Mesas, para que el plano refleje lo mismo. */}
-        {Array.from({ length: sillas }).map((_, i) => {
-          const angulo = (2 * Math.PI * i) / sillas - Math.PI / 2;
-          const cx = centro + radioSillas * Math.cos(angulo);
-          const cy = centro + radioSillas * Math.sin(angulo);
-          return (
-            <rect
-              key={i}
-              x={cx - 2.5}
-              y={cy - 1.5}
-              width={5}
-              height={3}
-              rx={1}
-              fill={C.paperDark}
-              stroke={C.line}
-              strokeWidth={1}
-              transform={`rotate(${(angulo * 180) / Math.PI + 90} ${cx} ${cy})`}
-            />
-          );
-        })}
+            la sección Mesas, para que el plano refleje lo mismo. La misma
+            pieza que en las diapositivas de la tele (v119.3). */}
+        <SillasMesa centro={centro} radioMesa={diametro / 2 - 1} sillas={m.capacidad} relleno={C.paperDark} borde={C.line} grueso={1} />
         <circle cx={centro} cy={centro} r={diametro / 2 - 1} fill={C.okFondo} stroke={C.line} strokeWidth={2} />
         <text x={centro} y={centro - 1.5} textAnchor="middle" fontFamily="'Fraunces', serif" fontWeight={700} fontSize={T.pequeno} fill={C.ink}>
           {m.numero}

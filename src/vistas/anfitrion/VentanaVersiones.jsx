@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "119.3",
+    cambios: [
+      "Multimedia → Vídeo → «Acomodación»: en la diapositiva de cada mesa, las sillas alrededor de la mesa se dibujan como en el Plano de Acomodación (rectángulos redondeados, de cara a la mesa), en dorado sobre el verde. Antes eran puntos. Es la misma pieza en los dos sitios.",
+    ],
+  },
+  {
     version: "119.2",
     cambios: [
       "Multimedia → cabecera: una ruedita junto a «Micro» abre «Ajustes del micro», cuatro líneas con − y +: «Volumen del micro» (1 a 10; el 6 es lo de antes), «Filtro de eco» (deja pasar la voz directa y calla el eco en las pausas), «Cortar graves» (lo grave es lo que más rebota en una sala) y «Bajada de la música» mientras se habla (de «No baja» a «Se apaga»; antes, fija a un tercio).",
