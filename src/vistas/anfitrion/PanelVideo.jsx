@@ -63,7 +63,8 @@ import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume2, Vo
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "../../components/PreguntaSeguridad";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, borrarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
-import { VIDEO_REPOSO, abrirVentanaPantalla } from "../../lib/ventanaMusica";
+import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
+import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO } from "../../lib/temasMusica";
 import {
   BOTON_MESAS,
   BOTON_MARCADOR,
@@ -100,6 +101,7 @@ import { useMantenerPulsado } from "../../lib/useMantenerPulsado";
 import { ESTILOS_MARCADOR, TEXTO_ESTILO, estiloValido } from "../../lib/marcadorPantalla";
 
 const REPASO_PANTALLAS = 3000; // cada cuánto se olvidan las que se cerraron
+const MIRAR_PANTALLA_AQUI = 1000; // cada cuánto se mira si la de este ordenador sigue abierta
 const AVANCE = 1000; // cada cuánto se mueve la barra de avance
 // Mientras se toca el volumen, el mando enseña lo suyo: lo que cuenta la
 // pantalla llega un instante después y haría saltar la cifra.
@@ -335,6 +337,23 @@ export function PanelVideo({
       .catch(() => setGuardados({}));
   useEffect(() => {
     if (!esTactil) leerGuardados();
+  }, [esTactil]);
+  // La pantalla de ESTE ordenador, abierta (v120.1): «Abrir la pantalla»
+  // pasa a «PANTALLA ABIERTA», en rojo y latiendo; tocarlo la trae delante.
+  const [abiertaAqui, setAbiertaAqui] = useState(false);
+  useEffect(() => {
+    if (esTactil) return undefined;
+    let vivo = true;
+    const mirar = () =>
+      pantallaAbiertaAqui()
+        .then((abierta) => vivo && setAbiertaAqui(abierta))
+        .catch(() => {});
+    mirar();
+    const repaso = setInterval(mirar, MIRAR_PANTALLA_AQUI);
+    return () => {
+      vivo = false;
+      clearInterval(repaso);
+    };
   }, [esTactil]);
 
   const aviso = (titulo, texto) => preguntar({ titulo, texto, soloAviso: true });
@@ -871,8 +890,8 @@ export function PanelVideo({
                   height: M.silencio,
                   borderRadius: 14,
                   ...tecla(false),
-                  ...(silenciado ? { background: "linear-gradient(180deg, #A63B45, #7E2630)", border: "1px solid rgba(255,255,255,0.22)" } : {}),
-                  color: silenciado ? "#F2EDE3" : P.oro,
+                  ...(silenciado ? ENCENDIDO_ROJO : {}),
+                  color: silenciado ? LETRA_SOBRE_ROJO : P.oro,
                   flexShrink: 0,
                   transition: SUAVE,
                 }}
@@ -989,13 +1008,25 @@ export function PanelVideo({
           <div className="px-4 pb-3">
             <button
               data-abrir-pantalla
+              data-pantalla-abierta={abiertaAqui}
               onClick={() => {
                 if (!abrirVentanaPantalla()) aviso("El navegador no deja abrir la pantalla", "Permite las ventanas emergentes para esta web y vuelve a pulsar.");
               }}
-              className="w-full flex items-center justify-center gap-2"
-              style={{ minHeight: 44, borderRadius: 12, ...tecla(true), color: P.texto, fontWeight: 600, fontSize: M.texto }}
+              className={`w-full flex items-center justify-center gap-2${abiertaAqui ? " pantalla-abierta-latido" : ""}`}
+              style={{
+                minHeight: 44,
+                borderRadius: 12,
+                ...tecla(true),
+                ...(abiertaAqui ? ENCENDIDO_ROJO : {}),
+                color: abiertaAqui ? LETRA_SOBRE_ROJO : P.texto,
+                fontWeight: 600,
+                fontSize: M.texto,
+                letterSpacing: abiertaAqui ? "0.06em" : undefined,
+                transition: SUAVE,
+              }}
+              title={abiertaAqui ? "La pantalla de este ordenador está abierta: tócalo para traerla delante" : undefined}
             >
-              <Monitor size={16} /> Abrir la pantalla
+              <Monitor size={16} /> {abiertaAqui ? "PANTALLA ABIERTA" : "Abrir la pantalla"}
             </button>
           </div>
         </div>

@@ -88,6 +88,12 @@ export const TEMAS_MUSICA = {
 };
 
 export const TEMA_POR_DEFECTO = "anodizado";
+
+// Lo encendido del mando, en rojo, con cualquier acabado (v119): el
+// silencio, el micrófono abierto, la parte que se ve y, desde la v120.1,
+// «PANTALLA ABIERTA». Una sola pieza: VentanaMusicaEvento y PanelVideo.
+export const ENCENDIDO_ROJO = { background: "linear-gradient(180deg, #A63B45, #7E2630)", border: "1px solid rgba(255,255,255,0.22)" };
+export const LETRA_SOBRE_ROJO = "#F2EDE3";
 export const CLAVE_TEMA = "musica-evento-tema";
 // Clave con la que se guarda una imagen de fondo propia en el mismo
 // almacén que las pistas (lib/almacenPistas.js) -- una imagen puede

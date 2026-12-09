@@ -366,6 +366,45 @@ describe("la página de Música", () => {
     vista.desmontar();
   });
 
+  // v120.1 (él: «Cuando la pantalla esté abierta el botón "Abrir
+  // pantalla", debería estar resaltado y parpadeando con el nombre
+  // "PANTALLA ABIERTA"»): la de ESTE ordenador, por su cerrojo.
+  it("con la pantalla de este ordenador abierta, el botón dice «PANTALLA ABIERTA», en rojo y latiendo", async () => {
+    let abierta = false;
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: {
+        request: async (_n, _o, alObtener) => alObtener({}),
+        query: async () => ({ held: abierta ? [{ name: "pantalla-evento" }] : [], pending: [] }),
+      },
+    });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let vista;
+    try {
+      await act(async () => {
+        vista = montar(<PaginaMusica data={data} />);
+      });
+      await soloMando();
+      const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Vídeo"));
+      const boton = () => document.body.querySelector("[data-abrir-pantalla]");
+      expect(boton().textContent.trim()).toBe("Abrir la pantalla");
+      expect(boton().className).not.toContain("pantalla-abierta-latido");
+      abierta = true;
+      await act(async () => vi.advanceTimersByTime(1000));
+      expect(boton().textContent.trim()).toBe("PANTALLA ABIERTA");
+      expect(boton().className).toContain("pantalla-abierta-latido");
+      expect(boton().style.background).toContain("linear-gradient");
+      // Al cerrarla, vuelve.
+      abierta = false;
+      await act(async () => vi.advanceTimersByTime(1000));
+      expect(boton().textContent.trim()).toBe("Abrir la pantalla");
+    } finally {
+      vi.useRealTimers();
+      vista?.desmontar();
+    }
+  });
+
   // v120 (él: «quiero cambiar el orden de los botones… ni cambiar de
   // nombre»; «los 5 que ya hay y los posibles futuros»).
   it("«Ordenar botones»: mover, renombrar, añadir y quitar, guardado en el evento para todos", async () => {

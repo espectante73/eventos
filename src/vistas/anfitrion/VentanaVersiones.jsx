@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "120.1",
+    cambios: [
+      "Multimedia → Vídeo → «Vídeos de este ordenador»: mientras la pantalla de ese ordenador está abierta, «Abrir la pantalla» pasa a «PANTALLA ABIERTA», en el rojo de lo encendido del mando y latiendo. Tocarlo la trae delante. Al cerrarla, vuelve solo a «Abrir la pantalla».",
+    ],
+  },
+  {
     version: "120",
     cambios: [
       "Multimedia → Vídeo: los botones se pueden ordenar y renombrar, y se pueden añadir vídeos nuevos (antes, tres como mucho y con su nombre fijo). Se hace desde la Apariencia, en Vídeo, con «Ordenar botones»: cada botón en una línea, con su asa para arrastrarlo, el nombre tras el lápiz (se escribe encima), las flechas y la papelera.",

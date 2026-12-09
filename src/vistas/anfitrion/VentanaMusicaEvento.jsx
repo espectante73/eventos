@@ -120,6 +120,8 @@ import {
   leerAspecto,
   guardarAspecto,
   fusionarOrden,
+  ENCENDIDO_ROJO,
+  LETRA_SOBRE_ROJO,
 } from "../../lib/temasMusica";
 
 // Qué decir de cada estado del canal de Realtime. El icono de wifi
@@ -139,10 +141,6 @@ const ESTADOS_CANAL = {
 
 // Cómo se llama cada panel en el modo "mover paneles" (los de Vídeo,
 // v117: PanelVideo.jsx).
-// Lo encendido en rojo del mando: el silencio y el micrófono abierto (v119).
-const ENCENDIDO_ROJO = { background: "linear-gradient(180deg, #A63B45, #7E2630)", border: "1px solid rgba(255,255,255,0.22)" };
-const LETRA_SOBRE_ROJO = "#F2EDE3";
-
 const NOMBRES_PANEL = {
   bloques: "Bloques del cronograma",
   reproductor: "Reproducción",

@@ -533,6 +533,31 @@ label:has(> input[type="file"].sr-only:focus-visible) {
    acabado elegido (v20.17): el dorado claro que brilla sobre verde
    anodizado se pierde del todo sobre champán o acero pulido. El valor
    de reserva es el de siempre, por si alguien usa la clase sin fijarlo. */
+/* «PANTALLA ABIERTA» (v120.1, él: «resaltada y parpadeando»): el botón,
+   ya en el rojo de lo encendido del mando (lib/temasMusica.js,
+   ENCENDIDO_ROJO), late con un halo rojo y un brillo. Al ritmo del sello
+   rojo (2 s): es un estado que hay que ver, no una alarma. */
+@keyframes latido-pantalla-abierta {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(166, 59, 69, 0);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(166, 59, 69, 0.35), 0 0 18px 4px rgba(166, 59, 69, 0.45);
+    filter: brightness(1.18);
+  }
+}
+.pantalla-abierta-latido {
+  animation: latido-pantalla-abierta 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pantalla-abierta-latido {
+    animation: none;
+    box-shadow: 0 0 0 3px rgba(166, 59, 69, 0.45);
+  }
+}
+
 @keyframes latido-bloque {
   0%, 100% {
     box-shadow: 0 0 0 0 var(--oro-latido-tenue, rgba(217, 183, 120, 0.15)), inset 0 0 0 rgba(217, 183, 120, 0);

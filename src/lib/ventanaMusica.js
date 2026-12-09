@@ -52,6 +52,17 @@ export function abrirVentanaMusica({ abrir = (...a) => window.open(...a), url = 
 // elige para el sonido.
 export const NOMBRE_VENTANA_PANTALLA = "pantalla-evento";
 
+// ¿Está abierta la pantalla en ESTE ordenador? (v120.1, él: el botón
+// «Abrir la pantalla», «resaltado y parpadeando con el nombre PANTALLA
+// ABIERTA»). Mientras vive, la pantalla tiene su cerrojo del navegador
+// (PaginaPantalla, NOMBRE_VENTANA_PANTALLA): se pregunta por él, y se
+// suelta solo al cerrarla. Sin cerrojos (navegador antiguo), no se sabe.
+export async function pantallaAbiertaAqui(cerrojos = globalThis.navigator?.locks) {
+  if (!cerrojos?.query) return false;
+  const { held = [] } = await cerrojos.query();
+  return held.some((c) => c.name === NOMBRE_VENTANA_PANTALLA);
+}
+
 export function esVistaPantalla(busqueda = window.location.search) {
   try {
     return new URLSearchParams(busqueda).has("pantalla");

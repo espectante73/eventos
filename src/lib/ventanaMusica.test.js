@@ -19,6 +19,7 @@ import {
   recordarPapel,
   textoPapel,
   NOMBRE_VENTANA_MUSICA,
+  pantallaAbiertaAqui,
 } from "./ventanaMusica";
 
 const URL = "https://nexuspoint.rsvp/?musica=1";
@@ -146,6 +147,17 @@ describe("la pantalla de la tele (?pantalla)", () => {
     abrirVentanaPantalla({ abrir: (...a) => (llamadas.push(a), yaAbierta), url: "https://nexuspoint.rsvp/?pantalla=1" });
     expect(yaAbierta.location.href).toBe(hrefAntes);
     expect(llamadas[0][1]).toBe(NOMBRE_VENTANA_PANTALLA);
+  });
+
+  // v120.1: «Abrir la pantalla» → «PANTALLA ABIERTA» mientras la de este
+  // ordenador tiene su cerrojo.
+  it("sabe si la pantalla de este ordenador está abierta, por su cerrojo", async () => {
+    const con = (...nombres) => ({ query: async () => ({ held: nombres.map((name) => ({ name })), pending: [] }) });
+    expect(await pantallaAbiertaAqui(con(NOMBRE_VENTANA_PANTALLA))).toBe(true);
+    expect(await pantallaAbiertaAqui(con(NOMBRE_VENTANA_MUSICA))).toBe(false);
+    expect(await pantallaAbiertaAqui(con())).toBe(false);
+    expect(await pantallaAbiertaAqui({})).toBe(false);
+    expect(await pantallaAbiertaAqui(undefined)).toBe(false);
   });
 
   it("el logo no termina nunca; las fotos, al terminar, vuelven al logo", () => {
