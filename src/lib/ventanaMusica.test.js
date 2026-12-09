@@ -20,6 +20,7 @@ import {
   textoPapel,
   NOMBRE_VENTANA_MUSICA,
   pantallaAbiertaAqui,
+  cogerCerrojoPantalla,
 } from "./ventanaMusica";
 
 const URL = "https://nexuspoint.rsvp/?musica=1";
@@ -158,6 +159,88 @@ describe("la pantalla de la tele (?pantalla)", () => {
     expect(await pantallaAbiertaAqui(con())).toBe(false);
     expect(await pantallaAbiertaAqui({})).toBe(false);
     expect(await pantallaAbiertaAqui(undefined)).toBe(false);
+  });
+
+  // v120.2 (él: tras «Actualizar» con la pantalla abierta, «la pantalla
+  // nueva aparece en negro y la anterior seguía reproduciendo»).
+  describe("una pantalla por ordenador: la nueva releva a la anterior", () => {
+    // Cerrojos de mentira: uno por nombre, con su cola.
+    function cerrojosFalsos() {
+      let dueño = null;
+      const cola = [];
+      const dar = (cb) => {
+        dueño = cb;
+        Promise.resolve(cb({ name: "x" })).then(() => {
+          dueño = null;
+          if (cola.length) dar(cola.shift());
+        });
+      };
+      return {
+        request: async (_n, opciones, cb) => {
+          if (typeof opciones === "function") {
+            if (dueño) cola.push(opciones);
+            else dar(opciones);
+            return;
+          }
+          if (dueño) return cb(null);
+          dar(cb);
+        },
+      };
+    }
+    // El canal entre pestañas, de mentira: lo que una manda lo oyen las demás.
+    function canalesFalsos() {
+      const todos = [];
+      return class {
+        constructor() {
+          todos.push(this);
+        }
+        postMessage(data) {
+          for (const c of todos) if (c !== this) c.onmessage?.({ data });
+        }
+        close() {
+          todos.splice(todos.indexOf(this), 1);
+        }
+      };
+    }
+    const esperar = () => new Promise((r) => setTimeout(r, 0));
+
+    it("la primera se queda; la segunda la sustituye y la primera se entera", async () => {
+      const cerrojos = cerrojosFalsos();
+      const Canal = canalesFalsos();
+      const primera = [];
+      const segunda = [];
+      const soltarPrimera = cogerCerrojoPantalla((e) => primera.push(e), { cerrojos, Canal });
+      await esperar();
+      expect(primera).toEqual(["libre"]);
+      const soltarSegunda = cogerCerrojoPantalla((e) => segunda.push(e), { cerrojos, Canal });
+      await esperar();
+      await esperar();
+      expect(primera).toEqual(["libre", "relevada"]);
+      expect(segunda).toEqual(["esperando", "libre"]);
+      soltarPrimera();
+      soltarSegunda();
+    });
+
+    it("con una de antes que no sabe irse, espera y arranca al cerrarla", async () => {
+      const cerrojos = cerrojosFalsos();
+      const Canal = canalesFalsos();
+      let cerrarVieja;
+      cerrojos.request("pantalla-evento", {}, () => new Promise((r) => (cerrarVieja = r)));
+      const nueva = [];
+      cogerCerrojoPantalla((e) => nueva.push(e), { cerrojos, Canal });
+      await esperar();
+      expect(nueva).toEqual(["esperando"]);
+      cerrarVieja();
+      await esperar();
+      await esperar();
+      expect(nueva).toEqual(["esperando", "libre"]);
+    });
+
+    it("sin cerrojos (navegador antiguo), se deja pasar", () => {
+      const estados = [];
+      cogerCerrojoPantalla((e) => estados.push(e), { cerrojos: undefined });
+      expect(estados).toEqual(["libre"]);
+    });
   });
 
   it("el logo no termina nunca; las fotos, al terminar, vuelven al logo", () => {

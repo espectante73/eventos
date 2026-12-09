@@ -52,6 +52,61 @@ export function abrirVentanaMusica({ abrir = (...a) => window.open(...a), url = 
 // elige para el sonido.
 export const NOMBRE_VENTANA_PANTALLA = "pantalla-evento";
 
+// La pantalla de la tele, una por ordenador, y la nueva RELEVA a la
+// anterior (v120.2, él: tras «Actualizar» con la pantalla abierta, «la
+// pantalla nueva aparece en negro y la anterior seguía reproduciendo; al
+// apagarla, la nueva seguía en negro»). Antes, la segunda se rendía para
+// siempre. Ahora le pide a la anterior que se vaya y espera su cerrojo; la
+// anterior, al oírlo, lo suelta (y la página se cierra). Si la anterior es
+// de una versión que no sabe irse, la nueva arranca sola en cuanto se
+// cierra aquella.
+// `alEstado`: "libre" (esta es la pantalla), "esperando" (a que se vaya la
+// anterior) o "relevada" (otra la ha sustituido).
+export function cogerCerrojoPantalla(alEstado, { cerrojos = globalThis.navigator?.locks, Canal = globalThis.BroadcastChannel, nombre = NOMBRE_VENTANA_PANTALLA } = {}) {
+  if (!cerrojos?.request) {
+    alEstado("libre");
+    return () => {};
+  }
+  let vivo = true;
+  let soltar = null;
+  const yo = Math.random().toString(36).slice(2);
+  let canal = null;
+  try {
+    canal = Canal ? new Canal(nombre) : null;
+  } catch {
+    canal = null;
+  }
+  const quedarse = (cerrojo) => {
+    if (!vivo || !cerrojo) return undefined;
+    alEstado("libre");
+    if (canal) {
+      canal.onmessage = (e) => {
+        if (!e.data?.relevo || e.data.de === yo) return;
+        alEstado("relevada");
+        soltar?.();
+      };
+    }
+    return new Promise((r) => (soltar = r));
+  };
+  cerrojos
+    .request(nombre, { ifAvailable: true }, (cerrojo) => {
+      if (!vivo) return undefined;
+      if (cerrojo) return quedarse(cerrojo);
+      alEstado("esperando");
+      // En cola primero; luego, el aviso: así, cuando la anterior suelte,
+      // esta ya está esperando.
+      cerrojos.request(nombre, quedarse).catch(() => vivo && alEstado("libre"));
+      canal?.postMessage({ relevo: true, de: yo });
+      return undefined;
+    })
+    .catch(() => vivo && alEstado("libre"));
+  return () => {
+    vivo = false;
+    soltar?.();
+    canal?.close();
+  };
+}
+
 // ¿Está abierta la pantalla en ESTE ordenador? (v120.1, él: el botón
 // «Abrir la pantalla», «resaltado y parpadeando con el nombre PANTALLA
 // ABIERTA»). Mientras vive, la pantalla tiene su cerrojo del navegador

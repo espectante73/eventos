@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "120.2",
+    cambios: [
+      "La pantalla de la tele: si se abre otra en el mismo ordenador (pasó al «Actualizar» con la pantalla abierta), la nueva sustituye a la anterior: la anterior se cierra sola y la nueva arranca. Antes la nueva se quedaba en negro para siempre, aunque se cerrara la otra.",
+      "Si la anterior es de una versión que no sabe cerrarse, la nueva dice «Cerrando la pantalla anterior…» y arranca sola en cuanto se cierra aquella.",
+    ],
+  },
+  {
     version: "120.1",
     cambios: [
       "Multimedia → Vídeo → «Vídeos de este ordenador»: mientras la pantalla de ese ordenador está abierta, «Abrir la pantalla» pasa a «PANTALLA ABIERTA», en el rojo de lo encendido del mando y latiendo. Tocarlo la trae delante. Al cerrarla, vuelve solo a «Abrir la pantalla».",

@@ -31,7 +31,7 @@ import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos } from "../lib/almacenPistas";
 import { porcentajeAVolumen } from "../lib/volumen";
 import { VERSION_APP } from "../constants";
-import { cogerCerrojoMusica, NOMBRE_VENTANA_PANTALLA, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
+import { cogerCerrojoPantalla, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
 import {
   NUMEROS_PANTALLA,
   leerNumeroPantalla,
@@ -82,17 +82,28 @@ function Aviso({ titulo, texto, children }) {
 export function PaginaPantalla({ data }) {
   // La tele, toda la noche y sin nadie delante (lib/sesionViva.js).
   useSesionSiempreViva();
-  // Una sola pantalla por aparato: dos a la vez se pisarían el mando.
-  const [libre, setLibre] = useState(null);
-  useEffect(() => cogerCerrojoMusica(setLibre, undefined, NOMBRE_VENTANA_PANTALLA), []);
+  // Una sola pantalla por dispositivo: dos a la vez se pisarían el mando.
+  // La nueva sustituye a la anterior (v120.2, lib/ventanaMusica.js).
+  const [estado, setEstado] = useState(null);
+  useEffect(() => cogerCerrojoPantalla(setEstado), []);
   useEffect(() => {
     document.title = "Pantalla del evento";
   }, []);
+  // Sustituida: se cierra sola (la abrió Multimedia, así que puede).
+  useEffect(() => {
+    if (estado === "relevada") window.close();
+  }, [estado]);
 
-  if (libre === null) return <PantallaCargando />;
+  if (estado === null) return <PantallaCargando />;
   return (
     <div className="fixed inset-0" style={{ background: C.negro }}>
-      {libre ? <Reproductor data={data} /> : <Aviso titulo="La pantalla ya está abierta" texto="En otra ventana de este ordenador. Usa esa." />}
+      {estado === "libre" ? (
+        <Reproductor data={data} />
+      ) : estado === "esperando" ? (
+        <Aviso titulo="Cerrando la pantalla anterior…" texto="Esta la sustituye en un momento. Si no, cierra la otra ventana de la pantalla en este ordenador." />
+      ) : (
+        <Aviso titulo="Esta pantalla ya no se usa" texto="Se abrió otra en este ordenador. Puedes cerrar esta ventana." />
+      )}
     </div>
   );
 }
