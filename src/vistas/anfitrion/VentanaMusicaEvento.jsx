@@ -62,9 +62,12 @@ import {
   Check,
   RotateCcw,
   MonitorPlay,
+  Mic,
+  MicOff,
 } from "lucide-react";
 import { calcularHorasAbsolutas } from "../../lib/cronograma";
 import { useMandoMusica } from "../../lib/useMandoMusica";
+import { useMicroEmisor, useMicroReceptor } from "../../lib/useMicrofonoEvento";
 import {
   parteRecordada,
   recordarParte,
@@ -124,6 +127,10 @@ const ESTADOS_CANAL = {
 
 // Cómo se llama cada panel en el modo "mover paneles" (los de Vídeo,
 // v117: PanelVideo.jsx).
+// Lo encendido en rojo del mando: el silencio y el micrófono abierto (v119).
+const ENCENDIDO_ROJO = { background: "linear-gradient(180deg, #A63B45, #7E2630)", border: "1px solid rgba(255,255,255,0.22)" };
+const LETRA_SOBRE_ROJO = "#F2EDE3";
+
 const NOMBRES_PANEL = {
   bloques: "Bloques del cronograma",
   reproductor: "Reproducción",
@@ -313,6 +320,9 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // usando `audioRef.current` sin enterarse de que hay dos.
   const audioRef = useRef(null);
   const cortinillaRef = useRef(null);
+  // La voz del micrófono de emergencia (v119): un <audio> fijo más, que se
+  // desbloquea en el primer clic con los otros tres.
+  const microAudioRef = useRef(null);
   // Fundido en curso: { temporizador, saliente }. Se guarda para poder
   // cortarlo en seco si llega otro cambio de bloque encima.
   const fundidoRef = useRef(null);
@@ -802,12 +812,48 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     [esReproductor]
   );
 
-  const { conectado, estadoCanal, detalleCanal, hayReproductor, hayMando, reproductoresOtros, enviarOrden, enviarEstado } = useMandoMusica({
+  // ---------- Micrófono de emergencia (v119) ----------
+  // El móvil manda la voz y el ordenador que suena la pone por los
+  // altavoces (lib/useMicrofonoEvento.js). Mientras suena, la música baja a
+  // un tercio y, al cerrar, vuelve a donde estaba si nadie la ha tocado.
+  const bajadaMicroRef = useRef(null);
+  const alEmpezarMicro = useCallback(() => {
+    if (silenciadoRef.current) return;
+    const antes = volumenRef.current;
+    const bajo = Math.round(antes / 3);
+    bajadaMicroRef.current = { antes, bajo };
+    aplicarVolumen(bajo);
+  }, [aplicarVolumen]);
+  const alTerminarMicro = useCallback(() => {
+    const bajada = bajadaMicroRef.current;
+    bajadaMicroRef.current = null;
+    if (bajada && volumenRef.current === bajada.bajo && !silenciadoRef.current) aplicarVolumen(bajada.antes);
+  }, [aplicarVolumen]);
+  // El canal se abre más abajo: las señales salen por esta ref.
+  const enviarSenalRef = useRef(null);
+  const enviarSenalMicro = useCallback((senal) => enviarSenalRef.current?.(senal), []);
+  const microEmisor = useMicroEmisor({ enviarSenal: enviarSenalMicro, ventana });
+  const microReceptor = useMicroReceptor({
+    enviarSenal: enviarSenalMicro,
+    ventana,
+    activo: esReproductor,
+    audio: microAudioRef,
+    alEmpezar: alEmpezarMicro,
+    alTerminar: alTerminarMicro,
+  });
+  const alRecibirSenal = (senal) => {
+    microEmisor.alSenal(senal);
+    microReceptor.alSenal(senal);
+  };
+
+  const { conectado, estadoCanal, detalleCanal, hayReproductor, hayMando, reproductoresOtros, enviarOrden, enviarEstado, enviarSenal } = useMandoMusica({
     onOrden: alRecibirOrden,
     onEstado: alRecibirEstado,
+    onSenal: alRecibirSenal,
     rol,
     apagado: soloPantalla,
   });
+  enviarSenalRef.current = enviarSenal;
   // El aparato que le falta a este para poder trabajar: el mando espera
   // al ordenador y el ordenador espera al mando.
   const estaElOtro = esReproductor ? hayMando : hayReproductor;
@@ -935,8 +981,9 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     setAviso("");
     // Se "tocan" los dos elementos dentro del propio gesto real, para
     // que el navegador les conceda permiso a los dos de una vez.
-    // Los TRES: las dos pistas que se turnan y la cortinilla.
-    for (const ref of [audioUnoRef, audioDosRef, cortinillaRef]) {
+    // Los CUATRO: las dos pistas que se turnan, la cortinilla y la voz
+    // del micrófono de emergencia (v119).
+    for (const ref of [audioUnoRef, audioDosRef, cortinillaRef, microAudioRef]) {
       const el = ref.current;
       if (!el) continue;
       el.volume = porcentajeAVolumen(volumen);
@@ -1592,10 +1639,8 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             height: M.silencio,
             borderRadius: 14,
             ...tecla(false),
-            ...(silenciado
-              ? { background: "linear-gradient(180deg, #A63B45, #7E2630)", border: "1px solid rgba(255,255,255,0.22)" }
-              : {}),
-            color: silenciado ? "#F2EDE3" : P.oro,
+            ...(silenciado ? ENCENDIDO_ROJO : {}),
+            color: silenciado ? LETRA_SOBRE_ROJO : P.oro,
             flexShrink: 0,
             transition: SUAVE,
           }}
@@ -1630,6 +1675,50 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         </div>
         {botonVolumen(1)}
       </div>
+
+      {/* Micrófono de emergencia (v119, él: «solo para avisos y como una
+          medida auxiliar»). En el mando, el botón; en el ordenador, el
+          aviso de que está sonando. */}
+      {!esReproductor && (
+        <>
+          <div style={{ height: 1, background: P.linea, marginTop: 6, marginBottom: 6 }} />
+          <button
+            data-microfono={microEmisor.estado}
+            onClick={() => (microEmisor.estado === "cerrado" ? microEmisor.abrir() : microEmisor.cerrar())}
+            disabled={microEmisor.estado === "cerrado" && !hayReproductor}
+            className="flex items-center justify-center gap-2"
+            style={{
+              minHeight: 44,
+              borderRadius: 14,
+              ...tecla(microEmisor.estado === "conectando"),
+              ...(microEmisor.estado === "abierto" ? ENCENDIDO_ROJO : {}),
+              color: microEmisor.estado === "abierto" ? LETRA_SOBRE_ROJO : P.texto,
+              fontWeight: 600,
+              fontSize: M.texto,
+              opacity: microEmisor.estado === "cerrado" && !hayReproductor ? 0.5 : 1,
+              transition: SUAVE,
+            }}
+            title={hayReproductor ? "Lo que oye este móvil sale por los altavoces del ordenador" : "Falta el ordenador que reproduce el sonido"}
+          >
+            {microEmisor.estado === "abierto" ? <MicOff size={esMovil ? 20 : 17} /> : <Mic size={esMovil ? 20 : 17} />}
+            {microEmisor.estado === "cerrado" ? "Micrófono" : microEmisor.estado === "conectando" ? "Conectando…" : "Cerrar micrófono"}
+          </button>
+          {microEmisor.aviso && (
+            <span data-aviso-micro style={{ fontSize: M.texto - 1, color: P.texto, lineHeight: 1.35 }}>
+              {microEmisor.aviso}
+            </span>
+          )}
+        </>
+      )}
+      {esReproductor && microReceptor.escuchando && (
+        <div
+          data-micro-sonando
+          className="flex items-center justify-center gap-2"
+          style={{ minHeight: 40, borderRadius: 14, ...ENCENDIDO_ROJO, color: LETRA_SOBRE_ROJO, fontWeight: 600, fontSize: M.texto }}
+        >
+          <Mic size={esMovil ? 20 : 17} /> Suena el micrófono del móvil
+        </div>
+      )}
 
       {/* Cuánto destaca la cortinilla sobre la música. Solo en el
           reproductor: es un ajuste de una vez, de oído, y el número se
@@ -2171,6 +2260,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         />
       ))}
       <audio ref={cortinillaRef} src={cortinilla?.url} />
+      <audio ref={microAudioRef} data-micro-evento />
 
       {/* Cabecera con el RELOJ dentro: la hora y el retraso ya no
           necesitan una tarjeta propia, que era pura altura perdida. */}

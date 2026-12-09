@@ -10,12 +10,15 @@
 // eso este fichero NO necesita ningún cambio en schema.sql -- no hay
 // nada que guardar, solo que transmitir.
 //
-// Dos tipos de mensaje, en sentidos opuestos:
+// Tres tipos de mensaje. Los dos de siempre, en sentidos opuestos:
 // - "orden"  (mando -> reproductor): "pausa", "bloque 4", "volumen 60"...
 // - "estado" (reproductor -> mando): qué suena, en qué minuto, a qué
 //   volumen. Así el móvil pinta la realidad de lo que hace el Mac, en
 //   vez de suponerla -- si alguien toca el Mac a mano, el móvil se
 //   entera igual.
+// Y «senal» (v119), en los dos sentidos: lo que se dicen el móvil y el
+// ordenador para que el micrófono de emergencia los conecte
+// (lib/useMicrofonoEvento.js). La voz no pasa por aquí.
 //
 // `self: false`: quien manda un mensaje no lo recibe de vuelta. Sin
 // esto, el reproductor se contestaría a sí mismo cada vez que informa
@@ -52,7 +55,7 @@ function anunciarse(canal, rol) {
 // `apagado`: no se abre el canal. Lo usa el mando de quien solo llama a las
 // mesas (v114.1): ve solo «Mesas», del canal del vídeo, y al de la música
 // no tiene permiso de entrar (se quedaría reintentando toda la noche).
-export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NOMBRE_CANAL, apagado = false } = {}) {
+export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreCanal = NOMBRE_CANAL, apagado = false } = {}) {
   const canalRef = useRef(null);
   const reintentoRef = useRef(null);
   const [conectado, setConectado] = useState(false);
@@ -80,6 +83,8 @@ export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NO
   // canal entero. Con refs, el canal se abre una vez y se queda.
   const onOrdenRef = useRef(onOrden);
   const onEstadoRef = useRef(onEstado);
+  const onSenalRef = useRef(onSenal);
+  onSenalRef.current = onSenal;
   useEffect(() => {
     onOrdenRef.current = onOrden;
   }, [onOrden]);
@@ -183,6 +188,10 @@ export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NO
           ultimoMensajeRef.current = Date.now();
           onEstadoRef.current?.(payload);
         });
+        canal.on("broadcast", { event: "senal" }, ({ payload }) => {
+          ultimoMensajeRef.current = Date.now();
+          onSenalRef.current?.(payload);
+        });
 
         canal.subscribe((estado, error) => {
           setEstadoCanal(estado);
@@ -284,6 +293,16 @@ export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NO
     }
   }, []);
 
+  // Las señales del micrófono de emergencia (v119): igual que las órdenes,
+  // un mensaje perdido no puede tumbar nada.
+  const enviarSenal = useCallback((senal) => {
+    try {
+      canalRef.current?.send({ type: "broadcast", event: "senal", payload: senal });
+    } catch {
+      // El micrófono avisa solo si no conecta a tiempo.
+    }
+  }, []);
+
   return {
     conectado,
     estadoCanal,
@@ -301,5 +320,6 @@ export function useMandoMusica({ onOrden, onEstado, rol, canal: nombreCanal = NO
     aparato: ID_APARATO,
     enviarOrden,
     enviarEstado,
+    enviarSenal,
   };
 }

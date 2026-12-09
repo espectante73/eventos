@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "119",
+    cambios: [
+      "Multimedia → en el móvil (el mando), dentro de «Volumen», un botón «Micrófono» de emergencia, para avisos. Tocado, lo que oye el móvil (o el micrófono de solapa enchufado) sale por los altavoces del ordenador que reproduce el sonido. Tocado otra vez, se cierra.",
+      "Mientras suena, la música baja a un tercio y, al cerrar, vuelve a donde estaba. En el ordenador sale en rojo: «Suena el micrófono del móvil».",
+      "La voz va por la red y llega con un poco de retraso, como en una videollamada. Si el wifi no deja que el móvil y el ordenador se conecten, el móvil lo dice: entonces, probar con el móvil en datos (4G).",
+    ],
+  },
+  {
     version: "118",
     cambios: [
       "«Abrir sección…» tiene un botón nuevo, «Logística»: la organización previa, lo que ya se hizo. Dentro van Acomodación, Aniversarios, Colaboradores, Contabilidad e Invitados, cada uno con lo suyo de siempre. Fuera, a mano, quedan Configuración, Día del evento, Mi cuenta y Multimedia.",

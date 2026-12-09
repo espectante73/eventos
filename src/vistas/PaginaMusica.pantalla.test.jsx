@@ -125,6 +125,34 @@ describe("la página de Música", () => {
     }
   });
 
+  // v119 (él): «solo sería para avisos y como una medida auxiliar». En el
+  // mando, el botón del micrófono; apagado mientras no hay ordenador que
+  // suene. Cómo conecta, en lib/useMicrofonoEvento.test.jsx.
+  it("el móvil tiene «Micrófono», apagado sin ordenador que suene y encendido con él", async () => {
+    conCerrojos(true);
+    const matchMediaAntes = window.matchMedia;
+    window.matchMedia = () => ({ matches: true });
+    let vista;
+    try {
+      await act(async () => {
+        vista = montar(<PaginaMusica data={data} />);
+      });
+      const boton = () => document.body.querySelector("[data-microfono]");
+      expect(boton().textContent).toBe("Micrófono");
+      expect(boton().dataset.microfono).toBe("cerrado");
+      expect(boton().disabled).toBe(true);
+      vista.desmontar();
+      presencia.reproductoresOtros = 1;
+      await act(async () => {
+        vista = montar(<PaginaMusica data={data} />);
+      });
+      expect(boton().disabled).toBe(false);
+      vista.desmontar();
+    } finally {
+      window.matchMedia = matchMediaAntes;
+    }
+  });
+
   it("el ordenador: Audio y Vídeo juntos, o Solo mando; sin nada marcado no sigue; lo elegido se recuerda", async () => {
     conCerrojos(true);
     let vista;

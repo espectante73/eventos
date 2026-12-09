@@ -1,0 +1,302 @@
+// Micrófono de emergencia (v119, él: «solo sería para avisos y como una
+// medida auxiliar; es mejor tenerlo disponible que no tenerlo»).
+//
+// El móvil (el mando) manda lo que oye su micrófono —el suyo o el de
+// solapa enchufado— al ordenador que reproduce el sonido, y sale por los
+// mismos altavoces que la música. La voz va de un dispositivo a otro por
+// la red (WebRTC), sin pasar por ningún servidor nuestro: por el canal
+// del mando (useMandoMusica, evento «senal») solo viajan los mensajes
+// para que se encuentren.
+//
+// ⚠️ Lo que no se arregla desde aquí, y por eso es «de emergencia»:
+// - la voz llega algo tarde, como en una videollamada;
+// - hay wifis de locales que no dejan que dos dispositivos se hablen
+//   entre sí: entonces no conecta (con el móvil en datos, puede que sí);
+// - si el iPhone bloquea la pantalla, corta el micrófono: mientras está
+//   abierto se pide que la pantalla siga encendida.
+//
+// Mensajes, todos con su `sesion` (una cada vez que se abre):
+// - «oferta» (mando → todos): cómo llegar hasta el móvil;
+// - «respuesta» (ordenador → ese mando): cómo llegar hasta el ordenador;
+// - «elegido» (mando → todos): el primero que contestó; si hubiera otro
+//   ordenador sonando, ese suelta;
+// - «cerrar» (mando → todos).
+// Sin goteo de candidatos: cada lado espera a tener sus caminos (o 2,5 s)
+// y los manda todos de una vez. Menos mensajes, menos cosas que fallen.
+import { useCallback, useEffect, useRef, useState } from "react";
+
+// El servidor público de Google que solo le dice a cada dispositivo su
+// dirección vista desde fuera: gratis y sin cuenta. Hace falta cuando el
+// móvil va con datos y el ordenador con el wifi.
+const SERVIDORES = [{ urls: "stun:stun.l.google.com:19302" }];
+export const ESPERA_CANDIDATOS = 2500;
+// Lo que se espera a que conteste el ordenador y, después, a que conecte.
+export const ESPERA_RESPUESTA = 10000;
+// Un corte breve del wifi se recupera solo; pasado esto, se da por perdido.
+export const ESPERA_RECONEXION = 8000;
+
+// Norma 13: qué ha podido pasar y qué hacer.
+export const AVISOS_MICRO = {
+  sinNavegador: "Este navegador no deja usar el micrófono. En el iPhone, abre la app con Safari.",
+  sinPermiso: "No hay permiso para usar el micrófono. Tócalo otra vez y acepta cuando lo pregunte; si no pregunta, en Ajustes → Safari → Micrófono.",
+  sinOrdenador: "El ordenador que reproduce el sonido no contesta. Mira que tenga Multimedia abierto con «Audio».",
+  sinConexion: "El móvil y el ordenador no consiguen hablarse: el wifi no lo deja. Prueba con el móvil en datos (4G), sin wifi.",
+  cortado: "Se ha cortado el micrófono. Si se bloqueó la pantalla, vuelve a abrirlo.",
+};
+
+// Quién es este dispositivo para el micrófono: uno por carga de página
+// (las pruebas dan uno a cada dispositivo de mentira, con `id`).
+const ID_MICRO = Math.random().toString(36).slice(2);
+const nuevaSesion = () => Math.random().toString(36).slice(2);
+const crearConexion = (win) => new win.RTCPeerConnection({ iceServers: SERVIDORES });
+
+// Espera a tener todos los caminos posibles o, como mucho, `ms`.
+export function esperarCandidatos(pc, ms = ESPERA_CANDIDATOS, win = window) {
+  if (pc.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise((resolve) => {
+    let reloj = null;
+    const mirar = () => {
+      if (pc.iceGatheringState === "complete") listo();
+    };
+    function listo() {
+      win.clearTimeout(reloj);
+      pc.removeEventListener?.("icegatheringstatechange", mirar);
+      resolve();
+    }
+    reloj = win.setTimeout(listo, ms);
+    pc.addEventListener?.("icegatheringstatechange", mirar);
+  });
+}
+
+// El mando: abre y cierra. `estado`: "cerrado" | "conectando" | "abierto".
+export function useMicroEmisor({ enviarSenal, ventana, id = ID_MICRO } = {}) {
+  const win = ventana || window;
+  const [estado, setEstado] = useState("cerrado");
+  const [aviso, setAviso] = useState("");
+  const actual = useRef(null);
+  const enviarRef = useRef(enviarSenal);
+  enviarRef.current = enviarSenal;
+  const enviar = (mensaje) => {
+    try {
+      enviarRef.current?.(mensaje);
+    } catch {
+      // Un mensaje perdido no puede tumbar el mando.
+    }
+  };
+
+  const cerrar = useCallback(
+    (motivo = "") => {
+      const a = actual.current;
+      actual.current = null;
+      if (a) {
+        win.clearTimeout(a.espera);
+        enviar({ tipo: "cerrar", sesion: a.sesion });
+        a.stream?.getTracks().forEach((pista) => {
+          pista.onended = null;
+          pista.stop();
+        });
+        try {
+          a.pc?.close();
+        } catch {
+          // Ya estaba cerrada.
+        }
+        a.despierto?.release?.().catch(() => {});
+      }
+      setEstado("cerrado");
+      setAviso(motivo);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [win]
+  );
+
+  // Si no conecta a tiempo, se cierra diciendo por qué.
+  const vigilar = (a, motivo) => {
+    win.clearTimeout(a.espera);
+    a.espera = win.setTimeout(() => {
+      if (actual.current === a && a.pc?.connectionState !== "connected") cerrar(motivo);
+    }, ESPERA_RESPUESTA);
+  };
+
+  const abrir = useCallback(async () => {
+    if (actual.current) return;
+    setAviso("");
+    const medios = win.navigator?.mediaDevices;
+    if (!medios?.getUserMedia || !win.RTCPeerConnection) {
+      setAviso(AVISOS_MICRO.sinNavegador);
+      return;
+    }
+    const a = { sesion: nuevaSesion(), elegido: null };
+    actual.current = a;
+    setEstado("conectando");
+    let stream;
+    try {
+      // Sin «arreglos» del navegador: el control automático de volumen y
+      // el quitaecos, por altavoces, hacen que la voz suba y baje sola y
+      // que pite antes.
+      stream = await medios.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    } catch {
+      if (actual.current === a) {
+        actual.current = null;
+        setEstado("cerrado");
+        setAviso(AVISOS_MICRO.sinPermiso);
+      }
+      return;
+    }
+    // Cerrado mientras preguntaba el permiso.
+    if (actual.current !== a) {
+      stream.getTracks().forEach((pista) => pista.stop());
+      return;
+    }
+    a.stream = stream;
+    try {
+      const pc = crearConexion(win);
+      a.pc = pc;
+      stream.getTracks().forEach((pista) => {
+        pista.onended = () => actual.current === a && cerrar(AVISOS_MICRO.cortado);
+        pc.addTrack(pista, stream);
+      });
+      pc.onconnectionstatechange = () => {
+        if (actual.current !== a) return;
+        if (pc.connectionState === "connected") {
+          win.clearTimeout(a.espera);
+          setEstado("abierto");
+        } else if (pc.connectionState === "failed") cerrar(AVISOS_MICRO.sinConexion);
+      };
+      await pc.setLocalDescription(await pc.createOffer());
+      await esperarCandidatos(pc, ESPERA_CANDIDATOS, win);
+      if (actual.current !== a) return;
+      enviar({ tipo: "oferta", sesion: a.sesion, de: id, sdp: pc.localDescription.sdp });
+      vigilar(a, AVISOS_MICRO.sinOrdenador);
+      // La pantalla, encendida: si el iPhone la bloquea, corta el micrófono.
+      win.navigator.wakeLock
+        ?.request("screen")
+        .then((cerrojo) => {
+          if (actual.current === a) a.despierto = cerrojo;
+          else cerrojo.release().catch(() => {});
+        })
+        .catch(() => {});
+    } catch {
+      if (actual.current === a) cerrar(AVISOS_MICRO.sinConexion);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [win, cerrar]);
+
+  const alSenal = useCallback(
+    async (mensaje) => {
+      const a = actual.current;
+      if (!a?.pc || mensaje?.sesion !== a.sesion) return;
+      // Contesta el primero; si hubiera dos ordenadores, el otro suelta.
+      if (mensaje.tipo !== "respuesta" || a.elegido || mensaje.para !== id) return;
+      a.elegido = mensaje.de;
+      enviar({ tipo: "elegido", sesion: a.sesion, para: mensaje.de });
+      vigilar(a, AVISOS_MICRO.sinConexion);
+      try {
+        await a.pc.setRemoteDescription({ type: "answer", sdp: mensaje.sdp });
+      } catch {
+        if (actual.current === a) cerrar(AVISOS_MICRO.sinConexion);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cerrar, id]
+  );
+
+  useEffect(() => () => cerrar(), [cerrar]);
+
+  return { estado, aviso, abrir, cerrar, alSenal };
+}
+
+// El ordenador que reproduce el sonido: contesta, y lo que llega suena en
+// `audio` (un <audio> FIJO, desbloqueado en el primer clic con los demás:
+// Safari no deja sonar uno creado sobre la marcha). `alEmpezar` y
+// `alTerminar`: para bajar la música y volver a subirla.
+export function useMicroReceptor({ enviarSenal, ventana, activo, audio, alEmpezar, alTerminar, id = ID_MICRO } = {}) {
+  const win = ventana || window;
+  const [escuchando, setEscuchando] = useState(false);
+  const actual = useRef(null);
+  const refs = useRef({});
+  refs.current = { enviarSenal, activo, audio, alEmpezar, alTerminar };
+
+  const terminar = useCallback(
+    (sesion) => {
+      const a = actual.current;
+      if (!a || (sesion && a.sesion !== sesion)) return;
+      actual.current = null;
+      win.clearTimeout(a.corte);
+      try {
+        a.pc?.close();
+      } catch {
+        // Ya estaba cerrada.
+      }
+      const el = refs.current.audio?.current;
+      if (el?.srcObject) {
+        el.pause?.();
+        el.srcObject = null;
+      }
+      if (a.sonando) {
+        setEscuchando(false);
+        refs.current.alTerminar?.();
+      }
+    },
+    [win]
+  );
+
+  const alSenal = useCallback(
+    async (mensaje) => {
+      if (!mensaje) return;
+      if (mensaje.tipo === "cerrar") return terminar(mensaje.sesion);
+      if (mensaje.tipo === "elegido") {
+        if (mensaje.para !== id) terminar(mensaje.sesion);
+        return;
+      }
+      if (mensaje.tipo !== "oferta" || !refs.current.activo || !win.RTCPeerConnection) return;
+      // Una oferta nueva manda sobre la anterior (el móvil volvió a abrir).
+      terminar();
+      const a = { sesion: mensaje.sesion, sonando: false };
+      actual.current = a;
+      try {
+        const pc = crearConexion(win);
+        a.pc = pc;
+        pc.ontrack = (e) => {
+          const el = refs.current.audio?.current;
+          if (actual.current !== a || !el) return;
+          el.srcObject = e.streams?.[0] || new win.MediaStream([e.track]);
+          el.volume = 1;
+          el.play?.()?.catch?.(() => {});
+          // Lo menos posible de colchón: es un aviso en directo.
+          if (e.receiver && "jitterBufferTarget" in e.receiver) e.receiver.jitterBufferTarget = 0;
+        };
+        pc.onconnectionstatechange = () => {
+          if (actual.current !== a) return;
+          const s = pc.connectionState;
+          if (s === "connected") {
+            win.clearTimeout(a.corte);
+            if (!a.sonando) {
+              a.sonando = true;
+              setEscuchando(true);
+              refs.current.alEmpezar?.();
+            }
+          } else if (s === "failed" || s === "closed") terminar(a.sesion);
+          else if (s === "disconnected") {
+            win.clearTimeout(a.corte);
+            a.corte = win.setTimeout(() => terminar(a.sesion), ESPERA_RECONEXION);
+          }
+        };
+        await pc.setRemoteDescription({ type: "offer", sdp: mensaje.sdp });
+        await pc.setLocalDescription(await pc.createAnswer());
+        await esperarCandidatos(pc, ESPERA_CANDIDATOS, win);
+        if (actual.current !== a) return;
+        refs.current.enviarSenal?.({ tipo: "respuesta", sesion: a.sesion, de: id, para: mensaje.de, sdp: pc.localDescription.sdp });
+      } catch {
+        terminar(a.sesion);
+      }
+    },
+    [win, terminar, id]
+  );
+
+  useEffect(() => {
+    if (!activo) terminar();
+  }, [activo, terminar]);
+  useEffect(() => () => terminar(), [terminar]);
+
+  return { escuchando, alSenal };
+}
