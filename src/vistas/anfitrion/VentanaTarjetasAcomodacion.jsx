@@ -8,16 +8,25 @@
 // (v101.7): la hoja «Suelta», cada tarjeta en su archivo, y la descarga en
 // PDF o en PNG (lib/archivosImprenta.js).
 //
+// «Quiénes» (él, v120.3: «han habido cambios de última hora, algunos
+// confirmados no van por salud y han entrado nuevos, así que necesito poder
+// imprimir individualmente»; «solo es incluir una nueva opción a lo que ya
+// existe»): «Todos» o «Elegir», y se marcan en la lista. Cada tarjeta
+// elegida sale igual que con todos: su mesa y su letra de familia.
+//
 // A pantalla entera y con los botones ARRIBA, del lado del pulgar, como la
 // vista previa del acuse (v95, norma 5). Lo que se ve es lo que se
 // descarga: la vista previa y el PDF salen del mismo dibujo
 // (lib/tarjetasAcomodacion.js, norma 7).
 import { useEffect, useMemo, useState } from "react";
 import { Download, Palette } from "lucide-react";
-import { C, OP, DEDO, DORADO, inputStyle } from "../../theme";
+import { C, OP, R, DEDO, DORADO, inputStyle } from "../../theme";
 import { ModalFlotante } from "../../components/VentanaFlotante";
 import { Boton } from "../../components/Boton";
-import { Field, Desplegable } from "../../components/Formulario";
+import { Field, Desplegable, TextInput } from "../../components/Formulario";
+import { FilaMarcable } from "../../components/FilaMarcable";
+import { nombreCompleto } from "../../lib/formato";
+import { limpio } from "../../lib/edicionInvitados";
 import { descargarBlob } from "../../lib/descargas";
 import {
   ACABADOS,
@@ -129,7 +138,22 @@ export function VentanaTarjetasAcomodacion({
     setOpciones(nuevas);
     guardarOpciones(nuevas);
   };
-  const { tarjetas, sinMesa } = useMemo(() => tarjetasDeAcomodacion(invitados), [invitados]);
+  const { tarjetas: todas, sinMesa } = useMemo(() => tarjetasDeAcomodacion(invitados), [invitados]);
+  // «Quiénes»: todos o los elegidos (no se recuerda: es para un momento).
+  const [eligiendo, setEligiendo] = useState(false);
+  const [elegidos, setElegidos] = useState(() => new Set());
+  const [busca, setBusca] = useState("");
+  const tarjetas = useMemo(() => (eligiendo ? todas.filter((t) => elegidos.has(t.id)) : todas), [eligiendo, todas, elegidos]);
+  const marcar = (id, si) =>
+    setElegidos((antes) => {
+      const nuevos = new Set(antes);
+      if (si) nuevos.add(id);
+      else nuevos.delete(id);
+      return nuevos;
+    });
+  // Cada palabra, en cualquier orden («angel perez» o «perez angel»).
+  const palabras = limpio(busca).split(" ").filter(Boolean);
+  const enLista = palabras.length ? todas.filter((t) => palabras.every((p) => limpio(nombreCompleto(t)).includes(p))) : todas;
   // Lo que se dibuja: lo elegido y la fecha (que no se guarda: es de la base).
   const paraDibujar = useMemo(() => (fecha ? { ...opciones, fecha } : opciones), [opciones, fecha]);
   const { porHoja } = rejilla(opciones.hoja, opciones.formato);
@@ -292,8 +316,37 @@ export function VentanaTarjetasAcomodacion({
           <ElegirAcabado valor={elegido.id} onCambiar={(acabado) => elegir({ acabado })} muestras={muestras} />
         </Field>
       </div>
+      {/* Quiénes (v120.3): todos, o solo los que se marquen. */}
+      <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: "minmax(0, 0.8fr) minmax(0, 2.4fr)" }} data-quienes>
+        <Field label="Quiénes">
+          <Desplegable aria-label="Quiénes" value={eligiendo ? "elegir" : "todos"} onChange={(e) => setEligiendo(e.target.value === "elegir")} style={{ minHeight: DEDO }}>
+            <option value="todos">Todos</option>
+            <option value="elegir">Elegir</option>
+          </Desplegable>
+        </Field>
+        {eligiendo && (
+          <Field label={`Buscar · ${plural(tarjetas.length, "elegido", "elegidos")}`}>
+            <TextInput aria-label="Buscar invitado" placeholder="Nombre o apellido" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ minHeight: DEDO }} />
+          </Field>
+        )}
+      </div>
+      {eligiendo && (
+        <div className="mb-2" style={{ border: `1px solid ${C.line}`, borderRadius: R.caja, overflow: "hidden", maxHeight: "40vh", overflowY: "auto" }} data-lista-elegir>
+          {enLista.length ? (
+            enLista.map((t, i) => (
+              <FilaMarcable key={t.id} i={i} marcada={elegidos.has(t.id)} onMarcar={(si) => marcar(t.id, si)} nombre={nombreCompleto(t)} nota={`Mesa ${t.mesa}`} />
+            ))
+          ) : (
+            <p className="text-sm px-2 py-2" style={{ color: C.charcoal, opacity: OP.secundario }}>
+              Nadie con mesa se llama así.
+            </p>
+          )}
+        </div>
+      )}
       <p className="text-sm mb-1" style={{ color: C.ink }} data-resumen-tarjetas>
-        {!tarjetas.length
+        {eligiendo && !tarjetas.length
+          ? "Marca en la lista a quién imprimir."
+          : !tarjetas.length
           ? "Nadie tiene mesa todavía."
           : suelta
             ? `${plural(tarjetas.length, "tarjeta", "tarjetas")}, cada una en su archivo, de ${cm(papel.ancho)} × ${cm(papel.alto)} cm.`
@@ -339,7 +392,8 @@ export function VentanaTarjetasAcomodacion({
           Cómo se usa
         </summary>
         <p className="mt-2" style={{ opacity: OP.secundario }}>
-          «Para plegar»: corta por las rayas y dobla cada tarjeta por los puntos; queda de pie y el nombre se lee por los dos lados.
+          «Quiénes»: con «Elegir», marca en la lista a los que quieras (los de última hora) y salen solo sus tarjetas, cada una con su
+          mesa y su letra de familia, igual que con todos. «Para plegar»: corta por las rayas y dobla cada tarjeta por los puntos; queda de pie y el nombre se lee por los dos lados.
           «Una cara»: cada tarjeta, plana y del tamaño de una tarjeta bancaria; solo se corta, y caben más por hoja. «Cortar con» pone las marcas de
           cada forma de cortar: rayitas en los bordes para la guillotina, líneas enteras para tijera o cúter, y marcas en las esquinas para
           el plóter (cada marca de plóter tiene las suyas: confírmalo con quien corte). Salen mesa por mesa, y la letra pequeña de la

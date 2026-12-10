@@ -31,7 +31,7 @@ import { limpiarTelefono, telefonoValido, pideTelefono, AVISO_TELEFONO } from ".
 // usa el tablón para reconocer a un invitado.
 // Un texto sin mayúsculas, tildes ni espacios de más: así se comparan los
 // nombres (y, en «Nuevo invitado», las zonas y las familias).
-const limpio = (texto) =>
+export const limpio = (texto) =>
   String(texto || "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

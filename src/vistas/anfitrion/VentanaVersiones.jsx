@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "120.3",
+    cambios: [
+      "Tarjetas de acomodación: nueva opción «Quiénes». Con «Todos», como siempre; con «Elegir», se marcan en una lista (con buscador por nombre o apellido; dan igual las tildes) los invitados que se quieran y salen solo sus tarjetas, cada una con su mesa y su letra de familia. Para los cambios de última hora.",
+    ],
+  },
+  {
     version: "120.2",
     cambios: [
       "La pantalla de la tele: si se abre otra en el mismo ordenador (pasó al «Actualizar» con la pantalla abierta), la nueva sustituye a la anterior: la anterior se cierra sola y la nueva arranca. Antes la nueva se quedaba en negro para siempre, aunque se cerrara la otra.",

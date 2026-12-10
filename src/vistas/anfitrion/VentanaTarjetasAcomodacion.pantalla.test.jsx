@@ -5,11 +5,18 @@ import { it, expect, beforeEach } from "vitest";
 import { act } from "react";
 import { montar } from "../../pruebas/dibujar";
 import { VentanaTarjetasAcomodacion } from "./VentanaTarjetasAcomodacion";
+import { tarjetasDeAcomodacion } from "../../lib/tarjetasAcomodacion";
 
 const g = (id, nombre, apellido, mesa, extra = {}) => ({ id, nombre, apellido, mesa, confirmado: true, ...extra });
 const invitados = [...Array.from({ length: 12 }, (_, i) => g(String(i), `N${i}`, "Medina", 1 + (i % 3))), g("x", "Rosa", "Delgado", null)];
 
 beforeEach(() => window.localStorage.clear());
+
+const escribir = (input, valor) =>
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, valor);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 
 const muestra = (id) => `data:image/png;base64,${id}`;
 // Las hojas y las letras de la invitación: aquí no hay red; basta con algo.
@@ -315,5 +322,65 @@ it("si no llegan, la vista previa sale igual (sin ellas) y se dice", async () =>
   await esperar();
   expect(previa.at(-1)).toBeNull();
   expect(document.body.querySelector("[data-sin-adornos]").textContent).toContain("No se pudieron cargar el adorno y las letras");
+  vista.desmontar();
+});
+
+// v120.3 (él): «han habido cambios de última hora… necesito poder imprimir
+// individualmente»; «solo es incluir una nueva opción a lo que ya existe».
+it("«Quiénes» → «Elegir»: se busca sin tildes, se marcan y solo esas tarjetas salen (con su letra de familia, como con todas)", async () => {
+  const conTilde = [...invitados, g("p", "Ángel", "Pérez", 2)];
+  const vistas = [];
+  const pedidas = [];
+  const crear = URL.createObjectURL;
+  URL.createObjectURL = () => "blob:tarjetas";
+  const descargarTarjetas = (tarjetas) => (pedidas.push(tarjetas), Promise.resolve({ nombre: "tarjetas.pdf", blob: new Blob(["pdf"]), archivos: 1 }));
+  const vista = montar(
+    <VentanaTarjetasAcomodacion
+      invitados={conTilde}
+      onCerrar={() => {}}
+      vistaPrevia={(t) => (vistas.push(t.length), [])}
+      muestra={muestra}
+      cargarAdornos={cargarAdornos}
+      descargarTarjetas={descargarTarjetas}
+    />,
+  );
+  const resumen = () => document.body.querySelector("[data-resumen-tarjetas]").textContent;
+  const filas = () => [...document.body.querySelectorAll("[data-lista-elegir] label")];
+  expect(resumen()).toBe("13 tarjetas en 2 hojas A3, 9 por hoja.");
+  expect(document.body.querySelector("[data-lista-elegir]")).toBeNull();
+
+  const quienes = document.body.querySelector('[data-quienes] select[aria-label="Quiénes"]');
+  expect([...quienes.options].map((o) => o.textContent)).toEqual(["Todos", "Elegir"]);
+  act(() => {
+    quienes.value = "elegir";
+    quienes.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(resumen()).toBe("Marca en la lista a quién imprimir.");
+  expect(filas()).toHaveLength(13);
+  expect(document.body.querySelector('[data-descargar="pdf"]').disabled).toBe(true);
+
+  const busca = document.body.querySelector('input[aria-label="Buscar invitado"]');
+  escribir(busca, "angel perez");
+  expect(filas().map((f) => f.textContent)).toEqual(["Pérez, Ángel · Mesa 2"]);
+  act(() => filas()[0].querySelector("input").click());
+  escribir(busca, "");
+  act(() => filas()[0].querySelector("input").click());
+  expect(document.body.querySelector("[data-quienes]").textContent).toContain("Buscar · 2 elegidos");
+  expect(resumen()).toBe("2 tarjetas en 1 hoja A3, 9 por hoja.");
+  await esperar();
+  expect(vistas.at(-1)).toBe(2);
+
+  vista.pulsar(document.body.querySelector('[data-descargar="pdf"]'));
+  await esperar();
+  const todas = tarjetasDeAcomodacion(conTilde).tarjetas;
+  expect(pedidas.at(-1)).toEqual(todas.filter((t) => t.id === "p" || t.id === todas[0].id));
+
+  act(() => {
+    quienes.value = "todos";
+    quienes.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(resumen()).toBe("13 tarjetas en 2 hojas A3, 9 por hoja.");
+  expect(document.body.querySelector("[data-lista-elegir]")).toBeNull();
+  URL.createObjectURL = crear;
   vista.desmontar();
 });
