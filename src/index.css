@@ -192,6 +192,39 @@ button:disabled > .interruptor-haptico {
 .sello-cuenta-atras {
   animation: latido-cuenta-atras 3s ease-in-out infinite;
 }
+/* El día del evento, «¡Es hoy!» (v121, él: «más acentuado, más
+   protagonista»): crece más y echa un brillo dorado, con el confeti y los
+   fuegos de CelebracionEsHoy saliendo en su punto más alto. Un solo latido
+   suave (0-50-100 %): con más tramos se veía «escalonado». Los 3 s son
+   PERIODO_LATIDO de lib/celebracion.js (lo vigila celebracion.test.js). */
+@keyframes latido-es-hoy {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow:
+      0 8px 30px rgba(0, 0, 0, 0.35),
+      0 0 0 0 rgba(217, 183, 120, 0),
+      0 0 0 0 rgba(217, 183, 120, 0);
+  }
+  50% {
+    transform: scale(1.14);
+    box-shadow:
+      0 8px 30px rgba(0, 0, 0, 0.35),
+      0 0 22px 10px rgba(217, 183, 120, 0.7),
+      0 0 0 20px rgba(217, 183, 120, 0.16);
+  }
+}
+.sello-es-hoy {
+  animation: latido-es-hoy 3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sello-es-hoy {
+    animation: none;
+    box-shadow:
+      0 8px 30px rgba(0, 0, 0, 0.35),
+      0 0 0 4px rgba(217, 183, 120, 0.45);
+  }
+}
 /* La tarjeta de las fotos de la fiesta, destacada el día del evento
    (v85.5, él: «que se quede latiendo»): solo el halo dorado va y viene,
    sin crecer (en una tarjeta grande, crecer marea). Lento, como el sello. */

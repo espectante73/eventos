@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "121",
+    cambios: [
+      "El día del evento, el sello «¡Es hoy!» lo celebra: late más fuerte y, con cada latido (cada 3 s), sale confeti dorado, verde y blanco y suben tres cohetes que estallan en chispas. En la app (desde el sello de la esquina) y en el tablón de los invitados (desde el recuadro verde). No estorba: se puede tocar todo lo de debajo.",
+      "Con movimiento natural (boceto 3): el confeti cae con su peso, frena con el aire y se da la vuelta como un papel; las chispas se abren, caen despacio y se apagan. Con «Reducir movimiento» activado en el móvil, no sale.",
+    ],
+  },
+  {
     version: "120.4",
     cambios: [
       "Micrófono de emergencia: conecta mucho antes. Cada dispositivo esperaba siempre 2,5 s antes de mandar sus caminos; ahora los manda en cuanto tiene el de fuera (medido: de 2,5 s a 0,5 s por lado). Si el wifi no deja llegar a Google, espera lo de antes.",

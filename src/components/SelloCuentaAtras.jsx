@@ -7,9 +7,17 @@
 // En la capa del inicio (Z_INICIO, ver BarraVentanas): por encima del
 // formulario a pantalla entera del móvil y debajo de las ventanas flotantes,
 // que pueden taparlo (él, v74.5: «es para verlo al abrir»).
+//
+// El día del evento (v121, él): «¡Es hoy!» late más fuerte y lo celebra
+// con confeti y fuegos artificiales a su ritmo (CelebracionEsHoy), aquí y
+// en el tablón, también cuando el sello está `quieto`: lo eligió él viendo
+// el boceto con la tarjeta de las fotos latiendo a la vez.
+import { useRef, useState } from "react";
 import { C, R, S, T, FONDO_VERDE } from "../theme";
 import { cuentaAtrasEvento } from "../lib/formato";
+import { PERIODO_LATIDO } from "../lib/celebracion";
 import { Z_INICIO } from "./BarraVentanas";
+import { CelebracionEsHoy } from "./CelebracionEsHoy";
 
 export const TAM_SELLO = 76;
 const MARGEN_SELLO = 16;
@@ -25,31 +33,43 @@ const ROTULO = { fontFamily: "'IBM Plex Mono', monospace", fontSize: T.micro, le
 // late es la tarjeta de las fotos; dos latidos a la vez compiten.
 export function SelloCuentaAtras({ evento, hoy, enLinea = false, quieto = false }) {
   const cuenta = cuentaAtrasEvento(evento, hoy);
+  const selloRef = useRef(null);
+  // El latido va con el reloj de la página, el mismo que mira la
+  // celebración: así el confeti sale justo cuando el sello late más.
+  const [desfase] = useState(() => `-${(((globalThis.performance?.now?.() || 0) / 1000) % PERIODO_LATIDO).toFixed(3)}s`);
   if (!cuenta) return null;
+  const fiesta = cuenta.hoy;
+  const quietoDeVerdad = quieto && !fiesta;
   return (
-    <div
-      data-sello-cuenta-atras
-      aria-label={cuenta.hoy ? "Es hoy" : `${cuenta.arriba} ${cuenta.numero} ${cuenta.abajo}`}
-      // El latido y su halo, en index.css (.sello-cuenta-atras): dorado y
-      // verde, lento, como el de los otros sellos pero sin prisa (él).
-      className={`${quieto ? "" : "sello-cuenta-atras "}${enLinea ? "flex-shrink-0" : "fixed left-4 zurdo:left-auto zurdo:right-4"} flex flex-col items-center justify-center text-center pointer-events-none`}
-      data-quieto={quieto || undefined}
-      style={{
-        ...(enLinea ? {} : { bottom: MARGEN_SELLO, zIndex: Z_INICIO }),
-        ...(quieto ? { boxShadow: S.flotante } : {}),
-        width: TAM_SELLO,
-        height: TAM_SELLO,
-        borderRadius: R.redondo,
-        background: FONDO_VERDE,
-        color: C.goldClaro,
-        border: `2px solid ${C.gold}`,
-      }}
-    >
-      {cuenta.arriba && <div style={ROTULO}>{cuenta.arriba}</div>}
-      <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, lineHeight: 1, fontSize: cuenta.hoy ? T.normal : T.cifra }}>
-        {cuenta.numero}
+    <>
+      <div
+        ref={selloRef}
+        data-sello-cuenta-atras
+        data-es-hoy={fiesta || undefined}
+        aria-label={cuenta.hoy ? "Es hoy" : `${cuenta.arriba} ${cuenta.numero} ${cuenta.abajo}`}
+        // El latido y su halo, en index.css (.sello-cuenta-atras): dorado y
+        // verde, lento, como el de los otros sellos pero sin prisa (él).
+        className={`${fiesta ? "sello-es-hoy " : quietoDeVerdad ? "" : "sello-cuenta-atras "}${enLinea ? "flex-shrink-0" : "fixed left-4 zurdo:left-auto zurdo:right-4"} flex flex-col items-center justify-center text-center pointer-events-none`}
+        data-quieto={quietoDeVerdad || undefined}
+        style={{
+          ...(enLinea ? {} : { bottom: MARGEN_SELLO, zIndex: Z_INICIO }),
+          ...(quietoDeVerdad ? { boxShadow: S.flotante } : {}),
+          ...(fiesta ? { animationDelay: desfase } : {}),
+          width: TAM_SELLO,
+          height: TAM_SELLO,
+          borderRadius: R.redondo,
+          background: FONDO_VERDE,
+          color: C.goldClaro,
+          border: `2px solid ${C.gold}`,
+        }}
+      >
+        {cuenta.arriba && <div style={ROTULO}>{cuenta.arriba}</div>}
+        <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, lineHeight: 1, fontSize: cuenta.hoy ? T.normal : T.cifra }}>
+          {cuenta.numero}
+        </div>
+        {cuenta.abajo && <div style={ROTULO}>{cuenta.abajo}</div>}
       </div>
-      {cuenta.abajo && <div style={ROTULO}>{cuenta.abajo}</div>}
-    </div>
+      {fiesta && <CelebracionEsHoy selloRef={selloRef} />}
+    </>
   );
 }
