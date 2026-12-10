@@ -9,7 +9,10 @@
 // para que se encuentren.
 //
 // ⚠️ Lo que no se arregla desde aquí, y por eso es «de emergencia»:
-// - la voz llega algo tarde, como en una videollamada;
+// - la voz llega algo tarde, como en una videollamada (v120.4: afinado lo
+//   que depende de la app: paquetes de 10 ms, prioridad de voz en el wifi,
+//   colchón mínimo al recibir; lo demás son los altavoces o la tele, sobre
+//   todo si van por Bluetooth);
 // - hay wifis de locales que no dejan que dos dispositivos se hablen
 //   entre sí: entonces no conecta (con el móvil en datos, puede que sí);
 // - si el iPhone bloquea la pantalla, corta el micrófono: mientras está
@@ -21,8 +24,8 @@
 // - «elegido» (mando → todos): el primero que contestó; si hubiera otro
 //   ordenador sonando, ese suelta;
 // - «cerrar» (mando → todos).
-// Sin goteo de candidatos: cada lado espera a tener sus caminos (o 2,5 s)
-// y los manda todos de una vez. Menos mensajes, menos cosas que fallen.
+// Sin goteo de candidatos: cada lado espera a tener sus caminos y los
+// manda todos de una vez. Menos mensajes, menos cosas que fallen.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { normalizarAjustesMicro, gananciaMicro, corteGraves, umbralPuerta, nivelDb, siguientePuerta, AJUSTES_MICRO_DE_FABRICA } from "./ajustesMicro";
 
@@ -31,6 +34,13 @@ import { normalizarAjustesMicro, gananciaMicro, corteGraves, umbralPuerta, nivel
 // móvil va con datos y el ordenador con el wifi.
 const SERVIDORES = [{ urls: "stun:stun.l.google.com:19302" }];
 export const ESPERA_CANDIDATOS = 2500;
+// v120.4 (él: «el retardo del micro… mejorarlo»): el camino «de fuera»
+// (el que da el servidor de Google, srflx) llega en 0,04-0,1 s, pero el
+// navegador casi nunca da la búsqueda por terminada (en el Mac, ni en 6 s):
+// cada lado esperaba siempre los 2,5 s enteros. Ahora se manda en cuanto
+// llega ese camino, con este margen para los que vengan detrás. Si el wifi
+// no deja llegar a Google, se espera lo de antes.
+export const MARGEN_TRAS_FUERA = 400;
 // Lo que se espera a que conteste el ordenador y, después, a que conecte.
 export const ESPERA_RESPUESTA = 10000;
 // Un corte breve del wifi se recupera solo; pasado esto, se da por perdido.
@@ -53,21 +63,73 @@ const ID_MICRO = Math.random().toString(36).slice(2);
 const nuevaSesion = () => Math.random().toString(36).slice(2);
 const crearConexion = (win) => new win.RTCPeerConnection({ iceServers: SERVIDORES });
 
-// Espera a tener todos los caminos posibles o, como mucho, `ms`.
-export function esperarCandidatos(pc, ms = ESPERA_CANDIDATOS, win = window) {
+// v120.4: la voz en paquetes de 10 ms en vez de 20 (lo de fábrica de
+// Opus): el móvil espera menos para mandar cada trozo. Se le pide al móvil
+// en la respuesta del ordenador (a=ptime), que es lo que mira para elegir.
+export const PAQUETE_VOZ_MS = 10;
+export function conPaquetesCortos(sdp) {
+  if (typeof sdp !== "string" || !/^m=audio /m.test(sdp)) return sdp;
+  const salto = sdp.includes("\r\n") ? "\r\n" : "\n";
+  const lineas = sdp.split(salto);
+  const final = lineas.at(-1) === "" ? lineas.pop() : null;
+  const fuera = [];
+  let enAudio = false;
+  const cerrarAudio = () => enAudio && fuera.push(`a=ptime:${PAQUETE_VOZ_MS}`);
+  for (const linea of lineas) {
+    if (linea.startsWith("m=")) {
+      cerrarAudio();
+      enAudio = linea.startsWith("m=audio ");
+    } else if (enAudio && /^a=(max)?ptime:/.test(linea)) continue;
+    fuera.push(linea);
+  }
+  cerrarAudio();
+  if (final != null) fuera.push(final);
+  return fuera.join(salto);
+}
+
+// v120.4: la voz, con prioridad en el wifi (como una llamada): en un local
+// lleno de móviles, no espera detrás de lo demás. Si el navegador no lo
+// admite, sigue igual.
+export async function prioridadDeVoz(pc) {
+  for (const emisor of pc?.getSenders?.() || []) {
+    try {
+      const parametros = emisor.getParameters();
+      if (!parametros?.encodings?.length) continue;
+      parametros.encodings = parametros.encodings.map((e) => ({ ...e, priority: "high", networkPriority: "high" }));
+      await emisor.setParameters(parametros);
+    } catch {
+      // No lo admite: sin prioridad, como antes.
+    }
+  }
+}
+
+const esDeFuera = (candidato) => candidato?.type === "srflx" || / typ srflx/.test(candidato?.candidate || "");
+
+// Espera a tener todos los caminos posibles, o el de fuera y `margen` más,
+// o, como mucho, `ms`.
+export function esperarCandidatos(pc, ms = ESPERA_CANDIDATOS, win = window, margen = MARGEN_TRAS_FUERA) {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
   return new Promise((resolve) => {
     let reloj = null;
+    let tras = null;
     const mirar = () => {
       if (pc.iceGatheringState === "complete") listo();
     };
+    const alCandidato = (e) => {
+      if (tras == null && esDeFuera(e?.candidate)) tras = win.setTimeout(listo, margen);
+    };
     function listo() {
       win.clearTimeout(reloj);
+      win.clearTimeout(tras);
       pc.removeEventListener?.("icegatheringstatechange", mirar);
+      pc.removeEventListener?.("icecandidate", alCandidato);
       resolve();
     }
     reloj = win.setTimeout(listo, ms);
     pc.addEventListener?.("icegatheringstatechange", mirar);
+    pc.addEventListener?.("icecandidate", alCandidato);
+    // Por si ya había llegado antes de empezar a escuchar.
+    if (/ typ srflx/.test(pc.localDescription?.sdp || "")) tras = win.setTimeout(listo, margen);
   });
 }
 
@@ -195,7 +257,13 @@ export function useMicroEmisor({ enviarSenal, ventana, id = ID_MICRO } = {}) {
       enviar({ tipo: "elegido", sesion: a.sesion, para: mensaje.de });
       vigilar(a, AVISOS_MICRO.sinConexion);
       try {
-        await a.pc.setRemoteDescription({ type: "answer", sdp: mensaje.sdp });
+        try {
+          await a.pc.setRemoteDescription({ type: "answer", sdp: conPaquetesCortos(mensaje.sdp) });
+        } catch {
+          // Si este navegador no acepta el retoque, la respuesta tal cual.
+          await a.pc.setRemoteDescription({ type: "answer", sdp: mensaje.sdp });
+        }
+        prioridadDeVoz(a.pc);
       } catch {
         if (actual.current === a) cerrar(AVISOS_MICRO.sinConexion);
       }

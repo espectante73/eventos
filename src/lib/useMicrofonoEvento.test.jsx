@@ -6,11 +6,13 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { act } from "react";
 import { montar } from "../pruebas/dibujar";
-import { useMicroEmisor, useMicroReceptor, AVISOS_MICRO, ESPERA_RESPUESTA, ESPERA_RECONEXION } from "./useMicrofonoEvento";
+import { useMicroEmisor, useMicroReceptor, AVISOS_MICRO, ESPERA_RESPUESTA, ESPERA_RECONEXION, esperarCandidatos, ESPERA_CANDIDATOS, MARGEN_TRAS_FUERA, conPaquetesCortos, prioridadDeVoz } from "./useMicrofonoEvento";
 import { MANTENER_PUERTA } from "./ajustesMicro";
 
 const conexiones = [];
 class ConexionFalsa {
+  static respuesta = "respuesta";
+  static rechazaRetoque = false;
   constructor() {
     this.connectionState = "new";
     this.iceGatheringState = "complete";
@@ -24,12 +26,13 @@ class ConexionFalsa {
     return { type: "offer", sdp: "oferta" };
   }
   async createAnswer() {
-    return { type: "answer", sdp: "respuesta" };
+    return { type: "answer", sdp: ConexionFalsa.respuesta };
   }
   async setLocalDescription(d) {
     this.localDescription = d;
   }
   async setRemoteDescription(d) {
+    if (ConexionFalsa.rechazaRetoque && d.sdp?.includes("a=ptime:10")) throw new Error("InvalidModificationError");
     this.remoteDescription = d;
     if (d.type === "offer") this.ontrack?.({ streams: ["voz"], receiver: { jitterBufferTarget: 100 } });
   }
@@ -107,7 +110,34 @@ describe("micrófono de emergencia", () => {
     vista?.desmontar();
     vista = null;
     conexiones.length = 0;
+    ConexionFalsa.respuesta = "respuesta";
+    ConexionFalsa.rechazaRetoque = false;
     vi.useRealTimers();
+  });
+
+  // v120.4: el móvil recibe la respuesta pidiendo paquetes de 10 ms; si su
+  // navegador no lo acepta, la de siempre: el micro conecta igual.
+  it.each([
+    [false, "a=ptime:10"],
+    [true, "a=ptime:20"],
+  ])("paquetes de 10 ms (navegador que rechaza el retoque: %s) y conecta igual", async (rechaza, ptime) => {
+    ConexionFalsa.respuesta = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=rtpmap:111 opus/48000/2\r\na=ptime:20\r\n";
+    ConexionFalsa.rechazaRetoque = rechaza;
+    const bus = canal();
+    const salida = {};
+    const ventana = ventanaFalsa();
+    vista = montar(
+      <>
+        <Movil bus={bus} ventana={ventana} salida={salida} />
+        <Ordenador bus={bus} ventana={ventana} salida={salida} audio={audioFalso()} />
+      </>
+    );
+    await act(async () => salida.movil.abrir());
+    await esperar();
+    const [delMovil] = conexiones;
+    expect(delMovil.remoteDescription.sdp).toContain(ptime);
+    await pasar(delMovil, "connected");
+    expect(salida.movil.estado).toBe("abierto");
   });
 
   it("el móvil abre, el ordenador contesta, suena y la música baja; al cerrar, se apaga y vuelve", async () => {
@@ -355,5 +385,102 @@ describe("micrófono de emergencia", () => {
     await act(async () => vi.advanceTimersByTime(ESPERA_RECONEXION + 10));
     expect(salida.mac.escuchando).toBe(false);
     expect(avisos).toEqual(["baja", "sube"]);
+  });
+});
+
+// v120.4: el navegador casi nunca da la búsqueda por terminada; esperar los
+// 2,5 s enteros en cada lado era el retardo al abrir el micro.
+describe("cuándo se mandan los caminos", () => {
+  const buscando = () => {
+    const oyentes = {};
+    return {
+      iceGatheringState: "gathering",
+      localDescription: { sdp: "v=0" },
+      addEventListener: (tipo, f) => (oyentes[tipo] = f),
+      removeEventListener: (tipo) => delete oyentes[tipo],
+      llega: (candidato) => oyentes.icecandidate?.({ candidate: candidato }),
+      termina() {
+        this.iceGatheringState = "complete";
+        oyentes.icegatheringstatechange?.();
+      },
+      oyentes,
+    };
+  };
+  const listo = (promesa) => {
+    let hecho = false;
+    promesa.then(() => (hecho = true));
+    return () => hecho;
+  };
+  afterEach(() => vi.useRealTimers());
+
+  it("en cuanto llega el camino de fuera, se manda tras un margen corto (no los 2,5 s)", async () => {
+    vi.useFakeTimers();
+    const pc = buscando();
+    const hecho = listo(esperarCandidatos(pc));
+    pc.llega({ type: "host", candidate: "candidate:1 1 udp 1 192.168.1.5 50000 typ host" });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(hecho()).toBe(false);
+    pc.llega({ type: "srflx", candidate: "candidate:2 1 udp 1 80.1.2.3 50001 typ srflx" });
+    await vi.advanceTimersByTimeAsync(MARGEN_TRAS_FUERA - 1);
+    expect(hecho()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(hecho()).toBe(true);
+    expect(pc.oyentes).toEqual({});
+  });
+
+  it("también lo reconoce por el texto, si el navegador no dice el tipo, y si ya estaba antes de escuchar", async () => {
+    vi.useFakeTimers();
+    const pc = buscando();
+    const hecho = listo(esperarCandidatos(pc));
+    pc.llega({ candidate: "candidate:2 1 udp 1 80.1.2.3 50001 typ srflx raddr 0.0.0.0" });
+    await vi.advanceTimersByTimeAsync(MARGEN_TRAS_FUERA);
+    expect(hecho()).toBe(true);
+    const ya = buscando();
+    ya.localDescription.sdp = "v=0\r\na=candidate:2 1 udp 1 80.1.2.3 50001 typ srflx\r\n";
+    const hechoYa = listo(esperarCandidatos(ya));
+    await vi.advanceTimersByTimeAsync(MARGEN_TRAS_FUERA);
+    expect(hechoYa()).toBe(true);
+  });
+
+  it("si el wifi no deja llegar al de fuera, espera lo de antes; si termina la búsqueda, al momento", async () => {
+    vi.useFakeTimers();
+    const pc = buscando();
+    const hecho = listo(esperarCandidatos(pc));
+    pc.llega({ type: "host", candidate: "candidate:1 1 udp 1 192.168.1.5 50000 typ host" });
+    await vi.advanceTimersByTimeAsync(ESPERA_CANDIDATOS - 1);
+    expect(hecho()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(hecho()).toBe(true);
+    const otra = buscando();
+    const hechoOtra = listo(esperarCandidatos(otra));
+    otra.termina();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hechoOtra()).toBe(true);
+  });
+});
+
+// v120.4 (él: «afinar más la reducción de retardo del micro en la app»).
+describe("la voz, con menos retraso", () => {
+  const RESPUESTA = ["v=0", "o=- 1 2 IN IP4 127.0.0.1", "s=-", "t=0 0", "m=audio 9 UDP/TLS/RTP/SAVPF 111", "c=IN IP4 0.0.0.0", "a=rtpmap:111 opus/48000/2", "a=fmtp:111 minptime=10;useinbandfec=1", "a=ptime:20", "a=maxptime:60", "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "c=IN IP4 0.0.0.0", ""].join("\r\n");
+
+  it("pide paquetes de 10 ms solo en el audio, quitando lo que hubiera, y respeta los saltos de línea", () => {
+    const nueva = conPaquetesCortos(RESPUESTA);
+    expect(nueva.split("\r\n")).toEqual(["v=0", "o=- 1 2 IN IP4 127.0.0.1", "s=-", "t=0 0", "m=audio 9 UDP/TLS/RTP/SAVPF 111", "c=IN IP4 0.0.0.0", "a=rtpmap:111 opus/48000/2", "a=fmtp:111 minptime=10;useinbandfec=1", "a=ptime:10", "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "c=IN IP4 0.0.0.0", ""]);
+    // Con el audio al final y sin salto final, también.
+    expect(conPaquetesCortos("v=0\nm=audio 9 RTP/AVP 111\na=rtpmap:111 opus/48000/2")).toBe("v=0\nm=audio 9 RTP/AVP 111\na=rtpmap:111 opus/48000/2\na=ptime:10");
+    // Sin audio (o sin texto), tal cual.
+    expect(conPaquetesCortos("respuesta")).toBe("respuesta");
+    expect(conPaquetesCortos(undefined)).toBe(undefined);
+  });
+
+  it("la voz pide prioridad en el wifi; si el navegador no lo admite, sigue igual", async () => {
+    const puestos = [];
+    const bueno = { getParameters: () => ({ transactionId: "t", encodings: [{ active: true }] }), setParameters: async (p) => puestos.push(p) };
+    const terco = { getParameters: () => ({ encodings: [{}] }), setParameters: async () => { throw new Error("no"); } };
+    const vacio = { getParameters: () => ({ encodings: [] }), setParameters: vi.fn() };
+    await prioridadDeVoz({ getSenders: () => [terco, bueno, vacio] });
+    expect(puestos).toEqual([{ transactionId: "t", encodings: [{ active: true, priority: "high", networkPriority: "high" }] }]);
+    expect(vacio.setParameters).not.toHaveBeenCalled();
+    await expect(prioridadDeVoz(null)).resolves.toBeUndefined();
   });
 });

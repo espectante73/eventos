@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "120.4",
+    cambios: [
+      "Micrófono de emergencia: conecta mucho antes. Cada dispositivo esperaba siempre 2,5 s antes de mandar sus caminos; ahora los manda en cuanto tiene el de fuera (medido: de 2,5 s a 0,5 s por lado). Si el wifi no deja llegar a Google, espera lo de antes.",
+      "La voz llega algo antes: va en paquetes de 10 ms en vez de 20 (el móvil espera menos para mandar cada trozo) y con prioridad de voz en el wifi, para no esperar detrás de los demás móviles del local. Si el navegador no lo admite, sigue como antes.",
+    ],
+  },
+  {
     version: "120.3",
     cambios: [
       "Tarjetas de acomodación: nueva opción «Quiénes». Con «Todos», como siempre; con «Elegir», se marcan en una lista (con buscador por nombre o apellido; dan igual las tildes) los invitados que se quieran y salen solo sus tarjetas, cada una con su mesa y su letra de familia. Para los cambios de última hora.",
