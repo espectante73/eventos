@@ -12,8 +12,9 @@
 // ven los colaboradores y el DJ.
 //
 // «Tiempo real» (v109, boceto aprobado por él): quien puede marcar
-// (`puedeMarcar`: el anfitrión o el permiso «Marcar tiempos reales") tiene
-// el botón en la cabecera. Con él puesto, el círculo de cada paso se toca
+// (`puedeMarcar`: el permiso «Marcar tiempos reales") tiene el botón en la
+// cabecera. El anfitrión marca SOLO en Día del evento → Tiempo real
+// (`soloReal`, v121.1, él: «solo en un lugar»), no en Configuración. Con él puesto, el círculo de cada paso se toca
 // cuando ese paso empieza de verdad y apunta la hora del móvil
 // (lib/tiemposReales.js); a la derecha, la hora real y cuánto se desvía; bajo
 // la sombra verde, una línea dorada con lo que duró. Al final, «Fin real».

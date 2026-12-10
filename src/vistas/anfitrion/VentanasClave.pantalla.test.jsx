@@ -68,6 +68,17 @@ describe("el Cronograma se puede dibujar", () => {
     expect(html).toContain("data-cronograma-vertical");
   });
 
+  // v121.1 (él: «que solo se pueda activar el tiempo real en un solo lugar»,
+  // «solo en Día del evento»): aquí ya no hay botón «Tiempo real».
+  it("sin botón «Tiempo real»: se marca solo en Día del evento", () => {
+    const vista = montar(<VentanaConfigCronograma data={data} ventana={null} />);
+    expect(vista.contenedor.querySelector("[data-cronograma-vertical]")).not.toBeNull();
+    const botones = [...vista.contenedor.querySelectorAll("button")].map((b) => b.textContent);
+    expect(botones.some((t) => t.includes("Tiempo real"))).toBe(false);
+    expect(vista.contenedor.querySelector("[data-marca-real]")).toBeNull();
+    vista.desmontar();
+  });
+
   it("recién estrenado, sin ningún bloque guardado", () => {
     expect(() => dibujar({ evento: { ...evento, cronogramaBloques: [] } })).not.toThrow();
   });

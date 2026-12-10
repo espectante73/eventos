@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "121.1",
+    cambios: [
+      "«Tiempo real» se activa en un solo sitio: Día del evento → Tiempo real (con la alarma de los que faltan por entrar). En Configuración → Cronograma ya no está el botón: ahí se prepara el plan. Los colaboradores con permiso siguen marcando desde su panel.",
+    ],
+  },
+  {
     version: "121",
     cambios: [
       "El día del evento, el sello «¡Es hoy!» lo celebra: late más fuerte y, con cada latido (cada 3 s), sale confeti dorado, verde y blanco y suben tres cohetes que estallan en chispas. En la app (desde el sello de la esquina) y en el tablón de los invitados (desde el recuadro verde). No estorba: se puede tocar todo lo de debajo.",
