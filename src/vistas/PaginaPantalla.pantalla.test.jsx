@@ -46,13 +46,16 @@ const videos = () => [...document.body.querySelectorAll("video")];
 const visible = () => videos().find((v) => v.style.opacity === "1");
 
 describe("la pantalla de la tele", () => {
-  it("lleva su versión diminuta abajo a la izquierda (v122.1)", async () => {
+  it("lleva su versión diminuta abajo a la izquierda, legible sobre el Logo blanco (v122.1-122.2)", async () => {
     guardados = {};
     const vista = await abrir();
     const version = document.body.querySelector("[data-version-pantalla]");
     expect(version.textContent).toBe(`v${VERSION_APP}`);
-    expect(version.style.left).toBe("8px");
-    expect(version.style.bottom).toBe("6px");
+    // Hacia dentro (las teles recortan los bordes) y en su pastilla oscura:
+    // en blanco a secas no se veía sobre el Logo blanco (v122.2).
+    expect(version.style.left).toBe("3%");
+    expect(version.style.bottom).toBe("3%");
+    expect(version.style.background).not.toBe("");
     vista.desmontar();
   });
 

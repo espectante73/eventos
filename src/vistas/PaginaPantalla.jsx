@@ -483,8 +483,15 @@ function Reproductor({ data }) {
         <Aviso titulo="Falta el vídeo del logo" texto="Cárgalo en Multimedia → Vídeo, en este mismo ordenador." />
       )}
       {/* Su versión, diminuta abajo a la izquierda (v122.1, él: «apareciera
-          también chiquitito en la pantalla que se esté proyectando»). */}
-      <span data-version-pantalla className="absolute" style={{ left: 8, bottom: 6, fontSize: T.micro, color: C.blanco, opacity: OP.linea, pointerEvents: "none" }}>
+          también chiquitito en la pantalla que se esté proyectando»). En su
+          pastilla oscura: sola, en blanco, no se veía sobre el Logo, que es
+          blanco (v122.2, sus fotos). Algo hacia dentro: muchas teles
+          recortan los bordes de la imagen. */}
+      <span
+        data-version-pantalla
+        className="absolute"
+        style={{ left: "3%", bottom: "3%", padding: "1px 6px", borderRadius: R.caja, background: conAlfa(C.negro, 0.35), fontSize: T.micro, color: C.blanco, opacity: OP.secundario, pointerEvents: "none" }}
+      >
         v{VERSION_APP}
       </span>
       {!completa && (

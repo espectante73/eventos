@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "122.2",
+    cambios: [
+      "La versión de la tele no se veía a pantalla completa: era blanca sobre el Logo, que también es blanco. Ahora va en una pastilla oscura y un poco hacia dentro, porque muchas teles recortan los bordes de la imagen.",
+    ],
+  },
+  {
     version: "122.1",
     cambios: [
       "La pantalla de la tele lleva su versión, diminuta, abajo a la izquierda.",
