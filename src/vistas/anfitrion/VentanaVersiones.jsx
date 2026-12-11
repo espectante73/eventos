@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "122",
+    cambios: [
+      "Tiempo real y la pantalla de la tele, sincronizados: al marcar «Acreditación» sale el marcador (en la pantalla que ya lo tenía o, si no, en la 1); al marcar «Cóctel» se quita y vuelve el Logo; al marcar «Acomodación» empieza la primera mesa en todas las pantallas. Al momento, sin tocar el mando.",
+      "Solo al marcar: desmarcar no cambia la pantalla, y lo que se ponga después desde el mando manda. Pasar de mesa sigue siendo desde el mando. Vale también para el colaborador que marca Tiempo real, si su permiso le deja usar la pantalla.",
+    ],
+  },
+  {
     version: "121.2",
     cambios: [
       "Multimedia, el mando del móvil: al volver a mirarlo (tras bloquearlo o estar en otra app), comprueba la conexión al momento y, si se había cortado, la rehace sola en unos 2 segundos. Antes podía tardar casi un minuto, con el icono de la Wi-Fi tachado y las órdenes perdidas.",

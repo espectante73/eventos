@@ -26,8 +26,8 @@ import { enlaceNovedades, enlacePersonalDeFicha } from "../lib/url";
 import { subirFotoMatrimonio, useEnlaceFoto, CARPETA } from "../lib/fotosAlmacen";
 import { usePopupWindow } from "../lib/usePopupWindow";
 import { useMotorInvitaciones } from "../lib/useMotorInvitaciones";
-import { PERMISOS, ETIQUETAS_PERMISOS, tienePermiso, esDeEdicion, esDeLaApp } from "../lib/permisos";
-import { CronogramaVertical } from "../components/CronogramaVertical";
+import { PERMISOS, ETIQUETAS_PERMISOS, tienePermiso, esDeEdicion, esDeLaApp, botonesDelVideo } from "../lib/permisos";
+import { CronogramaConPantalla } from "../components/CronogramaConPantalla";
 import { marcasAbiertas } from "../lib/tiemposReales";
 import { C, R, T, OP, DORADO, conAlfa } from "../theme";
 import { URL_REPOSITORIO } from "../constants";
@@ -1279,6 +1279,7 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
   const puedeVerCronograma = tienePermiso(colaborador, PERMISOS.CRONOGRAMA_VER);
   // Marcar los tiempos reales en el cronograma (v109): con él, también lo ve.
   const puedeMarcarTiempos = tienePermiso(colaborador, PERMISOS.TIEMPOS_REALES);
+  const puedeHablarConPantalla = Object.values(botonesDelVideo({ colaborador })).some(Boolean);
   const [contabilidadAbierta, setContabilidadAbierta] = useState(false);
   // La lista y lo nuevo en ella (v92): lo usan el aviso rojo del inicio y la
   // ventana. Mirarla es tenerla abierta; ver el aviso no cuenta.
@@ -1671,7 +1672,10 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
           colaborador tiene el permiso «Ver el cronograma» (v102.1) o el de
           «Marcar tiempos reales» (v109, con su botón «Tiempo real»). */}
       {(evento.cronogramaVisibleColaboradores || puedeVerCronograma || puedeMarcarTiempos) && (
-        <CronogramaVertical
+        <CronogramaConPantalla
+          // Al marcar, la pantalla de la tele cambia sola (v122), si su
+          // permiso le deja hablar con ella; si no, marca igual.
+          conPantalla={puedeMarcarTiempos && marcasAbiertas({ fecha: evento.fecha }) && puedeHablarConPantalla}
           horaInicio={evento.cronogramaHoraInicio || "18:00"}
           bloques={evento.cronogramaBloques}
           reales={evento.cronogramaReales}
