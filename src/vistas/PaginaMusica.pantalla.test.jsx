@@ -7,7 +7,7 @@ import { act, useState } from "react";
 import { montar } from "../pruebas/dibujar";
 
 // Cuántos OTROS aparatos del canal dicen que suenan (v102.2).
-const presencia = vi.hoisted(() => ({ reproductoresOtros: 0 }));
+const presencia = vi.hoisted(() => ({ reproductoresOtros: 0, pantalla: false }));
 // El canal del vídeo (v113): lo que cuentan las pantallas y las órdenes.
 const video = vi.hoisted(() => ({ estado: null, ordenes: [] }));
 // El de la música: las órdenes del mando (v119.2, los ajustes del micro).
@@ -22,6 +22,7 @@ vi.mock("../lib/useMandoMusica", () => ({
     detalleCanal: "",
     hayReproductor: presencia.reproductoresOtros > 0,
     hayMando: false,
+    hayPantalla: presencia.pantalla,
     reproductoresOtros: presencia.reproductoresOtros,
     enviarOrden: (...orden) => (canal === "video-evento" ? video : musica).ordenes.push(orden),
     enviarEstado: () => {},
@@ -71,6 +72,7 @@ afterEach(() => {
   delete navigator.locks;
   localStorage.clear();
   presencia.reproductoresOtros = 0;
+  presencia.pantalla = false;
   almacen.pistas = {};
   almacen.videos = null;
   almacen.borrados = [];
@@ -771,6 +773,32 @@ describe("la página de Música", () => {
 
   // v114 (él): «llamar a los acomodadores según el listado de acomodadores
   // por la pantalla… una pantalla para cada mesa».
+  it("la pantalla está pero no cuenta nada (el móvil vuelve de estar bloqueado): «aún no contesta», nunca lo de la cuenta del anfitrión (v121.2)", async () => {
+    conCerrojos(true);
+    presencia.pantalla = true;
+    video.ordenes.length = 0;
+    let vista;
+    await act(async () => {
+      vista = montar(<PaginaMusica data={data} />);
+    });
+    await soloMando();
+    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await pulsar(boton("Vídeo"));
+    video.ordenes.length = 0;
+    for (const sel of ["[data-empezar-mesas]", "[data-empezar-marcador]"]) {
+      await pulsar(document.body.querySelector(sel));
+      expect(document.body.textContent).toContain("La pantalla aún no contesta");
+      expect(document.body.textContent).not.toContain("cuenta del anfitrión");
+      await pulsar(boton("Entendido"));
+    }
+    // Le pide que cuente, y no manda nada más.
+    const acciones = video.ordenes.map(([accion]) => accion);
+    expect(acciones).toContain("pedirEstado");
+    expect(acciones.every((a) => a === "pedirEstado")).toBe(true);
+    vista.desmontar();
+  });
+
   it("«Mesas»: la primera en todas a la vez, Anterior / Siguiente y Terminar; y avisa de la que no tiene los nombres", async () => {
     conCerrojos(true);
     video.ordenes.length = 0;

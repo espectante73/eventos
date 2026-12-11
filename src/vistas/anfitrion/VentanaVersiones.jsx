@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "121.2",
+    cambios: [
+      "Multimedia, el mando del móvil: al volver a mirarlo (tras bloquearlo o estar en otra app), comprueba la conexión al momento y, si se había cortado, la rehace sola en unos 2 segundos. Antes podía tardar casi un minuto, con el icono de la Wi-Fi tachado y las órdenes perdidas.",
+      "En ese rato, «Acomodación» y «Marcador» decían «Ábrelas con la cuenta del anfitrión» sin motivo: ahora dicen «La pantalla aún no contesta» y piden a la pantalla que se ponga al día.",
+    ],
+  },
+  {
     version: "121.1",
     cambios: [
       "«Tiempo real» se activa en un solo sitio: Día del evento → Tiempo real (con la alarma de los que faltan por entrar). En Configuración → Cronograma ya no está el botón: ahí se prepara el plan. Los colaboradores con permiso siguen marcando desde su panel.",

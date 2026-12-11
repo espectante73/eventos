@@ -7,8 +7,16 @@ import { act } from "react";
 import { montar } from "../pruebas/dibujar";
 
 const canal = vi.hoisted(() => ({ config: null, alSincronizar: null, presentes: {} }));
+// La conexión de toda la página (v121.2): cuántos latidos de comprobación.
+const conexion = vi.hoisted(() => ({ latidos: 0 }));
 vi.mock("../supabaseClient", () => ({
   supabase: {
+    realtime: {
+      isConnected: () => true,
+      connect() {},
+      sendHeartbeat: () => (conexion.latidos += 1),
+      onHeartbeat() {},
+    },
     channel: (_nombre, opciones) => {
       canal.config = opciones.config;
       return {
@@ -48,5 +56,18 @@ it("se presenta con su propia clave y no se cuenta entre los otros; dos que suen
   canal.presentes = { ...canal.presentes, otroMac: [{ rol: "reproductor" }] };
   await act(async () => canal.alSincronizar());
   expect(texto()).toBe("1|true|true");
+  vista.desmontar();
+});
+
+it("al volver a la vista, comprueba la conexión una sola vez aunque haya dos canales (v121.2)", async () => {
+  function Dos() {
+    useMandoMusica({ rol: "mando" });
+    useMandoMusica({ rol: "mando", canal: "video-evento" });
+    return null;
+  }
+  const vista = montar(<Dos />);
+  expect(conexion.latidos).toBe(0);
+  await act(async () => document.dispatchEvent(new Event("visibilitychange")));
+  expect(conexion.latidos).toBe(1);
   vista.desmontar();
 });

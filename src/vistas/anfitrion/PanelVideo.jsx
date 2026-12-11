@@ -360,6 +360,15 @@ export function PanelVideo({
   // Con la entrada de v115.3: el ordenador de la tele marca «Vídeo» al
   // entrar y la pantalla se abre sola.
   const TEXTO_SIN_PANTALLA = "Ábrela en el ordenador de la tele: entra en Multimedia y marca «VÍDEO».";
+  // Abierta, pero sin noticias suyas en los últimos segundos: casi siempre
+  // el móvil, que vuelve de estar bloqueado y reconecta. No es que le
+  // falten los nombres (v121.2, él: «me llegan mensajes… conéctate a la
+  // cuenta del anfitrión. Pero yo soy el anfitrión»). Se le pide que
+  // cuente, para que el siguiente toque ya valga.
+  const sinNoticias = () => {
+    enviarOrden("pedirEstado");
+    aviso("La pantalla aún no contesta", "Suele ser la conexión del móvil, que se recupera sola: espera unos segundos y vuelve a tocar.");
+  };
 
   const poner = (clave, titulo) => {
     if (!hayPantalla) {
@@ -384,6 +393,10 @@ export function PanelVideo({
       aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
       return;
     }
+    if (r.cuantas === 0) {
+      sinNoticias();
+      return;
+    }
     if (todasAnteriores) {
       avisarAnterior(r.anteriores);
       return;
@@ -406,6 +419,10 @@ export function PanelVideo({
     }
     if (!hayPantalla) {
       aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
+      return;
+    }
+    if (r.cuantas === 0) {
+      sinNoticias();
       return;
     }
     if (todasAnteriores) {

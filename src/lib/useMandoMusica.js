@@ -25,6 +25,7 @@
 // de su estado.
 import { useEffect, useRef, useState, useCallback } from "react";
 import { supabase } from "../supabaseClient";
+import { crearComprobador } from "./comprobarConexion";
 
 const NOMBRE_CANAL = "musica-evento";
 // La pantalla de la tele (v58): misma pieza, su propio canal. Cada canal
@@ -40,6 +41,14 @@ const SILENCIO_SOSPECHOSO = 12000;
 // por carga de página: si cambiara, cada repintado se contaría como un
 // aparato distinto en la lista de presentes.
 const ID_APARATO = Math.random().toString(36).slice(2);
+
+// Uno para toda la página (lib/comprobarConexion.js): la conexión es una
+// aunque la usen los dos canales del mando. Se crea al primer uso.
+let comprobador = null;
+const comprobarConexion = () => {
+  comprobador ??= crearComprobador(supabase.realtime);
+  comprobador();
+};
 
 // Anunciar el papel de este aparato. Envuelto en try como el resto de
 // llamadas a Realtime: nada de esto puede tumbar la ventana.
@@ -245,8 +254,17 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
     const alDespertar = () => {
       if (canalRef.current?.state !== "joined") programarReintento();
     };
-    document.addEventListener("visibilitychange", alDespertar);
-    window.addEventListener("online", alDespertar);
+    // Al volver de verdad (móvil desbloqueado, la página otra vez a la
+    // vista, la red de vuelta), «joined» no basta: la conexión puede estar
+    // muerta sin saberlo. Se comprueba enseguida (v121.2).
+    const alVolver = () => {
+      if (document.visibilityState === "hidden") return;
+      comprobarConexion();
+      alDespertar();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("pageshow", alVolver);
+    window.addEventListener("online", alVolver);
     window.addEventListener("focus", alDespertar);
 
     return () => {
@@ -254,8 +272,9 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
       clearTimeout(reintentoRef.current);
       reintentoRef.current = null;
       clearInterval(vigilante);
-      document.removeEventListener("visibilitychange", alDespertar);
-      window.removeEventListener("online", alDespertar);
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("pageshow", alVolver);
+      window.removeEventListener("online", alVolver);
       window.removeEventListener("focus", alDespertar);
       if (canalRef.current) supabase.removeChannel(canalRef.current);
       canalRef.current = null;
