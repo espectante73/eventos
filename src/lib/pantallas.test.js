@@ -179,8 +179,8 @@ describe("una pantalla con una versión anterior", () => {
   });
 
   it("lo dice con su número y qué hacer", () => {
-    expect(textoAnteriores([2])).toBe("La pantalla 2 tiene una versión anterior: ciérrala y vuelve a abrirla en su ordenador (Multimedia → Vídeo → «Abrir la pantalla»).");
-    expect(textoAnteriores([2, 3])).toBe("Las pantallas 2 y 3 tienen una versión anterior: ciérralas y vuelve a abrirlas en su ordenador (Multimedia → Vídeo → «Abrir la pantalla»).");
+    expect(textoAnteriores([2])).toBe("La pantalla 2 tiene una versión anterior: cuando no se esté viendo nada importante, haz clic en ella, recárgala (Comando + R en el Mac) y pulsa «Pantalla completa».");
+    expect(textoAnteriores([2, 3])).toBe("Las pantallas 2 y 3 tienen una versión anterior: cuando no se esté viendo nada importante, haz clic en cada una, recárgalas (Comando + R en el Mac) y pulsa «Pantalla completa».");
   });
 });
 

@@ -31,6 +31,7 @@ import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos } from "../lib/almacenPistas";
 import { porcentajeAVolumen } from "../lib/volumen";
 import { VERSION_APP } from "../constants";
+import { anunciarVersionTele } from "../lib/versionTele";
 import { cogerCerrojoPantalla, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
 import {
   NUMEROS_PANTALLA,
@@ -420,6 +421,10 @@ function Reproductor({ data }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poniendo, urls, numero, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, marcador, enviarEstado]);
 
+  // Su versión, a las demás ventanas de este ordenador (v122.1,
+  // lib/versionTele.js): si queda atrás, la principal lo avisa.
+  useEffect(() => anunciarVersionTele(VERSION_APP), []);
+
   // Pantalla completa, y que el Mac no se duerma mientras está abierta.
   useEffect(() => {
     const alCambiar = () => setCompleta(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
@@ -477,6 +482,11 @@ function Reproductor({ data }) {
       {urls && !urls[VIDEO_REPOSO] && indiceMesa == null && !conMarcador && (
         <Aviso titulo="Falta el vídeo del logo" texto="Cárgalo en Multimedia → Vídeo, en este mismo ordenador." />
       )}
+      {/* Su versión, diminuta abajo a la izquierda (v122.1, él: «apareciera
+          también chiquitito en la pantalla que se esté proyectando»). */}
+      <span data-version-pantalla className="absolute" style={{ left: 8, bottom: 6, fontSize: T.micro, color: C.blanco, opacity: OP.linea, pointerEvents: "none" }}>
+        v{VERSION_APP}
+      </span>
       {!completa && (
         <div className="absolute left-0 right-0 bottom-0 flex justify-center pb-6">
           {/* Sobre un fondo oscuro: el logo es claro, y el texto claro

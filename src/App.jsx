@@ -4,6 +4,7 @@ import { useLedgerData } from "./useLedgerData";
 import { supabase, supabaseConfigurado } from "./supabaseClient";
 import { getRolFromUrl, getEmailCrearCuentaFromUrl, getTokenTablonFromUrl, getTokenDjFromUrl, getCodigoAcreditarFromUrl } from "./lib/url";
 import { esVistaMusica, esVistaPantalla } from "./lib/ventanaMusica";
+import { vigilarVersionTele, teleAtrasada, COMO_PONERLA_AL_DIA } from "./lib/versionTele";
 import { PERMISOS, tienePermiso, botonesDelVideo } from "./lib/permisos";
 import { fueraPorPruebas } from "./lib/modoPruebas";
 import { C, OP, S, conAlfa } from "./theme";
@@ -269,6 +270,11 @@ export default function App() {
     };
   }, []);
 
+  // La pantalla de la tele de este mismo ordenador, si va atrasada (v122.1,
+  // lib/versionTele.js). La propia pantalla no se vigila a sí misma.
+  const [versionTele, setVersionTele] = useState(null);
+  useEffect(() => (vistaPantalla ? undefined : vigilarVersionTele(setVersionTele)), [vistaPantalla]);
+
   // Los letreros de arriba (Modo Pruebas y el aviso de versión) van en UNA
   // caja, y lo que reservan arriba la página y las ventanas es lo que mide
   // esa caja: el aviso ocupa más o menos líneas según lo que cuente.
@@ -515,6 +521,7 @@ export default function App() {
   // VentanaConfigModoPruebas.jsx).
   const modoPruebas = Boolean(data.evento?.modoPruebasActivo);
   const aviso = textoAvisoVersion({ actual: VERSION_APP, nueva: versionNueva, esAnfitrion: data.esAnfitrion });
+  const teleVieja = teleAtrasada(versionTele, VERSION_APP);
 
   return (
     <div
@@ -528,7 +535,7 @@ export default function App() {
         boxSizing: "border-box",
       }}
     >
-      {(modoPruebas || hayNuevaVersion) && (
+      {(modoPruebas || hayNuevaVersion || teleVieja) && (
         <div ref={refBanners} className="fixed left-0 right-0" style={{ top: 0, zIndex: 61, boxShadow: S.flotante }}>
           {modoPruebas && (
             <div
@@ -539,6 +546,11 @@ export default function App() {
             >
               <span className="truncate">🧪 MODO PRUEBAS ACTIVO — todo lo que se haga se restaurará al desactivarlo</span>
             </div>
+          )}
+          {teleVieja && (
+            <p data-aviso-tele className="px-4 py-2 text-sm font-semibold" style={{ minHeight: ALTO_LETRERO, background: C.wax, color: C.blanco }}>
+              {`La pantalla de la tele va en la v${versionTele} y esta ventana en la v${VERSION_APP}: ${COMO_PONERLA_AL_DIA}`}
+            </p>
           )}
           {hayNuevaVersion && <AvisoActualizar titulo={aviso.titulo} texto={aviso.texto} onActualizar={() => window.location.reload()} />}
         </div>

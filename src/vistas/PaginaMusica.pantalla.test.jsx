@@ -767,7 +767,7 @@ describe("la página de Música", () => {
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     await act(async () => boton("Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     await act(async () => video.estado({ aparato: "a", numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true } }));
-    expect(document.body.querySelector("[data-avisos-pantallas]").textContent).toContain("La pantalla 1 tiene una versión anterior: ciérrala y vuelve a abrirla");
+    expect(document.body.querySelector("[data-avisos-pantallas]").textContent).toContain("La pantalla 1 tiene una versión anterior: cuando no se esté viendo nada importante, haz clic en ella, recárgala");
     vista.desmontar();
   });
 
@@ -1047,7 +1047,7 @@ describe("la página de Música", () => {
     await act(async () => video.estado({ aparato: "a", version: "114.1", numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, mesas: { titulos: ["Mesa 9"], indice: null } }));
     await pulsar(de("[data-empezar-marcador]"));
     expect(document.body.textContent).toContain("La pantalla tiene una versión anterior");
-    expect(document.body.textContent).toContain("ciérrala y vuelve a abrirla");
+    expect(document.body.textContent).toContain("recárgala (Comando + R en el Mac)");
     expect(document.body.textContent).not.toContain("no tienen los nombres");
     expect(video.ordenes.some(([accion]) => accion === "marcador")).toBe(false);
     vista.desmontar();

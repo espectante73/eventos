@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "122.1",
+    cambios: [
+      "La pantalla de la tele lleva su versión, diminuta, abajo a la izquierda.",
+      "Si en el mismo Mac se actualiza la app y la tele se queda con la versión anterior, la ventana principal lo avisa arriba: cuando no se esté viendo nada importante, clic en la ventana de la tele, Comando + R y «Pantalla completa». No se recarga sola: saldría de pantalla completa delante de los invitados. El mando dice lo mismo de las pantallas de otros ordenadores.",
+      "Esta vez, la tele abierta todavía no lo trae: hay que recargarla a mano una vez.",
+    ],
+  },
+  {
     version: "122",
     cambios: [
       "Tiempo real y la pantalla de la tele, sincronizados: al marcar «Acreditación» sale el marcador (en la pantalla que ya lo tenía o, si no, en la 1); al marcar «Cóctel» se quita y vuelve el Logo; al marcar «Acomodación» empieza la primera mesa en todas las pantallas. Al momento, sin tocar el mando.",

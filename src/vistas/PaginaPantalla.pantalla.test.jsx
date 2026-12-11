@@ -46,6 +46,16 @@ const videos = () => [...document.body.querySelectorAll("video")];
 const visible = () => videos().find((v) => v.style.opacity === "1");
 
 describe("la pantalla de la tele", () => {
+  it("lleva su versión diminuta abajo a la izquierda (v122.1)", async () => {
+    guardados = {};
+    const vista = await abrir();
+    const version = document.body.querySelector("[data-version-pantalla]");
+    expect(version.textContent).toBe(`v${VERSION_APP}`);
+    expect(version.style.left).toBe("8px");
+    expect(version.style.bottom).toBe("6px");
+    vista.desmontar();
+  });
+
   it("sin el vídeo del logo, lo dice y no pone nada", async () => {
     guardados = {};
     const vista = await abrir();

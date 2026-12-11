@@ -118,12 +118,17 @@ export function resumenPantallas(pantallas = {}, videos = [], version = null) {
   };
 }
 
+// Lo que se hace con una pantalla atrasada (v122.1): recargarla donde está,
+// sin cerrarla. Lo dicen el mando y la ventana principal del Mac
+// (lib/versionTele.js), con las mismas palabras.
+export const COMO_PONERLA_AL_DIA = "cuando no se esté viendo nada importante, haz clic en ella, recárgala (Comando + R en el Mac) y pulsa «Pantalla completa».";
+
 // «La pantalla 1 tiene una versión anterior…» / «Las pantallas 1 y 2…».
 export function textoAnteriores(numeros) {
   const nombres = numeros.map((n) => (n == null ? "sin número" : String(n)));
-  const que = "ciérrala y vuelve a abrirla en su ordenador (Multimedia → Vídeo → «Abrir la pantalla»).";
+  const que = COMO_PONERLA_AL_DIA;
   if (nombres.length === 1) return `La pantalla ${nombres[0]} tiene una versión anterior: ${que}`;
-  return `Las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)} tienen una versión anterior: ${que.replace("ciérrala", "ciérralas").replace("abrirla", "abrirlas")}`;
+  return `Las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)} tienen una versión anterior: ${que.replace("haz clic en ella, recárgala", "haz clic en cada una, recárgalas")}`;
 }
 
 // «La pantalla 2 no tiene los nombres…» / «Las pantallas 2 y 3…». Sin
