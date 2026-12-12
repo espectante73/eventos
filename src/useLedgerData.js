@@ -305,13 +305,18 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
   // mueve). Ver lib/useCanalAsistencia.js -- solo corrige ESE campo del
   // invitado que llega en el mensaje; el refresco periódico sigue
   // siendo la fuente de verdad.
-  const { avisarLlegada, conectado: asistenciaEnVivo } = useCanalAsistencia((id, presente) => {
-    setInvitados((previos) => {
-      const siguientes = previos.map((g) => (g.id === id ? { ...g, presente } : g));
-      invitadosRef.current = siguientes;
-      return siguientes;
-    });
-  });
+  // Solo con papel (anfitrión o colaborador): App monta esto para todos,
+  // también para quien abre el tablón sin cuenta (v122.5).
+  const { avisarLlegada, conectado: asistenciaEnVivo } = useCanalAsistencia(
+    (id, presente) => {
+      setInvitados((previos) => {
+        const siguientes = previos.map((g) => (g.id === id ? { ...g, presente } : g));
+        invitadosRef.current = siguientes;
+        return siguientes;
+      });
+    },
+    { activo: Boolean(rol) }
+  );
 
   // Una llegada marcada en ESTA sesión (v111.5, la alarma de «Tiempo
   // real»): se aplica ya aquí, sin esperar al canal (por si no está

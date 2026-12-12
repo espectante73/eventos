@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "122.5",
+    cambios: [
+      "Arreglo visto en el registro de Supabase de la noche del evento: cada invitado con el tablón abierto (y el enlace del DJ, y la pantalla de entrar) intentaba entrar cada 2 segundos en el canal de las llegadas, que es solo del anfitrión y los colaboradores. Supabase lo rechazaba y apuntaba un error cada vez: miles en un día. Ahora solo lo intenta quien puede entrar.",
+    ],
+  },
+  {
     version: "122.4",
     cambios: [
       "Pantallas que se ponen al día solas: una orden que no llega a una pantalla (su conexión falla un rato) ya no la deja atrás para siempre. Cada pantalla cuenta las órdenes que ha visto y, si oye a otra que va por delante, copia lo que ve esa: el mismo vídeo en el mismo punto, la pausa, las mesas, el marcador y cuál suena. Pasó en el evento: la principal se quedó con el karaoke mientras las demás obedecían.",

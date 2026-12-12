@@ -24,7 +24,12 @@ import { supabase } from "../supabaseClient";
 
 const NOMBRE_CANAL = "asistencia-evento";
 
-export function useCanalAsistencia(onLlegada) {
+// `activo`: solo con un papel que pueda entrar (anfitrión o colaborador).
+// Sin él, Supabase rechaza el canal y el vigilante lo reintentaba cada 2
+// segundos mientras la página siguiera abierta: cada invitado con el
+// tablón, el enlace del DJ o la pantalla de entrar (v122.5, el registro de
+// Supabase: miles de «Unauthorized… asistencia-evento» la noche del evento).
+export function useCanalAsistencia(onLlegada, { activo = true } = {}) {
   const canalRef = useRef(null);
   // Si el canal está unido de verdad. Se enseña en pantalla (marcador de
   // llegada) porque ya nos pasó con el mando de la música: sin un
@@ -40,6 +45,10 @@ export function useCanalAsistencia(onLlegada) {
   }, [onLlegada]);
 
   useEffect(() => {
+    if (!activo) {
+      setConectado(false);
+      return undefined;
+    }
     let vivo = true;
 
     // Todo dentro de un try: `subscribe()` llama por dentro a
@@ -120,7 +129,7 @@ export function useCanalAsistencia(onLlegada) {
       if (canalRef.current) supabase.removeChannel(canalRef.current);
       canalRef.current = null;
     };
-  }, []);
+  }, [activo]);
 
   const avisarLlegada = (id, presente) => {
     try {
