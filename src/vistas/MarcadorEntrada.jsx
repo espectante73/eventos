@@ -3,8 +3,8 @@
 // elegir»): a la izquierda, uno encima del otro, «Ya están» y «Faltan»
 // cada uno en su recuadro, con relleno (D4) o solo el borde (D5); a la
 // derecha, en tres columnas, una pastilla por familia, de la A a la Z, que
-// se marca al acreditarla: dentro, en verde; a medias, con el borde verde
-// y «1/4».
+// se rellena de verde según llega la familia, con «1/4» (v122.3), y entera
+// cuando están todos.
 //
 // Se dibuja en un lienzo fijo de 1920 × 1080 (la tele) que se escala
 // entero a la pantalla. En vertical, solo los dos números: las pastillas
@@ -22,8 +22,9 @@ const ANCHO = 1920;
 const ALTO = 1080;
 const NUMEROS = 760; // el ancho de la columna de los números
 const CAJA = { ancho: 680, aire: 60, rotulo: 64, numero: 320, arriba: 26, abajo: 34, hueco: 14, canto: 3, espacio: 5 };
-const LISTA = { columnas: 3, margen: 12, derecha: 12, fila: 8, columna: 12, letra: 24, alto: 0.62, canto: 2, aMedias: 3, relleno: 12 };
-const CAMBIO = "background-color .6s ease, color .6s ease, border-color .6s ease";
+const LISTA = { columnas: 3, margen: 12, derecha: 12, fila: 8, columna: 12, letra: 24, alto: 0.62, canto: 2, relleno: 12 };
+const CAMBIO = "border-color .6s ease";
+const RELLENO = "clip-path .6s ease";
 const MONO = "'IBM Plex Mono', monospace";
 const SERIF = "'Fraunces', serif";
 
@@ -81,36 +82,51 @@ function Numeros({ yaEstan, faltan, relleno }) {
   );
 }
 
-// La pastilla de una familia: champán como en Acomodación; dentro, en
-// verde con la letra champán (como quien llegó en la Lista); a medias, con
-// el borde verde y «1/4».
+// La pastilla de una familia: champán como en Acomodación; se va
+// rellenando de verde según llega la familia (v122.3, él: «los números son
+// instantáneos, los nombres no»: a medias solo cambiaba el borde y «2/3», y
+// en la tele parecía quieta), y entera en verde cuando están todos. Dos
+// capas con el mismo texto: encima, la verde, recortada a lo que ha
+// llegado; el nombre se lee igual sobre las dos partes.
 function Pastilla({ familia, letra }) {
   const llegada = llegadaFamilia(familia);
-  const dentro = llegada === "dentro";
-  const aMedias = llegada === "aMedias";
+  const parte = familia.cuantos > 0 ? Math.min(1, familia.llegados / familia.cuantos) : 0;
+  const contenido = (
+    <>
+      <span className="truncate min-w-0">{familia.nombre}</span>
+      <b style={{ fontFamily: SERIF, fontWeight: 700, flexShrink: 0 }}>{cifraLlegada(familia)}</b>
+    </>
+  );
+  const capa = { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: LISTA.columna, padding: `0 ${LISTA.relleno}px` };
   return (
     <div
       data-pastilla-llegada={llegada}
       data-familia-marcador={familia.nombre}
-      className="flex items-center justify-between min-w-0"
+      className="relative min-w-0"
       style={{
-        gap: LISTA.columna,
-        padding: `0 ${LISTA.relleno}px`,
         borderRadius: R.caja,
-        border: `${aMedias ? LISTA.aMedias : LISTA.canto}px solid ${dentro || aMedias ? C.ink : C.gold}`,
-        background: dentro ? C.ink : C.goldClaro,
-        color: dentro ? C.goldClaro : C.ink,
+        border: `${LISTA.canto}px solid ${llegada === "fuera" ? C.gold : C.ink}`,
+        background: C.goldClaro,
+        color: C.ink,
         fontFamily: "'Inter', sans-serif",
         fontSize: letra,
-        fontWeight: dentro ? 600 : 500,
+        fontWeight: llegada === "dentro" ? 600 : 500,
         whiteSpace: "nowrap",
         overflow: "hidden",
         boxSizing: "border-box",
         transition: CAMBIO,
       }}
     >
-      <span className="truncate">{familia.nombre}</span>
-      <b style={{ fontFamily: SERIF, fontWeight: 700, flexShrink: 0 }}>{cifraLlegada(familia)}</b>
+      <div data-capa-pastilla style={capa}>
+        {contenido}
+      </div>
+      <div
+        aria-hidden
+        data-relleno-llegada={Math.round(parte * 100)}
+        style={{ ...capa, background: C.ink, color: C.goldClaro, clipPath: `inset(0 ${100 - parte * 100}% 0 0)`, transition: RELLENO }}
+      >
+        {contenido}
+      </div>
     </div>
   );
 }

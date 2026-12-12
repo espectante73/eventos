@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "122.3",
+    cambios: [
+      "Marcador de la tele: la pastilla de cada familia se va rellenando de verde según llega (1 de 3, un tercio; 2 de 3, dos tercios) y queda entera cuando están todos. Antes, a medias solo cambiaba el borde y «2/3»: desde lejos parecía que no se movía, aunque los números sí. El nombre se lee igual sobre las dos partes.",
+    ],
+  },
+  {
     version: "122.2",
     cambios: [
       "La versión de la tele no se veía a pantalla completa: era blanca sobre el Logo, que también es blanco. Ahora va en una pastilla oscura y un poco hacia dentro, porque muchas teles recortan los bordes de la imagen.",

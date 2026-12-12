@@ -19,11 +19,14 @@ it("los dos números en su recuadro y una pastilla por familia, marcada al llega
   const vista = montar(<MarcadorEntrada invitados={invitados} evento={{}} estilo="relleno" />);
   expect(numero("Ya están")).toBe("2");
   expect(numero("Faltan")).toBe("2");
-  expect(pastillas().map((p) => [p.dataset.familiaMarcador, p.dataset.pastillaLlegada, p.textContent])).toEqual([
+  expect(pastillas().map((p) => [p.dataset.familiaMarcador, p.dataset.pastillaLlegada, p.querySelector("[data-capa-pastilla]").textContent])).toEqual([
     ["Acosta, Eva", "dentro", "Acosta, Eva1"],
     ["Martín, Rosa", "fuera", "Martín, Rosa1"],
     ["Rodríguez, Ana", "aMedias", "Rodríguez, Ana1/2"],
   ]);
+  // Se rellena de verde según llega (v122.3): a medias se ve desde lejos.
+  expect(pastillas().map((p) => p.querySelector("[data-relleno-llegada]").dataset.rellenoLlegada)).toEqual(["100", "0", "50"]);
+  expect(pastillas()[2].querySelector("[data-relleno-llegada]").style.clipPath).toBe("inset(0 50% 0 0)");
   expect(document.body.textContent).not.toMatch(/pagad/i);
   expect(document.body.querySelector("[data-marcador-entrada]").dataset.marcadorEntrada).toBe("relleno");
   vista.desmontar();
