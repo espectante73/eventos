@@ -134,10 +134,13 @@ describe("la pantalla de la tele", () => {
       silenciado: false,
       mesas: null,
       marcador: null,
+      turno: 0,
+      elegida: null,
     });
     vista.desmontar();
   });
 });
+
 
 // v113 (él): «con un solo mando, controlar varios Mac o PC… un vídeo en
 // varias pantallas»; «por defecto sonido desactivado y la que quiera con
@@ -456,6 +459,98 @@ describe("el marcador de la entrada", () => {
     expect(estados.at(-1).marcador).toBeNull();
     await act(async () => ordenes({ accion: "marcador", valor: 1 }));
     expect(marcador()).toBeNull();
+    vista.desmontar();
+  });
+});
+
+// v122.4 (él): la principal, la de Windows, «se quedó colgada con el vídeo
+// karaoke… al quitarlo las demás respondieron y la principal no». Una orden
+// perdida no se repite: cada pantalla cuenta las que ha visto y la que va
+// por detrás copia a la que va por delante.
+const conKaraoke = { ...conFotos, karaoke: { nombre: "k.mp4", datos: "K" } };
+const deOtra = (extra) => ({ aparato: "otra", numero: 2, poniendo: "logo", pausado: false, posicion: 0, duracion: null, volumen: 80, silenciado: false, mesas: null, marcador: null, elegida: null, ...extra });
+const relojFalso = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+
+describe("ponerse al día con las demás pantallas (v122.4)", () => {
+  it("cuenta las órdenes cuando ya se ven, no al llegar", async () => {
+    relojFalso();
+    guardados = conKaraoke;
+    const vista = await abrir();
+    await act(async () => ordenes({ accion: "poner", valor: "karaoke", a: Date.now() + 800 }));
+    await act(async () => vi.advanceTimersByTime(3000));
+    expect(estados.at(-1)).toMatchObject({ poniendo: "karaoke", turno: 1 });
+    // Pedir el estado no es una orden que cambie nada: no cuenta.
+    await act(async () => ordenes({ accion: "pedirEstado" }));
+    await act(async () => vi.advanceTimersByTime(3000));
+    expect(estados.at(-1).turno).toBe(1);
+    vista.desmontar();
+  });
+
+  it("la que se perdió órdenes copia a la que va por delante: el mismo vídeo, en su punto, y el sonido", async () => {
+    relojFalso();
+    guardados = conKaraoke;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir();
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    await act(async () => otraPantalla(deOtra({ turno: 3, poniendo: "karaoke", posicion: 42, duracion: 193, elegida: 1, volumen: 60 })));
+    const karaoke = visible();
+    expect(karaoke.getAttribute("src")).toBe("blob:K");
+    // Lo que tarda en cargar también corre en la otra.
+    await act(async () => vi.advanceTimersByTime(500));
+    await act(async () => karaoke.dispatchEvent(new Event("loadedmetadata")));
+    expect(karaoke.currentTime).toBeCloseTo(42.5, 1);
+    await act(async () => vi.advanceTimersByTime(3000));
+    expect(estados.at(-1)).toMatchObject({ poniendo: "karaoke", turno: 3, elegida: 1, volumen: 60 });
+    vista.desmontar();
+  });
+
+  it("no copia a la que va igual o por detrás", async () => {
+    guardados = conKaraoke;
+    const vista = await abrir();
+    await act(async () => otraPantalla(deOtra({ turno: 0, poniendo: "karaoke" })));
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    vista.desmontar();
+  });
+
+  it("con una orden suya a punto de verse no copia: la ve y se queda a la par", async () => {
+    relojFalso();
+    guardados = conKaraoke;
+    const vista = await abrir();
+    await act(async () => ordenes({ accion: "poner", valor: "fotos1", a: Date.now() + 800 }));
+    // Otra con el reloj adelantado ya la cuenta: esta no salta dos veces.
+    await act(async () => otraPantalla(deOtra({ turno: 1, poniendo: "fotos1", posicion: 0.5 })));
+    await act(async () => vi.advanceTimersByTime(3000));
+    expect(visible().getAttribute("src")).toBe("blob:F1");
+    expect(estados.at(-1).turno).toBe(1);
+    vista.desmontar();
+  });
+
+  it("con el mismo vídeo, se iguala si va desviado o si la otra está en pausa", async () => {
+    relojFalso();
+    guardados = conKaraoke;
+    const vista = await abrir();
+    await act(async () => ordenes({ accion: "poner", valor: "karaoke" }));
+    await act(async () => vi.advanceTimersByTime(3000));
+    const karaoke = visible();
+    karaoke.currentTime = 10;
+    // Poco desvío: se deja estar.
+    await act(async () => otraPantalla(deOtra({ turno: 2, poniendo: "karaoke", posicion: 11 })));
+    expect(karaoke.currentTime).toBe(10);
+    await act(async () => otraPantalla(deOtra({ turno: 3, poniendo: "karaoke", posicion: 60, pausado: true })));
+    expect(karaoke.currentTime).toBe(60);
+    await act(async () => vi.advanceTimersByTime(3000));
+    expect(estados.at(-1)).toMatchObject({ pausado: true, turno: 3 });
+    vista.desmontar();
+  });
+
+  it("copia también las mesas y el marcador", async () => {
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir(delAnfitrion);
+    await act(async () => otraPantalla(deOtra({ turno: 2, mesas: { titulos: ["Mesa 9", "Mesa 4", "Equipo"], indice: 1 }, marcador: { en: null, estilo: "borde" } })));
+    expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-4");
+    await act(async () => otraPantalla(deOtra({ turno: 3, mesas: { titulos: [], indice: null }, marcador: { en: 1, estilo: "borde" } })));
+    expect(document.body.querySelector("[data-velo-marcador]").style.opacity).toBe("1");
     vista.desmontar();
   });
 });

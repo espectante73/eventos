@@ -169,6 +169,34 @@ export function esperaHasta(a, ahora = Date.now()) {
   return Number.isFinite(espera) && espera > 0 && espera <= 3 * MARGEN_ARRANQUE ? espera : 0;
 }
 
+// Ponerse al día (v122.4, él: la principal «se quedó colgada con el vídeo
+// karaoke… al quitarlo las demás respondieron y la principal no»). Una
+// orden perdida no se repite: cada pantalla CUENTA las que ha visto
+// (`turno`) y la que oye a otra que va por delante copia lo que ve esa
+// (vídeo en su punto, pausa, mesas, marcador y sonido). Se cuentan, no se
+// miran relojes: los de los ordenadores no tienen por qué coincidir. La
+// recién abierta (turno 0) también se pone con las demás.
+const ORDENES_QUE_CUENTAN = ["poner", "mesas", "terminarMesas", "marcador", "sonido", "pausa", "reanudar", "principio", "volumen", "silencio"];
+export const cuentaLaOrden = (accion) => ORDENES_QUE_CUENTAN.includes(accion);
+// Cuánto después de verse una orden se apunta: así, quien la cuenta ya la
+// enseña, y la que la copie no copia lo de antes.
+export const APUNTAR_TRAS = 100;
+// Lo que se tolera entre dos pantallas con el mismo vídeo (segundos).
+export const DESFASE_MAXIMO = 2;
+
+// ¿Copiar a esta otra? Solo si va por delante y esta no tiene una orden a
+// punto de verse: con ella se pondría igual sola, y copiar antes la haría
+// saltar dos veces.
+export function hayQueCopiar(otra, { turno = 0, pendientes = 0 } = {}) {
+  return pendientes === 0 && Number.isFinite(otra?.turno) && otra.turno > turno;
+}
+
+// ¿Por dónde tiene que ir el mismo vídeo, si se ha desviado? null: va bien.
+export function puntoAlQueIr(actual, objetivo) {
+  if (!Number.isFinite(actual) || !Number.isFinite(objetivo)) return null;
+  return Math.abs(actual - objetivo) > DESFASE_MAXIMO ? objetivo : null;
+}
+
 // ¿Suena este vídeo en esta pantalla? Solo en la elegida desde el mando,
 // si ha tenido su toque (sin él, el navegador no deja), y nunca el Logo.
 export function suenaEsta({ elegida, numero, puedeSonar, clave }) {

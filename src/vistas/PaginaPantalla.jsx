@@ -23,6 +23,10 @@
 // solo al marcar «Cóctel» en Tiempo real. La que se abre después aprende
 // de las demás en cuál va. También solo con la cuenta del anfitrión.
 //
+// Ponerse al día (v122.4, lib/pantallas.js, hayQueCopiar): una orden que
+// se pierde no se repite; la pantalla que oye a otra que ha visto más
+// órdenes copia lo que ve esa. También la recién abierta.
+//
 // Los vídeos viven dentro del navegador de ESTE Mac (lib/almacenPistas.js):
 // se cargan una vez en Multimedia → Vídeo, en el mismo ordenador, y esa
 // noche no se descarga nada.
@@ -43,6 +47,11 @@ import {
   esperaHasta,
   suenaEsta,
   VOLUMEN_PANTALLA,
+  cuentaLaOrden,
+  hayQueCopiar,
+  puntoAlQueIr,
+  posicionAhora,
+  APUNTAR_TRAS,
 } from "../lib/pantallas";
 import { diapositivasMesas, tituloDiapositiva, limitarIndice } from "../lib/llamadaMesas";
 import { DiapositivaMesa } from "./DiapositivaMesa";
@@ -68,6 +77,20 @@ function ajustarSonido(el, clave, sonido) {
 }
 
 const numeroFinito = (n) => (Number.isFinite(n) ? n : null);
+
+// Llevar un vídeo a un punto (v122.4, al copiar a otra pantalla): recién
+// cargado, en cuanto sabe cuánto dura. `posicion`, una función: lo que
+// tarde en cargar también corre en la otra.
+function irA(el, posicion) {
+  const src = el.getAttribute("src");
+  const ir = () => {
+    if (el.getAttribute("src") !== src) return;
+    const segundos = posicion();
+    if (Number.isFinite(segundos)) el.currentTime = segundos;
+  };
+  if (el.readyState >= 1) ir();
+  else el.addEventListener("loadedmetadata", ir, { once: true });
+}
 const limitar = (v) => Math.min(100, Math.max(0, Number(v) || 0));
 
 function Aviso({ titulo, texto, children }) {
@@ -136,6 +159,10 @@ function Reproductor({ data }) {
   const sonidoRef = useRef({});
   sonidoRef.current = { numero, elegida, puedeSonar, volumen, silenciado, pausado };
   const arranqueRef = useRef(null);
+  // Cuántas órdenes ha visto y cuántas están a punto de verse (v122.4,
+  // lib/pantallas.js, hayQueCopiar).
+  const turnoRef = useRef(0);
+  const pendientesRef = useRef(0);
 
   // La llamada a las mesas: sus diapositivas (null sin la cuenta del
   // anfitrión) y la que se ve (null: ninguna).
@@ -193,7 +220,8 @@ function Reproductor({ data }) {
   // `a`: la hora a la que arrancan todas (la dice el mando). Se prepara
   // ya y arranca entonces, a la vez que las demás.
   // `quieto`: se ve su primer fotograma, sin arrancar (el Logo al abrir).
-  const poner = useCallback((clave, a, { quieto = false } = {}) => {
+  // `desde`: copiada de otra pantalla (v122.4), en su mismo punto.
+  const poner = useCallback((clave, a, { quieto = false, desde = null } = {}) => {
     const url = urlsRef.current[clave];
     if (!url) return;
     clearTimeout(arranqueRef.current);
@@ -205,6 +233,7 @@ function Reproductor({ data }) {
     el.loop = clave === VIDEO_REPOSO;
     el.muted = true;
     el.currentTime = 0;
+    if (desde) irA(el, desde);
     const arrancar = () => {
       ajustarSonido(el, clave, sonidoRef.current);
       if (quieto) el.pause();
@@ -356,12 +385,57 @@ function Reproductor({ data }) {
         : null,
       // El marcador: en cuál y con qué estilo (null: sin los nombres).
       marcador: mesasRef.current.diapositivas ? { en: marcadorRef.current.en, estilo: marcadorRef.current.estilo } : null,
+      // Para ponerse al día entre ellas (v122.4): cuántas órdenes lleva
+      // vistas y cuál suena.
+      turno: turnoRef.current,
+      elegida: ahora.elegida,
     };
+  };
+
+  // Una orden cuenta cuando ya se ve (a su hora, un poco después).
+  const apuntarOrden = (a) => {
+    pendientesRef.current += 1;
+    setTimeout(() => {
+      turnoRef.current += 1;
+      pendientesRef.current -= 1;
+    }, esperaHasta(a) + APUNTAR_TRAS);
+  };
+
+  // Otra pantalla va por delante: se perdió alguna orden (o esta se acaba
+  // de abrir). Se copia lo que ve esa, ya, en vez de esperar a la próxima.
+  const copiar = (otra) => {
+    turnoRef.current = otra.turno;
+    if (otra.elegida !== undefined) setElegida(otra.elegida ?? null);
+    if (otra.volumen != null) setVolumen(limitar(otra.volumen));
+    setSilenciado(Boolean(otra.silenciado));
+    if (otra.marcador) {
+      marcadorConocidoRef.current = true;
+      setMarcador({ en: otra.marcador.en ?? null, estilo: estiloValido(otra.marcador.estilo) });
+    }
+    const { diapositivas: todas } = mesasRef.current;
+    if (otra.mesas && todas) {
+      const indice = limitarIndice(otra.mesas.indice, todas.length);
+      aSuHora(null, () => setIndiceMesa(indice));
+    }
+    if (!otra.poniendo) return;
+    // El Logo es un bucle: da igual por dónde vaya.
+    const conPunto = otra.poniendo !== VIDEO_REPOSO;
+    const punto = () => posicionAhora(otra);
+    if (otra.poniendo !== poniendoRef.current) {
+      poner(otra.poniendo, null, { quieto: Boolean(otra.pausado), desde: conPunto ? punto : null });
+      return;
+    }
+    if (otra.pausado && !sonidoRef.current.pausado) pausar();
+    else if (!otra.pausado && sonidoRef.current.pausado) reanudar(null);
+    const el = videos.current[visibleRef.current];
+    const ir = conPunto && el ? puntoAlQueIr(el.currentTime, punto()) : null;
+    if (ir != null) el.currentTime = ir;
   };
   const { enviarEstado, aparato } = useMandoMusica({
     canal: CANAL_VIDEO,
     rol: "pantalla",
     onOrden: ({ accion, valor, a, desde, estilo } = {}) => {
+      if (cuentaLaOrden(accion)) apuntarOrden(a);
       if (accion === "poner") {
         // Un vídeo quita la llamada a las mesas, cuando él arranca.
         poner(valor, a);
@@ -409,6 +483,8 @@ function Reproductor({ data }) {
         marcadorConocidoRef.current = true;
         setMarcador({ en: e.marcador.en ?? null, estilo: estiloValido(e.marcador.estilo) });
       }
+      // Con los vídeos ya leídos: si no, no habría qué poner.
+      if (urls && hayQueCopiar(e, { turno: turnoRef.current, pendientes: pendientesRef.current })) copiar({ ...e, visto: Date.now() });
     },
   });
   useEffect(() => {

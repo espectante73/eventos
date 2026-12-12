@@ -16,6 +16,10 @@ import {
   textoAnteriores,
   textoSinNombres,
   OLVIDAR_PANTALLA,
+  cuentaLaOrden,
+  hayQueCopiar,
+  puntoAlQueIr,
+  DESFASE_MAXIMO,
 } from "./pantallas";
 import { BOTONES_DE_FABRICA, videosDe } from "./botonesVideo";
 
@@ -220,3 +224,26 @@ describe("el marcador de la entrada", () => {
   });
 });
 
+// v122.4: la que se perdió órdenes copia a la que va por delante.
+describe("ponerse al día", () => {
+  it("cuentan las órdenes que cambian lo que se ve o se oye; pedir el estado o recargar, no", () => {
+    for (const a of ["poner", "mesas", "terminarMesas", "marcador", "sonido", "pausa", "reanudar", "principio", "volumen", "silencio"]) expect(cuentaLaOrden(a)).toBe(true);
+    for (const a of ["pedirEstado", "recargar", undefined]) expect(cuentaLaOrden(a)).toBe(false);
+  });
+
+  it("copia solo a la que va por delante, y nunca con una orden suya a punto de verse", () => {
+    expect(hayQueCopiar({ turno: 3 }, { turno: 2 })).toBe(true);
+    expect(hayQueCopiar({ turno: 2 }, { turno: 2 })).toBe(false);
+    expect(hayQueCopiar({ turno: 1 }, { turno: 2 })).toBe(false);
+    expect(hayQueCopiar({ turno: 3 }, { turno: 2, pendientes: 1 })).toBe(false);
+    // Una de antes de la v122.4 no cuenta: no se la copia.
+    expect(hayQueCopiar({ poniendo: "fotos1" }, { turno: 0 })).toBe(false);
+  });
+
+  it("con el mismo vídeo, solo se mueve si se ha desviado más de lo tolerado", () => {
+    expect(puntoAlQueIr(10, 10 + DESFASE_MAXIMO)).toBeNull();
+    expect(puntoAlQueIr(10, 60)).toBe(60);
+    expect(puntoAlQueIr(60, 10)).toBe(10);
+    expect(puntoAlQueIr(null, 10)).toBeNull();
+  });
+});

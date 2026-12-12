@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "122.4",
+    cambios: [
+      "Pantallas que se ponen al día solas: una orden que no llega a una pantalla (su conexión falla un rato) ya no la deja atrás para siempre. Cada pantalla cuenta las órdenes que ha visto y, si oye a otra que va por delante, copia lo que ve esa: el mismo vídeo en el mismo punto, la pausa, las mesas, el marcador y cuál suena. Pasó en el evento: la principal se quedó con el karaoke mientras las demás obedecían.",
+      "Una pantalla que se abre o se recarga a mitad de fiesta se pone con lo que ven las demás, en vez de quedarse en el Logo quieto. Con una sola pantalla no hay a quién copiar: sigue como antes.",
+    ],
+  },
+  {
     version: "122.3",
     cambios: [
       "Marcador de la tele: la pastilla de cada familia se va rellenando de verde según llega (1 de 3, un tercio; 2 de 3, dos tercios) y queda entera cuando están todos. Antes, a medias solo cambiaba el borde y «2/3»: desde lejos parecía que no se movía, aunque los números sí. El nombre se lee igual sobre las dos partes.",
