@@ -53,7 +53,7 @@ describe("personasDelLocal", () => {
       { confirmado: false, anioNacimiento: "1990" },
       { noAsiste: true, anioNacimiento: "1990" },
     ];
-    expect(personasDelLocal(invitados, evento)).toEqual({ adulto: 3, nino: 1, bebe: 1, sinAnio: 1, invitaAdulto: 1, invitaNino: 0 });
+    expect(personasDelLocal(invitados, evento)).toEqual({ adulto: 3, nino: 1, bebe: 1, sinAnio: 1, invitaAdulto: 1, invitaNino: 0, bajaAdulto: 0, bajaNino: 0 });
   });
   // v95.6 (él: «el evento lo invita a su entrada»; «la invitación al DJ
   // tiene que quedar como un asiento independiente»): la entrada del DJ,
@@ -87,6 +87,7 @@ describe("costeLocal", () => {
       adultos: 8650,
       adultosResto: 8650,
       invitacionEvento: 0,
+      bajas: 0,
       ninos: 350,
       ninosResto: 350,
       otros: 200,

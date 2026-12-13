@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { Mail, Undo2, Calculator, Users, Receipt, Scale, Utensils, Eye, Download } from "lucide-react";
 import { C, T, OP } from "../../theme";
-import { importeEsperadoInvitado, previstoARecoger } from "../../lib/invitados";
+import { importeEsperadoInvitado, previstoARecoger, cuentaSuPago } from "../../lib/invitados";
 import { fechaCorta, euros, parsePrecio } from "../../lib/formato";
 import { entregasDe, porEntregar, itemsDeEntrega, propinasTotales, ordenarPorEntregas } from "../../lib/entregas";
 import { construirAsuntoAcuse, construirHtmlAcuse, parrafosAcuse } from "../../lib/acuseRecogida";
@@ -81,8 +81,9 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
   const [verLocal, setVerLocal] = useState(false);
 
   const confirmados = invitados.filter((g) => g.confirmado);
-  const recaudado = confirmados
-    .filter((g) => g.pagado)
+  // Con las bajas de última hora que se quedaron su entrada pagada (v123).
+  const recaudado = invitados
+    .filter(cuentaSuPago)
     .reduce((s, g) => s + importeEsperadoInvitado(g, evento), 0);
   const pendienteCobro = confirmados
     .filter((g) => !g.pagado)
@@ -113,7 +114,7 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
   // desglose del acuse de la entrega nueva y su importe.
   const pendienteDe = (c) => porEntregar(c, invitados, evento, colaboradores);
   const recaudadoPor = (c) =>
-    confirmados.filter((g) => g.colaboradorId === c.id && g.pagado).reduce((s, g) => s + importeEsperadoInvitado(g, evento), 0);
+    invitados.filter((g) => g.colaboradorId === c.id && cuentaSuPago(g)).reduce((s, g) => s + importeEsperadoInvitado(g, evento), 0);
 
   const abrirConfirmar = (c) => {
     setConfirmandoId(c.id);

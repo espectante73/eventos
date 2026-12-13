@@ -17,9 +17,10 @@
 //                                                   // de un asiento (v116.3)
 // Los importes, como texto, igual que los gastos (parsePrecio al sumar).
 // Las personas las cuenta la app: los confirmados de la Lista, el DJ también
-// (el local le sirve como a uno más); sin año, como adulto.
+// (el local le sirve como a uno más), y las bajas de última hora que pagaron
+// (v123: el local cobró su cubierto); sin año, como adulto.
 import { parsePrecio } from "./formato";
-import { calcularEdad, tramoDeEdad, importeEsperadoInvitado, esDj, loInvitaElEvento, claveFamilia, TRAMO } from "./invitados";
+import { calcularEdad, tramoDeEdad, importeEsperadoInvitado, esDj, loInvitaElEvento, esBajaUltimaHora, claveFamilia, TRAMO } from "./invitados";
 import { totalGastos } from "./gastos";
 
 const texto = (v) => String(v ?? "").trim();
@@ -45,15 +46,21 @@ export const faltaSqlAPagar = (evento) => !evento || !("aPagar" in evento);
 // son por no tener año (se enseña, para que se sepa que la cifra puede bajar).
 // `invitaAdulto` e `invitaNino`: los que invita el evento (el regalo de la
 // Lista, v103; el DJ también, v103.2): el local les cobra igual, pero su
-// parte va en su propio apunte (invitacionesDelEvento).
+// parte va en su propio apunte (invitacionesDelEvento). `bajaAdulto` y
+// `bajaNino`: las bajas de última hora que se quedaron con su entrada pagada
+// (v123): no fueron, pero el local cobró su cubierto; también en su apunte.
 export function personasDelLocal(invitados = [], evento) {
-  const cuenta = { adulto: 0, nino: 0, bebe: 0, sinAnio: 0, invitaAdulto: 0, invitaNino: 0 };
+  const cuenta = { adulto: 0, nino: 0, bebe: 0, sinAnio: 0, invitaAdulto: 0, invitaNino: 0, bajaAdulto: 0, bajaNino: 0 };
   for (const g of invitados) {
-    if (!g.confirmado) continue;
+    const baja = esBajaUltimaHora(g) && g.pagado;
+    if (!g.confirmado && !baja) continue;
     const tramo = tramoDeEdad(g.anioNacimiento, evento);
     cuenta[tramo]++;
     if (calcularEdad(g.anioNacimiento, evento) === null) cuenta.sinAnio++;
-    if (loInvitaElEvento(g)) {
+    if (baja) {
+      if (tramo === TRAMO.ADULTO) cuenta.bajaAdulto++;
+      if (tramo === TRAMO.NINO) cuenta.bajaNino++;
+    } else if (loInvitaElEvento(g)) {
       if (tramo === TRAMO.ADULTO) cuenta.invitaAdulto++;
       if (tramo === TRAMO.NINO) cuenta.invitaNino++;
     }
@@ -65,7 +72,8 @@ export function personasDelLocal(invitados = [], evento) {
 export const precioPorPersona = (partidas = []) => ({ adulto: suma(partidas, "adulto"), nino: suma(partidas, "nino") });
 
 // `invitacionEvento`: lo que cuesta en el local quien invita el evento (v103;
-// el DJ también, v103.2), ya dentro de `adultos` y `ninos`. `adultosResto` y
+// el DJ también, v103.2), ya dentro de `adultos` y `ninos`. Igual `bajas`, el
+// cubierto de las bajas de última hora pagadas (v123). `adultosResto` y
 // `ninosResto` son los demás, para enseñarlos por separado sin que la suma
 // cambie ni un céntimo.
 export function costeLocal(aPagar, personas) {
@@ -73,6 +81,8 @@ export function costeLocal(aPagar, personas) {
   const adultos = redondear(personas.adulto * porPersona.adulto);
   const invitaAdultos = redondear((personas.invitaAdulto || 0) * porPersona.adulto);
   const invitaNinos = redondear((personas.invitaNino || 0) * porPersona.nino);
+  const bajaAdultos = redondear((personas.bajaAdulto || 0) * porPersona.adulto);
+  const bajaNinos = redondear((personas.bajaNino || 0) * porPersona.nino);
   const ninos = redondear(personas.nino * porPersona.nino);
   const otros = suma(aPagar.otros, "importe");
   // Lo que el local descuenta o invita (v115.5, él: «el local invita a una
@@ -84,10 +94,11 @@ export function costeLocal(aPagar, personas) {
   return {
     porPersona,
     adultos,
-    adultosResto: redondear(adultos - invitaAdultos),
+    adultosResto: redondear(adultos - invitaAdultos - bajaAdultos),
     invitacionEvento: redondear(invitaAdultos + invitaNinos),
+    bajas: redondear(bajaAdultos + bajaNinos),
     ninos,
-    ninosResto: redondear(ninos - invitaNinos),
+    ninosResto: redondear(ninos - invitaNinos - bajaNinos),
     otros,
     cargos: redondear(otros - descuentos.reduce((s, d) => s + d.importe, 0)),
     descuentos,
@@ -141,9 +152,19 @@ export function cuentaDelLocal(aPagar, personas) {
 // el evento (`invitaEvento`, v103; el DJ también, v103.2), cada uno
 // por el precio de su entrada (importeEsperadoInvitado: la suma es la misma
 // de «Recaudado»). Los bebés no pagan: salen todos los confirmados.
+// `bajas` (v123): todas las bajas de última hora, cuántas se quedaron con su
+// entrada pagada y ese dinero, que sigue en «Recaudado» (cuentaSuPago).
 export function desgloseRecaudado(invitados = [], evento) {
-  const tramos = { adulto: { personas: 0, importe: 0 }, nino: { personas: 0, importe: 0 }, bebe: { personas: 0 }, invitaEvento: { personas: 0 } };
+  const tramos = { adulto: { personas: 0, importe: 0 }, nino: { personas: 0, importe: 0 }, bebe: { personas: 0 }, invitaEvento: { personas: 0 }, bajas: { personas: 0, pagadas: 0, importe: 0 } };
   for (const g of invitados) {
+    if (esBajaUltimaHora(g)) {
+      tramos.bajas.personas++;
+      if (g.pagado) {
+        tramos.bajas.pagadas++;
+        tramos.bajas.importe += importeEsperadoInvitado(g, evento);
+      }
+      continue;
+    }
     if (!g.confirmado) continue;
     const tramo = tramoDeEdad(g.anioNacimiento, evento);
     if (tramo === TRAMO.BEBE) {
@@ -161,6 +182,7 @@ export function desgloseRecaudado(invitados = [], evento) {
   }
   tramos.adulto.importe = redondear(tramos.adulto.importe);
   tramos.nino.importe = redondear(tramos.nino.importe);
+  tramos.bajas.importe = redondear(tramos.bajas.importe);
   return { ...tramos, precioAdulto: parsePrecio(evento?.precioAdulto), precioNino: parsePrecio(evento?.precioNino) };
 }
 

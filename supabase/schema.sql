@@ -290,7 +290,15 @@ CREATE TABLE public.invitados (
     -- «Sin sitio propio» (v110.9, él: la familia que llega tarde cena en los
     -- sitios de los anfitriones mientras bailan): sentados en esa mesa sin
     -- ocupar sitio. Se marca en Acomodación, a toda la familia. Sin "not null".
-    "sinSitioPropio" boolean
+    "sinSitioPropio" boolean,
+    -- «Baja de última hora» (v123, él: «5 no fueron en el último minuto… ese
+    -- dinero no se va a devolver… no pueden contar como que asistieron»). Va
+    -- con «No asiste»: no va, sin mesa ni tablón ni acreditación. Con
+    -- «Pagado», su dinero sigue en «Entra» y el local cuenta su cubierto
+    -- (lib/invitados.js, esBajaUltimaHora). La marca el anfitrión en la
+    -- Lista; sin «No asiste» no hay baja (trg_pago_y_asistencia). Sin "not
+    -- null".
+    "bajaUltimaHora" boolean
 );
 
 -- Quién ayuda a recoger datos y qué permisos tiene cada uno.
@@ -1010,7 +1018,8 @@ REVOKE EXECUTE ON FUNCTION public.colaborador_canciones_dj() FROM PUBLIC, anon;
 -- escape a mí, no necesita nombres de personas»), para el colaborador con
 -- el permiso «contabilidad_ver». Solo cifras: los invitados SIN nombre ni
 -- contacto, con lo justo para las cuentas (edad, confirmado, pagado, si es
--- el DJ —la zona no sale—, si lo invita el evento —v103— y su colaborador). Los colaboradores, con su
+-- el DJ —la zona no sale—, si lo invita el evento —v103—, si es baja de
+-- última hora —v123— y su colaborador). Los colaboradores, con su
 -- nombre y sus entregas. Solo con sesión (el revoke de abajo).
 CREATE OR REPLACE FUNCTION public.colaborador_contabilidad() RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -1029,7 +1038,7 @@ begin
     'invitados', coalesce((select jsonb_agg(jsonb_build_object(
         'id', i."id", 'colaboradorId', i."colaboradorId", 'confirmado', i."confirmado",
         'noAsiste', i."noAsiste", 'pagado', i."pagado", 'anioNacimiento', i."anioNacimiento",
-        'invitaEvento', i."invitaEvento",
+        'invitaEvento', i."invitaEvento", 'bajaUltimaHora', i."bajaUltimaHora",
         'zona', case when upper(trim(i."zona")) = 'DJ' then 'DJ' else '' end))
       from invitados i), '[]'::jsonb),
     'colaboradores', coalesce((select jsonb_agg(jsonb_build_object(
@@ -2706,7 +2715,7 @@ begin
     "cancion","alergias","observaciones","pagado","rolesTrabajo",
     "excluidoTablon","rolFamiliar","presente","excepcionesRevision","sinCancion","sinEmail",
     "conservarDatos","noAsiste","pagoPendienteHasta","plazosPago","telefono","avisoPagoEn",
-    "invitaEvento","enlaceTablonEn","sinSitioPropio"
+    "invitaEvento","enlaceTablonEn","sinSitioPropio","bajaUltimaHora"
   )
   select
     (f->>'id')::uuid, f->>'nombre', f->>'apellido', f->>'zona',
@@ -2731,7 +2740,8 @@ begin
     nullif(f->>'avisoPagoEn', '')::timestamptz,
     (f->>'invitaEvento')::boolean,
     nullif(f->>'enlaceTablonEn', '')::timestamptz,
-    (f->>'sinSitioPropio')::boolean
+    (f->>'sinSitioPropio')::boolean,
+    (f->>'bajaUltimaHora')::boolean
   from jsonb_array_elements(p_filas) as f
   on conflict ("id") do update set
     "nombre"=excluded."nombre", "apellido"=excluded."apellido",
@@ -2761,7 +2771,9 @@ begin
     -- Y el «Recordatorio del tablón» (v105), igual que el aviso de pago.
     "enlaceTablonEn"=coalesce(excluded."enlaceTablonEn", invitados."enlaceTablonEn"),
     -- Y «Sin sitio propio» (v110.9): una pantalla de antes no lo conoce.
-    "sinSitioPropio"=coalesce(excluded."sinSitioPropio", invitados."sinSitioPropio");
+    "sinSitioPropio"=coalesce(excluded."sinSitioPropio", invitados."sinSitioPropio"),
+    -- Y la «Baja de última hora» (v123): una pantalla de antes no la conoce.
+    "bajaUltimaHora"=coalesce(excluded."bajaUltimaHora", invitados."bajaUltimaHora");
 
   -- Solo se borra si de verdad llega la lista de quién debe quedar: un
   -- p_ids nulo por error no puede vaciar la tabla.
@@ -4839,6 +4851,8 @@ $$;
 -- A quien invita el evento (v103) se le tiene por pagado siempre: nadie
 -- puede quitárselo sin quitar antes la marca; y al quitarla, vuelve a estar
 -- sin pagar (lo suyo no lo cobró nadie).
+-- La baja de última hora (v123) es un «No asiste»: sin él, no hay baja (al
+-- volver a confirmarle, la pierde).
 CREATE FUNCTION public.trg_pago_y_asistencia() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -4854,6 +4868,9 @@ begin
   end if;
   if new."confirmado" then
     new."noAsiste" := false;
+  end if;
+  if not coalesce(new."noAsiste", false) then
+    new."bajaUltimaHora" := false;
   end if;
   return new;
 end;

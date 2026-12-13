@@ -7,7 +7,7 @@
 // `colaboradores.entregas` de la base, con los invitados de cada una. Lo que
 // falta por entregar se calcula: sus confirmados ya pagados que no están en
 // ninguna entrega. Una foto de Deshacer anterior trae la lista vacía (null).
-import { importeEsperadoInvitado } from "./invitados";
+import { importeEsperadoInvitado, cuentaSuPago } from "./invitados";
 import { ordenarPorApellidoNombre } from "./formato";
 
 export const entregasDe = (c) => (Array.isArray(c?.entregas) ? c.entregas : []);
@@ -18,12 +18,13 @@ export const entregasDe = (c) => (Array.isArray(c?.entregas) ? c.entregas : []);
 export const entregados = (colaboradores) =>
   new Set((colaboradores || []).flatMap((c) => entregasDe(c).flatMap((e) => e.invitados || [])));
 
-// Lo que tiene cobrado y todavía no ha entregado: sus confirmados pagados que
-// no están en ninguna entrega, con el importe de cada uno. `todos`, los
+// Lo que tiene cobrado y todavía no ha entregado: sus confirmados pagados (y
+// sus bajas de última hora pagadas, v123: cuentaSuPago) que no están en
+// ninguna entrega, con el importe de cada uno. `todos`, los
 // colaboradores (sin ellos, solo mira las suyas).
 export function porEntregar(c, invitados, evento, todos = [c]) {
   const ya = entregados(todos);
-  const pendientes = (invitados || []).filter((g) => g.colaboradorId === c?.id && g.confirmado && g.pagado && !ya.has(g.id));
+  const pendientes = (invitados || []).filter((g) => g.colaboradorId === c?.id && cuentaSuPago(g) && !ya.has(g.id));
   const items = ordenarPorApellidoNombre(pendientes).map((g) => ({
     id: g.id,
     apellido: g.apellido,
@@ -50,7 +51,9 @@ export function itemsDeEntrega(entrega, invitados, evento) {
 // colaboradores tiene que dar lo recaudado más las propinas. Si no, la
 // diferencia, y las causas que la app puede ver:
 // - `sinColaborador`: pagados que no lleva nadie: no están en ningún acuse;
-// - `yaNoPagados`: de un acuse, pero hoy sin pagar o sin confirmar;
+// - `yaNoPagados`: de un acuse, pero hoy su dinero ya no cuenta (sin pagar,
+//   sin confirmar, o borrados de la Lista); una baja de última hora pagada
+//   sí cuenta (v123);
 // - `acusesDistintos`: acuses cuyo importe no es el de hoy (cambiado a mano
 //   al entregar, o cambió después un precio o una edad).
 // El DJ entra a 0 € (lo invita el evento, v95.6): su acuse cuadra solo.
@@ -63,11 +66,11 @@ export function cuadreEntregas({ invitados = [], evento, colaboradores = [], rec
   const porId = new Map(invitados.map((g) => [g.id, g]));
   const ids = new Set(todos.map((c) => c.id));
   const sinColaborador = invitados.filter(
-    (g) => g.confirmado && g.pagado && importeEsperadoInvitado(g, evento) > 0 && !ids.has(g.colaboradorId)
+    (g) => cuentaSuPago(g) && importeEsperadoInvitado(g, evento) > 0 && !ids.has(g.colaboradorId)
   ).length;
   const yaNoPagados = [...entregados(todos)].filter((id) => {
     const g = porId.get(id);
-    return !g || !g.confirmado || !g.pagado;
+    return !g || !cuentaSuPago(g);
   }).length;
   const deHoy = (ids) => ids.reduce((s, id) => s + (porId.has(id) ? importeEsperadoInvitado(porId.get(id), evento) : 0), 0);
   const acusesDistintos = lasEntregas.filter((e) => Math.abs(deHoy(e.invitados || []) - (Number(e.importe) || 0)) > 0.005).length;

@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "123",
+    cambios: [
+      "Nueva marca en la Lista, «Baja de última hora», para quien estaba confirmado y no fue en el último momento. Se pone en «Editar», con el botón que hay junto a «Confirm.»: pregunta si es para toda la familia (si hay alguien más) y si se queda su entrada pagada. «Sí»: su dinero sigue en las cuentas, porque no se devuelve, y el local cuenta su cubierto, porque lo cobró. «No»: se le devolvió y cuenta como baja con 0 €.",
+      "Para todo lo demás es como «No asiste»: sin mesa, sin tablón y fuera de la acreditación. En la columna se lee «Baja». Volver a confirmarle quita la baja.",
+      "En Contabilidad → A pagar, las bajas salen en su propia línea: en «Entra», cuántas fueron y lo que se quedó («5 bajas de última hora (4 pagadas)»); en «Sale → Local», sus cubiertos. Recaudado y lo previsto a recoger cuentan ese dinero, y el cuadre con los acuses también.",
+      "Necesita el SQL de esta versión: hasta subirlo, el botón sale apagado.",
+    ],
+  },
+  {
     version: "122.5",
     cambios: [
       "Arreglo visto en el registro de Supabase de la noche del evento: cada invitado con el tablón abierto (y el enlace del DJ, y la pantalla de entrar) intentaba entrar cada 2 segundos en el canal de las llegadas, que es solo del anfitrión y los colaboradores. Supabase lo rechazaba y apuntaba un error cada vez: miles en un día. Ahora solo lo intenta quien puede entrar.",

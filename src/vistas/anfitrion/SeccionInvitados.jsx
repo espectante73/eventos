@@ -42,11 +42,12 @@ import {
   SquareCheck,
   Undo2,
   LogOut,
+  UserX,
 } from "lucide-react";
 import { C, inputStyle, filtroColumnaStyle, R, T, OP, conAlfa } from "../../theme";
 import { contactosDeInvitados, notaDelEvento, ARCHIVO_CONTACTOS } from "../../lib/exportarContactos";
 import { descargarBlob } from "../../lib/descargas";
-import { datosCompletos, FALTAS_DATOS, tieneAlergiaReal, resolverColaborador, parseImport, calcularEdad, edadPromedio, dentroDelTramo, textoTramo, hayTramo, enLaLlegada, LLEGADA, comoColaborador, claveFamilia, cuentaLlegadas, cuentaConfirmacion, loInvitaElEvento } from "../../lib/invitados";
+import { datosCompletos, FALTAS_DATOS, tieneAlergiaReal, resolverColaborador, parseImport, calcularEdad, edadPromedio, dentroDelTramo, textoTramo, hayTramo, enLaLlegada, LLEGADA, comoColaborador, claveFamilia, cuentaLlegadas, cuentaConfirmacion, loInvitaElEvento, esBajaUltimaHora, textoConfirmacion } from "../../lib/invitados";
 import { nombreCompleto, ordenarPorApellidoNombre, fechaYHora, contiene } from "../../lib/formato";
 import { ROL_FAMILIAR, LETRA_ROL, NOMBRE_ROL } from "../../lib/rolFamiliar";
 import { contarMatrimonios, conyugesSueltos, vieneSinPareja, anioDelEvento } from "../../lib/matrimonios";
@@ -99,6 +100,7 @@ import { estadoTablon, contarTablon, enElFiltroTablon, SIN_ENTRAR } from "../../
 import { mensajeRecordatorio, diaRecordatorio, marcarRecordatorio } from "../../lib/recordatorioTablon";
 import { BotonWhatsapp } from "../../components/Contacto";
 import { marcarInvitaEvento, preguntaInvitaEvento, faltaSqlInvitaEvento } from "../../lib/invitaEvento";
+import { marcarBaja, quitarBaja, preguntaBaja, preguntaPagoBaja, faltaSqlBaja } from "../../lib/bajaUltimaHora";
 import { VentanaNuevoInvitado } from "./VentanaNuevoInvitado";
 import { FORMULARIO_INVITADO } from "../../lib/iconosVentanas";
 import { VentanaImportarTelefonos } from "./VentanaImportarTelefonos";
@@ -526,6 +528,41 @@ export function SeccionInvitados({
     });
   };
 
+  // «Baja de última hora» (v123): primero, si hay más de su familia, si es
+  // para toda (norma 11); al marcar, luego si se queda su entrada pagada.
+  // La ✕ de cualquiera de las dos, nada.
+  const faltaSqlDeBaja = faltaSqlBaja(invitados);
+  const pedirBaja = (g) => {
+    const p = preguntaBaja(invitados, g.id);
+    if (!p) return;
+    const guardar = ({ invitados: siguiente, aviso }) => {
+      if (siguiente !== invitados) persistInvitados(siguiente);
+      avisarLista(aviso);
+    };
+    const preguntarPago = (familia) => {
+      const q = preguntaPagoBaja(invitados, g.id, familia);
+      if (!q) return;
+      preguntar({
+        titulo: q.titulo,
+        texto: q.texto,
+        rotulo: "Sí",
+        peligro: false,
+        alConfirmar: () => guardar(marcarBaja(invitados, g.id, { familia, pagada: true })),
+        otra: { rotulo: "No", alConfirmar: () => guardar(marcarBaja(invitados, g.id, { familia, pagada: false })) },
+      });
+    };
+    if (p.marcar && !p.familia) return preguntarPago(false);
+    const siguientePaso = (familia) => (p.marcar ? preguntarPago(familia) : guardar(quitarBaja(invitados, g.id, { familia })));
+    preguntar({
+      titulo: p.titulo,
+      texto: p.texto,
+      rotulo: "Sí",
+      peligro: !p.marcar,
+      alConfirmar: () => siguientePaso(p.familia),
+      ...(p.familia && { otra: { rotulo: "No", alConfirmar: () => siguientePaso(false) } }),
+    });
+  };
+
   const anadirRolNuevo = (id) => {
     const rol = nuevoRolTexto.trim();
     if (!rol) return;
@@ -605,8 +642,8 @@ export function SeccionInvitados({
           g.zona || "",
           col ? col.nombre : "",
           g.mesa ?? "",
-          g.confirmado ? "Sí" : g.noAsiste ? "No asiste" : "Sin confirmar",
-          g.confirmado ? (g.pagado ? "Sí" : "No") : "",
+          textoConfirmacion(g),
+          g.confirmado || esBajaUltimaHora(g) ? (g.pagado ? "Sí" : "No") : "",
         ];
       });
       descargarCSV(
@@ -2170,7 +2207,7 @@ export function SeccionInvitados({
                       (C.wax) que ya tenía -- a diferencia de
                       Confirmado/Pagado, que no necesitan llamar la
                       atención tanto. */}
-                  <span style={celda(7, { justifyContent: "center", textAlign: "center" })}>
+                  <span style={celda(7, { justifyContent: "center", textAlign: "center", gap: 4 })}>
                     {/* Con relieve como todo lo que se pulsa (norma del
                         2026-09-19): ya no ocupa la celda entera. */}
                     <button
@@ -2180,6 +2217,12 @@ export function SeccionInvitados({
                     >
                       {g.confirmado ? (
                         <Check size={20} style={{ color: C.ink }} />
+                      ) : esBajaUltimaHora(g) ? (
+                        // No fue a última hora (v123): un «No asiste» con
+                        // su dinero y su cubierto si se quedó pagado.
+                        <span className="text-xs font-bold italic uppercase whitespace-nowrap" style={{ color: C.peligro }} title="Baja de última hora">
+                          Baja
+                        </span>
                       ) : g.noAsiste ? (
                         // Dijo que no va (v61): se distingue del que aún no
                         // ha contestado. Tocarlo lo vuelve a confirmar.
@@ -2195,6 +2238,23 @@ export function SeccionInvitados({
                         </span>
                       )}
                     </button>
+                    {/* «Baja de última hora» (v123): en «Editar», junto a lo
+                        confirmado, como el regalo junto a lo pagado. */}
+                    {modoEdicion && (g.confirmado || esBajaUltimaHora(g)) && (
+                      <Boton
+                        tamano="pequeno"
+                        onClick={() => pedirBaja(g)}
+                        disabled={faltaSqlDeBaja}
+                        titulo={faltaSqlDeBaja ? "Falta subir el SQL de la versión 123" : esBajaUltimaHora(g) ? "Baja de última hora (quitar)" : "Baja de última hora"}
+                        aria-label="Baja de última hora"
+                        aria-pressed={esBajaUltimaHora(g)}
+                        data-baja={g.id}
+                        className="relative z-[1]"
+                        style={{ padding: 5 }}
+                      >
+                        <UserX size={14} style={{ color: esBajaUltimaHora(g) ? C.peligro : C.charcoal, opacity: esBajaUltimaHora(g) ? 1 : OP.apagado }} />
+                      </Boton>
+                    )}
                   </span>
                   <span style={celda(8, { justifyContent: "center", textAlign: "center" })}>
                     {g.confirmado ? (
@@ -2232,7 +2292,16 @@ export function SeccionInvitados({
                         <Gift size={14} style={{ color: loInvitaElEvento(g) ? C.gold : C.charcoal, opacity: loInvitaElEvento(g) ? 1 : OP.apagado }} />
                       </Boton>
                     )}
-                    {g.confirmado ? (
+                    {esBajaUltimaHora(g) ? (
+                      // La baja (v123): pagada, su dinero sigue en las cuentas.
+                      g.pagado ? (
+                        <Check size={20} style={{ color: C.ink }} />
+                      ) : (
+                        <span className="text-xs font-bold italic uppercase" style={{ color: C.charcoal, opacity: OP.secundario }}>
+                          No
+                        </span>
+                      )
+                    ) : g.confirmado ? (
                       loInvitaElEvento(g) ? (
                         !modoEdicion && <Gift size={20} style={{ color: C.gold }} aria-label="Pagado: lo invita el evento" title="Pagado: lo invita el evento" />
                       ) : g.pagado ? (
@@ -2486,8 +2555,8 @@ export function SeccionInvitados({
                       </span>
                       <span>{col ? col.nombre : "—"}</span>
                       <span>{g.mesa ?? "—"}</span>
-                      <span>{g.confirmado ? "Sí" : g.noAsiste ? "No asiste" : "Sin confirmar"}</span>
-                      <span>{g.confirmado ? (g.pagado ? "Sí" : "No") : "—"}</span>
+                      <span>{textoConfirmacion(g)}</span>
+                      <span>{g.confirmado || esBajaUltimaHora(g) ? (g.pagado ? "Sí" : "No") : "—"}</span>
                     </div>
                   );
                 })}

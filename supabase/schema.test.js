@@ -996,8 +996,24 @@ describe("los avisos al anfitrión", () => {
 
   // v110.9: «Sin sitio propio», guardado y sin que una pantalla de antes lo borre.
   it("«sin sitio propio»: su columna, y el guardado lo conserva si no llega", () => {
-    expect(sql).toMatch(/"sinSitioPropio" boolean\n\);/);
+    // Sin "not null" (desde la v123 ya no es la última columna).
+    expect(sql).toMatch(/"sinSitioPropio" boolean,?\n/);
     expect(sql).toContain('"sinSitioPropio"=coalesce(excluded."sinSitioPropio", invitados."sinSitioPropio")');
+  });
+
+  // v123 (él): «5 no fueron en el último minuto… ese dinero no se va a
+  // devolver… no pueden contar como que asistieron».
+  it("«baja de última hora»: su columna, el guardado la conserva y sin «No asiste» no hay baja", () => {
+    expect(sql).toMatch(/"bajaUltimaHora" boolean\n\);/);
+    const f = cuerpoDe("anfitrion_guardar_invitados");
+    expect(f).toContain(`(f->>'bajaUltimaHora')::boolean`);
+    expect(f).toContain('"bajaUltimaHora"=coalesce(excluded."bajaUltimaHora", invitados."bajaUltimaHora")');
+    // Confirmar quita «No asiste» ANTES, y con él la baja.
+    const d = cuerpoDe("trg_pago_y_asistencia");
+    expect(d).toMatch(/if not coalesce\(new\."noAsiste", false\) then\s+new\."bajaUltimaHora" := false;/);
+    expect(d.indexOf('new."noAsiste" := false')).toBeLessThan(d.indexOf('new."bajaUltimaHora" := false'));
+    // La Contabilidad del colaborador cuenta lo mismo que la del anfitrión.
+    expect(cuerpoDe("colaborador_contabilidad")).toContain(`'bajaUltimaHora', i."bajaUltimaHora"`);
   });
 
   // v110.7: Invitaciones mira la última invitación a cada email de cada

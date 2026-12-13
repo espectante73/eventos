@@ -468,7 +468,7 @@ describe("previstoARecoger", () => {
   ];
 
   it("confirmados con su edad, y los sin confirmar todos como adultos; «No asiste», fuera", () => {
-    expect(previstoARecoger(lista, evento)).toEqual({ total: 175, deConfirmados: 75, deSinConfirmar: 100, sinConfirmar: 2 });
+    expect(previstoARecoger(lista, evento)).toEqual({ total: 175, deConfirmados: 75, deBajas: 0, deSinConfirmar: 100, sinConfirmar: 2 });
   });
 
   it("lo de los confirmados es lo mismo que suman importeEsperadoInvitado de cada uno", () => {

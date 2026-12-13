@@ -853,6 +853,75 @@ describe("Lo invita el evento", () => {
   });
 });
 
+// v123 (él): «5 no fueron en el último minuto… no pueden contar como que
+// asistieron», y su dinero se queda.
+describe("Baja de última hora", () => {
+  const montarCon = (lista, persistInvitados = () => {}) =>
+    montar(
+      <SeccionInvitados
+        data={{ ...data, invitados: lista, persistInvitados }}
+        asignarColaborador={() => null}
+        ocupacionMesa={() => 1}
+        panelFlotante={null}
+        setPanelFlotante={() => {}}
+        colaboradoresPendientes={[]}
+        filtros={FILTROS_VACIOS}
+        setFiltros={() => {}}
+        onCerrar={() => {}}
+        fijo
+      />
+    );
+  const botones = () => [...document.body.querySelectorAll("button")];
+  // La pregunta va al final del documento: su «No», no el de una fila.
+  const responder = (vista, texto) => vista.pulsar(botones().filter((b) => b.textContent.trim() === texto).at(-1));
+  const editar = (vista) => {
+    vista.pulsar(botones().find((b) => b.textContent.includes("Acciones")));
+    vista.pulsar(botones().find((b) => b.textContent.trim().endsWith("Edición")));
+  };
+  const conColumna = invitados.map((x) => ({ ...x, bajaUltimaHora: null }));
+
+  it("sola en su familia: pregunta si se queda pagada; «Sí», baja con su dinero y sin mesa", () => {
+    const guardado = vi.fn();
+    const vista = montarCon(conColumna, guardado);
+    expect(document.body.querySelector("[data-baja]")).toBeNull();
+    editar(vista);
+    vista.pulsar(document.body.querySelector('[data-baja="g1"]'));
+    expect(document.body.textContent).toContain("¿Se queda su entrada pagada?");
+    responder(vista, "Sí");
+    const g1 = guardado.mock.calls.at(-1)[0].find((g) => g.id === "g1");
+    expect(g1).toMatchObject({ bajaUltimaHora: true, noAsiste: true, confirmado: false, pagado: true, mesa: null });
+    vista.desmontar();
+  });
+
+  it("con familia: primero «¿toda la familia?»; «No» es solo a esa persona, y luego el dinero", () => {
+    const guardado = vi.fn();
+    const vista = montarCon(conColumna, guardado);
+    editar(vista);
+    vista.pulsar(document.body.querySelector('[data-baja="g2"]'));
+    expect(document.body.textContent).toContain("¿Baja de última hora de toda la familia?");
+    responder(vista, "No");
+    expect(document.body.textContent).toContain("¿Se queda su entrada pagada?");
+    responder(vista, "No");
+    const lista = guardado.mock.calls.at(-1)[0];
+    expect(lista.find((g) => g.id === "g2")).toMatchObject({ bajaUltimaHora: true, pagado: false });
+    expect(lista.find((g) => g.id === "g4").bajaUltimaHora).toBeNull();
+    vista.desmontar();
+  });
+
+  it("la baja se ve en «Confirm.» y, si se quedó pagada, el visto en «Pagado»", () => {
+    const vista = montarCon(conColumna.map((x) => (x.id === "g1" ? { ...x, confirmado: false, noAsiste: true, bajaUltimaHora: true } : x)));
+    expect(document.body.querySelector('[title="Baja de última hora"]').textContent.trim()).toBe("Baja");
+    vista.desmontar();
+  });
+
+  it("sin el SQL de la v123, el botón no se puede pulsar", () => {
+    const vista = montarCon(invitados);
+    editar(vista);
+    expect(document.body.querySelector('[data-baja="g1"]').disabled).toBe(true);
+    vista.desmontar();
+  });
+});
+
 // v78.3 (él): «no me encuentra a la familia N´gabu».
 it("el buscador encuentra «N'gabu» escrito «N´gabu», sin mayúsculas ni tildes", () => {
   const conNgabu = [...invitados, { id: "g9", nombre: "Amélie", apellido: "N'gabu", grupoFamiliar: "N'gabu01", rolFamiliar: ROL_FAMILIAR.SUELTO, rolesTrabajo: [], confirmado: true, anioNacimiento: "1980", alergias: "No", email: "", mesa: null }];

@@ -341,6 +341,28 @@ export const esAcomodador = (g) => (g?.rolesTrabajo || []).some(esPapelAcomodado
 // 0 € por su zona. El SQL v103.2 se lo puso al DJ que había.
 export const loInvitaElEvento = (g) => g?.invitaEvento === true;
 
+// «Baja de última hora» (él, v123: «5 no fueron en el último minuto… ese
+// dinero no se va a devolver… no pueden contar como que asistieron»). Es un
+// «No asiste» que estuvo confirmado: no va, no tiene mesa ni tablón y no sale
+// en la acreditación. Pero con «Pagado» (su entrada no se le devolvió), su
+// dinero sigue en «Entra» y el local cuenta su cubierto, que cobró igual.
+// Sin «Pagado» (se le devolvió), cuenta como baja con 0 €. La marca la pone
+// el anfitrión en la Lista (lib/bajaUltimaHora.js); confirmarle la quita
+// (también la base, trg_pago_y_asistencia).
+// ⚠️ «No asiste» a secas es quien dijo que no con tiempo: ni dinero ni
+// cubierto. Son dos marcas a propósito (él: «las dos marcas»).
+export const esBajaUltimaHora = (g) => g?.bajaUltimaHora === true && !g?.confirmado;
+
+// ¿Cuenta su dinero en lo recaudado? El de los confirmados que han pagado y
+// el de las bajas de última hora que no lo recuperaron. UNA sola definición
+// (norma 7): la usan Recaudado, el desglose de «Entra» y el cuadre con los
+// acuses (lib/entregas.js).
+export const cuentaSuPago = (g) => Boolean(g?.pagado) && (Boolean(g?.confirmado) || esBajaUltimaHora(g));
+
+// Cómo se dice si va, en la exportación y en la lista impresa.
+export const textoConfirmacion = (g) =>
+  g?.confirmado ? "Sí" : esBajaUltimaHora(g) ? "Baja de última hora" : g?.noAsiste ? "No asiste" : "Sin confirmar";
+
 // Importe que le corresponde a un invitado según su edad (calculada a partir del
 // año de nacimiento y la fecha del evento) y el rango/precios fijados en Configuración.
 // Por debajo de "desde" no paga (bebés); entre "desde" y "hasta" paga precio niño;
@@ -378,13 +400,15 @@ export function tramoDeEdad(anioNacimiento, evento) {
 // confirmados con su edad (importeEsperadoInvitado) y los sin confirmar
 // TODOS como adultos —él: «suponiendo que sean adultos»; es la cifra más
 // alta—. Los de «No asiste», fuera (cuentaConfirmacion); a quien invita el
-// evento (el DJ también), a 0.
+// evento (el DJ también), a 0. Las bajas de última hora que pagaron (v123),
+// dentro: ese dinero se queda.
 export function previstoARecoger(invitados = [], evento) {
   const precioAdulto = parsePrecio(evento?.precioAdulto);
   const sinConfirmar = invitados.filter((g) => !g.confirmado && !g.noAsiste);
   const deConfirmados = invitados.filter((g) => g.confirmado).reduce((s, g) => s + importeEsperadoInvitado(g, evento), 0);
+  const deBajas = invitados.filter((g) => esBajaUltimaHora(g) && g.pagado).reduce((s, g) => s + importeEsperadoInvitado(g, evento), 0);
   const deSinConfirmar = sinConfirmar.reduce((s, g) => s + (loInvitaElEvento(g) ? 0 : precioAdulto), 0);
-  return { total: deConfirmados + deSinConfirmar, deConfirmados, deSinConfirmar, sinConfirmar: sinConfirmar.length };
+  return { total: deConfirmados + deBajas + deSinConfirmar, deConfirmados, deBajas, deSinConfirmar, sinConfirmar: sinConfirmar.length };
 }
 
 // Una familia recibe la invitación cuando todos sus confirmados han pagado

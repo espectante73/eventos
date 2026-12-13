@@ -102,6 +102,9 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
           <Linea detalle concepto={`${plural(desglose.nino.personas, "niño", "niños")}${edades.nino} × ${euros(desglose.precioNino)}`} importe={euros(desglose.nino.importe)} />
         )}
         {desglose.bebe.personas > 0 && <Linea detalle concepto={`${plural(desglose.bebe.personas, "bebé", "bebés")}${edades.bebe}`} importe="gratis" />}
+        {/* Las bajas de última hora (v123, él: «ese dinero tiene que estar en
+            la contabilidad»): todas, y lo de las que no lo recuperaron. */}
+        {desglose.bajas.personas > 0 && <Linea detalle concepto={conceptoBajas(desglose.bajas)} importe={euros(desglose.bajas.importe)} />}
         {/* «+ Propina», pegado a su rótulo (v116): las que llegan aparte,
             sin acuse. Las de los acuses y estas, juntas en la cifra. */}
         <div style={fila(C.paperDark)}>
@@ -171,7 +174,7 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
           <Linea detalle concepto="Sin precios del local todavía" importe="" />
         ) : (
           <>
-            <Linea detalle concepto={`${plural(personas.adulto - personas.invitaAdulto, "adulto", "adultos")} × ${euros(local.porPersona.adulto)}`} importe={euros(local.adultosResto)} />
+            <Linea detalle concepto={`${plural(personas.adulto - personas.invitaAdulto - personas.bajaAdulto, "adulto", "adultos")} × ${euros(local.porPersona.adulto)}`} importe={euros(local.adultosResto)} />
             {/* Quien invita el evento, su propio apunte (v95.6, él: «un asiento
                 independiente»): primero el DJ, luego cada familia (v103,
                 v103.2). Lo que el local cobra por ellos, que paga el evento:
@@ -179,8 +182,11 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
             {invitaciones.map((f) => (
               <Linea key={f.clave || "invitacion"} detalle concepto={conceptoInvitacion(f)} titulo={detalleInvitacion(f, local.porPersona)} importe={euros(f.importe)} />
             ))}
+            {/* El cubierto de las bajas de última hora pagadas (v123): no
+                fueron, pero el local lo cobró. */}
+            {local.bajas > 0 && <Linea detalle concepto={conceptoBajasLocal(personas)} titulo={detalleBajasLocal(personas, local.porPersona)} importe={euros(local.bajas)} />}
             {(personas.nino > 0 || local.porPersona.nino > 0) && (
-              <Linea detalle concepto={`${plural(personas.nino - personas.invitaNino, "niño", "niños")} × ${euros(local.porPersona.nino)}`} importe={euros(local.ninosResto)} />
+              <Linea detalle concepto={`${plural(personas.nino - personas.invitaNino - personas.bajaNino, "niño", "niños")} × ${euros(local.porPersona.nino)}`} importe={euros(local.ninosResto)} />
             )}
             {personas.bebe > 0 && <Linea detalle concepto={plural(personas.bebe, "bebé", "bebés")} importe="gratis" />}
           </>
@@ -223,7 +229,7 @@ export function APagarHoja({ data, resumen, recaudado, propinas, soloLectura = f
           Cómo se calcula
         </summary>
         <p className="mt-2" style={{ opacity: OP.secundario }}>
-          Entra lo ya recaudado —cada pagado por el precio de su entrada, según su edad— y las propinas: las de los acuses y las que llegan aparte, que se apuntan con «+ Propina» (con papelera para borrarlas), y las correcciones: el mismo «+ Propina» con un menos delante (−10) y el motivo en «Concepto», para lo contado de más, sin tocar el asiento que corrige. Es el total bruto que tiene que haber. Las de aparte no pasan por ningún acuse, así que no cuentan en «Ya entregado». Debajo, lo que dicen los acuses y lo que aún tienen los colaboradores; si no suman lo mismo, sale la diferencia en rosa y, si la app la ve, la causa: pagados que no lleva ningún colaborador, invitados de un acuse que ya no figuran como pagados, o acuses con otro importe que el de hoy (cambiado a mano, o cambió después un precio o una edad). Quien tiene en la Lista el regalo de «Lo invita el evento» —el DJ también— cuenta como pagado (invitación con el sello, QR y entrada), pero nadie se lo cobra: en Entra no aparece, porque de él no llega dinero. Sale lo del local (los confirmados de la Lista por lo que cobra el local por persona, más lo demás del local), con lo de quien invita el evento en su propio apunte: «Invitación del DJ» y una por familia; lo que cobra el DJ y la suma de tu hoja de Gastos. El precio de la entrada de los invitados no cambia nada de esto: solo se comparten las edades.
+          Entra lo ya recaudado —cada pagado por el precio de su entrada, según su edad— y las propinas: las de los acuses y las que llegan aparte, que se apuntan con «+ Propina» (con papelera para borrarlas), y las correcciones: el mismo «+ Propina» con un menos delante (−10) y el motivo en «Concepto», para lo contado de más, sin tocar el asiento que corrige. Es el total bruto que tiene que haber. Las de aparte no pasan por ningún acuse, así que no cuentan en «Ya entregado». Debajo, lo que dicen los acuses y lo que aún tienen los colaboradores; si no suman lo mismo, sale la diferencia en rosa y, si la app la ve, la causa: pagados que no lleva ningún colaborador, invitados de un acuse que ya no figuran como pagados, o acuses con otro importe que el de hoy (cambiado a mano, o cambió después un precio o una edad). Las bajas de última hora (las de la Lista, en «Editar») salen en su línea: las que se quedaron su entrada pagada suman en Entra, y el local cuenta su cubierto en Sale, porque lo cobró. Quien tiene en la Lista el regalo de «Lo invita el evento» —el DJ también— cuenta como pagado (invitación con el sello, QR y entrada), pero nadie se lo cobra: en Entra no aparece, porque de él no llega dinero. Sale lo del local (los confirmados de la Lista por lo que cobra el local por persona, más lo demás del local), con lo de quien invita el evento en su propio apunte: «Invitación del DJ» y una por familia; lo que cobra el DJ y la suma de tu hoja de Gastos. El precio de la entrada de los invitados no cambia nada de esto: solo se comparten las edades.
         </p>
       </details>
     </div>
@@ -243,6 +249,18 @@ function detalleInvitacion(f, porPersona) {
   const precios = [f.adulto && `${plural(f.adulto, "adulto", "adultos")} × ${euros(porPersona.adulto)}`, f.nino && `${plural(f.nino, "niño", "niños")} × ${euros(porPersona.nino)}`].filter(Boolean).join(" + ");
   return `${quienInvita(f)}${f.nombres.length && !f.dj ? ` (${listaConY(f.nombres)})` : ""}: ${precios}`;
 }
+
+// «5 bajas de última hora (4 pagadas)», en «Entra»; si todas se quedaron su
+// entrada pagada, sin el paréntesis. En «Sale → Local», sus cubiertos.
+function conceptoBajas(b) {
+  const pagadas = b.pagadas === b.personas ? "" : ` (${b.pagadas} ${b.pagadas === 1 ? "pagada" : "pagadas"})`;
+  return `${plural(b.personas, "baja", "bajas")} de última hora${pagadas}`;
+}
+const conceptoBajasLocal = (personas) => `Bajas de última hora: ${plural(personas.bajaAdulto + personas.bajaNino, "cubierto", "cubiertos")}`;
+const detalleBajasLocal = (personas, porPersona) =>
+  [personas.bajaAdulto && `${plural(personas.bajaAdulto, "adulto", "adultos")} × ${euros(porPersona.adulto)}`, personas.bajaNino && `${plural(personas.bajaNino, "niño", "niños")} × ${euros(porPersona.nino)}`]
+    .filter(Boolean)
+    .join(" + ");
 
 // ---------- La cuenta del local ----------
 
