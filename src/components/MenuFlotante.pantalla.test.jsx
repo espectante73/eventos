@@ -159,3 +159,51 @@ it("una opción con realce lleva marco y brillo dorados; marcada, solo el rellen
   expect(fila("Día del evento").style.background).toContain("linear-gradient");
   abierta.desmontar();
 });
+
+// v123.1 (su captura: «Exportar CSV» de las Canciones, al pie de la
+// ventana, abría «La lista / Para Apple Music / Pasar a Spotify» fuera de
+// la pantalla). Un «bottom-left» sin sitio debajo se abre hacia arriba; con
+// sitio, sigue debajo como siempre.
+it("«bottom-left» con el botón al pie: si debajo no caben sus opciones, se abren hacia arriba", () => {
+  const original = Element.prototype.getBoundingClientRect;
+  const originalAlto = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollHeight");
+  let botonArriba = 0;
+  Element.prototype.getBoundingClientRect = function () {
+    return { left: 100, right: 220, top: botonArriba, bottom: botonArriba + 40, width: 120, height: 40, x: 100, y: botonArriba };
+  };
+  Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get: () => 150 });
+  const abrir = (top) => {
+    botonArriba = top;
+    const vista = montar(
+      <MenuFlotante
+        anchor="bottom-left"
+        opciones={[
+          { id: "lista", etiqueta: "La lista", onClick: () => {} },
+          { id: "apple", etiqueta: "Para Apple Music", onClick: () => {} },
+          { id: "spotify", etiqueta: "Pasar a Spotify", onClick: () => {} },
+        ]}
+        render={({ ref, toggle }) => (
+          <button ref={ref} onClick={toggle}>
+            Exportar CSV
+          </button>
+        )}
+      />
+    );
+    vista.pulsar(document.body.querySelector("button"));
+    return { vista, panel: document.body.querySelector("[data-menu-panel]") };
+  };
+  try {
+    const alPie = abrir(window.innerHeight - 60);
+    expect(alPie.panel.style.top, "ya no cuelga por debajo").toBe("");
+    expect(alPie.panel.style.bottom, "cuelga del borde de arriba del botón").toBe(`${60 + 4}px`);
+    alPie.vista.desmontar();
+    const arriba = abrir(100);
+    expect(arriba.panel.style.top, "con sitio debajo, debajo").toBe(`${140 + 4}px`);
+    expect(arriba.panel.style.bottom).toBe("");
+    arriba.vista.desmontar();
+  } finally {
+    Element.prototype.getBoundingClientRect = original;
+    if (originalAlto) Object.defineProperty(HTMLElement.prototype, "scrollHeight", originalAlto);
+    else delete HTMLElement.prototype.scrollHeight;
+  }
+});

@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "123.1",
+    cambios: [
+      "Arreglo: en «Canciones para bailar», «Exportar CSV» abría sus opciones («La lista», «Para Apple Music», «Pasar a Spotify») por debajo del botón, que está al pie de la ventana, y quedaban fuera de la pantalla. Ahora, si debajo no caben, se abren hacia arriba. Vale igual para los demás menús que se abren hacia abajo (el del DJ, «Lista para acomodadores»).",
+    ],
+  },
+  {
     version: "123",
     cambios: [
       "Nueva marca en la Lista, «Baja de última hora», para quien estaba confirmado y no fue en el último momento. Se pone en «Editar», con el botón que hay junto a «Confirm.»: pregunta si es para toda la familia (si hay alguien más) y si se queda su entrada pagada. «Sí»: su dinero sigue en las cuentas, porque no se devuelve, y el local cuenta su cubierto, porque lo cobró. «No»: se le devolvió y cuenta como baja con 0 €.",

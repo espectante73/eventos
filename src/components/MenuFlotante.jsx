@@ -591,6 +591,27 @@ export function MenuFlotante({ render, opciones = [], contenido = null, anchor =
 
   useMantenerDentroDePantalla(open, listaRef, pos, setPos);
 
+  // «bottom-left» con el botón al pie (v123.1: el «Exportar CSV» de las
+  // Canciones, abajo en la ventana, abría sus opciones fuera de la
+  // pantalla): si debajo no caben y arriba hay más sitio, se abre hacia
+  // arriba, colgando del borde superior del botón.
+  useLayoutEffect(() => {
+    if (!open || persistente || anchor !== "bottom-left" || pos?.top === undefined) return;
+    if (!listaRef.current || !botonRef.current) return;
+    const { win } = realmDe(botonRef.current);
+    const r = botonRef.current.getBoundingClientRect();
+    const alto = listaRef.current.scrollHeight;
+    const sitioAbajo = win.innerHeight - MARGEN_PANTALLA - (r.bottom + 4);
+    const sitioArriba = r.top - 4 - MARGEN_PANTALLA;
+    if (alto <= sitioAbajo || sitioArriba <= sitioAbajo) return;
+    setPos((p) => {
+      if (!p) return p;
+      const lado = p.left !== undefined ? { left: p.left } : { right: p.right };
+      return { ...lado, bottom: win.innerHeight - r.top + 4, maxHeight: alturaMaximaDisponible(r.top, true, win) };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pos?.top]);
+
   return (
     <>
       {render({ ref: botonRef, open, toggle: () => (open ? setOpen(false) : abrir()) })}
