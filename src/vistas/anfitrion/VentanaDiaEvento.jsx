@@ -36,7 +36,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DoorOpen, DoorClosed, Camera, CameraOff, Download, MessageSquareText, Timer, Images, ImagePlus, Mail } from "lucide-react";
 import { C, OP, T, conAlfa, inputStyle } from "../../theme";
-import { VentanaFlotante } from "../../components/VentanaFlotante";
+import { VentanaFlotante, ModalFlotante } from "../../components/VentanaFlotante";
 import { Boton, EnlaceTexto } from "../../components/Boton";
 import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
 import { supabase } from "../../supabaseClient";
@@ -68,6 +68,7 @@ import {
   textoEnviado,
 } from "../../lib/emailsEnTandas";
 import { TIPO_EMAIL_OPINION, CAMPO_PLANTILLA_OPINION, asuntoOpinion, htmlOpinion } from "../../lib/emailOpinion";
+import { enlaceDeMuestra } from "../../lib/emailsEnTandas";
 import { VentanaOpiniones } from "./VentanaOpiniones";
 import { useSeccion } from "../../lib/useSeccion";
 import { contarTablon } from "../../lib/entradasTablon";
@@ -85,6 +86,8 @@ export function cuentaFotosFiesta(fotos) {
 // Las dos celdas de cada fila de la rejilla, con su espejo para zurdos.
 const CELDA_TEXTO = "col-start-1 zurdo:col-start-2 min-w-0";
 const CELDA_BOTON = "col-start-2 zurdo:col-start-1";
+// Los rótulos de una vista previa, los de la de la invitación (VistaAnfitrion).
+const ESTILO_ROTULO_PREVIA = { color: C.gold, fontFamily: "'IBM Plex Mono', monospace" };
 
 // Entre sección y sección, una línea dorada fina, a todo el ancho (él,
 // v70.6): con el hueco de la rejilla por encima y por debajo, más aire.
@@ -149,9 +152,12 @@ function FilaAbrirCerrar({ fila, abierta, Icono, IconoCerrada, rotulo, estados =
 // (versión que lo trae), abierto, cerrado(nCola) (el texto si no está
 // abierto), listo (algo que enseñar), asunto, html }.
 function FilaEmailEnTandas({ fila, data, cfg, modoPruebas, preguntar, activo = true }) {
-  const { evento, invitados, enviarEmailTanda, recargarAvisosEnviados, programarEmails, verColaEmails } = data;
+  const { evento, invitados, enviarEmailTanda, recargarAvisosEnviados, programarEmails, verColaEmails, verEmailTanda } = data;
   const [recien, setRecien] = useState(() => new Set());
   const [enviando, setEnviando] = useState(null);
+  // La vista previa (v124.1, él: «en la app todo tiene vista previa»): el
+  // reparto y el email tal cual sale, con «Aceptar y enviar» arriba.
+  const [previa, setPrevia] = useState(null);
   const [cola, setCola] = useState(undefined);
   const sinSqlCampo = !(cfg.campo in evento);
   useEffect(() => {
@@ -168,43 +174,43 @@ function FilaEmailEnTandas({ fila, data, cfg, modoPruebas, preguntar, activo = t
   const libres = sinProgramar(pendientes, cola);
   const cupo = cupoDeHoy(data.avisosEnviados);
   const cabenHoy = Math.min(cupo, Math.max(0, MAX_POR_DIA - deHoy(cfg.tipo, data.avisosEnviados)));
-  const enviar = () => {
-    // Se reparte otra vez a todos los que faltan (también a los que
-    // esperaban): por familias enteras, lo que cabe hoy y el resto en tandas.
-    const reparto = modoPruebas ? { hoy: pendientes.slice(0, 1), despues: [] } : repartirPorFamilias(pendientes, cabenHoy);
-    preguntar({
-      titulo: `¿Enviar el ${cfg.titulo.toLowerCase()}?`,
-      texto: preguntaEnvio({ hoy: reparto.hoy.length, despues: reparto.despues.map((t) => t.length), modoPruebas }),
-      peligro: false,
-      alConfirmar: async () => {
-        const asunto = cfg.asunto;
-        const html = cfg.html;
-        let programados = 0;
-        if (!modoPruebas) {
-          programados = await programarEmails(cfg.tipo, { filas: filasCola(reparto.despues), asunto, html });
-          if (programados === null) {
-            preguntar({ titulo: cfg.titulo, texto: "No se pudo programar: no ha salido ninguno. Vuelve a intentarlo.", soloAviso: true });
-            return;
-          }
-        }
-        setEnviando({ hechos: 0, de: reparto.hoy.length });
-        const r = await enviarTanda({
-          tanda: reparto.hoy,
-          modoPruebas,
-          enviar: (d) => enviarEmailTanda(cfg.tipo, { email: d.email, enlace: d.enlace, asunto, html }),
-          alAvanzar: (hechos, de) => setEnviando({ hechos, de }),
-        });
-        if (!modoPruebas) setRecien((antes) => new Set([...antes, ...r.enviados.map((e) => e.trim().toLowerCase())]));
-        setEnviando(null);
-        recargarAvisosEnviados?.();
-        verColaEmails?.(cfg.tipo).then(setCola);
-        preguntar({
-          titulo: cfg.titulo,
-          texto: textoEnviado({ enviados: r.enviados.length, fallidos: r.fallidos, programados, modoPruebas }),
-          soloAviso: true,
-        });
-      },
+  const enviar = async (reparto) => {
+    setPrevia(null);
+    const asunto = cfg.asunto;
+    const html = cfg.html;
+    let programados = 0;
+    if (!modoPruebas) {
+      programados = await programarEmails(cfg.tipo, { filas: filasCola(reparto.despues), asunto, html });
+      if (programados === null) {
+        preguntar({ titulo: cfg.titulo, texto: "No se pudo programar: no ha salido ninguno. Vuelve a intentarlo.", soloAviso: true });
+        return;
+      }
+    }
+    setEnviando({ hechos: 0, de: reparto.hoy.length });
+    const r = await enviarTanda({
+      tanda: reparto.hoy,
+      modoPruebas,
+      enviar: (d) => enviarEmailTanda(cfg.tipo, { email: d.email, enlace: d.enlace, asunto, html }),
+      alAvanzar: (hechos, de) => setEnviando({ hechos, de }),
     });
+    if (!modoPruebas) setRecien((antes) => new Set([...antes, ...r.enviados.map((e) => e.trim().toLowerCase())]));
+    setEnviando(null);
+    recargarAvisosEnviados?.();
+    verColaEmails?.(cfg.tipo).then(setCola);
+    preguntar({
+      titulo: cfg.titulo,
+      texto: textoEnviado({ enviados: r.enviados.length, fallidos: r.fallidos, programados, modoPruebas }),
+      soloAviso: true,
+    });
+  };
+  // Se reparte otra vez a todos los que faltan (también a los que
+  // esperaban): por familias enteras, lo que cabe hoy y el resto en tandas.
+  // El cuerpo lo pone la base, con un enlace de muestra (no el de nadie).
+  const abrirPrevia = async () => {
+    const reparto = modoPruebas ? { hoy: pendientes.slice(0, 1), despues: [] } : repartirPorFamilias(pendientes, cabenHoy);
+    setPrevia({ reparto, cuerpo: undefined });
+    const cuerpo = await verEmailTanda?.(cfg.tipo, { html: cfg.html, enlace: enlaceDeMuestra(evento) });
+    setPrevia((p) => (p ? { ...p, cuerpo: cuerpo || null } : p));
   };
   const programadosTexto = textoProgramados(cola);
   const texto =
@@ -237,13 +243,62 @@ function FilaEmailEnTandas({ fila, data, cfg, modoPruebas, preguntar, activo = t
       </CeldaTexto>
       <Boton
         data-enviar={cfg.tipo}
-        onClick={enviar}
+        onClick={abrirPrevia}
         disabled={sinSqlCampo || sinSqlCola || cola === undefined || !cfg.abierto || cfg.listo === false || !libres.length || Boolean(enviando)}
         className={CELDA_BOTON}
         style={{ gridRow: fila }}
       >
         {enviando ? `${enviando.hechos} de ${enviando.de}` : "Enviar"}
       </Boton>
+      {previa && (
+        <ModalFlotante titulo={`Enviar el ${cfg.titulo.toLowerCase()}`} onCerrar={() => setPrevia(null)}>
+          <p className="text-xs uppercase mb-1" style={ESTILO_ROTULO_PREVIA}>
+            Destinatarios
+          </p>
+          <p className="text-sm mb-3 whitespace-pre-line" style={{ color: C.ink }} data-previa-reparto>
+            {preguntaEnvio({ hoy: previa.reparto.hoy.length, despues: previa.reparto.despues.map((t) => t.length), modoPruebas })}
+          </p>
+          {/* Arriba, del lado del pulgar, como la de la invitación (norma 5). */}
+          <div className="flex flex-wrap gap-2 justify-end zurdo:flex-row-reverse mb-4">
+            <Boton variante="secundario" onClick={() => setPrevia(null)}>
+              Cancelar
+            </Boton>
+            <Boton variante="principal" onClick={() => enviar(previa.reparto)}>
+              Aceptar y enviar
+            </Boton>
+          </div>
+          <p className="text-xs uppercase mb-1" style={ESTILO_ROTULO_PREVIA}>
+            Asunto
+          </p>
+          <p className="text-sm mb-3" style={{ color: C.ink }}>
+            {cfg.asunto}
+          </p>
+          <p className="text-xs uppercase mb-1" style={ESTILO_ROTULO_PREVIA}>
+            Mensaje del email
+          </p>
+          {previa.cuerpo === undefined ? (
+            <p className="text-sm" style={{ color: C.charcoal, opacity: OP.secundario }}>
+              Preparando…
+            </p>
+          ) : (
+            <>
+              {/* Sus enlaces no se pulsan: llevarían al tablón de muestra. */}
+              <div
+                className="p-4 rounded text-sm"
+                data-previa-email
+                style={{ background: C.paperDark, border: `1px solid ${C.line}`, color: C.ink }}
+                onClickCapture={(e) => e.target.closest?.("a") && e.preventDefault()}
+                dangerouslySetInnerHTML={{ __html: previa.cuerpo || cfg.html }}
+              />
+              {previa.cuerpo === null && (
+                <p className="text-xs mt-1" style={{ color: C.charcoal, opacity: OP.secundario }}>
+                  Falta subir el SQL de la versión 124.1 para ver también los botones.
+                </p>
+              )}
+            </>
+          )}
+        </ModalFlotante>
+      )}
     </>
   );
 }

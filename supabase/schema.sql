@@ -2465,6 +2465,24 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_email_tanda(uuid, text, text, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.anfitrion_enviar_email_tanda(uuid, text, text, text, text, text) TO authenticated;
 
+-- La vista previa (v124.1, él: «en la app todo tiene vista previa»): el
+-- cuerpo tal cual sale, para que la app no lleve una segunda copia de las
+-- estrellas y los botones. La app le pasa un enlace de muestra. Solo él.
+CREATE FUNCTION public.anfitrion_ver_email_tanda(p_token uuid, p_tipo text, p_html text, p_enlace text) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    return null;
+  end if;
+  return email_tanda_html(p_tipo, p_html, p_enlace);
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_email_tanda(uuid, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_ver_email_tanda(uuid, text, text, text) TO authenticated;
+
 -- Deja en la lista de espera las tandas que no salen hoy (v111.2).
 -- p_tandas: [{email, enlace, tanda}], tanda 1 = mañana. Sustituye a lo que
 -- quedaba sin salir de ese tipo: al pulsar «Enviar» la app vuelve a

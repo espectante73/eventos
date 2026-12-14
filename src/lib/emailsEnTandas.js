@@ -164,3 +164,10 @@ export function textoEnviado({ enviados, fallidos, programados, modoPruebas }) {
     .filter(Boolean)
     .join("\n");
 }
+
+// El enlace de la vista previa (v124.1): el del tablón sin la llave de
+// nadie, para que el email se vea tal cual sin enseñar el de un invitado.
+export function enlaceDeMuestra(evento) {
+  const base = String(evento?.urlPublica || "").trim().replace(/\/+$/, "");
+  return `${/^https:\/\//.test(base) ? base : "https://nexuspoint.rsvp"}?tablon=muestra`;
+}

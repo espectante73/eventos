@@ -1100,6 +1100,15 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     },
     [rol]
   );
+  // La vista previa (v124.1): el cuerpo tal cual lo manda la base, con un
+  // enlace de muestra. null sin el SQL de la v124.1 (o si falla).
+  const verEmailTanda = useCallback(
+    async (tipo, { html, enlace }) => {
+      const { data, error } = await supabase.rpc("anfitrion_ver_email_tanda", { p_token: rol, p_tipo: tipo, p_html: html, p_enlace: enlace });
+      return error || typeof data !== "string" ? null : data;
+    },
+    [rol]
+  );
   const verColaEmails = useCallback(
     async (tipo) => {
       const { data, error } = await supabase.rpc("anfitrion_ver_cola_emails", { p_token: rol, p_tipo: tipo });
@@ -1877,6 +1886,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     recargarAvisosEnviados,
     programarEmails,
     verColaEmails,
+    verEmailTanda,
     obtenerOpiniones,
     obtenerQrMesas,
     obtenerFamilia,

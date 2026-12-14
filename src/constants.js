@@ -1,13 +1,13 @@
 // Constantes de app compartidas entre App.jsx y los componentes bajo
 // src/components/. Movida fuera de App.jsx en el reparto del 2026-08-08.
-export const VERSION_APP = "124";
+export const VERSION_APP = "124.1";
 
 // Lo que dice el aviso rojo de «Actualizar» a TODOS los que entran con su
 // cuenta, junto al número (él, v81.6): qué cambia, se corrige o se añade,
 // en 2 o 3 líneas del móvil (TOPE_AVISO, lib/avisoVersion.js), para
 // cualquiera: tú/ustedes, sin «yo». Va con cada número nuevo, y sin él no
 // se sube (.githooks/pre-push → scripts/version-subida.mjs).
-export const AVISO_VERSION = "Nuevo: email de opinión y fotos, con estrellas y botones; con el enlace personal, fotos sin escanear el QR.";
+export const AVISO_VERSION = "Ajuste: antes de enviar el email de opinión y fotos (o el del álbum), vista previa con el mensaje tal cual sale.";
 
 // Dirección del código de la app. La enseña "Mi cuenta" a quien tenga el
 // permiso "Ver el código de la app" (lib/permisos.js).

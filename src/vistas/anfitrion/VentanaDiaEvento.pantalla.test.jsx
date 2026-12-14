@@ -271,6 +271,7 @@ const dataEmail = (evento, extra = {}) => ({
   obtenerFotosFiesta: conFotoElegida,
   verColaEmails: async () => [],
   programarEmails: async (_tipo, { filas }) => filas.length,
+  verEmailTanda: async (tipo, { html, enlace }) => `${html}<a href="${enlace}&abrir=${tipo}">Botón de ${tipo}</a>`,
   ...extra,
 });
 
@@ -296,10 +297,10 @@ it("el email del álbum: cuántos lo tienen, pregunta antes y sale solo a los qu
   await act(async () => {});
   expect(document.body.querySelector("[data-email-album]").textContent).toBe("Email del álbum · 1 de 2");
   vista.pulsar(enviarAlbum());
-  expect(document.body.textContent).toContain("¿Enviar el email del álbum?");
+  expect(document.body.textContent).toContain("Enviar el email del álbum");
   expect(document.body.textContent).toContain("Ahora, a 1 persona, cada una con su enlace.");
   expect(enviados).toEqual([]);
-  await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => boton("Aceptar y enviar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await act(async () => {});
   expect(enviados.map((d) => d.email)).toEqual(["b@x.es"]);
   expect(enviados[0].enlace).toBe("https://nexuspoint.rsvp?tablon=T&yo=kb");
@@ -349,7 +350,7 @@ it("el email del álbum: la familia que no cabe hoy pasa entera a mañana", asyn
   vista.pulsar(enviarAlbum());
   expect(document.body.textContent).toContain("Ahora, a 1 persona");
   expect(document.body.textContent).toContain("2 mañana");
-  await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => boton("Aceptar y enviar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await act(async () => {});
   expect(enviados).toEqual(["d@x.es"]);
   expect(programados).toEqual([
@@ -370,7 +371,7 @@ it("el email del álbum: si no se puede programar, no sale ninguno", async () =>
   const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
   await act(async () => {});
   vista.pulsar(enviarAlbum());
-  await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => boton("Aceptar y enviar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await act(async () => {});
   expect(enviados).toEqual([]);
   expect(document.body.textContent).toContain("No se pudo programar");
@@ -420,13 +421,54 @@ it("el email de opinión y fotos: cuenta los suyos (no los del álbum), pregunta
   await act(async () => {});
   expect(document.body.querySelector("[data-email-opinion]").textContent).toBe("Email de opinión y fotos · 1 de 2");
   vista.pulsar(enviarOpinion());
-  expect(document.body.textContent).toContain("¿Enviar el email de opinión y fotos?");
-  await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(document.body.textContent).toContain("Enviar el email de opinión y fotos");
+  await act(async () => boton("Aceptar y enviar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await act(async () => {});
   expect(enviados.map((d) => [d.tipo, d.email])).toEqual([["opinion", "b@x.es"]]);
   expect(enviados[0].enlace).toBe("https://nexuspoint.rsvp?tablon=T&yo=kb");
   expect(enviados[0].asunto).toMatch(/^Tu opinión y tus fotos — /);
   expect(enviados[0].html).toContain("El evento en general");
   expect(document.body.textContent).toContain("Enviado a 1 persona.");
+  vista.desmontar();
+});
+
+// v124.1 (él: «en la app todo tiene vista previa»): antes de enviar, el
+// reparto y el email tal cual sale (el cuerpo, de la base, con un enlace de
+// muestra), con «Aceptar y enviar» arriba; «Cancelar» no manda nada.
+it("la vista previa: el reparto, el asunto y el email de la base con un enlace de muestra; «Cancelar» no envía", async () => {
+  const enviados = [];
+  const pedidos = [];
+  const data = dataOpinion(
+    {},
+    {
+      enviarEmailTanda: async (tipo, d) => (enviados.push(d), true),
+      verEmailTanda: async (tipo, d) => (pedidos.push({ tipo, ...d }), `${d.html}<a href="${d.enlace}&abrir=fotos">Sube tu foto</a>`),
+    }
+  );
+  const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
+  await act(async () => {});
+  await act(async () => enviarOpinion().dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => {});
+  expect(document.body.querySelector("[data-previa-reparto]").textContent).toBe("Ahora, a 1 persona, cada una con su enlace.");
+  expect(document.body.textContent).toMatch(/Tu opinión y tus fotos — /);
+  expect(pedidos).toEqual([{ tipo: "opinion", html: expect.stringContaining("El evento en general"), enlace: "https://nexuspoint.rsvp?tablon=muestra" }]);
+  const email = document.body.querySelector("[data-previa-email]");
+  expect(email.querySelector("a").getAttribute("href")).toBe("https://nexuspoint.rsvp?tablon=muestra&abrir=fotos");
+  // Los botones, arriba: antes que el email.
+  const aceptar = boton("Aceptar y enviar");
+  expect(aceptar.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await act(async () => boton("Cancelar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(document.body.querySelector("[data-previa-email]")).toBeNull();
+  expect(enviados).toEqual([]);
+  vista.desmontar();
+});
+
+it("la vista previa sin el SQL de la 124.1: su texto, y dice que faltan los botones", async () => {
+  const vista = montar(<VentanaDiaEvento data={dataOpinion({}, { verEmailTanda: async () => null })} onCerrar={() => {}} />);
+  await act(async () => {});
+  await act(async () => enviarOpinion().dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => {});
+  expect(document.body.querySelector("[data-previa-email]").textContent).toContain("El evento en general");
+  expect(document.body.textContent).toContain("Falta subir el SQL de la versión 124.1 para ver también los botones.");
   vista.desmontar();
 });

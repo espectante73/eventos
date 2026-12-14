@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "124.1",
+    cambios: [
+      "Ajuste (tú: «en la app todo tiene vista previa»): «Enviar» en «Email de opinión y fotos» y en «Email del álbum» ya no pregunta sin más. Abre una vista previa: a cuántas personas sale hoy y cuántas quedan para los días siguientes, el asunto y el mensaje tal cual llega, con las estrellas y los botones; arriba, del lado del pulgar, «Cancelar» y «Aceptar y enviar».",
+      "En la vista previa los enlaces no se pueden tocar: llevarían al tablón de un invitado.",
+      "Necesita el SQL de esta versión para enseñar también las estrellas y los botones; hasta subirlo, enseña tu texto y avisa de que falta.",
+    ],
+  },
+  {
     version: "124",
     cambios: [
       "Nuevo email de opinión y fotos (a petición tuya: que la encuesta y las fotos entren por email). En Día del evento, «Email de opinión y fotos · X de Y»: uno a cada persona con email, con su enlace personal, en tandas como el del álbum (60 al día como mucho, sin partir familias; el resto sale solo al día siguiente a las 10:00). Solo con las fotos abiertas. En Modo Pruebas, uno solo, a ti.",

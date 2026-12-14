@@ -292,6 +292,11 @@ describe("las fotos de la fiesta", () => {
       expect(cuerpoDe(f)).toContain(`coalesce(p_enlace, '') ~ '^https://[^"<>[:space:]]+$'`);
     }
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_email_tanda(uuid, text, text, text, text, text) FROM PUBLIC, anon;");
+    // La vista previa (v124.1): el mismo cuerpo, solo para él.
+    const v = cuerpoDe("anfitrion_ver_email_tanda");
+    expect(v).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
+    expect(v).toContain("return email_tanda_html(p_tipo, p_html, p_enlace);");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_email_tanda(uuid, text, text, text) FROM PUBLIC, anon;");
     for (const f of ["album_email_html(text, text)", "opinion_email_html(text, text)", "email_tanda_html(text, text, text)", "email_tanda_abierto(text)"]) {
       expect(sql).toContain(`REVOKE EXECUTE ON FUNCTION public.${f} FROM PUBLIC, anon, authenticated;`);
     }
