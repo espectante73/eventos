@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "124",
+    cambios: [
+      "Nuevo email de opinión y fotos (a petición tuya: que la encuesta y las fotos entren por email). En Día del evento, «Email de opinión y fotos · X de Y»: uno a cada persona con email, con su enlace personal, en tandas como el del álbum (60 al día como mucho, sin partir familias; el resto sale solo al día siguiente a las 10:00). Solo con las fotos abiertas. En Modo Pruebas, uno solo, a ti.",
+      "El email lleva tu texto (Plantillas de email → «Opinión y fotos»), la pregunta «El evento en general» con cinco estrellas y dos botones, «Danos tu opinión» y «Sube tu foto». Tocar una estrella abre la encuesta con esa nota ya puesta; solo falta «Guardar».",
+      "Quien entra en el tablón con su enlace personal (por email o por WhatsApp) sube fotos sin escanear ningún QR. Quien entra con su nombre y su año, como antes, confirma el móvil con el QR.",
+      "Necesita el SQL de esta versión: hasta subirlo, las dos filas de email dicen que falta.",
+    ],
+  },
+  {
     version: "123.1",
     cambios: [
       "Arreglo: en «Canciones para bailar», «Exportar CSV» abría sus opciones («La lista», «Para Apple Music», «Pasar a Spotify») por debajo del botón, que está al pie de la ventana, y quedaban fuera de la pantalla. Ahora, si debajo no caben, se abren hacia arriba. Vale igual para los demás menús que se abren hacia abajo (el del DJ, «Lista para acomodadores»).",

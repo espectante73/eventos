@@ -1077,33 +1077,36 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     [rol]
   );
 
-  // El email del álbum (v111.1), a una persona con su enlace personal.
-  // Devuelve si salió. Sin refrescar la lista de avisos en cada uno (son
-  // decenas): al terminar, recargarAvisosEnviados.
-  const enviarEmailAlbum = useCallback(
-    async ({ email, enlace, asunto, html }) => {
-      const { data, error } = await supabase.rpc("anfitrion_enviar_album", { p_token: rol, p_email: email, p_enlace: enlace, p_asunto: asunto, p_html: html });
+  // Los emails en tandas (v111.1-111.2, el del álbum; v124, también el de
+  // opinión y fotos), cada uno con su `tipo`. enviarEmailTanda manda uno, a
+  // una persona con su enlace personal, y devuelve si salió (sin refrescar la
+  // lista de avisos en cada uno, son decenas: al terminar,
+  // recargarAvisosEnviados). programarEmails deja las tandas de los días
+  // siguientes (sustituye a lo que esperaba de ese tipo) y devuelve cuántos
+  // quedan, o null si falla; verColaEmails, los que esperan
+  // [{ email, enviarDesde }], o null sin el SQL de la v124.
+  const enviarEmailTanda = useCallback(
+    async (tipo, { email, enlace, asunto, html }) => {
+      const { data, error } = await supabase.rpc("anfitrion_enviar_email_tanda", { p_token: rol, p_tipo: tipo, p_email: email, p_enlace: enlace, p_asunto: asunto, p_html: html });
       return !error && data === true;
     },
     [rol]
   );
   const recargarAvisosEnviados = useCallback(() => cargarSeccion("avisos", false), [cargarSeccion]);
-
-  // La lista de espera del email del álbum (v111.2). programarAlbum deja
-  // las tandas de los días siguientes (sustituye a lo que esperaba) y
-  // devuelve cuántos quedan, o null si falla; verColaAlbum, los que esperan
-  // [{ email, enviarDesde }], o null sin el SQL de la v111.2.
-  const programarAlbum = useCallback(
-    async ({ filas, asunto, html }) => {
-      const { data, error } = await supabase.rpc("anfitrion_programar_album", { p_token: rol, p_tandas: filas, p_asunto: asunto, p_html: html });
+  const programarEmails = useCallback(
+    async (tipo, { filas, asunto, html }) => {
+      const { data, error } = await supabase.rpc("anfitrion_programar_emails", { p_token: rol, p_tipo: tipo, p_tandas: filas, p_asunto: asunto, p_html: html });
       return error || typeof data !== "number" ? null : data;
     },
     [rol]
   );
-  const verColaAlbum = useCallback(async () => {
-    const { data, error } = await supabase.rpc("anfitrion_ver_cola_album", { p_token: rol });
-    return error || !Array.isArray(data) ? null : data;
-  }, [rol]);
+  const verColaEmails = useCallback(
+    async (tipo) => {
+      const { data, error } = await supabase.rpc("anfitrion_ver_cola_emails", { p_token: rol, p_tipo: tipo });
+      return error || !Array.isArray(data) ? null : data;
+    },
+    [rol]
+  );
 
   // Las opiniones del evento (v104), anónimas: [{ respuestas, comentario }],
   // sin nombres ni hora. null sin el SQL de la v104 (o si falla).
@@ -1870,10 +1873,10 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     obtenerZonasPrevia,
     obtenerFotosFiesta,
     elegirAlbum,
-    enviarEmailAlbum,
+    enviarEmailTanda,
     recargarAvisosEnviados,
-    programarAlbum,
-    verColaAlbum,
+    programarEmails,
+    verColaEmails,
     obtenerOpiniones,
     obtenerQrMesas,
     obtenerFamilia,

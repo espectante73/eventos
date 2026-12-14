@@ -179,10 +179,14 @@ export function TarjetaOpinion({ estado, onAbrir }) {
 
 // La ventana, a pantalla entera. `onGuardar({ respuestas, comentario })`
 // devuelve { aviso }: vacío si se guardó.
-export function VentanaOpinion({ preguntas, mia, onGuardar, onCerrar }) {
-  const [respuestas, setRespuestas] = useState(() => limpiarRespuestas(preguntas, mia?.respuestas));
+// `notaInicial` (v124): la estrella que tocó en el email de opinión y fotos,
+// ya puesta en «El evento en general» (también sobre la que tenía: es lo que
+// acaba de decir). Hasta «Guardar», no cuenta.
+export function VentanaOpinion({ preguntas, mia, notaInicial = null, onGuardar, onCerrar }) {
+  const conNota = (r) => (notaInicial && preguntas.some((p) => p.id === ID_GENERAL) ? { ...r, [ID_GENERAL]: notaInicial } : r);
+  const [respuestas, setRespuestas] = useState(() => conNota(limpiarRespuestas(preguntas, mia?.respuestas)));
   const [comentario, setComentario] = useState(() => String(mia?.comentario || ""));
-  const [cambiada, setCambiada] = useState(false);
+  const [cambiada, setCambiada] = useState(() => Boolean(notaInicial) && limpiarRespuestas(preguntas, mia?.respuestas)?.[ID_GENERAL] !== notaInicial);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState("");
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();

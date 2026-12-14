@@ -39,6 +39,7 @@ import { preguntasDe, claveOpinionMovil, leerMiOpinion, guardarOpinion } from ".
 import { TarjetaOpinion, VentanaOpinion, ResultadoEncuesta } from "./OpinionTablon";
 import { useCambiosTablon } from "../lib/canalTablon";
 import { leerAlbum, RENOVAR_ALBUM_MS } from "../lib/albumFiesta";
+import { queAbrir, sinQueAbrir, ABRIR_FOTOS } from "../lib/emailOpinion";
 import { TarjetaAlbum, VentanaAlbum } from "./AlbumTablon";
 
 const BUCKET_MUSICA = "musica-ambiental";
@@ -276,6 +277,32 @@ export function VistaTablon({ token }) {
 
   // El álbum se pide al abrirlo él y se renueva antes de que caduque su
   // pase (2 h); no en cada refresco del tablón: cada vez es un pase nuevo.
+  // Lo que pide el enlace del email de opinión y fotos (v124): abrir la
+  // encuesta, con su nota ya puesta si tocó una estrella, o ir a las fotos.
+  // Una sola vez, ya dentro, y se quita de la dirección: recargar no lo
+  // vuelve a abrir. Con la opinión ya dada desde otro móvil, solo se lleva a
+  // su tarjeta, que lo dice.
+  const pedidoRef = useRef(queAbrir(window.location.search));
+  const [notaDelEmail, setNotaDelEmail] = useState(null);
+  useEffect(() => {
+    const pedido = pedidoRef.current;
+    if (estado !== "listo" || !pedido.abrir) return;
+    pedidoRef.current = { abrir: null, nota: null };
+    try {
+      window.history.replaceState(window.history.state, "", window.location.pathname + sinQueAbrir(window.location.search) + window.location.hash);
+    } catch (_) {
+      // Sin poder tocar la dirección, recargar la volvería a abrir; nada más.
+    }
+    const llevarA = (marca) => window.requestAnimationFrame(() => document.querySelector(`[${marca}]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    if (pedido.abrir === ABRIR_FOTOS) llevarA("data-tarjeta-fotos");
+    else if (!fotosFiesta?.abierta || !opinion?.abierta) return;
+    else if (opinion.yaOpino && !opinion.mia) llevarA("data-tarjeta-opinion");
+    else {
+      setNotaDelEmail(pedido.nota);
+      setVerOpinion(true);
+    }
+  }, [estado, opinion, fotosFiesta]);
+
   const albumAbierto = estado === "listo" && evento?.albumAbierto === true;
   useEffect(() => {
     if (!albumAbierto) {
@@ -856,7 +883,16 @@ export function VistaTablon({ token }) {
         )}
         {diaFotos && opinion?.abierta && <TarjetaOpinion estado={opinion} onAbrir={() => setVerOpinion(true)} />}
         {verOpinion && opinion && (
-          <VentanaOpinion preguntas={preguntasDe(evento)} mia={opinion.mia} onGuardar={guardarMiOpinion} onCerrar={() => setVerOpinion(false)} />
+          <VentanaOpinion
+            preguntas={preguntasDe(evento)}
+            mia={opinion.mia}
+            notaInicial={notaDelEmail}
+            onGuardar={guardarMiOpinion}
+            onCerrar={() => {
+              setVerOpinion(false);
+              setNotaDelEmail(null);
+            }}
+          />
         )}
         {/* El resultado que él publica al cerrar (v104): participación y opinión general. */}
         {Number.isInteger(evento?.encuestaResultado?.participan) && <ResultadoEncuesta resultado={evento.encuestaResultado} />}

@@ -258,6 +258,8 @@ it("arrastrar: una renombrada no se reconoce; si dejan fuera alguna de antes, pr
 });
 
 // v111.1: el email del álbum, uno a cada persona con email y su enlace.
+// Desde la v124 hay dos «Enviar» (el de opinión y fotos, arriba).
+const enviarAlbum = () => document.body.querySelector('[data-enviar="album"]');
 const conEmail = (id) => ({ id, nombre: "Ana", apellido: `Ap${id}`, confirmado: true, claveTablon: `k${id}`, email: `${id}@x.es` });
 const dataEmail = (evento, extra = {}) => ({
   evento: { albumAbierto: true, plantillaAlbum: null, urlPublica: "https://nexuspoint.rsvp", ...evento },
@@ -267,8 +269,8 @@ const dataEmail = (evento, extra = {}) => ({
   avisosEnviados: [{ tipo: "album", destinatario: "a@x.es", exito: true, creadoEn: "2020-01-01T00:00:00Z" }],
   persistEvento: () => {},
   obtenerFotosFiesta: conFotoElegida,
-  verColaAlbum: async () => [],
-  programarAlbum: async ({ filas }) => filas.length,
+  verColaEmails: async () => [],
+  programarEmails: async (_tipo, { filas }) => filas.length,
   ...extra,
 });
 
@@ -282,18 +284,18 @@ it("el email del álbum: sin su SQL lo dice; cerrado, no se puede enviar", async
   const cerrado = montar(<VentanaDiaEvento data={dataEmail({ albumAbierto: false })} onCerrar={() => {}} />);
   await act(async () => {});
   expect(document.body.textContent).toContain("Se envía con el álbum abierto.");
-  expect(boton("Enviar").disabled).toBe(true);
+  expect(enviarAlbum().disabled).toBe(true);
   cerrado.desmontar();
 });
 
 it("el email del álbum: cuántos lo tienen, pregunta antes y sale solo a los que faltan", async () => {
   const enviados = [];
   let recargado = 0;
-  const data = dataEmail({}, { enviarEmailAlbum: async (d) => (enviados.push(d), true), recargarAvisosEnviados: () => (recargado += 1) });
+  const data = dataEmail({}, { enviarEmailTanda: async (_tipo, d) => (enviados.push(d), true), recargarAvisosEnviados: () => (recargado += 1) });
   const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
   await act(async () => {});
   expect(document.body.querySelector("[data-email-album]").textContent).toBe("Email del álbum · 1 de 2");
-  vista.pulsar(boton("Enviar"));
+  vista.pulsar(enviarAlbum());
   expect(document.body.textContent).toContain("¿Enviar el email del álbum?");
   expect(document.body.textContent).toContain("Ahora, a 1 persona, cada una con su enlace.");
   expect(enviados).toEqual([]);
@@ -313,11 +315,11 @@ it("el email del álbum: cuántos lo tienen, pregunta antes y sale solo a los qu
 
 // v111.2 (él): como mucho 60 al día y sin partir familias; el resto, a la
 // lista de espera, que sale sola.
-it("el email del álbum: sin el SQL de la 111.2 lo dice y no deja enviar", async () => {
-  const vista = montar(<VentanaDiaEvento data={dataEmail({}, { verColaAlbum: async () => null })} onCerrar={() => {}} />);
+it("el email del álbum: sin el SQL de la 124 (su lista de espera) lo dice y no deja enviar", async () => {
+  const vista = montar(<VentanaDiaEvento data={dataEmail({}, { verColaEmails: async () => null })} onCerrar={() => {}} />);
   await act(async () => {});
-  expect(document.body.textContent).toContain("Falta subir el SQL de la versión 111.2.");
-  expect(boton("Enviar").disabled).toBe(true);
+  expect(document.body.textContent).toContain("Falta subir el SQL de la versión 124.");
+  expect(enviarAlbum().disabled).toBe(true);
   vista.desmontar();
 });
 
@@ -332,10 +334,10 @@ it("el email del álbum: la familia que no cabe hoy pasa entera a mañana", asyn
     {
       invitados: [conEmail("a"), conEmail("d"), { ...conEmail("b"), grupoFamiliar: "Fam" }, { ...conEmail("c"), grupoFamiliar: "Fam" }],
       avisosEnviados: [{ tipo: "album", destinatario: "a@x.es", exito: true, creadoEn: "2020-01-01T00:00:00Z" }, ...yaHoy],
-      enviarEmailAlbum: async (d) => (enviados.push(d.email), true),
+      enviarEmailTanda: async (_tipo, d) => (enviados.push(d.email), true),
       recargarAvisosEnviados: () => {},
-      verColaAlbum: async () => cola,
-      programarAlbum: async ({ filas }) => {
+      verColaEmails: async () => cola,
+      programarEmails: async (_tipo, { filas }) => {
         programados.push(...filas);
         cola = filas.map((f) => ({ email: f.email, enviarDesde: new Date(Date.now() + 86400000).toISOString() }));
         return filas.length;
@@ -344,7 +346,7 @@ it("el email del álbum: la familia que no cabe hoy pasa entera a mañana", asyn
   );
   const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
   await act(async () => {});
-  vista.pulsar(boton("Enviar"));
+  vista.pulsar(enviarAlbum());
   expect(document.body.textContent).toContain("Ahora, a 1 persona");
   expect(document.body.textContent).toContain("2 mañana");
   await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -358,19 +360,73 @@ it("el email del álbum: la familia que no cabe hoy pasa entera a mañana", asyn
   vista.pulsar(boton("Entendido"));
   // Los que esperan no se vuelven a mandar: «Enviar» queda apagado.
   expect(document.body.textContent).toContain("Programados 2: el siguiente,");
-  expect(boton("Enviar").disabled).toBe(true);
+  expect(enviarAlbum().disabled).toBe(true);
   vista.desmontar();
 });
 
 it("el email del álbum: si no se puede programar, no sale ninguno", async () => {
   const enviados = [];
-  const data = dataEmail({}, { enviarEmailAlbum: async (d) => (enviados.push(d), true), programarAlbum: async () => null });
+  const data = dataEmail({}, { enviarEmailTanda: async (_tipo, d) => (enviados.push(d), true), programarEmails: async () => null });
   const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
   await act(async () => {});
-  vista.pulsar(boton("Enviar"));
+  vista.pulsar(enviarAlbum());
   await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await act(async () => {});
   expect(enviados).toEqual([]);
   expect(document.body.textContent).toContain("No se pudo programar");
+  vista.desmontar();
+});
+
+// v124 (él: «la encuesta y las fotos entren por un email»): la misma fila
+// que el del álbum, con las fotos abiertas y su propio tipo.
+const enviarOpinion = () => document.body.querySelector('[data-enviar="opinion"]');
+const dataOpinion = (evento, extra = {}) =>
+  dataEmail(
+    { fotosFiestaAbierta: true, fotosFiestaHasta: "", plantillaOpinion: null, ...evento },
+    { obtenerFotosFiesta: () => Promise.resolve([]), avisosEnviados: [{ tipo: "opinion", destinatario: "a@x.es", exito: true, creadoEn: "2020-01-01T00:00:00Z" }], ...extra }
+  );
+
+it("el email de opinión y fotos: sin su SQL lo dice; con las fotos cerradas, no se envía", async () => {
+  const sinSql = dataOpinion({});
+  delete sinSql.evento.plantillaOpinion;
+  const sin = montar(<VentanaDiaEvento data={sinSql} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.querySelector("[data-email-opinion]").textContent).toBe("Email de opinión y fotos");
+  expect(document.body.textContent).toContain("Falta subir el SQL de la versión 124.");
+  expect(enviarOpinion().disabled).toBe(true);
+  sin.desmontar();
+  const cerrado = montar(<VentanaDiaEvento data={dataOpinion({ fotosFiestaAbierta: false })} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Se envía con las fotos abiertas.");
+  expect(enviarOpinion().disabled).toBe(true);
+  cerrado.desmontar();
+});
+
+it("el email de opinión y fotos: cuenta los suyos (no los del álbum), pregunta y sale con su tipo", async () => {
+  const enviados = [];
+  const data = dataOpinion(
+    {},
+    {
+      // Uno del álbum a «b»: no cuenta como si tuviera el de opinión.
+      avisosEnviados: [
+        { tipo: "opinion", destinatario: "a@x.es", exito: true, creadoEn: "2020-01-01T00:00:00Z" },
+        { tipo: "album", destinatario: "b@x.es", exito: true, creadoEn: "2020-01-01T00:00:00Z" },
+      ],
+      enviarEmailTanda: async (tipo, d) => (enviados.push({ tipo, ...d }), true),
+      recargarAvisosEnviados: () => {},
+    }
+  );
+  const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.querySelector("[data-email-opinion]").textContent).toBe("Email de opinión y fotos · 1 de 2");
+  vista.pulsar(enviarOpinion());
+  expect(document.body.textContent).toContain("¿Enviar el email de opinión y fotos?");
+  await act(async () => boton("Sí").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => {});
+  expect(enviados.map((d) => [d.tipo, d.email])).toEqual([["opinion", "b@x.es"]]);
+  expect(enviados[0].enlace).toBe("https://nexuspoint.rsvp?tablon=T&yo=kb");
+  expect(enviados[0].asunto).toMatch(/^Tu opinión y tus fotos — /);
+  expect(enviados[0].html).toContain("El evento en general");
+  expect(document.body.textContent).toContain("Enviado a 1 persona.");
   vista.desmontar();
 });

@@ -26,6 +26,10 @@
 // día y sin partir familias; la primera tanda sale al pulsar y las demás,
 // solas, una por día a las 10:00 (la lista de espera, en la base).
 //
+// «Email de opinión y fotos» (v124, él: «la encuesta y las fotos entren por
+// un email»): la misma fila que el del álbum (FilaEmailEnTandas), con las
+// fotos abiertas.
+//
 // v109.2 (él): «Tiempo real» abre el Cronograma ya marcando, en su propia
 // ventana. Y lo de imprimir (tarjetas QR, de acomodación y sobres) se
 // fue a Acomodación (ImprimirAcomodacion.jsx): se prepara antes del día.
@@ -45,21 +49,25 @@ import {
   prepararAlbum,
   textoAlbumPreparado,
   CAMPO_PLANTILLA_ALBUM,
-  destinatariosAlbum,
-  pendientesAlbum,
+  TIPO_EMAIL_ALBUM,
+  asuntoAlbum,
+  htmlAlbum,
+} from "../../lib/albumFiesta";
+import {
+  destinatariosConEnlace,
+  pendientesDe,
   cupoDeHoy,
-  albumDeHoy,
+  deHoy,
   sinProgramar,
   repartirPorFamilias,
   filasCola,
   textoProgramados,
-  MAX_ALBUM_DIA,
-  enviarEmailsAlbum,
-  preguntaEmailAlbum,
-  textoEmailAlbumEnviado,
-  asuntoAlbum,
-  htmlAlbum,
-} from "../../lib/albumFiesta";
+  MAX_POR_DIA,
+  enviarTanda,
+  preguntaEnvio,
+  textoEnviado,
+} from "../../lib/emailsEnTandas";
+import { TIPO_EMAIL_OPINION, CAMPO_PLANTILLA_OPINION, asuntoOpinion, htmlOpinion } from "../../lib/emailOpinion";
 import { VentanaOpiniones } from "./VentanaOpiniones";
 import { useSeccion } from "../../lib/useSeccion";
 import { contarTablon } from "../../lib/entradasTablon";
@@ -132,11 +140,119 @@ function FilaAbrirCerrar({ fila, abierta, Icono, IconoCerrada, rotulo, estados =
   );
 }
 
+// Una fila de email en tandas (v111.1-111.2, el del álbum; v124, también el
+// de opinión y fotos: una sola pieza, norma 7). Quién lo tiene ya sale de
+// «Emails enviados» (los avisos de su tipo que no fallaron); los recién
+// salidos cuentan ya, hasta que la lista se pone al día. Los que esperan su
+// tanda vienen de la lista de espera de la base: null = sin el SQL.
+// `cfg`: { tipo, titulo, marca (data-*), campo (de la plantilla), sqlCampo
+// (versión que lo trae), abierto, cerrado(nCola) (el texto si no está
+// abierto), listo (algo que enseñar), asunto, html }.
+function FilaEmailEnTandas({ fila, data, cfg, modoPruebas, preguntar, activo = true }) {
+  const { evento, invitados, enviarEmailTanda, recargarAvisosEnviados, programarEmails, verColaEmails } = data;
+  const [recien, setRecien] = useState(() => new Set());
+  const [enviando, setEnviando] = useState(null);
+  const [cola, setCola] = useState(undefined);
+  const sinSqlCampo = !(cfg.campo in evento);
+  useEffect(() => {
+    if (!activo || sinSqlCampo || !verColaEmails) return undefined;
+    let vivo = true;
+    verColaEmails(cfg.tipo).then((c) => vivo && setCola(c));
+    return () => {
+      vivo = false;
+    };
+  }, [activo, sinSqlCampo, verColaEmails, cfg.tipo]);
+  const sinSqlCola = cola === null;
+  const destinatarios = destinatariosConEnlace(invitados || [], data.colaboradores || [], evento, data.tokenTablon);
+  const pendientes = pendientesDe(cfg.tipo, destinatarios, data.avisosEnviados, recien);
+  const libres = sinProgramar(pendientes, cola);
+  const cupo = cupoDeHoy(data.avisosEnviados);
+  const cabenHoy = Math.min(cupo, Math.max(0, MAX_POR_DIA - deHoy(cfg.tipo, data.avisosEnviados)));
+  const enviar = () => {
+    // Se reparte otra vez a todos los que faltan (también a los que
+    // esperaban): por familias enteras, lo que cabe hoy y el resto en tandas.
+    const reparto = modoPruebas ? { hoy: pendientes.slice(0, 1), despues: [] } : repartirPorFamilias(pendientes, cabenHoy);
+    preguntar({
+      titulo: `¿Enviar el ${cfg.titulo.toLowerCase()}?`,
+      texto: preguntaEnvio({ hoy: reparto.hoy.length, despues: reparto.despues.map((t) => t.length), modoPruebas }),
+      peligro: false,
+      alConfirmar: async () => {
+        const asunto = cfg.asunto;
+        const html = cfg.html;
+        let programados = 0;
+        if (!modoPruebas) {
+          programados = await programarEmails(cfg.tipo, { filas: filasCola(reparto.despues), asunto, html });
+          if (programados === null) {
+            preguntar({ titulo: cfg.titulo, texto: "No se pudo programar: no ha salido ninguno. Vuelve a intentarlo.", soloAviso: true });
+            return;
+          }
+        }
+        setEnviando({ hechos: 0, de: reparto.hoy.length });
+        const r = await enviarTanda({
+          tanda: reparto.hoy,
+          modoPruebas,
+          enviar: (d) => enviarEmailTanda(cfg.tipo, { email: d.email, enlace: d.enlace, asunto, html }),
+          alAvanzar: (hechos, de) => setEnviando({ hechos, de }),
+        });
+        if (!modoPruebas) setRecien((antes) => new Set([...antes, ...r.enviados.map((e) => e.trim().toLowerCase())]));
+        setEnviando(null);
+        recargarAvisosEnviados?.();
+        verColaEmails?.(cfg.tipo).then(setCola);
+        preguntar({
+          titulo: cfg.titulo,
+          texto: textoEnviado({ enviados: r.enviados.length, fallidos: r.fallidos, programados, modoPruebas }),
+          soloAviso: true,
+        });
+      },
+    });
+  };
+  const programadosTexto = textoProgramados(cola);
+  const texto =
+    sinSqlCampo || sinSqlCola
+      ? `Falta subir el SQL de la versión ${sinSqlCampo ? cfg.sqlCampo : "124"}.`
+      : !cfg.abierto
+        ? cfg.cerrado(cola?.length || 0)
+        : !pendientes.length
+          ? "Ya lo tienen todos."
+          : !libres.length
+            ? programadosTexto
+            : modoPruebas
+              ? "Modo Pruebas: sale uno solo, a ti."
+              : !cupo
+                ? "Hoy no caben más (100 al día): «Enviar» los deja para mañana."
+                : `Uno a cada persona con email; ${MAX_POR_DIA} al día, sin partir familias.${programadosTexto ? ` ${programadosTexto}` : ""}`;
+  return (
+    <>
+      <CeldaTexto
+        fila={fila}
+        Icono={Mail}
+        titulo={
+          <b {...{ [cfg.marca]: true }}>
+            {cfg.titulo}
+            {sinSqlCampo ? "" : ` · ${destinatarios.length - pendientes.length} de ${destinatarios.length}`}
+          </b>
+        }
+      >
+        {texto}
+      </CeldaTexto>
+      <Boton
+        data-enviar={cfg.tipo}
+        onClick={enviar}
+        disabled={sinSqlCampo || sinSqlCola || cola === undefined || !cfg.abierto || cfg.listo === false || !libres.length || Boolean(enviando)}
+        className={CELDA_BOTON}
+        style={{ gridRow: fila }}
+      >
+        {enviando ? `${enviando.hechos} de ${enviando.de}` : "Enviar"}
+      </Boton>
+    </>
+  );
+}
+
 // `marcador` (desde VistaAnfitrion): { abrir, abrirAlAcreditar }: lleva a
 // Multimedia → Vídeo, donde está el «Marcador» de la tele (v115.2).
 // `abrirTiempoReal`: abre la ventana «Tiempo real» (también de la barra).
 export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoReal }) {
-  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum, enviarEmailAlbum, recargarAvisosEnviados, programarAlbum, verColaAlbum } = data;
+  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum } = data;
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
 
   // La acreditación (él, v70.8): las llegadas y el marcador grande, que
@@ -275,87 +391,10 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
     setEncima(false);
     llenarAlbum([...(e.dataTransfer?.files || [])]);
   };
-  // El email del álbum (v111.1). Quién lo tiene ya sale de «Emails
-  // enviados» (los avisos de tipo «album» que no fallaron); los recién
-  // salidos cuentan ya, hasta que la lista se pone al día. Los que esperan
-  // su tanda (v111.2) vienen de la lista de espera de la base: null = sin
-  // el SQL de la v111.2.
+  // Los emails en tandas (v111.1 el del álbum; v124 el de opinión y
+  // fotos): quién lo tiene ya sale de «Emails enviados».
   useSeccion(data, "avisos");
-  const sinSqlEmail = !(CAMPO_PLANTILLA_ALBUM in evento);
   const modoPruebas = Boolean(evento.modoPruebasActivo);
-  const [recien, setRecien] = useState(() => new Set());
-  const [enviandoAlbum, setEnviandoAlbum] = useState(null);
-  const [cola, setCola] = useState(undefined);
-  const hayFotos = Boolean(fotos?.length);
-  useEffect(() => {
-    if (!hayFotos || sinSqlEmail || !verColaAlbum) return undefined;
-    let vivo = true;
-    verColaAlbum().then((c) => vivo && setCola(c));
-    return () => {
-      vivo = false;
-    };
-  }, [hayFotos, sinSqlEmail, verColaAlbum]);
-  const sinSqlCola = cola === null;
-  const destinatarios = destinatariosAlbum(invitados || [], data.colaboradores || [], evento, data.tokenTablon);
-  const pendientes = pendientesAlbum(destinatarios, data.avisosEnviados, recien);
-  const libres = sinProgramar(pendientes, cola);
-  const cupo = cupoDeHoy(data.avisosEnviados);
-  const cabenHoy = Math.min(cupo, Math.max(0, MAX_ALBUM_DIA - albumDeHoy(data.avisosEnviados)));
-  const enviarAlbum = () => {
-    // Se reparte otra vez a todos los que faltan (también a los que
-    // esperaban): por familias enteras, lo que cabe hoy y el resto en tandas.
-    const reparto = modoPruebas ? { hoy: pendientes.slice(0, 1), despues: [] } : repartirPorFamilias(pendientes, cabenHoy);
-    preguntar({
-      titulo: "¿Enviar el email del álbum?",
-      texto: preguntaEmailAlbum({ hoy: reparto.hoy.length, despues: reparto.despues.map((t) => t.length), modoPruebas }),
-      peligro: false,
-      alConfirmar: async () => {
-        const asunto = asuntoAlbum(evento);
-        const html = htmlAlbum(evento);
-        let programados = 0;
-        if (!modoPruebas) {
-          programados = await programarAlbum({ filas: filasCola(reparto.despues), asunto, html });
-          if (programados === null) {
-            preguntar({ titulo: "Email del álbum", texto: "No se pudo programar: no ha salido ninguno. Vuelve a intentarlo.", soloAviso: true });
-            return;
-          }
-        }
-        setEnviandoAlbum({ hechos: 0, de: reparto.hoy.length });
-        const r = await enviarEmailsAlbum({
-          tanda: reparto.hoy,
-          modoPruebas,
-          enviar: (d) => enviarEmailAlbum({ email: d.email, enlace: d.enlace, asunto, html }),
-          alAvanzar: (hechos, de) => setEnviandoAlbum({ hechos, de }),
-        });
-        if (!modoPruebas) setRecien((antes) => new Set([...antes, ...r.enviados.map((e) => e.trim().toLowerCase())]));
-        setEnviandoAlbum(null);
-        recargarAvisosEnviados?.();
-        verColaAlbum?.().then(setCola);
-        preguntar({
-          titulo: "Email del álbum",
-          texto: textoEmailAlbumEnviado({ enviados: r.enviados.length, fallidos: r.fallidos, programados, modoPruebas }),
-          soloAviso: true,
-        });
-      },
-    });
-  };
-  const programadosTexto = textoProgramados(cola);
-  const textoEmail =
-    sinSqlEmail || sinSqlCola
-      ? `Falta subir el SQL de la versión ${sinSqlEmail ? "111.1" : "111.2"}.`
-      : !albumAbierto
-        ? cola?.length
-          ? `Programados ${cola.length}: salen cuando lo abras.`
-          : "Se envía con el álbum abierto."
-        : !pendientes.length
-          ? "Ya lo tienen todos."
-          : !libres.length
-            ? programadosTexto
-            : modoPruebas
-              ? "Modo Pruebas: sale uno solo, a ti."
-              : !cupo
-                ? "Hoy no caben más (100 al día): «Enviar» los deja para mañana."
-                : `Uno a cada persona con email; ${MAX_ALBUM_DIA} al día, sin partir familias.${programadosTexto ? ` ${programadosTexto}` : ""}`;
 
   // Abrirlo es enseñarlo a los invitados: pregunta antes. Cerrarlo, no.
   const alternarAlbum = () =>
@@ -451,19 +490,39 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
         <Boton onClick={() => setVerOpiniones(true)} disabled={sinSql || !opiniones} className={CELDA_BOTON} style={{ gridRow: 7 }}>
           Ver
         </Boton>
+        {/* El email de opinión y fotos (v124, él): la encuesta y las fotos
+            entran por email, cada uno con su enlace personal. */}
+        <Separador fila={8} />
+        <FilaEmailEnTandas
+          fila={9}
+          data={data}
+          modoPruebas={modoPruebas}
+          preguntar={preguntar}
+          cfg={{
+            tipo: TIPO_EMAIL_OPINION,
+            titulo: "Email de opinión y fotos",
+            marca: "data-email-opinion",
+            campo: CAMPO_PLANTILLA_OPINION,
+            sqlCampo: "124",
+            abierto: fotosAbiertas,
+            cerrado: (enCola) => (enCola ? `Programados ${enCola}: salen cuando las abras.` : "Se envía con las fotos abiertas."),
+            asunto: asuntoOpinion(evento),
+            html: htmlOpinion(evento),
+          }}
+        />
         {fotos?.length > 0 && (
           <>
-            <Separador fila={8} />
-            <CeldaTexto fila={9} Icono={Download} titulo={<b>{cuentaFotosFiesta(fotos).titulo}</b>}>
+            <Separador fila={10} />
+            <CeldaTexto fila={11} Icono={Download} titulo={<b>{cuentaFotosFiesta(fotos).titulo}</b>}>
               {cuentaFotosFiesta(fotos).detalle}
             </CeldaTexto>
-            <Boton onClick={descargarFotos} disabled={descargando} className={CELDA_BOTON} style={{ gridRow: 9 }}>
+            <Boton onClick={descargarFotos} disabled={descargando} className={CELDA_BOTON} style={{ gridRow: 11 }}>
               {descargando ? "Preparando…" : "Descargar"}
             </Boton>
-            <Separador fila={10} />
+            <Separador fila={12} />
             {/* Se arrastran encima de la fila (o del botón); «Elegir», sin arrastrar. */}
             <CeldaTexto
-              fila={11}
+              fila={13}
               Icono={ImagePlus}
               titulo={<b data-elegidas>Elegidas · {elegidas}</b>}
               data-soltar-album
@@ -484,7 +543,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
               onDrop={soltarEnAlbum}
               disabled={sinSqlAlbum || Boolean(avance)}
               className={CELDA_BOTON}
-              style={{ gridRow: 11 }}
+              style={{ gridRow: 13 }}
             >
               {avance ? `${avance.hechas} de ${avance.de}` : "Elegir"}
             </Boton>
@@ -502,32 +561,30 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
               }}
             />
             {!sinSqlAlbum && (
-              <FilaAbrirCerrar fila={12} abierta={albumAbierto} Icono={Images} IconoCerrada={Images} rotulo="Álbum" estados={["abierto", "cerrado"]} onAlternar={alternarAlbum}>
+              <FilaAbrirCerrar fila={14} abierta={albumAbierto} Icono={Images} IconoCerrada={Images} rotulo="Álbum" estados={["abierto", "cerrado"]} onAlternar={alternarAlbum}>
                 {albumAbierto ? "Dejar de permitir verlo en el tablón." : "Permitir verlo en el tablón a quien tiene email."}
               </FilaAbrirCerrar>
             )}
             {!sinSqlAlbum && (
-              <>
-                <CeldaTexto
-                  fila={13}
-                  Icono={Mail}
-                  titulo={
-                    <b data-email-album>
-                      Email del álbum{sinSqlEmail ? "" : ` · ${destinatarios.length - pendientes.length} de ${destinatarios.length}`}
-                    </b>
-                  }
-                >
-                  {textoEmail}
-                </CeldaTexto>
-                <Boton
-                  onClick={enviarAlbum}
-                  disabled={sinSqlEmail || sinSqlCola || cola === undefined || !albumAbierto || !elegidas || !libres.length || Boolean(enviandoAlbum)}
-                  className={CELDA_BOTON}
-                  style={{ gridRow: 13 }}
-                >
-                  {enviandoAlbum ? `${enviandoAlbum.hechos} de ${enviandoAlbum.de}` : "Enviar"}
-                </Boton>
-              </>
+              <FilaEmailEnTandas
+                fila={15}
+                data={data}
+                modoPruebas={modoPruebas}
+                preguntar={preguntar}
+                activo={Boolean(fotos?.length)}
+                cfg={{
+                  tipo: TIPO_EMAIL_ALBUM,
+                  titulo: "Email del álbum",
+                  marca: "data-email-album",
+                  campo: CAMPO_PLANTILLA_ALBUM,
+                  sqlCampo: "111.1",
+                  abierto: albumAbierto,
+                  cerrado: (enCola) => (enCola ? `Programados ${enCola}: salen cuando lo abras.` : "Se envía con el álbum abierto."),
+                  listo: elegidas > 0,
+                  asunto: asuntoAlbum(evento),
+                  html: htmlAlbum(evento),
+                }}
+              />
             )}
           </>
         )}

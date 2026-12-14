@@ -20,11 +20,23 @@ import { reducirImagen } from "./fotosAlmacen";
 import { nombreDelEvento } from "./mensajesWhatsapp";
 import { descargarBlob } from "./descargas";
 import { esAparatoTactil } from "./mano";
-import { emailDeInvitado, claveFamilia } from "./invitados";
-import { enlacePersonalDeFicha } from "./url";
-import { nombreCompleto } from "./formato";
 import { conSaltosDeLinea } from "./textoEnriquecido";
-import { estadoEntrega, grupoEntrega } from "./entregaEmail";
+import {
+  LIMITE_EMAILS_DIA,
+  MAX_POR_DIA,
+  cupoDeHoy,
+  sinProgramar,
+  repartirPorFamilias,
+  filasCola,
+  cuandoSale,
+  textoProgramados,
+  destinatariosConEnlace,
+  pendientesDe,
+  deHoy,
+  enviarTanda,
+  preguntaEnvio,
+  textoEnviado,
+} from "./emailsEnTandas";
 
 export const rutaMini = (id) => `album/${id}-mini.jpg`;
 export const rutaMedio = (id) => `album/${id}-medio.jpg`;
@@ -172,161 +184,24 @@ export async function guardarFotoAlbum(enlace, nombreArchivo, { pedir = fetch, n
 // Uno a CADA PERSONA con email (no uno por familia): el álbum solo se ve
 // con su propio enlace personal, y cada email lleva el suyo. El texto, el
 // suyo (Plantillas de email); el asunto y el botón «Ver el álbum», la app
-// (anfitrion_enviar_album). El límite gratis de Resend es de 100 al día;
-// él (v111.2): como mucho 60 al día, para dejar sitio a los demás, y sin
-// partir familias. La primera tanda sale al pulsar; las demás, solas, una
-// por día a las 10:00 (album_cola + pg_cron).
+// (album_email_html). Sale en tandas, como el de opinión y fotos
+// (lib/emailsEnTandas.js): como mucho 60 al día y sin partir familias.
 
 export const CAMPO_PLANTILLA_ALBUM = "plantillaAlbum";
 export const PLANTILLA_ALBUM =
   "Hola,\n\nYa está listo el álbum del evento: las fotos de familia y los momentos que compartieron los invitados.\n\nPuedes descargar las que quieras, una a una.\n\nEl enlace es solo para ti: no lo compartas.";
 export const asuntoAlbum = (evento) => `Álbum del evento — ${nombreDelEvento(evento) || "evento"}`;
 export const htmlAlbum = (evento) => conSaltosDeLinea(evento?.[CAMPO_PLANTILLA_ALBUM] || PLANTILLA_ALBUM);
-export const LIMITE_EMAILS_DIA = 100;
-export const MAX_ALBUM_DIA = 60;
-
-const emailLimpio = (email) => String(email || "").trim().toLowerCase();
-
-// Quién lo recibe: los mismos que pueden verlo (tablon_album): con email
-// (el suyo o el de su cuenta de colaborador) y con enlace personal. Dos con
-// el mismo email reciben uno: el primero.
-export function destinatariosAlbum(invitados, colaboradores, evento, tokenTablon) {
-  const vistos = new Set();
-  const lista = [];
-  for (const g of invitados || []) {
-    const email = emailDeInvitado(g, colaboradores);
-    const enlace = enlacePersonalDeFicha(evento?.urlPublica, tokenTablon, g);
-    if (!email || !enlace || vistos.has(emailLimpio(email))) continue;
-    vistos.add(emailLimpio(email));
-    lista.push({ id: g.id, nombre: nombreCompleto(g), email, enlace, familia: claveFamilia(g) || emailLimpio(email) });
-  }
-  return lista;
-}
-
-// Los que aún no lo tienen: a su email no ha salido ninguno del álbum, o
-// el que salió no llegó (rebotó o Resend lo rechazó, p. ej. por el límite).
-// `recien`: los que acaban de salir y aún no están en la lista de avisos.
-export function pendientesAlbum(destinatarios, avisos, recien = new Set()) {
-  const tienen = new Set(
-    (avisos || []).filter((a) => a.tipo === "album" && grupoEntrega(estadoEntrega(a)) !== "noLlego").map((a) => emailLimpio(a.destinatario))
-  );
-  return destinatarios.filter((d) => !tienen.has(emailLimpio(d.email)) && !recien.has(emailLimpio(d.email)));
-}
-
-// Cuántos caben hoy: el límite, menos todo lo que ha salido hoy (de
-// cualquier tipo). Se renueva a medianoche (UTC: en Canarias, en invierno,
-// la misma hora).
-export function cupoDeHoy(avisos, ahora = new Date()) {
-  const hoy = ahora.toISOString().slice(0, 10);
-  const hoyEnviados = (avisos || []).filter((a) => a.creadoEn && new Date(a.creadoEn).toISOString().slice(0, 10) === hoy).length;
-  return Math.max(0, LIMITE_EMAILS_DIA - hoyEnviados);
-}
-
-// Cuántos del álbum han salido hoy (para no pasar de 60 al día).
-export function albumDeHoy(avisos, ahora = new Date()) {
-  const hoy = ahora.toISOString().slice(0, 10);
-  return (avisos || []).filter((a) => a.tipo === "album" && a.creadoEn && new Date(a.creadoEn).toISOString().slice(0, 10) === hoy).length;
-}
-
-// Los que esperan su tanda en la lista de espera no cuentan como
-// pendientes: no se les vuelve a mandar.
-export function sinProgramar(pendientes, cola) {
-  const esperan = new Set((cola || []).map((c) => emailLimpio(c.email)));
-  return pendientes.filter((d) => !esperan.has(emailLimpio(d.email)));
-}
-
-// Reparte por familias enteras, en el orden de la lista: `hoy` hasta
-// `caben` (lo que queda del día), y `despues`, tandas de hasta `porDia`,
-// una por día. Si una familia no cabe entera, pasa entera a la tanda
-// siguiente; una que sola pasa del máximo va sola en su tanda.
-export function repartirPorFamilias(pendientes, caben, porDia = MAX_ALBUM_DIA) {
-  const familias = [];
-  const indice = new Map();
-  for (const d of pendientes) {
-    const clave = d.familia || emailLimpio(d.email);
-    if (!indice.has(clave)) {
-      indice.set(clave, familias.length);
-      familias.push([]);
-    }
-    familias[indice.get(clave)].push(d);
-  }
-  const tandas = [[]];
-  let limite = Math.max(0, caben);
-  for (const familia of familias) {
-    let actual = tandas[tandas.length - 1];
-    const cabe = actual.length + familia.length <= limite;
-    const solaYGrande = !actual.length && familia.length > porDia && tandas.length > 1;
-    if (!cabe && !solaYGrande) {
-      tandas.push([]);
-      limite = porDia;
-      actual = tandas[tandas.length - 1];
-    }
-    actual.push(...familia);
-  }
-  const [hoy, ...despues] = tandas;
-  return { hoy, despues: despues.filter((t) => t.length) };
-}
-
-// Las filas de la lista de espera: tanda 1 = mañana, 2 = pasado…
-export const filasCola = (despues) => despues.flatMap((tanda, i) => tanda.map((d) => ({ email: d.email, enlace: d.enlace, tanda: i + 1 })));
-
-// Cuándo sale: «mañana a las 10:00», «el sábado a las 10:00»; si ya pasó la
-// hora, en la vuelta siguiente del reloj (cada hora).
-const ZONA = "Atlantic/Canary";
-const diaCanarias = (fecha) => new Date(fecha).toLocaleDateString("en-CA", { timeZone: ZONA });
-export function cuandoSale(enviarDesde, ahora = new Date()) {
-  const fecha = new Date(enviarDesde);
-  if (fecha <= ahora) return "en la próxima hora";
-  const hora = fecha.toLocaleTimeString("es-ES", { timeZone: ZONA, hour: "2-digit", minute: "2-digit" });
-  const dias = Math.round((Date.parse(diaCanarias(fecha)) - Date.parse(diaCanarias(ahora))) / 86400000);
-  if (dias === 0) return `hoy a las ${hora}`;
-  if (dias === 1) return `mañana a las ${hora}`;
-  return `el ${fecha.toLocaleDateString("es-ES", { timeZone: ZONA, weekday: "long" })} a las ${hora}`;
-}
-
-// Lo que espera: «Programados 56: mañana a las 10:00.»
-export function textoProgramados(cola, ahora = new Date()) {
-  if (!cola?.length) return "";
-  return `Programados ${cola.length}: el siguiente, ${cuandoSale(cola[0].enviarDesde, ahora)}.`;
-}
-
-// Envía la tanda de hoy; en Modo Pruebas, uno solo (va a él).
-// enviar(destinatario) devuelve si salió. Devuelve { enviados: [emails],
-// fallidos }.
-export async function enviarEmailsAlbum({ tanda, enviar, modoPruebas = false, alAvanzar }) {
-  const estos = modoPruebas ? tanda.slice(0, 1) : tanda;
-  const enviados = [];
-  let fallidos = 0;
-  for (const d of estos) {
-    if (await enviar(d)) enviados.push(d.email);
-    else fallidos++;
-    alAvanzar?.(enviados.length + fallidos, estos.length);
-  }
-  return { enviados, fallidos };
-}
-
-const personas = (n) => `${n} ${n === 1 ? "persona" : "personas"}`;
-// Cuándo sale cada tanda de las de después: 1 = mañana, 2 = pasado…
-const diaTanda = (i) => (i === 0 ? "mañana" : i === 1 ? "pasado mañana" : `dentro de ${i + 1} días`);
-
-// Lo que se le pregunta antes y lo que se le cuenta después.
-export function preguntaEmailAlbum({ hoy, despues, modoPruebas }) {
-  if (modoPruebas) return "Modo Pruebas: sale uno solo, a tu email, para verlo.";
-  const partes = [];
-  if (hoy) partes.push(`Ahora, a ${personas(hoy)}, cada una con su enlace.`);
-  if (despues.length)
-    partes.push(
-      `${hoy ? "El resto sale solo" : "Salen solos"}, a las 10:00: ${despues.map((n, i) => `${n} ${diaTanda(i)}`).join(", ")}. Como mucho ${MAX_ALBUM_DIA} al día, sin partir familias.`
-    );
-  return partes.join("\n");
-}
-export function textoEmailAlbumEnviado({ enviados, fallidos, programados, modoPruebas }) {
-  if (modoPruebas) return enviados ? "Modo Pruebas: te ha llegado a tu email." : "No salió: vuelve a intentarlo.";
-  return [
-    enviados && `Enviado a ${personas(enviados)}.`,
-    fallidos && `No salió a ${fallidos}: vuelve a pulsar «Enviar».`,
-    programados && `Programados ${programados}: salen solos, a las 10:00, en los días siguientes.`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
+// Las tandas, la cuenta del día y los textos: la pieza común de los emails
+// en tandas (lib/emailsEnTandas.js, v124), con los nombres de aquí.
+export const TIPO_EMAIL_ALBUM = "album";
+export { LIMITE_EMAILS_DIA, cupoDeHoy, sinProgramar, repartirPorFamilias, filasCola, cuandoSale, textoProgramados };
+export const MAX_ALBUM_DIA = MAX_POR_DIA;
+// Quién lo recibe: los mismos que pueden verlo (tablon_album), con email y
+// con enlace personal.
+export const destinatariosAlbum = destinatariosConEnlace;
+export const pendientesAlbum = (destinatarios, avisos, recien) => pendientesDe(TIPO_EMAIL_ALBUM, destinatarios, avisos, recien);
+export const albumDeHoy = (avisos, ahora) => deHoy(TIPO_EMAIL_ALBUM, avisos, ahora);
+export const enviarEmailsAlbum = enviarTanda;
+export const preguntaEmailAlbum = preguntaEnvio;
+export const textoEmailAlbumEnviado = textoEnviado;

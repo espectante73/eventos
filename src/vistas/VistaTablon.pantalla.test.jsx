@@ -257,3 +257,30 @@ it("una entrada con imagen se abre a pantalla entera al tocarla, y la X la cierr
   expect(document.body.querySelector("[data-imagen-noticia]")).toBeNull();
   vista.desmontar();
 });
+
+// v124 (él: «la encuesta y las fotos entren por un email»): el enlace del
+// email abre la encuesta con la nota que tocó, una sola vez, y la dirección
+// queda limpia; con la opinión dada desde otro móvil, no la abre.
+it("el enlace del email de opinión abre la encuesta con su nota y se quita de la dirección", async () => {
+  valen = [`${CLAVE} 1975`];
+  localStorage.setItem("tablon-respuesta-t1", `${CLAVE} 1975`);
+  servidor.tablon_fotos = () => ({ abierta: true, maximo: 2, fotos: [], verificado: true });
+  servidor.tablon_mi_opinion = () => ({ abierta: true, yaOpino: false, mia: null });
+  try {
+    enlace(`&yo=${CLAVE}&abrir=opinion&nota=4`);
+    const vista = await abrir();
+    expect(texto()).toContain("ES ANÓNIMA");
+    expect(document.body.querySelector('[data-pregunta="general"] [aria-label^="4 estrella"]').getAttribute("aria-checked")).toBe("true");
+    expect(window.location.search).toBe(`?tablon=t1&yo=${CLAVE}`);
+    vista.desmontar();
+    servidor.tablon_mi_opinion = () => ({ abierta: true, yaOpino: true, mia: null });
+    enlace(`&yo=${CLAVE}&abrir=opinion&nota=4`);
+    const otro = await abrir();
+    expect(texto()).not.toContain("ES ANÓNIMA");
+    expect(texto()).toContain("Ya se envió desde otro móvil.");
+    otro.desmontar();
+  } finally {
+    delete servidor.tablon_fotos;
+    delete servidor.tablon_mi_opinion;
+  }
+});

@@ -274,36 +274,72 @@ describe("las fotos de la fiesta", () => {
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) FROM PUBLIC, anon;");
   });
 
-  // v111.1: el email del álbum, con el enlace de cada uno; solo él y con el álbum abierto.
-  it("el email del álbum: solo él, con el álbum abierto y un enlace limpio; apuntado como «album»", () => {
-    const e = cuerpoDe("anfitrion_enviar_album");
+  // v111.1 el del álbum; v124 también el de opinión y fotos: una sola pieza
+  // con su tipo, solo él, solo con lo suyo abierto y un enlace limpio.
+  it("los emails en tandas: solo él, con lo suyo abierto y un enlace limpio; apuntados con su tipo", () => {
+    const e = cuerpoDe("anfitrion_enviar_email_tanda");
     expect(e).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
-    expect(e).toContain(`not coalesce((select "albumAbierto" from evento limit 1), false)`);
-    expect(e).toContain("album_email_html(p_html, p_enlace) is null");
-    expect(cuerpoDe("album_email_html")).toContain(`coalesce(p_enlace, '') ~ '^https://[^"<>[:space:]]+$'`);
-    expect(e).toContain("'album'");
-    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_album(uuid, text, text, text, text) FROM PUBLIC, anon;");
-    // Quién lo tiene ya sale de la lista: los del álbum no se caen de ella.
-    expect(cuerpoDe("anfitrion_listar_avisos_enviados")).toContain("a.tipo in ('invitacion', 'album')");
+    expect(e).toContain("if not email_tanda_abierto(p_tipo) or email_tanda_html(p_tipo, p_html, p_enlace) is null then");
+    expect(e).toMatch(/config_secretos limit 1\),\s+p_tipo\s+\);/);
+    const abierto = cuerpoDe("email_tanda_abierto");
+    expect(abierto).toContain(`when 'album' then coalesce((select "albumAbierto" from evento limit 1), false)`);
+    expect(abierto).toContain("when 'opinion' then fotos_fiesta_abiertas()");
+    expect(abierto).toContain("else false");
+    const html = cuerpoDe("email_tanda_html");
+    expect(html).toContain("when 'album' then album_email_html(p_html, p_enlace)");
+    expect(html).toContain("when 'opinion' then opinion_email_html(p_html, p_enlace)");
+    for (const f of ["album_email_html", "opinion_email_html"]) {
+      expect(cuerpoDe(f)).toContain(`coalesce(p_enlace, '') ~ '^https://[^"<>[:space:]]+$'`);
+    }
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_email_tanda(uuid, text, text, text, text, text) FROM PUBLIC, anon;");
+    for (const f of ["album_email_html(text, text)", "opinion_email_html(text, text)", "email_tanda_html(text, text, text)", "email_tanda_abierto(text)"]) {
+      expect(sql).toContain(`REVOKE EXECUTE ON FUNCTION public.${f} FROM PUBLIC, anon, authenticated;`);
+    }
+    // Las funciones de antes, solo del álbum, ya no existen.
+    for (const f of ["anfitrion_enviar_album", "anfitrion_programar_album", "anfitrion_ver_cola_album", "album_enviar_cola"]) {
+      expect(sql).not.toContain(`FUNCTION public.${f}(`);
+    }
+    // Quién lo tiene ya sale de la lista: los de ambos no se caen de ella.
+    expect(cuerpoDe("anfitrion_listar_avisos_enviados")).toContain("a.tipo in ('invitacion', 'album', 'opinion')");
     expect(cuerpoDe("guardar_evento")).toContain("'plantillaAlbum'");
+    expect(cuerpoDe("guardar_evento")).toContain("'plantillaOpinion'");
+    expect(sql).toMatch(/"plantillaOpinion" text,/);
   });
 
-  // v111.2 (él): 60 al día sin partir familias; el resto sale solo, una tanda por día.
-  it("la lista de espera del álbum: solo él la llena y la ve; el reloj manda una tanda al día", () => {
+  // v111.2 (él): 60 al día sin partir familias; el resto sale solo, una
+  // tanda por día y por tipo (v124).
+  it("la lista de espera: solo él la llena y la ve, cada tipo lo suyo; el reloj manda una tanda al día de cada uno", () => {
     expect(sql).toContain("REVOKE ALL ON public.album_cola FROM anon, authenticated;");
-    for (const f of ["anfitrion_programar_album", "anfitrion_ver_cola_album"]) {
+    expect(sql).toContain("tipo text DEFAULT 'album'::text NOT NULL,");
+    for (const f of ["anfitrion_programar_emails", "anfitrion_ver_cola_emails"]) {
       expect(cuerpoDe(f)).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
     }
-    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_programar_album(uuid, jsonb, text, text) FROM PUBLIC, anon;");
-    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_cola_album(uuid) FROM PUBLIC, anon;");
-    // Lo que no ha salido se sustituye entero; lo ya enviado se queda.
-    expect(cuerpoDe("anfitrion_programar_album")).toContain('delete from album_cola c where c."enviadoEn" is null;');
-    const c = cuerpoDe("album_enviar_cola");
-    expect(c).toContain("or modo_pruebas_activo() then");
-    expect(c).toMatch(/a\."tipo" = 'album' and \(a\."creadoEn" at time zone 'Atlantic\/Canary'\)::date = v_hoy/);
-    expect(c).toContain("> 100 then");
-    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.album_enviar_cola() FROM PUBLIC, anon, authenticated;");
-    expect(sql).toContain("select cron.schedule('album-cola', '5 * * * *', 'select public.album_enviar_cola()');");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_programar_emails(uuid, text, jsonb, text, text) FROM PUBLIC, anon;");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_cola_emails(uuid, text) FROM PUBLIC, anon;");
+    // Lo que no ha salido de ESE tipo se sustituye entero; lo ya enviado, y lo del otro, se queda.
+    expect(cuerpoDe("anfitrion_programar_emails")).toContain('delete from album_cola c where c."enviadoEn" is null and c."tipo" = p_tipo;');
+    expect(cuerpoDe("anfitrion_ver_cola_emails")).toContain('c."enviadoEn" is null and c."tipo" = p_tipo');
+    const c = cuerpoDe("emails_enviar_cola");
+    expect(c).toContain("if modo_pruebas_activo() then");
+    expect(c).toContain("foreach v_tipo in array array['album', 'opinion'] loop");
+    expect(c).toContain("continue when not email_tanda_abierto(v_tipo);");
+    expect(c).toMatch(/a\."tipo" = v_tipo and \(a\."creadoEn" at time zone 'Atlantic\/Canary'\)::date = v_hoy/);
+    expect(c).toContain("> 100;");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.emails_enviar_cola() FROM PUBLIC, anon, authenticated;");
+    expect(sql).toContain("select cron.schedule('album-cola', '5 * * * *', 'select public.emails_enviar_cola()');");
+  });
+
+  // v124 (él: «A, sin escanear nada»): con su enlace personal sube fotos sin
+  // el QR; con nombre y año, sigue haciendo falta.
+  it("las fotos: con el enlace personal, sin QR; si no, el móvil confirmado", () => {
+    const p = cuerpoDe("foto_fiesta_puede_subir");
+    expect(p).toContain("trim(coalesce(p_respuesta, '')) ~ '^[0-9a-f]{16} [0-9]{4}$'");
+    expect(p).toContain("or foto_fiesta_movil_verificado(p_invitado, p_dispositivo)");
+    // La misma forma de respuesta personal que la puerta del tablón.
+    expect(cuerpoDe("tablon_respuesta_vale")).toContain("when trim(coalesce(p_respuesta, '')) ~ '^[0-9a-f]{16} [0-9]{4}$'");
+    expect(cuerpoDe("tablon_fotos")).toContain("'verificado', foto_fiesta_puede_subir(v_yo.id, p_dispositivo, p_respuesta),");
+    expect(cuerpoDe("tablon_reservar_foto")).toContain("if not foto_fiesta_puede_subir(v_yo.id, p_dispositivo, p_respuesta) then");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.foto_fiesta_puede_subir(uuid, text, text) FROM PUBLIC, anon, authenticated;");
   });
 
   // v111.4 (él): con el QR de su invitación, solo si consta acreditado.
@@ -320,8 +356,8 @@ describe("las fotos de la fiesta", () => {
     expect(f.indexOf("return 'llegada';")).toBeLessThan(f.lastIndexOf("insert into fotos_fiesta_intentos"));
   });
 
-  it("subir pide antes confirmar el móvil: año y mesa contra su ficha, con tope de 5 fallos", () => {
-    expect(cuerpoDe("tablon_reservar_foto")).toContain("if not foto_fiesta_movil_verificado(v_yo.id, p_dispositivo) then");
+  it("subir pide antes confirmar el móvil (salvo con el enlace personal, v124): año y mesa contra su ficha, con tope de 5 fallos", () => {
+    expect(cuerpoDe("tablon_reservar_foto")).toContain("if not foto_fiesta_puede_subir(v_yo.id, p_dispositivo, p_respuesta) then");
     const v = cuerpoDe("tablon_verificar_foto");
     expect(v).toContain("from tablon_invitado(p_token, p_respuesta)");
     // Los DOS, siempre (él, v68.3): sin alguno en la ficha no se confirma.
@@ -1019,9 +1055,9 @@ describe("los avisos al anfitrión", () => {
   // v110.7: Invitaciones mira la última invitación a cada email de cada
   // familia; con solo los 200 últimos emails, al reenviar se perdían las
   // antiguas y la familia salía «sin reenviar».
-  it("la lista de emails trae todas las invitaciones (y los del álbum, v111.1), no solo los 200 últimos", () => {
+  it("la lista de emails trae todas las invitaciones (y los del álbum, v111.1, y de opinión, v124), no solo los 200 últimos", () => {
     const cuerpo = sql.slice(sql.indexOf("FUNCTION public.anfitrion_listar_avisos_enviados"), sql.indexOf("-- Lista los colaboradores."));
-    expect(cuerpo).toContain("a.tipo in ('invitacion', 'album')");
+    expect(cuerpo).toContain("a.tipo in ('invitacion', 'album', 'opinion')");
     expect(cuerpo).not.toMatch(/order by "creadoEn" desc\s+limit 200;/);
   });
 

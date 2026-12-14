@@ -156,6 +156,7 @@ export function TarjetaFotosFiesta({ estado, onSubir, onEliminar, onVerificar, o
   return (
     <div
       className={`rounded-lg px-5 py-4 mb-6 flex items-start gap-3${destacada ? " tarjeta-latido formulario-dorado" : ""}`}
+      data-tarjeta-fotos
       data-destacada={destacada || undefined}
       style={destacada ? { background: DORADO.fondo, boxShadow: DORADO.relieveFlotante, color: C.ink } : { background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}
     >

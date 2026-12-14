@@ -136,6 +136,9 @@ CREATE TABLE public.evento (
     -- El texto del email del álbum (v111.1, editable en Plantillas de email).
     -- Vacío, el de lib/albumFiesta.js (PLANTILLA_ALBUM). Sin «not null».
     "plantillaAlbum" text,
+    -- El del email de opinión y fotos (v124), igual: vacío, el de
+    -- lib/emailOpinion.js (PLANTILLA_OPINION). Sin «not null».
+    "plantillaOpinion" text,
     -- «Tu opinión del evento» (v104): sus preguntas, [{ id, texto, tipo:
     -- "estrellas" | "sino" }] (vacío = las de lib/encuesta.js), y el recuadro
     -- que él publica en el tablón al cerrar ({ participan, de, porcentaje,
@@ -526,13 +529,15 @@ CREATE TABLE IF NOT EXISTS public.album_pases (
 ALTER TABLE public.album_pases ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.album_pases FROM anon, authenticated;
 
--- La lista de espera del email del álbum (v111.2): como mucho 60 al día y
+-- La lista de espera de los emails en tandas (v111.2, el del álbum; v124,
+-- también el de opinión y fotos, por eso `tipo`): como mucho 60 al día y
 -- sin partir familias (las tandas las hace la app); la primera sale al
 -- pulsar «Enviar» y las demás, una por día a las 10:00, solas
--- (album_enviar_cola). `tanda`: 1 = mañana, 2 = pasado… Técnica: fuera del
+-- (emails_enviar_cola). `tanda`: 1 = mañana, 2 = pasado… Técnica: fuera del
 -- Deshacer.
 CREATE TABLE IF NOT EXISTS public.album_cola (
     id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    tipo text DEFAULT 'album'::text NOT NULL,
     email text NOT NULL,
     asunto text NOT NULL,
     html text NOT NULL,
@@ -1692,7 +1697,7 @@ declare
     'precioAdulto', 'precioNino', 'edadNinoDesde', 'edadNinoHasta',
     'plantillaAsignacion', 'plantillaDatosCompletados',
     'plantillaPagoRegistrado', 'plantillaInvitacionFamilia', 'plantillaAlbum',
-    'notaPrivacidad'
+    'plantillaOpinion', 'notaPrivacidad'
   ];
 begin
   v_es_anfitrion := p_token is not null
@@ -2349,11 +2354,13 @@ begin
 end;
 $$;
 
--- El email del álbum (v111.1): uno a cada persona con email, con SU enlace
--- personal (el único con el que se ve el álbum, tablon_album). El texto es
--- el suyo (Plantillas de email); el botón «Ver el álbum» lo pone aquí, con
--- el aspecto de los demás. Solo con el álbum abierto: si no, el enlace no
--- enseñaría nada. Devuelve si salió hacia Resend.
+-- Los emails en tandas (v111.1-111.2, el del álbum; v124, también el de
+-- «opinión y fotos»): uno a cada persona con email, con SU enlace personal.
+-- El texto es el suyo (Plantillas de email); los botones los pone aquí la
+-- base, con el aspecto de los demás. Cada tipo, solo mientras lo que enseña
+-- está abierto: si no, el enlace no enseñaría nada. Se apunta en «Emails
+-- enviados» con su tipo ('album', 'opinion').
+
 -- El cuerpo del email del álbum: su texto y, debajo, el botón con el
 -- enlace personal de cada uno (solo enlaces https sin comillas: si no,
 -- null y no sale).
@@ -2372,7 +2379,69 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.album_email_html(text, text) FROM PUBLIC, anon, authenticated;
 
-CREATE FUNCTION public.anfitrion_enviar_album(p_token uuid, p_email text, p_enlace text, p_asunto text, p_html text) RETURNS boolean
+-- El del email de opinión y fotos (v124): su texto con la pregunta y,
+-- debajo, cinco estrellas (tocar una abre la encuesta con esa nota puesta) y
+-- los botones «Danos tu opinión» y «Sube tu foto». ⚠️ abrir, nota, opinion y
+-- fotos son los nombres de lib/emailOpinion.js: lo vigila su test.
+CREATE FUNCTION public.opinion_email_html(p_html text, p_enlace text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select case when coalesce(p_enlace, '') ~ '^https://[^"<>[:space:]]+$' then
+    p_html ||
+    '<div style="margin-top:4px;">' ||
+    (select string_agg(
+       '<a href="' || p_enlace || '&abrir=opinion&nota=' || n || '" title="' || n || ' de 5"' ||
+       ' style="font-size:36px;line-height:1.1;color:#B08D57;text-decoration:none;padding:0 4px;">&#9733;</a>',
+       '' order by n)
+       from generate_series(1, 5) n) ||
+    '</div>' ||
+    '<div style="font-size:13px;color:#6B6B6B;font-family:sans-serif;">Toca una estrella: 1, poco; 5, mucho.</div>' ||
+    '<div style="margin-top:20px;"><a href="' || p_enlace || '&abrir=opinion' ||
+    '" style="display:inline-block;background:#1F3A2E;color:#EFE9DE;' ||
+    'padding:10px 22px;border-radius:6px;text-decoration:none;margin:0 8px 8px 0;' ||
+    'font-weight:600;font-family:sans-serif;">Danos tu opinión</a><a href="' || p_enlace || '&abrir=fotos' ||
+    '" style="display:inline-block;background:#1F3A2E;color:#EFE9DE;' ||
+    'padding:10px 22px;border-radius:6px;text-decoration:none;margin:0 8px 8px 0;' ||
+    'font-weight:600;font-family:sans-serif;">Sube tu foto</a></div>'
+  end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.opinion_email_html(text, text) FROM PUBLIC, anon, authenticated;
+
+-- El cuerpo de cada tipo (null: tipo desconocido o enlace no válido).
+CREATE FUNCTION public.email_tanda_html(p_tipo text, p_html text, p_enlace text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select case p_tipo
+    when 'album' then album_email_html(p_html, p_enlace)
+    when 'opinion' then opinion_email_html(p_html, p_enlace)
+  end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.email_tanda_html(text, text, text) FROM PUBLIC, anon, authenticated;
+
+-- ¿Está abierto lo que enseña? El álbum, con el álbum abierto; el de
+-- opinión y fotos, con las fotos de la fiesta abiertas (y la encuesta con
+-- ellas). En plpgsql: fotos_fiesta_abiertas está más abajo.
+CREATE FUNCTION public.email_tanda_abierto(p_tipo text) RETURNS boolean
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  return case p_tipo
+    when 'album' then coalesce((select "albumAbierto" from evento limit 1), false)
+    when 'opinion' then fotos_fiesta_abiertas()
+    else false
+  end;
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.email_tanda_abierto(text) FROM PUBLIC, anon, authenticated;
+
+-- Uno, a una persona, ahora. Devuelve si salió hacia Resend.
+CREATE FUNCTION public.anfitrion_enviar_email_tanda(p_token uuid, p_tipo text, p_email text, p_enlace text, p_asunto text, p_html text) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
@@ -2380,28 +2449,28 @@ begin
   if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
     return false;
   end if;
-  if not coalesce((select "albumAbierto" from evento limit 1), false)
-     or album_email_html(p_html, p_enlace) is null then
+  if not email_tanda_abierto(p_tipo) or email_tanda_html(p_tipo, p_html, p_enlace) is null then
     return false;
   end if;
   perform enviar_email(
-    p_email, p_asunto, album_email_html(p_html, p_enlace),
+    p_email, p_asunto, email_tanda_html(p_tipo, p_html, p_enlace),
     null, null,
     (select "emailRemitenteFamilia" from config_secretos limit 1),
-    'album'
+    p_tipo
   );
   return true;
 end;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_album(uuid, text, text, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.anfitrion_enviar_album(uuid, text, text, text, text) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_email_tanda(uuid, text, text, text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_enviar_email_tanda(uuid, text, text, text, text, text) TO authenticated;
 
 -- Deja en la lista de espera las tandas que no salen hoy (v111.2).
 -- p_tandas: [{email, enlace, tanda}], tanda 1 = mañana. Sustituye a lo que
--- quedaba sin salir: al pulsar «Enviar» la app vuelve a repartir a todos
--- los que faltan. Devuelve cuántos quedan programados (null: token malo).
-CREATE FUNCTION public.anfitrion_programar_album(p_token uuid, p_tandas jsonb, p_asunto text, p_html text) RETURNS integer
+-- quedaba sin salir de ese tipo: al pulsar «Enviar» la app vuelve a
+-- repartir a todos los que faltan. Devuelve cuántos quedan programados
+-- (null: token malo).
+CREATE FUNCTION public.anfitrion_programar_emails(p_token uuid, p_tipo text, p_tandas jsonb, p_asunto text, p_html text) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
@@ -2412,25 +2481,25 @@ begin
   if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
     return null;
   end if;
-  delete from album_cola c where c."enviadoEn" is null;
-  insert into album_cola ("email", "asunto", "html", "tanda", "enviarDesde")
-  select f->>'email', p_asunto, album_email_html(p_html, f->>'enlace'),
+  delete from album_cola c where c."enviadoEn" is null and c."tipo" = p_tipo;
+  insert into album_cola ("tipo", "email", "asunto", "html", "tanda", "enviarDesde")
+  select p_tipo, f->>'email', p_asunto, email_tanda_html(p_tipo, p_html, f->>'enlace'),
          greatest(1, (f->>'tanda')::integer),
          ((v_hoy + greatest(1, (f->>'tanda')::integer)) + time '10:00') at time zone 'Atlantic/Canary'
     from jsonb_array_elements(coalesce(p_tandas, '[]'::jsonb)) f
    where coalesce(trim(f->>'email'), '') <> ''
-     and album_email_html(p_html, f->>'enlace') is not null;
+     and email_tanda_html(p_tipo, p_html, f->>'enlace') is not null;
   get diagnostics v_n = row_count;
   return v_n;
 end;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.anfitrion_programar_album(uuid, jsonb, text, text) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.anfitrion_programar_album(uuid, jsonb, text, text) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.anfitrion_programar_emails(uuid, text, jsonb, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_programar_emails(uuid, text, jsonb, text, text) TO authenticated;
 
--- Los que esperan su tanda (v111.2): [{email, enviarDesde}], para que la
--- fila diga cuántos y cuándo, y no se manden dos veces.
-CREATE FUNCTION public.anfitrion_ver_cola_album(p_token uuid) RETURNS jsonb
+-- Los que esperan su tanda, de un tipo: [{email, enviarDesde}], para que
+-- la fila diga cuántos y cuándo, y no se manden dos veces.
+CREATE FUNCTION public.anfitrion_ver_cola_emails(p_token uuid, p_tipo text) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
@@ -2440,59 +2509,58 @@ begin
   end if;
   return coalesce(
     (select jsonb_agg(jsonb_build_object('email', c."email", 'enviarDesde', c."enviarDesde") order by c."enviarDesde", c."email")
-       from album_cola c where c."enviadoEn" is null),
+       from album_cola c where c."enviadoEn" is null and c."tipo" = p_tipo),
     '[]'::jsonb);
 end;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_cola_album(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.anfitrion_ver_cola_album(uuid) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_cola_emails(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_ver_cola_emails(uuid, text) TO authenticated;
 
--- La llama el reloj (pg_cron) cada hora (v111.2): si ya es la hora de la
--- tanda siguiente, la manda entera. Una tanda al día como mucho (si hoy ya
--- salió alguno del álbum, espera a mañana), solo con el álbum abierto,
--- nunca en Modo Pruebas (irían todos a él) y sin pasar de los 100 del día.
--- Devuelve cuántos ha mandado.
-CREATE FUNCTION public.album_enviar_cola() RETURNS integer
+-- La llama el reloj (pg_cron) cada hora (v111.2): de cada tipo, si ya es la
+-- hora de su tanda siguiente, la manda entera. Una tanda al día de cada
+-- tipo como mucho (si hoy ya salió alguno de ese tipo, espera a mañana),
+-- solo con lo suyo abierto, nunca en Modo Pruebas (irían todos a él) y sin
+-- pasar de los 100 del día. Devuelve cuántos ha mandado.
+CREATE FUNCTION public.emails_enviar_cola() RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
 declare
   v_hoy date := (now() at time zone 'Atlantic/Canary')::date;
+  v_tipo text;
   v_tanda integer;
   v_n integer := 0;
   r record;
 begin
-  if not coalesce((select "albumAbierto" from evento limit 1), false) or modo_pruebas_activo() then
+  if modo_pruebas_activo() then
     return 0;
   end if;
-  if exists (select 1 from avisos_enviados a
-              where a."tipo" = 'album' and (a."creadoEn" at time zone 'Atlantic/Canary')::date = v_hoy) then
-    return 0;
-  end if;
-  v_tanda := (select min(c."tanda") from album_cola c
-               where c."enviadoEn" is null and c."enviarDesde" <= now());
-  if v_tanda is null then
-    return 0;
-  end if;
-  if (select count(*) from avisos_enviados a where (a."creadoEn" at time zone 'UTC')::date = (now() at time zone 'UTC')::date)
-     + (select count(*) from album_cola c where c."enviadoEn" is null and c."tanda" = v_tanda) > 100 then
-    return 0;
-  end if;
-  for r in select c.* from album_cola c where c."enviadoEn" is null and c."tanda" = v_tanda order by c."email" loop
-    update album_cola c set "enviadoEn" = now() where c."id" = r."id";
-    perform enviar_email(
-      r."email", r."asunto", r."html", null, null,
-      (select "emailRemitenteFamilia" from config_secretos limit 1),
-      'album'
-    );
-    v_n := v_n + 1;
+  foreach v_tipo in array array['album', 'opinion'] loop
+    continue when not email_tanda_abierto(v_tipo);
+    continue when exists (select 1 from avisos_enviados a
+                           where a."tipo" = v_tipo and (a."creadoEn" at time zone 'Atlantic/Canary')::date = v_hoy);
+    v_tanda := (select min(c."tanda") from album_cola c
+                 where c."tipo" = v_tipo and c."enviadoEn" is null and c."enviarDesde" <= now());
+    continue when v_tanda is null;
+    continue when (select count(*) from avisos_enviados a where (a."creadoEn" at time zone 'UTC')::date = (now() at time zone 'UTC')::date)
+       + (select count(*) from album_cola c where c."tipo" = v_tipo and c."enviadoEn" is null and c."tanda" = v_tanda) > 100;
+    for r in select c.* from album_cola c
+              where c."tipo" = v_tipo and c."enviadoEn" is null and c."tanda" = v_tanda order by c."email" loop
+      update album_cola c set "enviadoEn" = now() where c."id" = r."id";
+      perform enviar_email(
+        r."email", r."asunto", r."html", null, null,
+        (select "emailRemitenteFamilia" from config_secretos limit 1),
+        v_tipo
+      );
+      v_n := v_n + 1;
+    end loop;
   end loop;
   return v_n;
 end;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.album_enviar_cola() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.emails_enviar_cola() FROM PUBLIC, anon, authenticated;
 
 -- Envía a un colaborador el enlace para crear su cuenta de acceso.
 CREATE FUNCTION public.anfitrion_enviar_invitacion_login(p_token uuid, p_colaborador_id uuid) RETURNS void
@@ -2913,8 +2981,8 @@ CREATE FUNCTION public.anfitrion_listar_avisos_enviados(p_token uuid) RETURNS SE
     AS $$
   select a.* from avisos_enviados a
   where p_token = (select "token" from anfitrion_secreto limit 1)
-    and (a.tipo in ('invitacion', 'album')
-         or a.id in (select o.id from avisos_enviados o where o.tipo not in ('invitacion', 'album') order by o."creadoEn" desc limit 200))
+    and (a.tipo in ('invitacion', 'album', 'opinion')
+         or a.id in (select o.id from avisos_enviados o where o.tipo not in ('invitacion', 'album', 'opinion') order by o."creadoEn" desc limit 200))
   order by a."creadoEn" desc;
 $$;
 
@@ -4056,6 +4124,20 @@ CREATE FUNCTION public.foto_fiesta_movil_verificado(p_invitado uuid, p_dispositi
   );
 $$;
 
+-- ¿Puede subir fotos desde este móvil? (v124, él: «A, sin escanear nada»).
+-- Quien entra con su enlace personal (la clave de su ficha y su año, que
+-- tablon_invitado ya ha comparado con su ficha) ya ha dicho quién es; quien
+-- entra con su nombre y su año, además, confirma el móvil con el QR. ⚠️ La
+-- forma de la respuesta personal, la de tablon_respuesta_vale.
+CREATE FUNCTION public.foto_fiesta_puede_subir(p_invitado uuid, p_dispositivo text, p_respuesta text) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select trim(coalesce(p_respuesta, '')) ~ '^[0-9a-f]{16} [0-9]{4}$'
+    or foto_fiesta_movil_verificado(p_invitado, p_dispositivo);
+$$;
+REVOKE EXECUTE ON FUNCTION public.foto_fiesta_puede_subir(uuid, text, text) FROM PUBLIC, anon, authenticated;
+
 -- ¿Tiene su ficha las dos claves para confirmar el móvil? (v68.3, él: «la
 -- condición son año Y mesa; si no, es un solo filtro»).
 CREATE FUNCTION public.ficha_con_claves(p_anio text, p_mesa integer) RETURNS boolean
@@ -4291,7 +4373,7 @@ begin
     -- Desde los 15 (él, v98; antes, 16): la edad del email (EDAD_EMAIL).
     'menor', coalesce(v_edad < 15, false),
     'conPermiso', coalesce(v_edad between 15 and 17, false),
-    'verificado', foto_fiesta_movil_verificado(v_yo.id, p_dispositivo),
+    'verificado', foto_fiesta_puede_subir(v_yo.id, p_dispositivo, p_respuesta),
     'faltanDatos', not ficha_con_claves(v_yo."anioNacimiento", v_yo."mesa"),
     'anios', (
       select jsonb_build_object('desde', min(trim(i."anioNacimiento")::int), 'hasta', max(trim(i."anioNacimiento")::int))
@@ -4346,7 +4428,7 @@ begin
   if coalesce(edad_en_evento(v_yo."anioNacimiento") < 15, false) then
     return jsonb_build_object('error', 'menor');
   end if;
-  if not foto_fiesta_movil_verificado(v_yo.id, p_dispositivo) then
+  if not foto_fiesta_puede_subir(v_yo.id, p_dispositivo, p_respuesta) then
     return jsonb_build_object('error', 'verificar');
   end if;
   v_familia := clave_familia(v_yo."grupoFamiliar", v_yo."apellido");
@@ -5377,9 +5459,10 @@ create policy fotos_fiesta_borra on storage.objects
 -- 9. TAREAS PROGRAMADAS (pg_cron)
 -- ============================================================
 -- Cada hora, a y 5 (hora UTC; en Canarias, en invierno, la misma): las
--- tandas del email del álbum (v111.2). Con el mismo nombre se sustituye,
--- no se duplica.
-select cron.schedule('album-cola', '5 * * * *', 'select public.album_enviar_cola()');
+-- tandas de los emails en tandas (v111.2; v124, el álbum y el de opinión y
+-- fotos). Con el mismo nombre se sustituye, no se duplica: por eso sigue
+-- llamándose 'album-cola'.
+select cron.schedule('album-cola', '5 * * * *', 'select public.emails_enviar_cola()');
 
 
 -- Fin del archivo.

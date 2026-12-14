@@ -116,3 +116,26 @@ it("la ventana lleva arriba, fuera de lo que se desplaza, el aviso rojo de que e
   expect(aviso.closest(".modal-flotante-cuerpo")).toBeNull();
   vista.desmontar();
 });
+
+// v124: la estrella que tocó en el email ya puesta, también sobre la suya;
+// hasta «Guardar» no cuenta, y cerrar pregunta si se descarta.
+it("la ventana con la nota del email: puesta en «El evento en general», pendiente de guardar", async () => {
+  const guardadas = [];
+  const vista = montar(
+    <VentanaOpinion
+      preguntas={preguntasDe(EVENTO)}
+      mia={{ respuestas: { general: 2 }, comentario: "" }}
+      notaInicial={5}
+      onGuardar={async (o) => {
+        guardadas.push(o);
+        return { aviso: "" };
+      }}
+      onCerrar={() => {}}
+    />
+  );
+  expect(estrella("general", 5).getAttribute("aria-checked")).toBe("true");
+  expect(guardadas).toEqual([]);
+  await act(async () => boton("Guardar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(guardadas[0].respuestas.general).toBe(5);
+  vista.desmontar();
+});

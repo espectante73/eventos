@@ -28,6 +28,7 @@ import { AVISO_PAGO, CAMPO_AVISO_PAGO, HUECOS_AVISO_PAGO } from "../lib/avisoPag
 import { RECORDATORIO_TABLON, CAMPO_RECORDATORIO_TABLON, HUECOS_RECORDATORIO_TABLON } from "../lib/recordatorioTablon";
 import { LineaAviso } from "./LineaAviso";
 import { CAMPO_PLANTILLA_ALBUM, PLANTILLA_ALBUM } from "../lib/albumFiesta";
+import { CAMPO_PLANTILLA_OPINION, PLANTILLA_OPINION } from "../lib/emailOpinion";
 
 // Las cuatro, con un título corto para la fila plegada (el largo de
 // antes no cabía) y el de siempre como explicación dentro.
@@ -178,6 +179,28 @@ export function PlantillasEmail({ data }) {
           </>
         ) : (
           <LineaAviso className="text-xs">Falta subir el SQL de la versión 111.1.</LineaAviso>
+        )}
+      </SeccionPlegable>
+      {/* El de opinión y fotos (v124), igual: vacío, vale el de
+          lib/emailOpinion.js. */}
+      <SeccionPlegable icono={Mail} titulo="Opinión y fotos" resumen={resumenDe(evento[CAMPO_PLANTILLA_OPINION] || PLANTILLA_OPINION)}>
+        {CAMPO_PLANTILLA_OPINION in evento ? (
+          <>
+            <TextoEditableEvento
+              label="Email con el que se pide la opinión y las fotos"
+              valor={evento[CAMPO_PLANTILLA_OPINION] || PLANTILLA_OPINION}
+              campo={CAMPO_PLANTILLA_OPINION}
+              filas={8}
+              obtenerHistorialTexto={obtenerHistorialTexto}
+              onCambio={(v) => persistEvento({ ...evento, [CAMPO_PLANTILLA_OPINION]: v })}
+            />
+            <p className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
+              Sale en Día del evento → «Email de opinión y fotos», uno a cada persona con email. El asunto («Tu opinión y tus fotos — …»), la pregunta «El evento en
+              general» con sus cinco estrellas y los botones «Danos tu opinión» y «Sube tu foto», con el enlace de cada uno, los pone la app.
+            </p>
+          </>
+        ) : (
+          <LineaAviso className="text-xs">Falta subir el SQL de la versión 124.</LineaAviso>
         )}
       </SeccionPlegable>
     </div>
