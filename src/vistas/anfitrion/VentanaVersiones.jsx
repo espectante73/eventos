@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "124.3",
+    cambios: [
+      "Ajuste (tú, al ver la prueba): el remitente salía «Las Bodas de todos.», con el punto final, y el asunto sin él. Ahora el remitente lo quita igual que el asunto.",
+      "Necesita el SQL de esta versión; hasta subirlo, el remitente sigue con el punto.",
+    ],
+  },
+  {
     version: "124.2",
     cambios: [
       "Ajuste (tú, al ver la prueba): el email de opinión y fotos llegaba de «tu-invitacion@…», el remitente de la invitación. Ahora cada uno trae el suyo, con el nombre del evento delante: «tu-opinion@…» el de opinión y fotos, «tu-album@…» el del álbum. La invitación sigue como estaba.",

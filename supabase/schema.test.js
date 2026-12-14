@@ -298,6 +298,8 @@ describe("las fotos de la fiesta", () => {
     expect(rem).toContain("when 'opinion' then 'tu-opinion' when 'album' then 'tu-album'");
     expect(rem).toContain("in ('', 'resend.dev')");
     expect(rem).toContain("v_nombre || ' <' || v_direccion || '>'");
+    // Sin el punto final, como el asunto (nombreDelEvento): «Las Bodas de todos.»
+    expect(rem).toContain("'[.[:space:]]+$', ''");
     expect(cuerpoDe("anfitrion_enviar_email_tanda")).toContain("email_tanda_remitente(p_tipo)");
     expect(cuerpoDe("emails_enviar_cola")).toContain("email_tanda_remitente(v_tipo)");
     expect(cuerpoDe("anfitrion_enviar_email_tanda")).not.toContain("emailRemitenteFamilia");
