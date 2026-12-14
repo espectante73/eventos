@@ -2440,6 +2440,31 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.email_tanda_abierto(text) FROM PUBLIC, anon, authenticated;
 
+-- El remitente de los emails en tandas (v124.2, él): cada uno el suyo, con
+-- el nombre del evento delante, en el dominio del de la invitación (el que
+-- está verificado en Resend). Con el de pruebas de Resend (resend.dev) solo
+-- vale esa dirección, y se deja tal cual.
+CREATE FUNCTION public.email_tanda_remitente(p_tipo text) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_base text := (select "emailRemitenteFamilia" from config_secretos limit 1);
+  v_dominio text := split_part(substring(v_base from '[^<>[:space:]]+@[^<>[:space:]]+'), '@', 2);
+  v_nombre text := trim(regexp_replace(coalesce((select "nombre" from evento limit 1), ''), '[",<>;:@()]', '', 'g'));
+  v_direccion text;
+begin
+  v_direccion := case p_tipo when 'opinion' then 'tu-opinion' when 'album' then 'tu-album' end;
+  if v_direccion is null or coalesce(v_dominio, '') in ('', 'resend.dev') then
+    return v_base;
+  end if;
+  v_direccion := v_direccion || '@' || v_dominio;
+  return case when v_nombre = '' then v_direccion else v_nombre || ' <' || v_direccion || '>' end;
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.email_tanda_remitente(text) FROM PUBLIC, anon, authenticated;
+
 -- Uno, a una persona, ahora. Devuelve si salió hacia Resend.
 CREATE FUNCTION public.anfitrion_enviar_email_tanda(p_token uuid, p_tipo text, p_email text, p_enlace text, p_asunto text, p_html text) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
@@ -2455,7 +2480,7 @@ begin
   perform enviar_email(
     p_email, p_asunto, email_tanda_html(p_tipo, p_html, p_enlace),
     null, null,
-    (select "emailRemitenteFamilia" from config_secretos limit 1),
+    email_tanda_remitente(p_tipo),
     p_tipo
   );
   return true;
@@ -2568,7 +2593,7 @@ begin
       update album_cola c set "enviadoEn" = now() where c."id" = r."id";
       perform enviar_email(
         r."email", r."asunto", r."html", null, null,
-        (select "emailRemitenteFamilia" from config_secretos limit 1),
+        email_tanda_remitente(v_tipo),
         v_tipo
       );
       v_n := v_n + 1;

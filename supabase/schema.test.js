@@ -280,7 +280,7 @@ describe("las fotos de la fiesta", () => {
     const e = cuerpoDe("anfitrion_enviar_email_tanda");
     expect(e).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
     expect(e).toContain("if not email_tanda_abierto(p_tipo) or email_tanda_html(p_tipo, p_html, p_enlace) is null then");
-    expect(e).toMatch(/config_secretos limit 1\),\s+p_tipo\s+\);/);
+    expect(e).toMatch(/email_tanda_remitente\(p_tipo\),\s+p_tipo\s+\);/);
     const abierto = cuerpoDe("email_tanda_abierto");
     expect(abierto).toContain(`when 'album' then coalesce((select "albumAbierto" from evento limit 1), false)`);
     expect(abierto).toContain("when 'opinion' then fotos_fiesta_abiertas()");
@@ -292,6 +292,18 @@ describe("las fotos de la fiesta", () => {
       expect(cuerpoDe(f)).toContain(`coalesce(p_enlace, '') ~ '^https://[^"<>[:space:]]+$'`);
     }
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_email_tanda(uuid, text, text, text, text, text) FROM PUBLIC, anon;");
+    // El remitente (v124.2, él): cada email en tandas el suyo, con el
+    // nombre del evento delante; la invitación sigue con el de siempre.
+    const rem = cuerpoDe("email_tanda_remitente");
+    expect(rem).toContain("when 'opinion' then 'tu-opinion' when 'album' then 'tu-album'");
+    expect(rem).toContain("in ('', 'resend.dev')");
+    expect(rem).toContain("v_nombre || ' <' || v_direccion || '>'");
+    expect(cuerpoDe("anfitrion_enviar_email_tanda")).toContain("email_tanda_remitente(p_tipo)");
+    expect(cuerpoDe("emails_enviar_cola")).toContain("email_tanda_remitente(v_tipo)");
+    expect(cuerpoDe("anfitrion_enviar_email_tanda")).not.toContain("emailRemitenteFamilia");
+    expect(cuerpoDe("emails_enviar_cola")).not.toContain("emailRemitenteFamilia");
+    expect(cuerpoDe("anfitrion_enviar_invitacion_familia")).toContain("emailRemitenteFamilia");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.email_tanda_remitente(text) FROM PUBLIC, anon, authenticated;");
     // La vista previa (v124.1): el mismo cuerpo, solo para él.
     const v = cuerpoDe("anfitrion_ver_email_tanda");
     expect(v).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');

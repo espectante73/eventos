@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "124.2",
+    cambios: [
+      "Ajuste (tú, al ver la prueba): el email de opinión y fotos llegaba de «tu-invitacion@…», el remitente de la invitación. Ahora cada uno trae el suyo, con el nombre del evento delante: «tu-opinion@…» el de opinión y fotos, «tu-album@…» el del álbum. La invitación sigue como estaba.",
+      "Lo de «[PRUEBA] para …» delante del asunto solo sale en Modo Pruebas, para saber a quién habría ido; al invitado le llega el asunto sin eso.",
+      "Necesita el SQL de esta versión; hasta subirlo, salen con el remitente de antes.",
+    ],
+  },
+  {
     version: "124.1",
     cambios: [
       "Ajuste (tú: «en la app todo tiene vista previa»): «Enviar» en «Email de opinión y fotos» y en «Email del álbum» ya no pregunta sin más. Abre una vista previa: a cuántas personas sale hoy y cuántas quedan para los días siguientes, el asunto y el mensaje tal cual llega, con las estrellas y los botones; arriba, del lado del pulgar, «Cancelar» y «Aceptar y enviar».",
