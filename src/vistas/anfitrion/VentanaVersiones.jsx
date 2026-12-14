@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "124.3",
+    cambios: [
+      "Arreglo (visto en tu prueba): el remitente salía «Las Bodas de todos.», con el punto final que el resto de la app quita (el asunto, WhatsApp). Ahora sale sin él. Necesita el SQL de esta versión.",
+    ],
+  },
+  {
     version: "124.2",
     cambios: [
       "Ajuste (tú, al ver la prueba): el email de opinión y fotos llegaba de «tu-invitacion@…», el remitente de la invitación. Ahora cada uno trae el suyo, con el nombre del evento delante: «tu-opinion@…» el de opinión y fotos, «tu-album@…» el del álbum. La invitación sigue como estaba.",

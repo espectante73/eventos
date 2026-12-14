@@ -2451,7 +2451,8 @@ CREATE FUNCTION public.email_tanda_remitente(p_tipo text) RETURNS text
 declare
   v_base text := (select "emailRemitenteFamilia" from config_secretos limit 1);
   v_dominio text := split_part(substring(v_base from '[^<>[:space:]]+@[^<>[:space:]]+'), '@', 2);
-  v_nombre text := trim(regexp_replace(coalesce((select "nombre" from evento limit 1), ''), '[",<>;:@()]', '', 'g'));
+  -- Sin el punto final, como nombreDelEvento en la app (v124.3).
+  v_nombre text := trim(regexp_replace(trim(regexp_replace(coalesce((select "nombre" from evento limit 1), ''), '[",<>;:@()]', '', 'g')), '\.+$', ''));
   v_direccion text;
 begin
   v_direccion := case p_tipo when 'opinion' then 'tu-opinion' when 'album' then 'tu-album' end;
