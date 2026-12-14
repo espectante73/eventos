@@ -50,7 +50,10 @@ export function botonesVideo(evento) {
     const clave = String(b?.clave ?? "").trim();
     if (!clave || vistos.has(clave)) continue;
     vistos.add(clave);
-    lista.push({ clave, titulo: limpiar(b?.titulo) || deFabrica(clave) || "Vídeo" });
+    // Con su programación, si la tiene (v125, lib/programacion.js): sin
+    // esto, reordenar o renombrar la borraría.
+    const programa = Object.fromEntries(["pantallas", "audio"].filter((k) => b?.[k] !== undefined).map((k) => [k, b[k]]));
+    lista.push({ clave, titulo: limpiar(b?.titulo) || deFabrica(clave) || "Vídeo", ...programa });
   }
   for (const b of BOTONES_DE_FABRICA) if (DE_LA_APP.has(b.clave) && !vistos.has(b.clave)) lista.push({ ...b });
   return lista;

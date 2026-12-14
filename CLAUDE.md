@@ -122,7 +122,8 @@ en la propuesta cuáles se han comprobado. Lo fuerza
    acomoda a esa elección; la derecha es solo lo que sale por defecto
    (ver 1.4).
 4. **Siempre con las piezas compartidas**; los lenguajes propios ya
-   aprobados —pastilla de inicio, mando de música— se respetan tal cual.
+   aprobados —pastilla de inicio, aspecto del mando de Multimedia— se
+   respetan tal cual.
    - **Lo que se PULSA** (también desplegables, títulos plegables e
      iconos de las tablas) → `Boton`: relieve, clic y vibración. Los
      apartados de un formulario llevan solo su rótulo y una flecha grande
@@ -421,20 +422,19 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    añadir el autor, la hora ni una vista con nombres. Las dadas con el
    Modo Pruebas puesto (`prueba`) se borran al salir de él. Lo vigila
    `supabase/schema.test.js`.
+8. **Multimedia: el mando marca el tiempo real** (él, reforma v125). Un
+   solo lugar de mando aunque lo lleven varios; las pantallas obedecen el
+   «dónde estamos», no órdenes sueltas. Cada tiempo del Cronograma y cada
+   sorpresa programa qué se ve, dónde y qué suena (`lib/programacion.js`).
+   El **Piloto automático**, uno para todas, no es lo programado: manda
+   solo si eso falla o nadie da una orden. El mando nunca finge: sin
+   conexión, lo dice.
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo
 
 No se mueve porque no toca: no ofrecerlo como pendiente.
 
 - ✅ **Licencia**: privada, todos los derechos reservados (README). Cerrado.
-- **La hoja de encargo de las fotos** espera al año de boda, que rellenan
-  los colaboradores con la foto.
-- **Mesas**: las de ahora no son las del evento (serán 12-14); se
-  reparten con TODAS las confirmaciones.
-- **Las fotos terminadas y su subida en bloque** (nombre de archivo con
-  ChatGPT): cuando las tenga.
-- **La prueba del local** (tele, cortinilla y música con su wifi): en las
-  semanas antes del evento.
 - **El mapa de la app sigue público** hasta que él lo retome: antes, él
   pone privado el repositorio (Vercel despliega igual; al desarrollador
   que lo revisa habría que invitarle).

@@ -2066,8 +2066,9 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
           Coge un panel por su barra y arrástralo: los demás se apartan. También con las flechas.
         </p>
       )}
-      {/* Los botones de Vídeo (v120): su orden y su nombre, para todos los
-          dispositivos (lib/botonesVideo.js). Solo el anfitrión. */}
+      {/* «Programación» (v125, antes «Ordenar botones», v120): qué se ve y
+          qué suena en cada tiempo y cada sorpresa (ProgramacionMultimedia).
+          Solo el anfitrión. */}
       {parte === "video" && data.esAnfitrion && (
         <div className="flex gap-1.5 mt-2">
           <button
@@ -2079,13 +2080,13 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             style={{ ...pastilla(ordenandoBotones), padding: "6px 10px", flex: "1 1 auto", justifyContent: "center" }}
             aria-pressed={ordenandoBotones}
           >
-            <ListOrdered size={14} /> {ordenandoBotones ? "Listo" : "Ordenar botones"}
+            <ListOrdered size={14} /> {ordenandoBotones ? "Listo" : "Programación"}
           </button>
         </div>
       )}
       {parte === "video" && ordenandoBotones && (
         <p className="mt-2 px-1" style={ayudaPanel}>
-          Arrastra cada botón por su asa o muévelo con las flechas; el nombre se cambia escribiendo encima. Vale para todos los dispositivos.
+          Cada tiempo del Cronograma y cada sorpresa: qué se ve, en qué pantallas y qué suena. Vale para todos los dispositivos; los archivos, en cada ordenador.
         </p>
       )}
     </div>

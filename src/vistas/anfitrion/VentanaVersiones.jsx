@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125",
+    cambios: [
+      "Paso 1 de la reforma de Multimedia (tú: «el mando marca el tiempo real»). «Ordenar botones» pasa a «Programación» (Apariencia → Vídeo, solo tú), en tres grupos: los Tiempos del Cronograma, con su número y su nombre («1 · Acreditación», «2 · Cóctel»…); las Sorpresas (los vídeos sueltos: se añaden, renombran, ordenan y quitan); y el Piloto automático (el Logo), uno para todas las pantallas.",
+      "Cada uno, plegado, dice en una línea qué se ve, dónde y qué suena; al tocarlo se abre (uno a la vez): Imagen (Vídeo, Mesas, Marcador o Piloto), Pantallas (de la 1 a la 4) y Audio (Mezcla, Del vídeo o Ninguno, para cuando toca el DJ). En el ordenador, además, sus archivos: el vídeo y la mezcla, que se guardan en ese ordenador. Lo ya cargado sigue valiendo: la pista de cada bloque de Audio es la mezcla de su tiempo.",
+      "La programación de un tiempo va dentro de su paso del Cronograma: renombrarlo o moverlo allí no la pierde. El registro de Tiempo real y las opiniones siguen yendo por el nombre del paso, como hasta ahora.",
+      "Este paso solo programa: el mando y las pantallas funcionan como antes hasta el paso 2.",
+    ],
+  },
+  {
     version: "124.3",
     cambios: [
       "Arreglo (visto en tu prueba): el remitente salía «Las Bodas de todos.», con el punto final que el resto de la app quita (el asunto, WhatsApp). Ahora sale sin él. Necesita el SQL de esta versión.",

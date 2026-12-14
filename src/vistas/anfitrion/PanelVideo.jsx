@@ -53,35 +53,18 @@
 // se quita es el que se ve, las pantallas vuelven al Logo.
 //
 // Los botones, de la base (v120, lib/botonesVideo.js): su nombre y su
-// orden, los mismos en todos los dispositivos. Con «Ordenar botones» (la
-// Apariencia, solo el anfitrión: `editandoBotones`), la rejilla pasa a una
-// lista, una fila por botón: el asa para arrastrarlo (como «Mover
-// paneles»), el nombre tras el lápiz (se escribe encima), las flechas y la
-// papelera de los que se pueden quitar. Debajo, «+ Añadir vídeo».
+// orden, los mismos en todos los dispositivos. Con «Programación» (v125, la
+// Apariencia, solo el anfitrión: `editandoBotones`), la rejilla pasa a la
+// programación de cada tiempo y cada sorpresa (ProgramacionMultimedia.jsx).
 import { useEffect, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus } from "lucide-react";
-import { BotonQuitar, TAMANO_BOTON_QUITAR } from "../../components/PreguntaSeguridad";
+import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, borrarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
 import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO } from "../../lib/temasMusica";
-import {
-  BOTON_MESAS,
-  BOTON_MARCADOR,
-  MAX_TITULO_BOTON,
-  botonesVideo,
-  videosDe,
-  tituloBoton,
-  sePuedeQuitarBoton,
-  faltaSqlBotonesVideo,
-  renombrarBoton,
-  moverBoton,
-  ordenarBotones,
-  anadirBotonVideo,
-  quitarBoton,
-} from "../../lib/botonesVideo";
-import { useOrdenArrastrable } from "../../lib/useOrdenArrastrable";
-import { useGuardarAlCerrar } from "../../lib/useGuardarAlCerrar";
+import { BOTON_MESAS, BOTON_MARCADOR, botonesVideo, videosDe, tituloBoton } from "../../lib/botonesVideo";
+import { ProgramacionMultimedia } from "./ProgramacionMultimedia";
 import {
   apuntarEstado,
   vigentes,
@@ -116,83 +99,8 @@ const POR_FILA = { tactil: 2, ordenador: 5 };
 // solo «Logo» y «Fotos 1»).
 const ANCHO_NOMBRE_VIDEO = 120;
 
-const TEXTO_SIN_SQL = "Falta subir el SQL de la versión 120: hasta entonces, los cambios de los botones no se guardan.";
-
 // «al Logo» o, renombrado, «a «Portada»».
 const alReposo = (titulo) => (titulo === "Logo" ? "al Logo" : `a «${titulo}»`);
-
-// Una fila de «Ordenar botones» (v120). El nombre se guarda al salir del
-// campo o con Intro, y también al cerrar (trampa 2.4); Esc lo deja como
-// estaba. `onRenombrar` dice si se guardó (si no, vuelve el de antes).
-function FilaBoton({ boton, primero, ultimo, cogido, nodo, asa, onRenombrar, onMover, onQuitar, preguntaQuitar, P, tecla, hueco, M }) {
-  const [texto, setTexto] = useState(boton.titulo);
-  const guardarSiCambio = () => {
-    if (texto.trim() === boton.titulo) return;
-    if (!onRenombrar(texto)) setTexto(boton.titulo);
-  };
-  useGuardarAlCerrar(guardarSiCambio);
-  const flecha = (direccion, Icono, rotulo, tope) => (
-    <button
-      data-mover-boton={`${boton.clave}${direccion < 0 ? "-antes" : "-despues"}`}
-      onClick={() => onMover(direccion)}
-      disabled={tope}
-      className="flex items-center justify-center"
-      style={{ width: 34, height: 34, borderRadius: 10, ...tecla(false), color: P.texto, opacity: tope ? 0.35 : 1, flexShrink: 0 }}
-      title={rotulo}
-      aria-label={`${boton.titulo}: ${rotulo.toLowerCase()}`}
-    >
-      <Icono size={15} />
-    </button>
-  );
-  return (
-    <div
-      ref={nodo}
-      data-fila-boton={boton.clave}
-      className="flex items-center gap-2"
-      style={{
-        position: "relative",
-        minHeight: 48,
-        borderRadius: 14,
-        padding: "4px 6px 4px 0",
-        // Cogido, opaco y con sombra, como un panel de «Mover paneles».
-        ...(cogido ? { background: P.panel, boxShadow: "0 18px 44px rgba(0,0,0,0.38)" } : {}),
-      }}
-    >
-      <span
-        {...asa}
-        data-asa-boton={boton.clave}
-        className="flex items-center justify-center"
-        style={{ width: 28, alignSelf: "stretch", flexShrink: 0, color: P.oro, cursor: cogido ? "grabbing" : "grab", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
-        title="Arrastra para moverlo"
-      >
-        <GripVertical size={18} />
-      </span>
-      <label className="flex-1 min-w-0 flex items-center gap-2 px-3" style={{ ...hueco, minHeight: 40, borderRadius: 10, cursor: "text" }}>
-        <Pencil size={14} aria-hidden style={{ color: P.tenue, flexShrink: 0 }} />
-        <input
-          data-nombre-boton={boton.clave}
-          value={texto}
-          maxLength={MAX_TITULO_BOTON}
-          onChange={(e) => setTexto(e.target.value)}
-          onBlur={guardarSiCambio}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-            if (e.key === "Escape") setTexto(boton.titulo);
-          }}
-          aria-label={`Nombre del botón «${boton.titulo}»`}
-          className="flex-1 min-w-0 bg-transparent outline-none"
-          // 16 como mínimo: con menos, el iPhone amplía la página al escribir.
-          style={{ color: P.texto, fontSize: Math.max(16, M.texto), fontWeight: 600 }}
-        />
-      </label>
-      {flecha(-1, ArrowUp, "Moverlo antes", primero)}
-      {flecha(1, ArrowDown, "Moverlo después", ultimo)}
-      <span className="flex items-center justify-center" style={{ width: TAMANO_BOTON_QUITAR, flexShrink: 0 }}>
-        {onQuitar && <BotonQuitar borrar data-quitar-boton={boton.clave} titulo={`Eliminar el botón «${boton.titulo}»`} pregunta={preguntaQuitar} onClick={onQuitar} />}
-      </span>
-    </div>
-  );
-}
 
 export function PanelVideo({
   P,
@@ -491,82 +399,35 @@ export function PanelVideo({
     }
   };
 
-  // «Ordenar botones» (v120): cada cambio va a la base. Sin el SQL de la
-  // v120 no se guardaría nada (guardar_evento se salta lo que no conoce),
-  // así que lo dice en vez de fingir que se guardó.
+  // «Programación» (v125, ProgramacionMultimedia.jsx; antes «Ordenar
+  // botones», v120): solo el anfitrión. Usa la carga y el borrado de vídeos
+  // de aquí, que avisan a la pantalla de este ordenador.
   const puedeEditar = Boolean(persistEvento) && editandoBotones;
-  const sinSql = faltaSqlBotonesVideo(evento);
-  const [avisoBotones, setAvisoBotones] = useState("");
-  const guardarLista = ({ lista: nueva, aviso: motivo }) => {
-    const porQue = sinSql ? TEXTO_SIN_SQL : motivo;
-    setAvisoBotones(porQue || "");
-    if (porQue) return false;
-    persistEvento({ ...evento, botonesVideo: nueva });
-    return true;
-  };
-  // El arrastre (lib/useOrdenArrastrable.js, el de «Mover paneles»):
-  // mientras dura, el orden nuevo solo se ve; al soltar, se guarda una vez.
-  const [ordenArrastre, setOrdenArrastre] = useState(null);
-  const moverBotones = useOrdenArrastrable({ alCambiar: setOrdenArrastre, desplazable });
-  const listaVista = ordenArrastre ? ordenarBotones(lista, ordenArrastre).lista : lista;
-  useEffect(() => {
-    if (moverBotones.arrastrando || !ordenArrastre) return;
-    setOrdenArrastre(null);
-    guardarLista(ordenarBotones(lista, ordenArrastre));
-  });
-  // Quitar un botón: de la lista y, si está en este ordenador, su vídeo.
-  // Si es el que se ve, las pantallas vuelven al Logo.
-  const quitarDeLista = async (clave) => {
-    if (!guardarLista(quitarBoton(lista, clave))) return;
+  // Quitar una sorpresa: su vídeo, de este ordenador; si es la que se ve,
+  // las pantallas vuelven al Logo.
+  const alQuitarSorpresa = async (clave) => {
     if (guardados[clave]) await quitar(clave);
     else if (r.poniendo === clave) enviarOrden("poner", VIDEO_REPOSO, { a: horaDeArranque() });
   };
   const editor = (
-    <div data-editar-botones className="flex flex-col gap-1 px-3 py-3" style={tarjeta}>
-      {sinSql && (
-        <p data-falta-sql-botones className="px-1 pb-1" style={{ fontSize: M.texto, color: P.oro }}>
-          {TEXTO_SIN_SQL}
-        </p>
-      )}
-      {listaVista.map((b, i) => (
-        <FilaBoton
-          key={b.clave}
-          boton={b}
-          primero={i === 0}
-          ultimo={i === listaVista.length - 1}
-          cogido={moverBotones.arrastrando === b.clave}
-          nodo={moverBotones.nodo(b.clave)}
-          asa={moverBotones.asa(b.clave)}
-          onRenombrar={(titulo) => guardarLista(renombrarBoton(lista, b.clave, titulo))}
-          onMover={(direccion) => guardarLista(moverBoton(lista, b.clave, direccion))}
-          onQuitar={sePuedeQuitarBoton(b.clave) ? () => quitarDeLista(b.clave) : null}
-          preguntaQuitar={{
-            titulo: `¿Eliminar el botón «${b.titulo}»?`,
-            texto: esTactil
-              ? "Desaparece del mando en todos los dispositivos. El archivo del vídeo no se toca."
-              : "Desaparece del mando en todos los dispositivos y su vídeo se borra de este ordenador. El archivo de tu Mac no se toca.",
-            rotulo: "Sí, eliminar",
-          }}
-          P={P}
-          tecla={tecla}
-          hueco={hueco}
-          M={M}
-        />
-      ))}
-      {avisoBotones && (
-        <p data-aviso-botones className="px-1 pt-1" style={{ fontSize: M.texto, color: P.oro }}>
-          {avisoBotones}
-        </p>
-      )}
-      <button
-        data-anadir-video
-        onClick={() => guardarLista(anadirBotonVideo(lista))}
-        className="w-full flex items-center justify-center gap-2 mt-2"
-        style={{ minHeight: 44, borderRadius: 12, ...tecla(false), color: P.texto, fontWeight: 600, fontSize: M.texto }}
-      >
-        <Plus size={16} /> Añadir vídeo
-      </button>
-    </div>
+    <ProgramacionMultimedia
+      evento={evento}
+      persistEvento={persistEvento}
+      P={P}
+      tecla={tecla}
+      tarjeta={tarjeta}
+      hueco={hueco}
+      etiqueta={etiqueta}
+      M={M}
+      SUAVE={SUAVE}
+      esTactil={esTactil}
+      preguntar={preguntar}
+      videos={guardados}
+      cargarVideo={cargar}
+      quitarVideo={quitar}
+      alQuitarSorpresa={alQuitarSorpresa}
+      desplazable={desplazable}
+    />
   );
 
   // Cada botón: el nombre arriba y, debajo, su icono (v115.7).

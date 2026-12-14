@@ -407,9 +407,66 @@ describe("la página de Música", () => {
     }
   });
 
-  // v120 (él: «quiero cambiar el orden de los botones… ni cambiar de
-  // nombre»; «los 5 que ya hay y los posibles futuros»).
-  it("«Ordenar botones»: mover, renombrar, añadir y quitar, guardado en el evento para todos", async () => {
+  // v125 (paso 1 de la reforma de Multimedia): «Programación»
+  // (ProgramacionMultimedia, dentro de PanelVideo) sustituye a «Ordenar
+  // botones» (v120). Tiempos del Cronograma («1 · Recepción»),
+  // sorpresas y Piloto automático; una sola fila abierta.
+  it("«Programación»: los tiempos del Cronograma con su número, una fila abierta, y lo elegido guardado en su paso", async () => {
+    conCerrojos(true);
+    const guardados = [];
+    function ConEvento() {
+      const [evento, setEvento] = useState({ ...data.evento, botonesVideo: null });
+      const persistEvento = (e) => {
+        guardados.push(e);
+        setEvento(e);
+      };
+      return <PaginaMusica data={{ ...data, evento, persistEvento }} />;
+    }
+    let vista;
+    await act(async () => {
+      vista = montar(<ConEvento />);
+    });
+    await soloMando();
+    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
+    const panel = document.body.querySelector("[data-menu-panel]");
+    await pulsar([...panel.querySelectorAll("[data-parte-aspecto] button")].find((b) => b.textContent.trim() === "Vídeo"));
+    expect(document.body.querySelector("[data-programacion]")).toBeNull();
+    expect(panel.querySelector("[data-ordenar-botones]").textContent).toContain("Programación");
+    await pulsar(panel.querySelector("[data-ordenar-botones]"));
+    // Mientras se programa, la rejilla no está: nada se pone sin querer.
+    expect(document.body.querySelector("[data-boton-video]")).toBeNull();
+    const filas = (grupo) => [...document.body.querySelectorAll(`[data-grupo-programacion="${grupo}"] [data-abrir-pieza]`)].map((b) => b.querySelector("span").textContent);
+    expect(filas("tiempos")).toEqual(["1 · Recepción", "2 · Cóctel", "3 · Baile"]);
+    expect(filas("sorpresas")).toEqual(["Fotos 1", "Fotos 2"]);
+    expect(filas("piloto")).toEqual(["Piloto automático"]);
+    // Plegadas, cada una dice en una línea qué se ve, dónde y qué suena.
+    expect(document.body.querySelector('[data-pieza="tiempo:1"] [data-resumen-pieza]').textContent).toBe("Piloto · Todas · Mezcla");
+    // Una sola abierta.
+    await pulsar(document.body.querySelector('[data-abrir-pieza="tiempo:1"]'));
+    await pulsar(document.body.querySelector('[data-abrir-pieza="sorpresa:fotos1"]'));
+    expect([...document.body.querySelectorAll("[data-pieza-abierta]")].map((d) => d.dataset.piezaAbierta)).toEqual(["sorpresa:fotos1"]);
+    // Un tiempo: imagen, pantallas y audio, guardados DENTRO de su paso.
+    await pulsar(document.body.querySelector('[data-abrir-pieza="tiempo:1"]'));
+    await pulsar(document.body.querySelector('[data-opcion="imagen-1-video"]'));
+    await pulsar(document.body.querySelector('[data-opcion="pantalla-1-4"]'));
+    await pulsar(document.body.querySelector('[data-opcion="audio-1-video"]'));
+    const bloques = guardados.at(-1).cronogramaBloques;
+    expect(bloques[1]).toEqual({ texto: "Cóctel", duracionMin: 30, programa: { clave: "1", imagen: "video", pantallas: [1, 2, 3], audio: "video" } });
+    expect(bloques.map((b) => b.programa.clave)).toEqual(["0", "1", "2"]);
+    expect(document.body.querySelector('[data-pieza="tiempo:1"] [data-resumen-pieza]').textContent).toBe("Vídeo · 1 2 3 · Del vídeo");
+    // En el ordenador, sus archivos: el vídeo y, sin mezcla, nada más.
+    expect(document.body.querySelector('[data-archivo="video-1"]').textContent).toBe("Sin cargar");
+    expect(document.body.querySelector('[data-archivo="mezcla-1"]')).toBeNull();
+    // Sin pantallas, no se guarda y lo dice.
+    const cuantos = guardados.length;
+    for (const n of [1, 2, 3]) await pulsar(document.body.querySelector(`[data-opcion="pantalla-1-${n}"]`));
+    expect(guardados).toHaveLength(cuantos + 2);
+    expect(document.body.querySelector("[data-aviso-programacion]").textContent).toBe("Elige al menos una pantalla: sin ninguna, no se vería en ningún sitio.");
+    vista.desmontar();
+  });
+
+  it("«Programación»: las sorpresas se renombran, se mueven, se añaden y se quitan; el Piloto, su nombre y su audio", async () => {
     conCerrojos(true);
     const guardados = [];
     function ConEvento() {
@@ -437,47 +494,49 @@ describe("la página de Música", () => {
     await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
     const panel = document.body.querySelector("[data-menu-panel]");
     await pulsar(boton("Vídeo", panel.querySelector("[data-parte-aspecto]")));
-    const filas = () => [...document.body.querySelectorAll("[data-fila-boton]")].map((f) => f.dataset.filaBoton);
-    expect(filas()).toEqual([]);
     await pulsar(panel.querySelector("[data-ordenar-botones]"));
-    expect(filas()).toEqual(["logo", "fotos1", "fotos2", "mesas", "marcador"]);
-    // Mientras se ordena, la rejilla no está: nada se pone sin querer.
-    expect(document.body.querySelector("[data-boton-video]")).toBeNull();
-    // Las flechas.
-    await pulsar(document.body.querySelector('[data-mover-boton="mesas-antes"]'));
-    expect(filas()).toEqual(["logo", "fotos1", "mesas", "fotos2", "marcador"]);
-    expect(guardados.at(-1).map((b) => b.clave)).toEqual(["logo", "fotos1", "mesas", "fotos2", "marcador"]);
+    const sorpresas = () => [...document.body.querySelectorAll('[data-grupo-programacion="sorpresas"] [data-pieza]')].map((f) => f.dataset.pieza);
     // El nombre, escribiendo encima; repetido, no se guarda y lo dice.
+    await pulsar(document.body.querySelector('[data-abrir-pieza="sorpresa:fotos1"]'));
     await escribir(document.body.querySelector('[data-nombre-boton="fotos1"]'), "Nuestra historia");
     expect(guardados.at(-1).find((b) => b.clave === "fotos1").titulo).toBe("Nuestra historia");
+    await pulsar(document.body.querySelector('[data-abrir-pieza="sorpresa:fotos2"]'));
     const cuantos = guardados.length;
     await escribir(document.body.querySelector('[data-nombre-boton="fotos2"]'), "nuestra HISTORIA");
     expect(guardados).toHaveLength(cuantos);
-    expect(document.body.querySelector("[data-aviso-botones]").textContent).toContain("Ya hay un botón «Nuestra historia»");
+    expect(document.body.querySelector("[data-aviso-programacion]").textContent).toContain("Ya hay un botón «Nuestra historia»");
     expect(document.body.querySelector('[data-nombre-boton="fotos2"]').value).toBe("Fotos 2");
-    // Añadir: al final, «Vídeo 4».
-    await pulsar(document.body.querySelector("[data-anadir-video]"));
-    const nuevo = guardados.at(-1).at(-1);
-    expect(nuevo.titulo).toBe("Vídeo 4");
-    expect(filas().at(-1)).toBe(nuevo.clave);
-    // Solo los vídeos llevan papelera: el Logo, Acomodación y Marcador, no.
-    expect([...document.body.querySelectorAll("[data-quitar-boton]")].map((b) => b.dataset.quitarBoton)).toEqual(["fotos1", "fotos2", nuevo.clave]);
-    await pulsar(document.body.querySelector('[data-quitar-boton="fotos2"]'));
-    expect(document.body.textContent).toContain("¿Eliminar el botón «Fotos 2»?");
+    // Las flechas: entre las sorpresas; los botones de la app, en su sitio.
+    await pulsar(document.body.querySelector('[data-mover-sorpresa="fotos2-antes"]'));
+    expect(sorpresas()).toEqual(["sorpresa:fotos2", "sorpresa:fotos1"]);
+    expect(guardados.at(-1).map((b) => b.clave)).toEqual(["logo", "fotos2", "fotos1", "mesas", "marcador"]);
+    // Sus pantallas y su audio, en su botón.
+    await pulsar(document.body.querySelector('[data-opcion="audio-fotos2-ninguno"]'));
+    expect(guardados.at(-1).find((b) => b.clave === "fotos2")).toMatchObject({ pantallas: [1, 2, 3, 4], audio: "ninguno" });
+    // Añadir: al final y ya abierta.
+    await pulsar(document.body.querySelector("[data-anadir-sorpresa]"));
+    const nueva = guardados.at(-1).at(-1);
+    expect(sorpresas().at(-1)).toBe(`sorpresa:${nueva.clave}`);
+    expect(document.body.querySelector(`[data-pieza-abierta="sorpresa:${nueva.clave}"]`)).not.toBeNull();
+    // Quitar: pregunta antes.
+    await pulsar(document.body.querySelector('[data-abrir-pieza="sorpresa:fotos2"]'));
+    await pulsar(document.body.querySelector('[data-quitar-sorpresa="fotos2"]'));
+    expect(document.body.textContent).toContain("¿Eliminar la sorpresa «Fotos 2»?");
     await pulsar(boton("Sí, eliminar"));
-    expect(filas()).not.toContain("fotos2");
-    // «Listo»: la rejilla vuelve, en el orden y con los nombres nuevos.
+    expect(sorpresas()).not.toContain("sorpresa:fotos2");
+    // El Piloto: su audio, sin «Del vídeo» (el Logo nunca suena).
+    await pulsar(document.body.querySelector('[data-abrir-pieza="piloto:logo"]'));
+    expect(document.body.querySelector('[data-opcion="audio-piloto-video"]')).toBeNull();
+    await pulsar(document.body.querySelector('[data-opcion="audio-piloto-ninguno"]'));
+    expect(guardados.at(-1).find((b) => b.clave === "logo").audio).toBe("ninguno");
+    // «Listo»: la rejilla vuelve, con los nombres nuevos.
     await pulsar(panel.querySelector("[data-ordenar-botones]"));
     const rejilla = [...document.body.querySelectorAll("[data-boton-video], [data-empezar-mesas], [data-empezar-marcador]")].map((b) => b.textContent.trim());
-    expect(rejilla).toEqual(["Logo", "Nuestra historia", "Acomodación", "Marcador", "Vídeo 4"]);
-    // Y en «Vídeos de este ordenador», el nuevo para cargarle su archivo.
-    await pulsar(document.body.querySelector("[data-plegar-videos]"));
-    expect(document.body.textContent).toContain("Vídeos de este ordenador1/3");
-    expect(document.body.textContent).toContain("Vídeo 4");
+    expect(rejilla).toEqual(["Logo", "Nuestra historia", "Acomodación", "Marcador", "Sorpresa 3"]);
     vista.desmontar();
   });
 
-  it("«Ordenar botones» sin el SQL de la v120: lo dice y no guarda", async () => {
+  it("«Programación» sin el SQL de la v120: lo dice y no guarda las sorpresas", async () => {
     conCerrojos(true);
     const guardados = [];
     let vista;
@@ -490,13 +549,14 @@ describe("la página de Música", () => {
     const panel = document.body.querySelector("[data-menu-panel]");
     await pulsar([...panel.querySelectorAll("[data-parte-aspecto] button")].find((b) => b.textContent.trim() === "Vídeo"));
     await pulsar(panel.querySelector("[data-ordenar-botones]"));
-    expect(document.body.querySelector("[data-falta-sql-botones]").textContent).toContain("Falta subir el SQL de la versión 120");
-    await pulsar(document.body.querySelector('[data-mover-boton="mesas-antes"]'));
+    expect(document.body.querySelector("[data-aviso-programacion]").textContent).toContain("Falta subir el SQL de la versión 120");
+    await pulsar(document.body.querySelector('[data-abrir-pieza="sorpresa:fotos2"]'));
+    await pulsar(document.body.querySelector('[data-mover-sorpresa="fotos2-antes"]'));
     expect(guardados).toEqual([]);
     vista.desmontar();
   });
 
-  it("un colaborador con Multimedia ve los botones en el orden del anfitrión, sin «Ordenar botones»", async () => {
+  it("un colaborador con Multimedia ve los botones en el orden del anfitrión, sin «Programación»", async () => {
     conCerrojos(true);
     const evento = { ...data.evento, botonesVideo: [{ clave: "fotos1", titulo: "Historia" }, { clave: "logo", titulo: "Portada" }] };
     let vista;

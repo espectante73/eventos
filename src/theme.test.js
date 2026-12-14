@@ -16,7 +16,8 @@ import { T, R, S, OP, C, conAlfa } from "./theme";
 // ⚠️ El mando de Música tiene lenguaje propio YA APROBADO (norma 4 del
 // CLAUDE.md): paleta oscura suya, teclas con su relieve. No entra.
 // PanelVideo (v58) es el mismo mando, en su parte de Vídeo: mismo lenguaje.
-const FUERA = ["vistas/anfitrion/VentanaMusicaEvento.jsx", "vistas/anfitrion/PanelVideo.jsx"];
+// Y su «Programación» (v125), que recibe de él la paleta y las teclas.
+const FUERA = ["vistas/anfitrion/VentanaMusicaEvento.jsx", "vistas/anfitrion/PanelVideo.jsx", "vistas/anfitrion/ProgramacionMultimedia.jsx"];
 
 function archivosDeLaApp(dir = "src", encontrados = []) {
   for (const nombre of readdirSync(dir)) {
