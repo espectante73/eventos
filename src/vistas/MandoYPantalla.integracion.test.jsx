@@ -65,7 +65,9 @@ const data = {
   persistEvento: () => {},
 };
 
-it("pulsar «Marcador» en el mando lo pone en la pantalla", async () => {
+// v125.5: el mando por tiempos. La Acreditación lleva, programado por
+// defecto, el marcador en la pantalla 1.
+it("tocar «1 · Acreditación» en el mando pone el marcador en la pantalla, y el mando lo cuenta", async () => {
   Object.defineProperty(navigator, "locks", { configurable: true, value: { request: async (_n, _o, alObtener) => alObtener({}) } });
   URL.createObjectURL = (b) => `blob:${b}`;
   URL.revokeObjectURL = () => {};
@@ -86,14 +88,14 @@ it("pulsar «Marcador» en el mando lo pone en la pantalla", async () => {
   await pulsar(boton("Vídeo"));
   // La pantalla cuenta su estado cada 3 s; aquí, al montar el mando le pide.
   await act(async () => new Promise((r) => setTimeout(r, 50)));
-  console.log("RESUMEN:", document.body.querySelector("[data-resumen-pantallas]")?.textContent);
-  await pulsar(document.body.querySelector("[data-empezar-marcador]"));
+  await pulsar(document.body.querySelector('[data-pieza="tiempo:0"]'));
+  // Todas a la vez: un segundo después.
   await act(async () => new Promise((r) => setTimeout(r, 1200)));
-  const texto = document.body.textContent;
-  console.log("AVISO?", /no está abierta|no tienen|versión anterior|terminado/.exec(texto)?.[0]);
-  const velo = document.body.querySelector("[data-velo-marcador]");
-  console.log("VELO:", velo?.style.opacity);
-  expect(velo?.style.opacity).toBe("1");
+  expect(document.body.querySelector("[data-velo-marcador]")?.style.opacity).toBe("1");
+  // Lo cuenta la pantalla (al momento, al pedírselo) y el mando lo enseña.
+  await act(async () => new Promise((r) => setTimeout(r, 3200)));
+  expect(document.body.querySelector("[data-ahora]").textContent).toBe("Ahora: 1 · Acreditación");
+  expect(document.body.querySelector('[data-caja-pantalla="1"] [data-que-ensena]').textContent).toBe("Marcador");
   mando.desmontar();
   pantalla.desmontar();
-});
+}, 15000);

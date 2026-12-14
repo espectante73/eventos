@@ -1676,6 +1676,7 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
           // Al marcar, la pantalla de la tele cambia sola (v122), si su
           // permiso le deja hablar con ella; si no, marca igual.
           conPantalla={puedeMarcarTiempos && marcasAbiertas({ fecha: evento.fecha }) && puedeHablarConPantalla}
+          evento={evento}
           horaInicio={evento.cronogramaHoraInicio || "18:00"}
           bloques={evento.cronogramaBloques}
           reales={evento.cronogramaReales}

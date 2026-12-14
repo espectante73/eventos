@@ -1,0 +1,163 @@
+// El mando por tiempos (v125.5): lo que hace cada pantalla, cómo se apunta
+// en Tiempo real y lo que enseña el mando.
+import { describe, it, expect } from "vitest";
+import { momentoDe, piezasDelMando, planDePantalla, marcasParaIr, horaDeTiempo, ordenAlMarcar, resumenMando, textoSuena, faltasDePieza, textoFaltaEn } from "./mandoTiempos";
+import { idsDePasos, ID_FIN } from "./horasCronograma";
+import { MARGEN_ARRANQUE } from "./pantallas";
+
+const bloques = [
+  { texto: "Acreditación", duracionMin: 15 },
+  { texto: "Cóctel", duracionMin: 20, programa: { clave: "1", imagenes: { 1: "video", 2: "video", 3: "piloto", 4: "mesas" }, audio: "video" } },
+  { texto: "Acomodación", duracionMin: 10 },
+  { texto: "Baile", duracionMin: 140, programa: { clave: "3", imagenes: { 1: "piloto", 2: "piloto", 3: "piloto", 4: "piloto" }, audio: "ninguno" } },
+];
+const evento = {
+  cronogramaBloques: bloques,
+  pantallaPrincipal: 1,
+  botonesVideo: [
+    { clave: "logo", titulo: "Logo" },
+    { clave: "karaoke", titulo: "Karaoke", imagenes: { 1: "video", 2: "video", 3: "sigue", 4: "sigue" } },
+    { clave: "mesas", titulo: "Acomodación" },
+    { clave: "marcador", titulo: "Marcador" },
+  ],
+};
+const piezas = piezasDelMando(evento);
+const [ACREDITACION, COCTEL, ACOMODACION, BAILE] = idsDePasos(bloques);
+
+describe("la orden de cada pieza", () => {
+  it("lleva la pieza entera; la sorpresa, también lo que viene al acabar: el Piloto", () => {
+    const coctel = momentoDe(piezas.tiempos[1], evento);
+    expect(coctel).toMatchObject({ tipo: "tiempo", clave: "1", rotulo: "2 · Cóctel", indice: 1, audio: "video", principal: 1 });
+    expect(coctel.imagenes).toEqual({ 1: "video", 2: "video", 3: "piloto", 4: "mesas" });
+    expect(coctel.alAcabar).toBeUndefined();
+    const karaoke = momentoDe(piezas.sorpresas[0], evento);
+    expect(karaoke).toMatchObject({ tipo: "sorpresa", clave: "karaoke", titulo: "Karaoke" });
+    expect(karaoke.alAcabar).toMatchObject({ tipo: "piloto", clave: "logo", audio: "mezcla" });
+    expect(momentoDe(null)).toBeNull();
+  });
+});
+
+describe("lo que hace cada pantalla", () => {
+  const coctel = momentoDe(piezas.tiempos[1], evento);
+  it("un tiempo: su vídeo en bucle donde toca; debajo de las mesas y del marcador, el Piloto", () => {
+    expect(planDePantalla(coctel, 1)).toMatchObject({ video: "1", bucle: true, sonido: "video", pista: null });
+    expect(planDePantalla(coctel, 2)).toMatchObject({ video: "1", sonido: null });
+    expect(planDePantalla(coctel, 3)).toMatchObject({ video: "logo", mesas: false, marcador: false });
+    expect(planDePantalla(coctel, 4)).toMatchObject({ video: "logo", mesas: true });
+    const acreditacion = momentoDe(piezas.tiempos[0], evento);
+    expect(planDePantalla(acreditacion, 1)).toMatchObject({ video: "logo", marcador: true, sonido: "pista", pista: "0" });
+  });
+
+  it("solo suena la principal; «Nada» no suena", () => {
+    expect(planDePantalla(momentoDe({ ...piezas.tiempos[0], principal: 2 }), 1).sonido).toBeNull();
+    expect(planDePantalla(momentoDe(piezas.tiempos[3]), 1).sonido).toBeNull();
+  });
+
+  it("una sorpresa: su vídeo una vez; con «Sigue igual», no se toca lo que se ve", () => {
+    const karaoke = momentoDe(piezas.sorpresas[0], evento);
+    expect(planDePantalla(karaoke, 1)).toMatchObject({ video: "karaoke", bucle: false, sonido: "video" });
+    expect(planDePantalla(karaoke, 3)).toMatchObject({ sigue: true, video: null });
+  });
+
+  it("el Piloto, en todas, en bucle, con su pista en la principal", () => {
+    expect(planDePantalla(momentoDe(piezas.piloto), 1)).toMatchObject({ video: "logo", bucle: true, sonido: "pista", pista: "logo" });
+    expect(planDePantalla(momentoDe(piezas.piloto), 4)).toMatchObject({ video: "logo", sonido: null });
+    expect(planDePantalla(null, 1)).toBeNull();
+  });
+});
+
+describe("Tiempo real desde el mando", () => {
+  const AHORA = Date.parse("2026-12-11T19:00:00.000Z");
+  const HORA = "2026-12-11T19:00:00.000Z";
+  it("sin marcas: hasta el tocado, a la vez (los saltados duran 0), un milisegundo detrás de otro", () => {
+    expect(marcasParaIr(bloques, {}, 0, AHORA)).toEqual([{ paso: ACREDITACION, hora: HORA, anterior: null }]);
+    expect(marcasParaIr(bloques, {}, 2, AHORA)).toEqual([
+      { paso: ACREDITACION, hora: HORA, anterior: null },
+      { paso: COCTEL, hora: "2026-12-11T19:00:00.001Z", anterior: ACREDITACION },
+      { paso: ACOMODACION, hora: "2026-12-11T19:00:00.002Z", anterior: COCTEL },
+    ]);
+  });
+
+  it("el siguiente, solo él; el mismo, nada", () => {
+    const reales = { [ACREDITACION]: "2026-12-11T18:00:00Z" };
+    expect(marcasParaIr(bloques, reales, 1, AHORA)).toEqual([{ paso: COCTEL, hora: HORA, anterior: ACREDITACION }]);
+    expect(marcasParaIr(bloques, reales, 0, AHORA)).toEqual([]);
+  });
+
+  it("volver atrás quita las marcas de después, de la última hacia atrás (también la del fin)", () => {
+    const reales = { [ACREDITACION]: "a", [COCTEL]: "b", [ACOMODACION]: "c", [BAILE]: "d", [ID_FIN]: "e" };
+    expect(marcasParaIr(bloques, reales, 1, AHORA)).toEqual([
+      { paso: ID_FIN, hora: null, anterior: null },
+      { paso: BAILE, hora: null, anterior: null },
+      { paso: ACOMODACION, hora: null, anterior: null },
+    ]);
+  });
+
+  it("un tiempo que no existe, nada", () => {
+    expect(marcasParaIr(bloques, {}, 9, AHORA)).toEqual([]);
+    expect(marcasParaIr(bloques, {}, -1, AHORA)).toEqual([]);
+  });
+
+  it("la hora real de cada tiempo, a la hora del evento", () => {
+    const reales = { [COCTEL]: "2026-12-11T20:14:00Z" };
+    expect(horaDeTiempo(bloques, reales, 1)).toBe("20:14");
+    expect(horaDeTiempo(bloques, reales, 0)).toBe("");
+  });
+
+  it("marcar en Tiempo real manda lo mismo que el mando; el fin, nada", () => {
+    const AHORA = 1_000_000;
+    const [accion, valor, extra] = ordenAlMarcar(evento, COCTEL, AHORA);
+    expect(accion).toBe("momento");
+    expect(valor).toMatchObject({ tipo: "tiempo", clave: "1", indice: 1, desde: new Date(AHORA).toISOString() });
+    expect(extra).toEqual({ a: AHORA + MARGEN_ARRANQUE });
+    expect(ordenAlMarcar(evento, ID_FIN, AHORA)).toBeNull();
+    expect(ordenAlMarcar(evento, "paso:otro", AHORA)).toBeNull();
+  });
+});
+
+describe("lo que enseña el mando", () => {
+  const tiempo = { clave: "1", rotulo: "2 · Cóctel", indice: 1, desde: "2026-12-11T20:14:00Z" };
+  const pantallas = {
+    a: { numero: 1, tiempo, momento: { tipo: "sorpresa", clave: "karaoke" }, poniendo: "karaoke", muestra: "video", puedeSonar: true, suena: "video", hayPista: {} },
+    b: { numero: 2, tiempo, momento: { tipo: "sorpresa", clave: "karaoke" }, poniendo: "karaoke", muestra: "video" },
+    c: { numero: 4, tiempo, momento: { tipo: "sorpresa", clave: "karaoke" }, poniendo: "logo", muestra: "mesas" },
+  };
+
+  it("dónde se está, qué hay encima y qué enseña cada una", () => {
+    const r = resumenMando(pantallas, piezas, 1);
+    expect(r.tiempo).toEqual(tiempo);
+    expect(r.momento).toEqual({ tipo: "sorpresa", clave: "karaoke" });
+    expect(r.cajas.map((c) => c.texto)).toEqual(["Karaoke", "Karaoke", "Sin abrir", "Mesas"]);
+    expect(r.cajas.map((c) => c.principal)).toEqual([true, false, false, false]);
+    expect(resumenMando({}, piezas, 1)).toMatchObject({ tiempo: null, momento: null, principal: null });
+  });
+
+  it("qué suena, en una línea", () => {
+    const r = resumenMando(pantallas, piezas, 1);
+    expect(textoSuena(r, piezas, 1)).toBe("Suena la 1: el sonido de «Karaoke».");
+    const conPista = resumenMando({ a: { ...pantallas.a, momento: { tipo: "tiempo", clave: "0" }, suena: "pista", hayPista: { 0: true } } }, piezas, 1);
+    expect(textoSuena(conPista, piezas, 1)).toBe("Suena la 1: la pista de «1 · Acreditación», en bucle.");
+    const sinPista = resumenMando({ a: { ...pantallas.a, momento: { tipo: "tiempo", clave: "0" }, suena: "pista" } }, piezas, 1);
+    expect(textoSuena(sinPista, piezas, 1)).toBe("A la 1 le falta la pista de «1 · Acreditación»: no suena nada.");
+    expect(textoSuena(resumenMando({ a: { ...pantallas.a, puedeSonar: false } }, piezas, 1), piezas, 1)).toContain("aún no puede sonar");
+    expect(textoSuena(resumenMando({}, piezas, 2), piezas, 2)).toBe("La pantalla principal (la 2) no está abierta: no suena nada.");
+  });
+
+  it("lo que le falta a cada pieza, en las pantallas abiertas", () => {
+    const abiertas = {
+      a: { numero: 1, hay: { logo: true }, hayPista: { 1: true } },
+      b: { numero: 2, hay: { logo: true, 1: true } },
+      c: { numero: 4, hay: {} },
+    };
+    // El Cóctel: vídeo en la 1 y la 2 (a la 1 le falta); en la 4, mesas
+    // (debajo no se ve el Piloto: no hace falta).
+    expect(faltasDePieza(piezas.tiempos[1], abiertas)).toEqual([1]);
+    // La Acreditación: pista en la 1 (falta) y marcador; en las demás, el
+    // Piloto (a la 4 le falta).
+    expect(faltasDePieza(piezas.tiempos[0], abiertas)).toEqual([1, 4]);
+    // El Piloto: el Logo en todas (falta en la 4) y su pista en la 1.
+    expect(faltasDePieza(piezas.piloto, abiertas)).toEqual([1, 4]);
+    expect(textoFaltaEn([1])).toBe("Falta en la 1");
+    expect(textoFaltaEn([1, 3, 4])).toBe("Falta en la 1, 3 y 4");
+  });
+});

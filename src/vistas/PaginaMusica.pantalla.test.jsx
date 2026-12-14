@@ -4,7 +4,8 @@
 // se comprueba que la página y la ventana se pueden abrir.
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { act, useState } from "react";
-import { montar } from "../pruebas/dibujar";
+import { montar as montarDeVerdad } from "../pruebas/dibujar";
+import { idsDePasos } from "../lib/horasCronograma";
 
 // Cuántos OTROS aparatos del canal dicen que suenan (v102.2).
 const presencia = vi.hoisted(() => ({ reproductoresOtros: 0, pantalla: false }));
@@ -62,6 +63,20 @@ const data = {
   persistEvento: () => {},
 };
 
+// Las que una prueba no llegó a desmontar (falló antes), fuera al acabar:
+// abiertas, seguirían oyendo el canal y enredarían las pruebas siguientes.
+const abiertas = new Set();
+function montar(elemento) {
+  const vista = montarDeVerdad(elemento);
+  abiertas.add(vista);
+  const desmontar = vista.desmontar;
+  vista.desmontar = () => {
+    abiertas.delete(vista);
+    desmontar();
+  };
+  return vista;
+}
+
 const conCerrojos = (libre) =>
   Object.defineProperty(navigator, "locks", {
     configurable: true,
@@ -69,6 +84,7 @@ const conCerrojos = (libre) =>
   });
 
 afterEach(() => {
+  for (const vista of [...abiertas]) vista.desmontar();
   delete navigator.locks;
   localStorage.clear();
   presencia.reproductoresOtros = 0;
@@ -93,6 +109,27 @@ async function soloMando() {
   // Lo de la última vez sale ya marcado: pulsarlo otra vez lo desmarcaría.
   if (document.body.querySelector('[data-papel="mando"]').getAttribute("aria-pressed") !== "true") await pulsarEn('[data-papel="mando"]');
   await pulsarEn("[data-confirmar-papel]");
+}
+
+// El nombre de cada botón del mando por tiempos (v125.5), en su orden: el
+// primer rótulo (debajo va su nota: «Ahora», lo que falta, la hora real).
+const nombresDelMando = () =>
+  [...document.body.querySelectorAll("[data-mando-tiempos] [data-pieza], [data-mando-tiempos] [data-pieza-puesta]")].map((b) => b.querySelector("span").textContent.trim());
+const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+const de = (sel) => document.body.querySelector(sel);
+const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
+// Lo que enseña cada pantalla en «Ahora»: [número, lo que enseña].
+const cajas = () => [...document.body.querySelectorAll("[data-caja-pantalla]")].map((c) => [c.dataset.cajaPantalla, c.querySelector("[data-que-ensena]").textContent]);
+
+// El mando por tiempos, con el Cronograma de la prueba y la principal.
+async function mandoPorTiempos(evento = {}, extra = {}) {
+  let vista;
+  await act(async () => {
+    vista = montar(<PaginaMusica data={{ ...data, ...extra, evento: { ...data.evento, pantallaPrincipal: 1, ...evento } }} />);
+  });
+  await soloMando();
+  await pulsar(boton("Vídeo"));
+  return vista;
 }
 
 async function dibujar() {
@@ -606,10 +643,9 @@ describe("la página de Música", () => {
     expect(document.body.querySelector('[data-opcion="audio-piloto-video"]')).toBeNull();
     await pulsar(document.body.querySelector('[data-opcion="audio-piloto-ninguno"]'));
     expect(guardados.at(-1).find((b) => b.clave === "logo").audio).toBe("ninguno");
-    // «Listo»: la rejilla vuelve, con los nombres nuevos.
+    // «Listo»: vuelve el mando (v125.5), con los nombres nuevos.
     await pulsar(panel.querySelector("[data-ordenar-botones]"));
-    const rejilla = [...document.body.querySelectorAll("[data-boton-video], [data-empezar-mesas], [data-empezar-marcador]")].map((b) => b.textContent.trim());
-    expect(rejilla).toEqual(["Logo", "Nuestra historia", "Acomodación", "Marcador", "Sorpresa 3"]);
+    expect(nombresDelMando()).toEqual(["1 · Recepción", "2 · Cóctel", "3 · Baile", "Nuestra historia", "Sorpresa 3", "Logo"]);
     vista.desmontar();
   });
 
@@ -652,8 +688,7 @@ describe("la página de Música", () => {
     expect(panel.querySelector("[data-ordenar-botones]")).toBeNull();
     // El nombre, el primer rótulo de cada botón (debajo puede ir por qué
     // está apagado).
-    const rejilla = [...document.body.querySelectorAll("[data-boton-video], [data-empezar-mesas], [data-empezar-marcador]")].map((b) => b.querySelector("span").textContent.trim());
-    expect(rejilla).toEqual(["Historia", "Portada", "Acomodación"]);
+    expect(nombresDelMando()).toEqual(["1 · Recepción", "2 · Cóctel", "3 · Baile", "Historia", "Portada"]);
     vista.desmontar();
   });
 
@@ -724,7 +759,7 @@ describe("la página de Música", () => {
     expect(document.body.textContent).not.toContain("Vídeos de este ordenador");
     await act(async () => pedirParte("video"));
     expect(document.body.textContent).toContain("Vídeos de este ordenador");
-    expect(document.body.querySelector("[data-empezar-marcador]")).not.toBeNull();
+    expect(document.body.querySelector("[data-mando-tiempos]")).not.toBeNull();
     vista.desmontar();
   });
 
@@ -771,128 +806,193 @@ describe("la página de Música", () => {
     expect(texto).not.toContain("¿Qué hace este ordenador?");
   });
 
-  // v113 (él): un solo mando, varias pantallas; el sonido, en la que se
-  // elija, y por defecto en ninguna.
-  it("con varias pantallas: las cuenta, dice lo que falta, elige cuál suena y las arranca a la vez", async () => {
+  // v125.5 (él, su boceto): un botón por tiempo del Cronograma; tocarlo pone
+  // en cada pantalla lo programado, todas a la vez, y suena la principal.
+  it("el mando por tiempos: qué enseña cada pantalla, qué suena, lo que falta en cada botón; un tiempo, en todas a la vez", async () => {
     conCerrojos(true);
     video.ordenes.length = 0;
-    let vista;
-    await act(async () => {
-      vista = montar(<PaginaMusica data={data} />);
-    });
-    await soloMando();
-    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
-    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    await pulsar(boton("Vídeo"));
-    const hay = { logo: true, fotos1: true, fotos2: true };
+    // El Cóctel: su vídeo en la principal, con su sonido.
+    const bloques = [
+      { texto: "Recepción", duracionMin: 15 },
+      { texto: "Cóctel", duracionMin: 30, programa: { imagenes: { 1: "video", 2: "piloto", 3: "piloto", 4: "piloto" }, audio: "video" } },
+      { texto: "Baile", duracionMin: 140 },
+    ];
+    const vista = await mandoPorTiempos({ cronogramaBloques: bloques });
+    // La 1 no tiene el vídeo del Cóctel ni la pista del Baile; la 2, ni el
+    // Logo.
     const version = VERSION_APP;
+    const a = { aparato: "a", version, numero: 1, poniendo: "logo", hay: { logo: true, 1: false }, hayPista: { 0: true, 2: false, logo: true }, puedeSonar: true, sonido: true, muestra: "piloto" };
+    const b = { aparato: "b", version, numero: 2, poniendo: "logo", hay: { logo: false }, puedeSonar: true, sonido: false, muestra: "piloto" };
     await act(async () => {
-      video.estado({ aparato: "a", version, numero: 1, poniendo: "fotos1", hay, sonido: false, puedeSonar: true });
-      video.estado({ aparato: "b", version, numero: 2, poniendo: "fotos1", hay, sonido: false, puedeSonar: true });
-      video.estado({ aparato: "c", version, numero: 3, poniendo: "fotos1", hay: { ...hay, fotos2: false }, sonido: false, puedeSonar: false });
+      video.estado(a);
+      video.estado(b);
     });
-    expect(document.body.querySelector("[data-resumen-pantallas]").textContent).toBe("En pantalla: Fotos 1 · 3 pantallas");
-    expect(document.body.querySelector("[data-avisos-pantallas]").textContent).toBe("Falta «Fotos 2» en la pantalla 3.");
-    const sonido = () => [...document.body.querySelectorAll("[data-sonido-pantalla]")];
-    expect(sonido().map((b) => b.dataset.sonidoPantalla)).toEqual(["ninguna", "1", "2", "3"]);
-    // Por defecto, ninguna.
-    expect(sonido()[0].getAttribute("aria-pressed")).toBe("true");
-    await pulsar(sonido()[2]);
-    expect(video.ordenes).toContainEqual(["sonido", 2]);
-    // La 3 aún no ha tenido su toque: lo dice y no la elige.
-    await pulsar(sonido()[3]);
-    expect(document.body.textContent).toContain("La pantalla 3 aún no puede sonar");
-    expect(video.ordenes).not.toContainEqual(["sonido", 3]);
-    // Cuando la 2 cuenta que suena, queda marcada.
-    await act(async () => video.estado({ aparato: "b", version, numero: 2, poniendo: "fotos1", hay, sonido: true, puedeSonar: true }));
-    expect(sonido()[2].getAttribute("aria-pressed")).toBe("true");
-    expect(sonido()[0].getAttribute("aria-pressed")).toBe("false");
-    // Falta solo en una: se pone en las demás, todas a la misma hora.
+    expect(de("[data-ahora]").textContent).toBe("Ahora: nada todavía");
+    expect(cajas()).toEqual([
+      ["1", "Piloto"],
+      ["2", "Piloto"],
+      ["3", "Sin abrir"],
+      ["4", "Sin abrir"],
+    ]);
+    expect(de('[data-caja-pantalla="1"]').dataset.principal).toBe("true");
+    expect(de("[data-suena]").textContent).toBe("Nada todavía: toca un tiempo.");
+    const nota = (id) => de(`[data-pieza="${id}"] [data-nota-pieza]`)?.textContent ?? null;
+    expect(nota("tiempo:0")).toBe("Falta en la 2");
+    expect(nota("tiempo:1")).toBe("Falta en la 1 y 2");
+    expect(nota("tiempo:2")).toBe("Falta en la 1 y 2");
+    expect(nota("piloto:logo")).toBe("Falta en la 2");
+    // Sin «Sonido del vídeo»: el volumen es el de la principal.
+    expect(de("[data-sonido-pantalla]")).toBeNull();
+    expect(de("[data-volumen-principal]").textContent).toContain("Volumen · suena la pantalla 1");
+    // Tocar el Cóctel: lo programado, a todas, a la misma hora.
     const antes = Date.now();
-    await pulsar(boton("Fotos 2"));
-    const poner = video.ordenes.find(([accion]) => accion === "poner");
-    expect(poner.slice(0, 2)).toEqual(["poner", "fotos2"]);
-    expect(poner[2].a).toBeGreaterThanOrEqual(antes + 1000);
+    await pulsar(de('[data-pieza="tiempo:1"]'));
+    const orden = video.ordenes.find(([accion]) => accion === "momento");
+    expect(orden[1]).toMatchObject({ tipo: "tiempo", clave: "1", rotulo: "2 · Cóctel", principal: 1, audio: "video", imagenes: { 1: "video", 2: "piloto" } });
+    expect(orden[2].a).toBeGreaterThanOrEqual(antes + 1000);
+    // El mando lo enseña ya, sin esperar a las pantallas: partido.
+    expect(de('[data-pieza-puesta="tiempo:1"]')).not.toBeNull();
+    expect(de("[data-ahora]").textContent).toBe("Ahora: 2 · Cóctel");
+    expect(de("[data-desde]").textContent).toMatch(/^desde las \d{2}:\d{2}$/);
+    // Lo cuentan las pantallas.
+    const momento = orden[1];
+    const tiempo = { clave: "1", rotulo: "2 · Cóctel", indice: 1, desde: momento.desde };
+    await act(async () => {
+      video.estado({ ...a, poniendo: "1", hay: { logo: true, 1: true }, momento, tiempo, muestra: "video", suena: "video" });
+      video.estado({ ...b, momento, tiempo });
+    });
+    expect(cajas().slice(0, 2)).toEqual([
+      ["1", "Vídeo"],
+      ["2", "Piloto"],
+    ]);
+    expect(de("[data-suena]").textContent).toBe("Suena la 1: el sonido de «Cóctel».");
+    vista.desmontar();
+  });
+
+  // v125.5: tocar un tiempo lo apunta en Tiempo real (el día del evento o
+  // en Modo Pruebas), como marcarlo en el Cronograma; los saltados, también.
+  // Volver atrás quita las marcas de después (él).
+  it("tocar un tiempo lo apunta en Tiempo real; volver atrás quita las de después", async () => {
+    conCerrojos(true);
+    const marcas = [];
+    const marcarTiempoReal = vi.fn(async (paso, hora, anterior) => {
+      marcas.push([paso, hora, anterior]);
+      return { aviso: "" };
+    });
+    const pantalla = { aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true }, puedeSonar: true };
+    // Sin marcas: el Cóctel apunta la Recepción y el Cóctel, uno tras otro.
+    let vista = await mandoPorTiempos({ modoPruebasActivo: true, cronogramaReales: {} }, { marcarTiempoReal });
+    await act(async () => video.estado(pantalla));
+    await pulsar(de('[data-pieza="tiempo:1"]'));
+    const [recepcion, coctel, baile] = idsDePasos(data.evento.cronogramaBloques);
+    expect(marcas.map(([paso, , anterior]) => [paso, anterior])).toEqual([
+      [recepcion, null],
+      [coctel, recepcion],
+    ]);
+    expect(Date.parse(marcas[1][1])).toBeGreaterThan(Date.parse(marcas[0][1]));
+    vista.desmontar();
+    // Hasta el Baile marcado, con su hora en cada botón: tocar la Recepción
+    // quita el Baile y el Cóctel.
+    marcas.length = 0;
+    const reales = { [recepcion]: "2026-12-11T18:00:00Z", [coctel]: "2026-12-11T18:20:00Z", [baile]: "2026-12-11T18:55:00Z" };
+    vista = await mandoPorTiempos({ modoPruebasActivo: true, cronogramaReales: reales }, { marcarTiempoReal });
+    await act(async () => video.estado(pantalla));
+    expect(de('[data-pieza="tiempo:1"] [data-nota-pieza]').textContent).toBe(" 18:20");
+    await pulsar(de('[data-pieza="tiempo:0"]'));
+    expect(marcas.map(([paso, hora]) => [paso, hora])).toEqual([
+      [baile, null],
+      [coctel, null],
+    ]);
+    vista.desmontar();
+    // Fuera del día y sin Modo Pruebas, no apunta nada.
+    marcas.length = 0;
+    vista = await mandoPorTiempos({ cronogramaReales: {} }, { marcarTiempoReal });
+    await act(async () => video.estado(pantalla));
+    video.ordenes.length = 0;
+    await pulsar(de('[data-pieza="tiempo:2"]'));
+    expect(marcas).toEqual([]);
+    expect(video.ordenes.map(([accion]) => accion)).toContain("momento");
     vista.desmontar();
   });
 
   // v113.2 (él): «no tiene para subir volumen y no puedo diferenciar si el
-  // vídeo está parado o en marcha». Como en Audio.
-  // v115.4 (él): «play o pausa son iconos que deberían verse en los cinco
-  // botones»; sin el botón grande de debajo.
-  it("en Vídeo: si va o está en pausa, por dónde va, pausar/reanudar en todas desde su botón y el volumen de la que suena", async () => {
+  // vídeo está parado o en marcha». v115.7 (él, boceto 3): el que se ve,
+  // partido en ⏮ | ⏸ / ▶. v125.5: con el mando por tiempos, la barra es la
+  // de una sorpresa; el tiempo de debajo, con «Ahora», vuelve a lo suyo.
+  it("una sorpresa: partida, si va o está en pausa, por dónde va, pausar/reanudar en todas y el volumen de la principal; su tiempo, «Ahora»", async () => {
     conCerrojos(true);
     video.ordenes.length = 0;
-    let vista;
-    await act(async () => {
-      vista = montar(<PaginaMusica data={data} />);
+    const vista = await mandoPorTiempos();
+    const coctel = { tipo: "tiempo", clave: "1", rotulo: "2 · Cóctel", indice: 1 };
+    const sorpresa = { tipo: "sorpresa", clave: "fotos1", rotulo: "Fotos 1", titulo: "Fotos 1" };
+    const pantalla = (extra) => ({
+      aparato: "a",
+      version: VERSION_APP,
+      numero: 1,
+      poniendo: "fotos1",
+      hay: { logo: true, fotos1: true, fotos2: true, 1: true },
+      puedeSonar: true,
+      sonido: true,
+      pausado: false,
+      posicion: 72,
+      duracion: 220,
+      volumen: 80,
+      silenciado: false,
+      momento: sorpresa,
+      tiempo: coctel,
+      muestra: "video",
+      suena: "video",
+      ...extra,
     });
-    await soloMando();
-    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
-    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const de = (sel) => document.body.querySelector(sel);
-    await pulsar(boton("Vídeo"));
-    const hay = { logo: true, fotos1: true, fotos2: true };
-    const pantalla = (extra) => ({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "fotos1", hay, sonido: false, puedeSonar: true, pausado: false, posicion: 72, duracion: 220, volumen: 80, silenciado: false, ...extra });
-    // Sin ninguna con sonido: el volumen, apagado.
+    // Tocar la sorpresa: encima, y al acabar, el Piloto.
+    await act(async () => video.estado(pantalla({ poniendo: "logo", momento: coctel, muestra: "piloto", suena: "pista" })));
+    expect(de("[data-transporte-video]")).toBeNull();
+    await pulsar(de('[data-pieza="sorpresa:fotos1"]'));
+    const orden = video.ordenes.find(([accion]) => accion === "momento");
+    expect(orden[1]).toMatchObject({ tipo: "sorpresa", clave: "fotos1", alAcabar: { tipo: "piloto", clave: "logo" } });
     await act(async () => video.estado(pantalla()));
     expect(de("[data-estado-video]").textContent).toBe("Fotos 1 · En marcha");
     expect(de("[data-tiempo-video]").textContent).toBe("1:12 / 3:40");
-    expect(de("[data-cifra-volumen-video]").textContent).toBe("—");
-    expect(de('[data-paso-volumen-video="1"]').disabled).toBe(true);
-    // Sin el botón grande: el ▶ / ⏸ va en cada botón.
-    expect(de("[data-play-video]")).toBeNull();
-    // v115.7 (él, boceto 3): el puesto, partido en ⏮ | ⏸ / ▶, con el estado
-    // resaltado; los demás, enteros con su ▶.
-    const enMarcha = (clave) => de(`[data-boton-video="${clave}"]`).getAttribute("data-en-marcha");
-    expect(de('[data-tecla-puesta="fotos1"]').textContent).toContain("Fotos 1");
-    expect(de('[data-tecla-puesta="fotos1"] [data-principio-video]')).not.toBeNull();
-    expect(enMarcha("fotos1")).toBe("true");
-    // Resaltado, lo que hace el toque (v115.8): en marcha, ⏸.
-    const resaltado = (clave) => de(`[data-boton-video="${clave}"] svg[data-resaltado="true"]`).getAttribute("class");
-    expect(resaltado("fotos1")).toContain("lucide-pause");
-    expect(de('[data-boton-video="fotos2"]').textContent).toBe("Fotos 2");
-    expect(de('[data-boton-video="fotos2"] svg').getAttribute("class")).toContain("lucide-play");
-    expect(de('[data-tecla-puesta="fotos2"]')).toBeNull();
-    // Pausar: tocando el que está puesto, en todas.
-    await pulsar(de('[data-boton-video="fotos1"]'));
+    expect(de('[data-pieza-puesta="sorpresa:fotos1"] [data-principio-video]')).not.toBeNull();
+    const enMarcha = () => de('[data-alternar-pieza="sorpresa:fotos1"]').getAttribute("data-en-marcha");
+    const resaltado = () => de('[data-alternar-pieza="sorpresa:fotos1"] svg[data-resaltado="true"]').getAttribute("class");
+    expect(enMarcha()).toBe("true");
+    expect(resaltado()).toContain("lucide-pause");
+    // Su tiempo sigue debajo, con «Ahora».
+    expect(de('[data-pieza="tiempo:1"]').getAttribute("aria-pressed")).toBe("true");
+    expect(de('[data-pieza="tiempo:1"] [data-nota-pieza]').textContent).toBe("Ahora");
+    expect(de("[data-suena]").textContent).toBe("Suena la 1: el sonido de «Fotos 1».");
+    // Pausar, en todas.
+    await pulsar(de('[data-alternar-pieza="sorpresa:fotos1"]'));
     expect(video.ordenes).toContainEqual(["pausa"]);
-    expect(video.ordenes.some(([accion]) => accion === "poner")).toBe(false);
     await act(async () => video.estado(pantalla({ pausado: true })));
     expect(de("[data-estado-video]").textContent).toBe("Fotos 1 · En pausa");
-    expect(enMarcha("fotos1")).toBe("false");
-    expect(resaltado("fotos1")).toContain("lucide-play");
-    // Reanudar: todas desde el mismo punto y a la misma hora.
-    await pulsar(de('[data-boton-video="fotos1"]'));
+    expect(enMarcha()).toBe("false");
+    expect(resaltado()).toContain("lucide-play");
+    // Reanudar: desde el mismo punto, a la misma hora, en las que enseñan
+    // ese vídeo.
+    await pulsar(de('[data-alternar-pieza="sorpresa:fotos1"]'));
     const reanudar = video.ordenes.find(([accion]) => accion === "reanudar");
-    expect(reanudar[2].desde).toBe(72);
+    expect(reanudar[2]).toMatchObject({ desde: 72, clave: "fotos1" });
     expect(reanudar[2].a).toBeGreaterThan(Date.now());
     // ⏮: al principio, en todas a la vez.
     await pulsar(de("[data-principio-video]"));
-    const principio = video.ordenes.find(([accion]) => accion === "principio");
-    expect(principio[2].a).toBeGreaterThan(Date.now());
-    // Con la 1 sonando, el volumen: + sube un paso, y silenciar.
-    await act(async () => video.estado(pantalla({ sonido: true })));
+    expect(video.ordenes.find(([accion]) => accion === "principio")[2].a).toBeGreaterThan(Date.now());
+    // El volumen de la principal: + sube un paso, y silenciar.
     expect(de("[data-cifra-volumen-video]").textContent).toBe("80%");
     await act(async () => de('[data-paso-volumen-video="1"]').dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })));
     await act(async () => de('[data-paso-volumen-video="1"]').dispatchEvent(new MouseEvent("pointerup", { bubbles: true })));
     expect(video.ordenes).toContainEqual(["volumen", 82]);
     expect(de("[data-cifra-volumen-video]").textContent).toBe("82%");
-    await pulsar(document.body.querySelector('[aria-label="Silenciar"]'));
+    await pulsar(de('[aria-label="Silenciar"]'));
     expect(video.ordenes).toContainEqual(["silencio", true]);
-    // El Logo, quieto al abrir la pantalla: ▶ lo arranca (v115.4).
+    // Tocar su tiempo («Ahora»): vuelve a lo programado.
     video.ordenes.length = 0;
-    await act(async () => video.estado(pantalla({ poniendo: "logo", sonido: true, pausado: true })));
-    expect(de("[data-estado-video]").textContent).toBe("Logo · En pausa");
-    expect(enMarcha("logo")).toBe("false");
-    await pulsar(de('[data-boton-video="logo"]'));
-    expect(video.ordenes.find(([accion]) => accion === "reanudar")).toBeTruthy();
-    await act(async () => video.estado(pantalla({ poniendo: "logo", sonido: true, pausado: false })));
-    expect(de("[data-estado-video]").textContent).toBe("Logo · En bucle");
-    expect(enMarcha("logo")).toBe("true");
-    // Otro vídeo, que no está puesto: se pone.
-    await pulsar(de('[data-boton-video="fotos2"]'));
-    expect(video.ordenes.find(([accion]) => accion === "poner").slice(0, 2)).toEqual(["poner", "fotos2"]);
+    await pulsar(de('[data-pieza="tiempo:1"]'));
+    expect(video.ordenes.find(([accion]) => accion === "momento")[1]).toMatchObject({ tipo: "tiempo", clave: "1" });
+    // El Piloto: en todas.
+    await pulsar(de('[data-pieza="piloto:logo"]'));
+    expect(video.ordenes.filter(([accion]) => accion === "momento").at(-1)[1]).toMatchObject({ tipo: "piloto", clave: "logo" });
     vista.desmontar();
   });
 
@@ -927,7 +1027,7 @@ describe("la página de Música", () => {
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
     await pulsar(boton("Vídeo"));
     video.ordenes.length = 0;
-    for (const sel of ["[data-empezar-mesas]", "[data-empezar-marcador]"]) {
+    for (const sel of ['[data-pieza="tiempo:0"]', '[data-pieza="piloto:logo"]']) {
       await pulsar(document.body.querySelector(sel));
       expect(document.body.textContent).toContain("La pantalla aún no contesta");
       expect(document.body.textContent).not.toContain("cuenta del anfitrión");
@@ -940,18 +1040,14 @@ describe("la página de Música", () => {
     vista.desmontar();
   });
 
-  it("«Mesas»: la primera en todas a la vez, Anterior / Siguiente y Terminar; y avisa de la que no tiene los nombres", async () => {
+  // v125.5: el mando de solo «Mesas» (el del capitán) sigue como era.
+  it("solo «Mesas»: la primera en todas a la vez, Anterior / Siguiente y Terminar", async () => {
     conCerrojos(true);
     video.ordenes.length = 0;
     let vista;
     await act(async () => {
-      vista = montar(<PaginaMusica data={data} />);
+      vista = montar(<PaginaMusica data={data} botones={{ todo: false, mesas: true, marcador: false }} />);
     });
-    await soloMando();
-    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
-    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const de = (sel) => document.body.querySelector(sel);
-    await pulsar(boton("Vídeo"));
     const titulos = ["Mesa 9", "Mesa 4", "Equipo"];
     const pantalla = (extra) => ({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, sonido: false, puedeSonar: true, mesas: { titulos, indice: null }, ...extra });
     // Sin ninguna con los nombres: lo dice al pulsar y no manda nada.
@@ -964,7 +1060,6 @@ describe("la página de Música", () => {
       video.estado(pantalla());
       video.estado(pantalla({ aparato: "b", numero: 2, mesas: null }));
     });
-    expect(de("[data-avisos-pantallas]").textContent).toBe("La pantalla 2 no tiene los nombres para las mesas y el marcador: ábrela con la cuenta del anfitrión (los nombres solo los ve él).");
     const antes = Date.now();
     await pulsar(de("[data-empezar-mesas]"));
     const primera = video.ordenes.find(([accion]) => accion === "mesas");
@@ -1012,6 +1107,51 @@ describe("la página de Música", () => {
     );
     expect(document.body.querySelector("[data-mesa-en-pantalla]").textContent).toBe("Mesa 4");
     expect(document.body.querySelector("[data-cuenta-mesas]").textContent).toBe("2 de 2");
+    vista.desmontar();
+  });
+
+  // v125.5: con el mando por tiempos, las mesas salen al tocar el tiempo que
+  // las tiene programadas (la Acomodación); Anterior / Siguiente, igual, y
+  // sin Terminar: lo quita el siguiente tiempo. El marcador, igual: dónde
+  // sale lo dice la Programación; aquí, solo su estilo.
+  it("por tiempos: las mesas y el marcador, los del tiempo; Anterior / Siguiente sin Terminar, y el estilo del marcador", async () => {
+    conCerrojos(true);
+    video.ordenes.length = 0;
+    const bloques = [
+      { texto: "Acreditación", duracionMin: 15 },
+      { texto: "Acomodación", duracionMin: 20 },
+    ];
+    const vista = await mandoPorTiempos({ cronogramaBloques: bloques });
+    const titulos = ["Mesa 9", "Mesa 4", "Equipo"];
+    const pantalla = (extra) => ({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true }, puedeSonar: true, mesas: { titulos, indice: null }, marcador: { en: null, estilo: "relleno" }, ...extra });
+    await act(async () => {
+      video.estado(pantalla());
+      video.estado(pantalla({ aparato: "b", numero: 2, mesas: null, marcador: null }));
+    });
+    expect(de("[data-avisos-pantallas]").textContent).toBe("La pantalla 2 no tiene los nombres para las mesas y el marcador: ábrela con la cuenta del anfitrión (los nombres solo los ve él).");
+    // La Acreditación: el marcador en la 1 (lo programado por defecto).
+    await pulsar(de('[data-pieza="tiempo:0"]'));
+    expect(video.ordenes.find(([accion]) => accion === "momento")[1].imagenes).toMatchObject({ 1: "marcador", 2: "piloto" });
+    const acreditacion = { tipo: "tiempo", clave: "0", rotulo: "1 · Acreditación", indice: 0 };
+    await act(async () => video.estado(pantalla({ momento: acreditacion, tiempo: acreditacion, muestra: "marcador" })));
+    expect(cajas()[0]).toEqual(["1", "Marcador"]);
+    expect(de("[data-marcador-pantalla]")).toBeNull();
+    await pulsar(de('[data-estilo-pantalla="borde"]'));
+    expect(video.ordenes).toContainEqual(["estiloMarcador", "borde"]);
+    // La Acomodación: las mesas en todas.
+    await pulsar(de('[data-pieza="tiempo:1"]'));
+    expect(video.ordenes.filter(([accion]) => accion === "momento").at(-1)[1].imagenes).toMatchObject({ 1: "mesas", 2: "mesas" });
+    const acomodacion = { tipo: "tiempo", clave: "1", rotulo: "2 · Acomodación", indice: 1 };
+    await act(async () => video.estado(pantalla({ momento: acomodacion, tiempo: acomodacion, muestra: "mesas", mesas: { titulos, indice: 0 } })));
+    expect(de("[data-tarjeta-marcador]")).toBeNull();
+    expect(cajas()[0]).toEqual(["1", "Mesas"]);
+    expect(de("[data-mesa-en-pantalla]").textContent).toBe("Mesa 9");
+    expect(de("[data-cuenta-mesas]").textContent).toBe("1 de 3");
+    expect(de('[data-paso-mesa="-1"]').disabled).toBe(true);
+    expect(de("[data-terminar-mesas]")).toBeNull();
+    await pulsar(de('[data-paso-mesa="1"]'));
+    expect(video.ordenes.filter(([accion]) => accion === "mesas").map((o) => o.slice(0, 2))).toEqual([["mesas", 1]]);
+    expect(de("[data-mesa-en-pantalla]").textContent).toBe("Mesa 4");
     vista.desmontar();
   });
 
@@ -1068,18 +1208,14 @@ describe("la página de Música", () => {
     ...extra,
   });
 
-  it("«Marcador»: se elige la pantalla y el estilo, y «Ninguna» lo quita", async () => {
+  // v125.5: con el permiso del marcador (sin Multimedia entero), como era.
+  it("solo «Marcador»: se elige la pantalla y el estilo, y «Ninguna» lo quita", async () => {
     conCerrojos(true);
     video.ordenes.length = 0;
     let vista;
     await act(async () => {
-      vista = montar(<PaginaMusica data={data} />);
+      vista = montar(<PaginaMusica data={data} botones={{ todo: false, mesas: false, marcador: true }} />);
     });
-    await soloMando();
-    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
-    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const de = (sel) => document.body.querySelector(sel);
-    await pulsar(boton("Vídeo"));
     await act(async () => {
       video.estado(pantallaConMarcador());
       video.estado(pantallaConMarcador({ aparato: "b", numero: 2 }));
@@ -1113,29 +1249,22 @@ describe("la página de Música", () => {
     vista.desmontar();
   });
 
-  it("con una sola pantalla va directo a ella; marcado «Cóctel», apagado", async () => {
+  it("solo «Marcador», con una sola pantalla va directo a ella; marcado «Cóctel», apagado", async () => {
     conCerrojos(true);
     video.ordenes.length = 0;
     const conCoctel = (reales) => ({ ...data, evento: { ...data.evento, cronogramaReales: reales } });
     let vista;
     await act(async () => {
-      vista = montar(<PaginaMusica data={conCoctel({})} />);
+      vista = montar(<PaginaMusica data={conCoctel({})} botones={{ todo: false, mesas: false, marcador: true }} />);
     });
-    await soloMando();
-    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
-    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const de = (sel) => document.body.querySelector(sel);
-    await pulsar(boton("Vídeo"));
     await act(async () => video.estado(pantallaConMarcador()));
     await pulsar(de("[data-empezar-marcador]"));
     expect(video.ordenes.find(([accion]) => accion === "marcador").slice(0, 2)).toEqual(["marcador", 1]);
     vista.desmontar();
     video.ordenes.length = 0;
     await act(async () => {
-      vista = montar(<PaginaMusica data={conCoctel({ "paso:coctel": "2026-12-11T18:20:00Z" })} />);
+      vista = montar(<PaginaMusica data={conCoctel({ "paso:coctel": "2026-12-11T18:20:00Z" })} botones={{ todo: false, mesas: false, marcador: true }} />);
     });
-    await soloMando();
-    await pulsar(boton("Vídeo"));
     await act(async () => video.estado(pantallaConMarcador({ marcador: { en: 1, estilo: "relleno" } })));
     expect(de("[data-marcador-terminado]").textContent).toBe("Se quitó con «Cóctel»");
     expect(de("[data-empezar-marcador]").getAttribute("aria-pressed")).toBe("false");
@@ -1158,13 +1287,14 @@ describe("la página de Música", () => {
     expect(document.body.querySelector("[data-empezar-mesas]")).toBeNull();
     expect(document.body.querySelector("[data-empezar-marcador]")).not.toBeNull();
     vista.desmontar();
-    // Multimedia entera sin el permiso del marcador (el DJ): sin «Marcador».
+    // Multimedia entera (el DJ): el mando por tiempos, sin los de antes.
     await act(async () => {
       vista = montar(<PaginaMusica data={{ ...data, esAnfitrion: false }} botones={{ todo: true, mesas: true, marcador: false }} />);
     });
     await soloMando();
     await act(async () => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Vídeo").dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    expect(document.body.querySelector("[data-empezar-mesas]")).not.toBeNull();
+    expect(document.body.querySelector("[data-mando-tiempos]")).not.toBeNull();
+    expect(document.body.querySelector("[data-empezar-mesas]")).toBeNull();
     expect(document.body.querySelector("[data-empezar-marcador]")).toBeNull();
     vista.desmontar();
   });
@@ -1177,13 +1307,8 @@ describe("la página de Música", () => {
     video.ordenes.length = 0;
     let vista;
     await act(async () => {
-      vista = montar(<PaginaMusica data={data} />);
+      vista = montar(<PaginaMusica data={data} botones={{ todo: false, mesas: false, marcador: true }} />);
     });
-    await soloMando();
-    const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
-    const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    const de = (sel) => document.body.querySelector(sel);
-    await pulsar(boton("Vídeo"));
     // La de antes no cuenta nada del marcador y lleva otro número de versión.
     await act(async () => video.estado({ aparato: "a", version: "114.1", numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, mesas: { titulos: ["Mesa 9"], indice: null } }));
     await pulsar(de("[data-empezar-marcador]"));

@@ -8,25 +8,31 @@ import { montar } from "../pruebas/dibujar";
 let ordenes = null; // el onOrden que la pantalla le da al canal
 let otraPantalla = null; // su onEstado: lo que cuentan las demás pantallas
 const estados = [];
+const enviadas = []; // las órdenes que manda la pantalla (v125.5: «finSorpresa»)
 vi.mock("../lib/useMandoMusica", () => ({
   CANAL_VIDEO: "video-evento",
   useMandoMusica: ({ onOrden, onEstado }) => {
     ordenes = onOrden;
     otraPantalla = onEstado;
-    return { enviarEstado: (e) => estados.push(e), enviarOrden: () => {}, hayPantalla: false, aparato: "yo" };
+    return { enviarEstado: (e) => estados.push(e), enviarOrden: (...o) => enviadas.push(o), hayPantalla: false, aparato: "yo" };
   },
 }));
 let guardados = {};
-vi.mock("../lib/almacenPistas", () => ({ leerTodosLosVideos: async () => guardados }));
+// Las pistas (v125.5): solo suenan en la principal.
+let pistasGuardadas = {};
+vi.mock("../lib/almacenPistas", () => ({ leerTodosLosVideos: async () => guardados, leerTodasLasPistas: async () => pistasGuardadas }));
 
 const { PaginaPantalla } = await import("./PaginaPantalla");
 const { VERSION_APP } = await import("../constants");
+const { piezasDelMando, momentoDe } = await import("../lib/mandoTiempos");
 
 beforeEach(() => {
   Object.defineProperty(navigator, "locks", { configurable: true, value: { request: async (_n, _o, alObtener) => alObtener({}) } });
   URL.createObjectURL = (blob) => `blob:${blob}`;
   URL.revokeObjectURL = () => {};
   estados.length = 0;
+  enviadas.length = 0;
+  pistasGuardadas = {};
   localStorage.clear();
 });
 afterEach(() => {
@@ -62,7 +68,7 @@ describe("la pantalla de la tele", () => {
   it("sin el vídeo del logo, lo dice y no pone nada", async () => {
     guardados = {};
     const vista = await abrir();
-    expect(document.body.textContent).toContain("Falta el vídeo del logo");
+    expect(document.body.textContent).toContain("Falta el vídeo del Piloto automático");
     expect(visible()).toBeUndefined();
     vista.desmontar();
   });
@@ -136,6 +142,13 @@ describe("la pantalla de la tele", () => {
       marcador: null,
       turno: 0,
       elegida: null,
+      // El mando por tiempos (v125.5): aún nada; la principal, la 1.
+      momento: null,
+      tiempo: null,
+      muestra: "piloto",
+      principal: 1,
+      suena: null,
+      hayPista: {},
     });
     vista.desmontar();
   });
@@ -551,6 +564,114 @@ describe("ponerse al día con las demás pantallas (v122.4)", () => {
     expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-4");
     await act(async () => otraPantalla(deOtra({ turno: 3, mesas: { titulos: [], indice: null }, marcador: { en: 1, estilo: "borde" } })));
     expect(document.body.querySelector("[data-velo-marcador]").style.opacity).toBe("1");
+    vista.desmontar();
+  });
+});
+
+// v125.5 (él, su boceto): el mando toca un tiempo, una sorpresa o el
+// Piloto, y cada pantalla hace lo programado para ella; solo la principal
+// suena. Lo que decide cada una, en lib/mandoTiempos.js (planDePantalla).
+describe("el mando por tiempos", () => {
+  // El Cóctel: su vídeo en la 1 y, de sonido, su pista; las demás, el Piloto.
+  const evento = {
+    pantallaPrincipal: 1,
+    cronogramaBloques: [
+      { texto: "Recepción", duracionMin: 15 },
+      { texto: "Cóctel", duracionMin: 30, programa: { imagenes: { 1: "video", 2: "piloto", 3: "piloto", 4: "piloto" }, audio: "mezcla" } },
+    ],
+  };
+  const piezas = piezasDelMando(evento);
+  const coctel = momentoDe(piezas.tiempos[1], evento);
+  const sorpresa = momentoDe(piezas.sorpresas[0], evento);
+  const conTodo = { ...conFotos, 1: { nombre: "coctel.mp4", datos: "V1" } };
+  const pistas = () => [...document.body.querySelectorAll("[data-pista-pantalla]")];
+
+  it("la principal: su vídeo en bucle, callado, y la pista del tiempo en bucle; lo cuenta al mando", async () => {
+    guardados = conTodo;
+    pistasGuardadas = { 1: { nombre: "jazz.mp3", datos: "P1" } };
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir({ evento });
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    expect(visible().getAttribute("src")).toBe("blob:V1");
+    expect(visible().loop).toBe(true);
+    expect(visible().muted).toBe(true);
+    const pista = pistas().find((a) => a.getAttribute("src"));
+    expect(pista.getAttribute("src")).toBe("blob:P1");
+    expect(pista.loop).toBe(true);
+    expect(estados.at(-1)).toMatchObject({
+      momento: { tipo: "tiempo", clave: "1" },
+      tiempo: { clave: "1", rotulo: "2 · Cóctel", indice: 1 },
+      muestra: "video",
+      principal: 1,
+      suena: "pista",
+      sonido: true,
+      hayPista: { 1: true },
+    });
+    vista.desmontar();
+  });
+
+  it("otra pantalla: el Piloto, sin pista, y no suena; sin el vídeo programado, también el Piloto", async () => {
+    guardados = conTodo;
+    pistasGuardadas = { 1: { nombre: "jazz.mp3", datos: "P1" } };
+    localStorage.setItem("pantalla-evento-numero", "2");
+    const vista = await abrir({ evento });
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    expect(pistas().some((a) => a.getAttribute("src"))).toBe(false);
+    expect(estados.at(-1)).toMatchObject({ muestra: "piloto", suena: null, sonido: false });
+    vista.desmontar();
+    // La 1 sin el vídeo del Cóctel en este ordenador: el Piloto.
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const otra = await abrir({ evento });
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    otra.desmontar();
+  });
+
+  it("una sorpresa encima: una vez y, al acabar, el Piloto aquí y en las demás; la que lo oye no lo repite", async () => {
+    guardados = conTodo;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir({ evento });
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    await act(async () => ordenes({ accion: "momento", valor: sorpresa }));
+    expect(visible().getAttribute("src")).toBe("blob:F1");
+    expect(visible().loop).toBe(false);
+    // El tiempo sigue siendo el Cóctel: el mando lo enseña con «Ahora».
+    expect(estados.at(-1)).toMatchObject({ momento: { tipo: "sorpresa", clave: "fotos1" }, tiempo: { clave: "1" } });
+    await act(async () => visible().dispatchEvent(new Event("ended")));
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    expect(estados.at(-1).momento).toMatchObject({ tipo: "piloto", clave: "logo" });
+    expect(enviadas).toContainEqual(["finSorpresa", "fotos1"]);
+    vista.desmontar();
+    // La que oye «finSorpresa»: el Piloto, sin volver a avisar.
+    enviadas.length = 0;
+    const otra = await abrir({ evento });
+    await act(async () => ordenes({ accion: "momento", valor: sorpresa }));
+    await act(async () => ordenes({ accion: "finSorpresa", valor: "fotos1" }));
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    expect(enviadas).toEqual([]);
+    otra.desmontar();
+  });
+
+  it("una orden de las de antes (un vídeo suelto) deja el mando por tiempos", async () => {
+    guardados = conTodo;
+    pistasGuardadas = { 1: { nombre: "jazz.mp3", datos: "P1" } };
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir({ evento });
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    expect(visible().getAttribute("src")).toBe("blob:F1");
+    expect(estados.at(-1)).toMatchObject({ momento: null, suena: null });
+    vista.desmontar();
+  });
+
+  it("el estilo del marcador, desde el mando", async () => {
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir({ ...delAnfitrion, evento });
+    await act(async () => ordenes({ accion: "estiloMarcador", valor: "borde" }));
+    expect(estados.at(-1).marcador.estilo).toBe("borde");
     vista.desmontar();
   });
 });

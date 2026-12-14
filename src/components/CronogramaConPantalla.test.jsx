@@ -1,16 +1,16 @@
-// Al marcar en Tiempo real, la pantalla cambia sola (v122): las órdenes
-// salen por el canal del vídeo solo si se guardó y solo al marcar.
+// Al marcar en Tiempo real, las pantallas ponen lo programado para ese
+// tiempo, como si se tocara en el mando (v125.5): la orden sale por el
+// canal del vídeo solo si se guardó y solo al marcar.
 import { it, expect, vi, beforeEach } from "vitest";
 import { act } from "react";
 import { montar } from "../pruebas/dibujar";
 import { idsDePasos } from "../lib/horasCronograma";
 
-const canal = vi.hoisted(() => ({ abiertos: [], ordenes: [], onEstado: null }));
+const canal = vi.hoisted(() => ({ abiertos: [], ordenes: [] }));
 vi.mock("../lib/useMandoMusica", () => ({
   CANAL_VIDEO: "video-evento",
-  useMandoMusica: ({ canal: nombre, rol, onEstado }) => {
+  useMandoMusica: ({ canal: nombre, rol }) => {
     canal.abiertos.push([nombre, rol]);
-    canal.onEstado = onEstado;
     return { enviarOrden: (...orden) => canal.ordenes.push(orden) };
   },
 }));
@@ -21,7 +21,7 @@ const bloques = [
   { duracionMin: 45, texto: "Cóctel" },
   { duracionMin: 15, texto: "Acomodación" },
 ];
-const [ACREDITACION] = idsDePasos(bloques);
+const [ACREDITACION, COCTEL] = idsDePasos(bloques);
 
 beforeEach(() => {
   canal.abiertos = [];
@@ -35,14 +35,18 @@ const tocarPaso = (texto) => {
   return act(async () => fila.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 };
 
-it("al marcar Acreditación, el marcador sale en la pantalla que ya lo tenía", async () => {
+it("al marcar un paso, las pantallas ponen lo programado para ese tiempo", async () => {
   const onMarcar = vi.fn(async () => ({ aviso: "" }));
-  const vista = dibujar({ conPantalla: true, onMarcar });
+  const vista = dibujar({ conPantalla: true, onMarcar, evento: { pantallaPrincipal: 2 }, reales: { [ACREDITACION]: "2026-12-11T19:00:00.000Z" } });
   expect(canal.abiertos).toContainEqual(["video-evento", "tiempo-real"]);
-  canal.onEstado({ aparato: "a", numero: 2, marcador: { en: 2, estilo: "relleno" } });
-  await tocarPaso("Acreditación");
-  expect(onMarcar).toHaveBeenCalledWith(ACREDITACION, expect.any(String), null);
-  expect(canal.ordenes.map(([accion, valor]) => [accion, valor])).toEqual([["marcador", 2]]);
+  await tocarPaso("Cóctel");
+  expect(onMarcar).toHaveBeenCalledWith(COCTEL, expect.any(String), ACREDITACION);
+  expect(canal.ordenes).toHaveLength(1);
+  const [accion, momento, extra] = canal.ordenes[0];
+  expect(accion).toBe("momento");
+  expect(momento).toMatchObject({ tipo: "tiempo", clave: "1", indice: 1, principal: 2 });
+  expect(momento.desde).toEqual(expect.any(String));
+  expect(extra).toEqual({ a: expect.any(Number) });
   vista.desmontar();
 });
 

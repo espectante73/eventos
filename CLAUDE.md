@@ -350,9 +350,8 @@ Lo vigila `supabase/schema.test.js`.
 ## 1.9 Backup automático de la base de datos
 
 1. **Cada día, GitHub Actions hace un volcado de la base**
-   (`.github/workflows/backup.yml`; también a mano: Actions → "Run
-   workflow"). Se guarda como **artifact** de esa ejecución (90 días),
-   **nunca en un commit**: el repositorio es público y la base guarda
+   (`.github/workflows/backup.yml`). Se guarda como **artifact** de esa
+   ejecución (90 días), **nunca en un commit**: el repositorio es público y la base guarda
    secretos. Por eso además excluye los datos de `config_secretos` y
    `anfitrion_secreto`. Si el "secret scanning" de GitHub bloquea algo, es
    la señal correcta.
@@ -423,12 +422,12 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    Modo Pruebas puesto (`prueba`) se borran al salir de él. Lo vigila
    `supabase/schema.test.js`.
 8. **Multimedia: el mando marca el tiempo real** (él, reforma v125). Un
-   solo lugar de mando aunque lo lleven varios; las pantallas obedecen el
-   «dónde estamos», no órdenes sueltas. Cada tiempo y cada sorpresa
-   programa, pantalla a pantalla, qué se ve y qué suena
-   (`lib/programacion.js`). **La pantalla principal se elige una vez para
-   toda la noche**: el ordenador más potente, el ÚNICO que suena. El
-   **Piloto automático**, uno para todas, manda solo si lo programado
+   solo mando aunque lo lleven varios; las pantallas obedecen el «dónde
+   estamos», no órdenes sueltas, y tocar un tiempo lo marca en Tiempo real
+   (`lib/mandoTiempos.js`). Cada tiempo y cada sorpresa programa, pantalla
+   a pantalla, qué se ve y qué suena (`lib/programacion.js`). **La
+   principal se elige una vez para toda la noche**: el ordenador más
+   potente, el ÚNICO que suena. El **Piloto automático**, uno para todas, manda solo si lo programado
    falla o nadie ordena. El mando nunca finge: sin conexión, lo dice.
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo

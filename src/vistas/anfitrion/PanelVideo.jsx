@@ -56,13 +56,25 @@
 // orden, los mismos en todos los dispositivos. Con «Programación» (v125, la
 // Apariencia, solo el anfitrión: `editandoBotones`), la rejilla pasa a la
 // programación de cada tiempo y cada sorpresa (ProgramacionMultimedia.jsx).
-import { useEffect, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown } from "lucide-react";
+//
+// El mando por tiempos (v125.5, su boceto; lib/mandoTiempos.js): con
+// Multimedia entero, un botón por tiempo del Cronograma, uno por sorpresa
+// y el Piloto automático. Tocar uno = cada pantalla hace lo programado y la
+// principal suena; un tiempo se apunta también en Tiempo real
+// (`marcarTiempoReal`). Arriba, «Ahora»: el tiempo, lo que enseña cada
+// pantalla y qué suena. El que se ve, partido en ⏮ | ⏸ / ▶; los ya pasados,
+// con su hora real. Sin el panel «Sonido del vídeo»: suena la principal.
+// Los de solo «Mesas» o «Marcador» siguen con sus botones de antes.
+import { useEffect, useReducer, useRef, useState } from "react";
+import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, Check } from "lucide-react";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, borrarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
-import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO } from "../../lib/temasMusica";
+import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO } from "../../lib/temasMusica";
+import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, marcasParaIr, horaDeTiempo } from "../../lib/mandoTiempos";
+import { pantallaPrincipalDe } from "../../lib/programacion";
+import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
 import { BOTON_MESAS, BOTON_MARCADOR, botonesVideo, videosDe, tituloBoton } from "../../lib/botonesVideo";
 import { ProgramacionMultimedia } from "./ProgramacionMultimedia";
 import {
@@ -76,6 +88,7 @@ import {
   textoAnteriores,
   textoSinNombres,
   VOLUMEN_PANTALLA,
+  NUMEROS_PANTALLA,
 } from "../../lib/pantallas";
 import { VERSION_APP } from "../../constants";
 import { PASO_VOLUMEN, ajustarPorcentaje } from "../../lib/volumen";
@@ -124,6 +137,9 @@ export function PanelVideo({
   persistEvento = null,
   editandoBotones = false,
   desplazable = null,
+  // Apuntar en Tiempo real el tiempo que se toca (v125.5): el de
+  // useLedgerData, el mismo que usa el Cronograma.
+  marcarTiempoReal = null,
   // Sin él (pruebas, otro uso), en columna y en el orden de siempre.
   colocar = (partes) => (
     <div className="flex flex-col gap-3" style={{ maxWidth: M.ancho, margin: "0 auto" }}>
@@ -148,6 +164,10 @@ export function PanelVideo({
     const avance = setInterval(() => setAhora(Date.now()), AVANCE);
     return () => clearInterval(avance);
   }, []);
+  // Enseñar al momento lo que se acaba de pedir. Con la hora, dos toques
+  // en el mismo milisegundo no repintaban (el mando se quedaba en la mesa de
+  // antes).
+  const [, repintar] = useReducer((n) => n + 1, 0);
   // Los botones, en su orden (v120), y los que ve este: sin `todo`, solo
   // «Acomodación» y/o «Marcador».
   const lista = botonesVideo(evento);
@@ -163,13 +183,36 @@ export function PanelVideo({
 
   // El transporte, el de la pantalla que manda (la que suena o la 1).
   const ref = r.referencia;
-  const puesto = ref?.poniendo || null;
+
+  // El mando por tiempos (v125.5, lib/mandoTiempos.js): con Multimedia
+  // entero; los de solo «Mesas» o «Marcador», con sus botones de antes.
+  const porTiempos = !soloPantalla;
+  const piezas = piezasDelMando(evento);
+  const principal = pantallaPrincipalDe(evento);
+  const rm = resumenMando(pantallas, piezas, principal);
+  // Lo que se acaba de tocar, mientras las pantallas lo cuentan.
+  const ajusteMomentoRef = useRef(null);
+  const ajusteMomento = ajusteMomentoRef.current && Date.now() < ajusteMomentoRef.current.hasta ? ajusteMomentoRef.current : null;
+  const momentoVisto = ajusteMomento ? ajusteMomento.momento : rm.momento;
+  const tiempoVisto = ajusteMomento?.tiempo ?? rm.tiempo;
+  // Una sorpresa que se ve: su barra de avance, la de la pantalla que la
+  // enseña (mejor la que suena).
+  const listaPantallas = Object.values(pantallas);
+  const refSorpresa =
+    momentoVisto?.tipo === "sorpresa"
+      ? listaPantallas.find((p) => p.poniendo === momentoVisto.clave && p.sonido) || listaPantallas.find((p) => p.poniendo === momentoVisto.clave) || null
+      : null;
+  // El transporte: con el mando por tiempos, solo el de una sorpresa (los
+  // tiempos y el Piloto van en bucle); con el de antes, el de la que suena.
+  const refTransporte = porTiempos ? refSorpresa : ref;
+  const puesto = refTransporte?.poniendo || null;
   const esLogo = !puesto || puesto === VIDEO_REPOSO;
   const tituloPuesto = puesto ? tituloDe(puesto) : "";
-  const posicion = posicionAhora(ref, ahora);
-  const duracion = ref?.duracion || null;
+  const posicion = posicionAhora(refTransporte, ahora);
+  const duracion = refTransporte?.duracion || null;
 
-  // El volumen: el de la que suena. Con «Ninguna», apagado.
+  // El volumen: el de la que suena (la principal); sin ella abierta,
+  // apagado.
   const conSonido = r.suena.length > 0;
   const refRef = useRef(ref);
   refRef.current = ref;
@@ -180,7 +223,7 @@ export function PanelVideo({
   const silenciado = Boolean(ref?.silenciado) && !(ajusteRef.current && Date.now() < ajusteRef.current.hasta);
   const enviarVolumen = (v) => {
     ajusteRef.current = { valor: v, hasta: Date.now() + AJUSTE_VISIBLE };
-    setAhora(Date.now());
+    repintar();
     enviarOrden("volumen", v);
   };
   const pulsado = useMantenerPulsado((direccion) => {
@@ -199,7 +242,7 @@ export function PanelVideo({
       return;
     }
     ajusteMesaRef.current = { valor: indice, hasta: Date.now() + AJUSTE_MESA };
-    setAhora(Date.now());
+    repintar();
     enviarOrden(indice == null ? "terminarMesas" : "mesas", indice, { a: horaDeArranque() });
   };
 
@@ -224,7 +267,7 @@ export function PanelVideo({
       return;
     }
     ajusteMarcadorRef.current = { valor: { en, estilo }, hasta: Date.now() + AJUSTE_MESA };
-    setAhora(Date.now());
+    repintar();
     enviarOrden("marcador", en, { estilo, a: horaDeArranque() });
   };
 
@@ -276,20 +319,6 @@ export function PanelVideo({
   const sinNoticias = () => {
     enviarOrden("pedirEstado");
     aviso("La pantalla aún no contesta", "Suele ser la conexión del móvil, que se recupera sola: espera unos segundos y vuelve a tocar.");
-  };
-
-  const poner = (clave, titulo) => {
-    if (!hayPantalla) {
-      aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
-      return;
-    }
-    // Si falta solo en alguna, se pone en las demás (el aviso sigue arriba).
-    if (r.faltaEnTodas(clave)) {
-      aviso(`Falta «${titulo}»`, "Cárgalo en Multimedia → Vídeo, en el ordenador de cada pantalla.");
-      return;
-    }
-    ajusteMesaRef.current = null;
-    enviarOrden("poner", clave, { a: horaDeArranque() });
   };
 
   const empezarMesas = () => {
@@ -350,22 +379,54 @@ export function PanelVideo({
     ponerMarcador(null);
   };
 
-  // El sonido, en una sola pantalla o en ninguna (`numero` null).
-  const elegirSonido = ({ numero, puedeSonar }) => {
-    if (!puedeSonar) {
-      aviso(`La pantalla ${numero} aún no puede sonar`, "El navegador no deja sonar nada sin un toque: toca esa pantalla una vez (por ejemplo, «Pantalla completa») y vuelve a elegirla.");
-      return;
-    }
-    enviarOrden("sonido", numero);
-  };
   // Al principio, en todas a la vez; si está en pausa, se queda en pausa
   // (v115.7: retroceder no arranca nada sin querer).
   const alPrincipio = () => enviarOrden("principio", null, { a: horaDeArranque() });
   // Pausar o seguir el que está puesto, también el Logo (v115.4).
+  // Con el mando por tiempos, cada pantalla puede enseñar un vídeo
+  // distinto: el punto vale para las que enseñan el mismo (`clave`).
   const alternar = () => {
-    if (!ref) return;
-    if (ref.pausado) enviarOrden("reanudar", null, { a: horaDeArranque(), desde: ref.posicion });
+    const base = refTransporte || ref;
+    if (!base) return;
+    if (base.pausado) enviarOrden("reanudar", null, { a: horaDeArranque(), desde: base.posicion, ...(porTiempos ? { clave: base.poniendo } : {}) });
     else enviarOrden("pausa");
+  };
+
+  // ---------- El mando por tiempos (v125.5) ----------
+  // Tiempo real, como si se marcara en el Cronograma: el día del evento o
+  // en Modo Pruebas, y solo quien puede (la base lo decide; sin permiso o
+  // fuera del día, en silencio).
+  const apuntarTiempo = async (indice) => {
+    if (!marcarTiempoReal || !marcasAbiertas(evento)) return;
+    for (const { paso, hora, anterior } of marcasParaIr(evento.cronogramaBloques, evento.cronogramaReales, indice, Date.now())) {
+      const { aviso: motivo } = (await marcarTiempoReal(paso, hora, anterior)) || {};
+      if (!motivo) continue;
+      if (motivo !== AVISOS_TIEMPO_REAL.sinPermiso && motivo !== AVISOS_TIEMPO_REAL.fueraDeDia) aviso("No se ha apuntado en Tiempo real", motivo);
+      return;
+    }
+  };
+  // Tocar una pieza: cada pantalla, lo suyo, todas a la vez.
+  const tocarPieza = (pieza) => {
+    if (!hayPantalla) {
+      aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
+      return;
+    }
+    if (r.cuantas === 0) {
+      sinNoticias();
+      return;
+    }
+    if (todasAnteriores) {
+      avisarAnterior(r.anteriores);
+      return;
+    }
+    const desde = new Date().toISOString();
+    const momento = { ...momentoDe(pieza, evento), desde };
+    const tiempo = pieza.tipo === "tiempo" ? { clave: pieza.clave, rotulo: pieza.rotulo, indice: pieza.indice, desde } : null;
+    ajusteMomentoRef.current = { momento, tiempo, hasta: Date.now() + AJUSTE_MESA };
+    ajusteMesaRef.current = null;
+    repintar();
+    enviarOrden("momento", momento, { a: horaDeArranque() });
+    if (tiempo) apuntarTiempo(pieza.indice);
   };
 
   const avisos = [
@@ -373,7 +434,8 @@ export function PanelVideo({
     ...(r.anteriores.length > 0 ? [textoAnteriores(r.anteriores)] : []),
     ...r.repetidos.map((n) => `Dos pantallas son la ${n}: cambia el número en una de ellas.`),
     ...(r.sinNombres.length > 0 ? [textoSinNombres(r.sinNombres)] : []),
-    ...r.faltas.map(textoFalta),
+    // Con el mando por tiempos, lo que falta lo dice cada botón.
+    ...(porTiempos ? [] : r.faltas.map(textoFalta)),
   ];
 
   const cargar = async (clave, archivo) => {
@@ -426,6 +488,7 @@ export function PanelVideo({
       cargarVideo={cargar}
       quitarVideo={quitar}
       alQuitarSorpresa={alQuitarSorpresa}
+      alCambiarPistas={() => enviarOrden("recargar")}
       desplazable={desplazable}
     />
   );
@@ -450,7 +513,7 @@ export function PanelVideo({
     </>
   );
 
-  const pantalla = (
+  const pantallaDeAntes = (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue, fontSize: M.texto }}>
         {hayPantalla ? <Monitor size={18} /> : <MonitorOff size={18} />}
@@ -470,36 +533,76 @@ export function PanelVideo({
     </div>
   );
 
-  // Cada botón (v120: de la lista, en su orden): un vídeo, «Acomodación»
-  // o «Marcador», con su nombre.
-  const teclaVideo = ({ clave, titulo }) => {
-    const enPantalla = !enMesas && r.poniendo === clave;
-    const enMarcha = enPantalla && !ref?.pausado;
-    const falta = r.faltaEnTodas(clave);
-    if (!enPantalla) {
-      return (
-        <button
-          key={clave}
-          data-boton-video={clave}
-          onClick={() => poner(clave, titulo)}
-          className="relative flex flex-col items-stretch"
-          style={{ ...teclaEntera, ...tecla(false), opacity: falta ? 0.45 : 1 }}
-          aria-pressed={false}
-          title="Poner en todas las pantallas"
-        >
-          {contenidoTecla(titulo, Play, false)}
-        </button>
-      );
-    }
-    // El puesto, partido: ⏮ | ⏸ / ▶ (resaltado, lo que hace el toque).
+  // «Ahora» (v125.5, su boceto): el tiempo en que se está y desde cuándo,
+  // lo que enseña cada pantalla (la principal, con su altavoz) y qué suena.
+  const verde = P.claro ? CON_SONIDO : ALTAVOZ_VIVO;
+  const pantallaPorTiempos = (
+    <div className="flex flex-col gap-3">
+      <div data-en-pantalla className="flex flex-col gap-2.5 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue }}>
+        <div className="flex items-center gap-2">
+          {hayPantalla ? <Monitor size={18} style={{ flexShrink: 0 }} /> : <MonitorOff size={18} style={{ flexShrink: 0 }} />}
+          <span data-ahora className="truncate" style={{ fontSize: M.texto + 1, fontWeight: 700 }}>
+            {!hayPantalla ? "La pantalla no está abierta" : tiempoVisto ? `Ahora: ${tiempoVisto.rotulo}` : "Ahora: nada todavía"}
+          </span>
+          {hayPantalla && tiempoVisto?.desde && (
+            <span data-desde className="ml-auto" style={{ fontSize: M.texto - 1, color: P.tenue, flexShrink: 0 }}>
+              desde las <span style={cifra}>{horaDeReal(tiempoVisto.desde)}</span>
+            </span>
+          )}
+        </div>
+        {hayPantalla && (
+          <>
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${NUMEROS_PANTALLA.length}, minmax(0, 1fr))` }}>
+              {rm.cajas.map((c) => (
+                <div
+                  key={c.numero}
+                  data-caja-pantalla={c.numero}
+                  data-principal={c.principal || undefined}
+                  className="flex flex-col items-center py-1.5 min-w-0"
+                  style={{ ...hueco, borderRadius: 10, opacity: c.abierta ? 1 : 0.55 }}
+                >
+                  <span className="flex items-center gap-1" style={{ fontSize: M.texto + 2, fontWeight: 700, color: P.texto }}>
+                    {c.numero}
+                    {c.principal && <Volume1 size={15} strokeWidth={2.6} aria-label="la principal: la que suena" style={{ color: verde }} />}
+                  </span>
+                  <span data-que-ensena className="truncate" style={{ fontSize: M.etiqueta + 1, color: P.tenue, maxWidth: "100%", padding: "0 4px" }}>
+                    {c.texto}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <span data-suena className="flex items-center gap-1.5" style={{ fontSize: M.texto - 1, color: P.tenue }}>
+              <Volume1 size={15} strokeWidth={2.6} aria-hidden style={{ color: verde, flexShrink: 0 }} />
+              {textoSuena(rm, piezas, principal)}
+            </span>
+          </>
+        )}
+      </div>
+      {avisos.length > 0 && (
+        <div data-avisos-pantallas className="flex flex-col gap-1 px-4 py-2" style={{ ...tarjeta, color: P.oro, fontSize: M.texto }}>
+          {avisos.map((a) => (
+            <span key={a}>{a}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+  const pantalla = porTiempos ? pantallaPorTiempos : pantallaDeAntes;
+
+  // El que se ve, partido (v115.7, su boceto 3): ⏮ vuelve al principio en
+  // todas y ⏸ / ▶ pausa o sigue; resaltado, lo que hace el toque (v115.8)
+  // y, en marcha, esa mitad dorada. `id`: «tipo:clave» de la pieza.
+  const teclaPartida = (id, titulo) => {
+    const base = refTransporte || ref;
+    const enMarcha = !base?.pausado;
     return (
       <div
-        key={clave}
-        data-tecla-puesta={clave}
+        key={id}
+        data-pieza-puesta={id}
         role="group"
         aria-label={titulo}
         className="relative flex flex-col overflow-hidden"
-        style={{ minHeight: ALTO_TECLA, borderRadius: 14, transition: SUAVE, ...tecla(true), opacity: falta ? 0.45 : 1 }}
+        style={{ minHeight: ALTO_TECLA, borderRadius: 14, transition: SUAVE, ...tecla(true) }}
       >
         {nombreTecla(titulo, true)}
         <div className="flex-1 flex" style={{ minHeight: 44 }}>
@@ -515,7 +618,7 @@ export function PanelVideo({
           </button>
           <span aria-hidden style={{ width: 1, background: P.linea, marginBottom: 8 }} />
           <button
-            data-boton-video={clave}
+            data-alternar-pieza={id}
             data-en-marcha={enMarcha}
             onClick={alternar}
             className="flex-1 flex items-center justify-center gap-1.5"
@@ -530,6 +633,46 @@ export function PanelVideo({
           </button>
         </div>
       </div>
+    );
+  };
+  // Lo que va debajo del ▶ de cada botón: «Ahora», lo que falta o la hora
+  // real del tiempo.
+  const notaPieza = (contenido, color = P.tenue) => (
+    <span data-nota-pieza className="flex items-center gap-1" style={{ ...etiqueta, letterSpacing: "0.06em", color, textAlign: "center" }}>
+      {contenido}
+    </span>
+  );
+  // Cada pieza del mando por tiempos (v125.5): un tiempo, una sorpresa o el
+  // Piloto. La que se ve, partida; el tiempo en que se está (con una
+  // sorpresa encima), resaltado con «Ahora»: tocarlo vuelve a lo suyo.
+  const teclaPieza = (pieza, { titulo = pieza.rotulo, notaFija = null } = {}) => {
+    const id = `${pieza.tipo}:${pieza.clave}`;
+    if (momentoVisto?.tipo === pieza.tipo && momentoVisto?.clave === pieza.clave) return teclaPartida(id, titulo);
+    const esAhora = pieza.tipo === "tiempo" && tiempoVisto?.clave === pieza.clave;
+    const faltan = faltasDePieza(pieza, pantallas);
+    const hora = pieza.tipo === "tiempo" ? horaDeTiempo(evento?.cronogramaBloques, evento?.cronogramaReales, pieza.indice) : "";
+    const nota = esAhora
+      ? notaPieza("Ahora", P.oro)
+      : faltan.length
+        ? notaPieza(textoFaltaEn(faltan))
+        : hora
+          ? notaPieza(
+              <>
+                <Check size={11} strokeWidth={3} aria-hidden /> {hora}
+              </>
+            )
+          : notaFija && notaPieza(notaFija);
+    return (
+      <button
+        key={id}
+        data-pieza={id}
+        onClick={() => tocarPieza(pieza)}
+        className="relative flex flex-col items-stretch"
+        style={{ ...teclaEntera, ...tecla(esAhora) }}
+        aria-pressed={esAhora}
+      >
+        {contenidoTecla(titulo, Play, esAhora, nota)}
+      </button>
     );
   };
   const teclaMesas = ({ clave, titulo }) => (
@@ -578,183 +721,234 @@ export function PanelVideo({
     </button>
   );
 
-  const botonesYTarjetas = puedeEditar ? editor : (
-    <div className="flex flex-col gap-3">
-      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columnasBotones}, minmax(0, 1fr))` }}>
-        {visibles.map((b) => (b.clave === BOTON_MESAS ? teclaMesas(b) : b.clave === BOTON_MARCADOR ? teclaMarcador(b) : teclaVideo(b)))}
+  // El marcador del mando de solo «Marcador»: en qué pantalla (las demás,
+  // el Logo) y con relleno o sin él. «Ninguna» lo quita.
+  const tarjetaMarcadorDeAntes = botones.marcador && !estadoMarcador.terminado && (eligiendoMarcador || enMarcador) && (
+    <div data-tarjeta-marcador className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
+      <span style={etiqueta}>Marcador en la pantalla</span>
+      <div className="flex flex-wrap gap-2">
+        {[{ numero: null }, ...r.numeradas].map(({ numero }) => {
+          const activa = numero == null ? marcador.en == null : marcador.en === numero;
+          // La de una versión anterior no lo sabe enseñar: apagada.
+          const anterior = numero != null && r.anteriores.includes(numero);
+          return (
+            <button
+              key={numero ?? "ninguna"}
+              data-marcador-pantalla={numero ?? "ninguna"}
+              onClick={() => (numero == null ? quitarMarcador() : ponerMarcador(numero))}
+              aria-pressed={activa}
+              className="flex items-center justify-center gap-2"
+              style={{ minHeight: 44, minWidth: 56, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activa), color: activa ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto, opacity: anterior ? 0.45 : 1 }}
+            >
+              {numero == null ? "Ninguna" : numero}
+              {activa && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
+            </button>
+          );
+        })}
       </div>
-
-      {/* El marcador: en qué pantalla (las demás, el Logo) y con relleno o
-          sin él. «Ninguna» lo quita. */}
-      {botones.marcador && !estadoMarcador.terminado && (eligiendoMarcador || enMarcador) && (
-        <div data-tarjeta-marcador className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
-          <span style={etiqueta}>Marcador en la pantalla</span>
-          <div className="flex flex-wrap gap-2">
-            {[{ numero: null }, ...r.numeradas].map(({ numero }) => {
-              const activa = numero == null ? marcador.en == null : marcador.en === numero;
-              // La de una versión anterior no lo sabe enseñar: apagada.
-              const anterior = numero != null && r.anteriores.includes(numero);
-              return (
-                <button
-                  key={numero ?? "ninguna"}
-                  data-marcador-pantalla={numero ?? "ninguna"}
-                  onClick={() => (numero == null ? quitarMarcador() : ponerMarcador(numero))}
-                  aria-pressed={activa}
-                  className="flex items-center justify-center gap-2"
-                  style={{ minHeight: 44, minWidth: 56, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activa), color: activa ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto, opacity: anterior ? 0.45 : 1 }}
-                >
-                  {numero == null ? "Ninguna" : numero}
-                  {activa && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex gap-2 mt-1">
-            {Object.values(ESTILOS_MARCADOR).map((estilo) => {
-              const activo = marcador.estilo === estilo;
-              return (
-                <button
-                  key={estilo}
-                  data-estilo-pantalla={estilo}
-                  onClick={() => ponerMarcador(marcador.en, estilo)}
-                  aria-pressed={activo}
-                  className="flex-1 flex items-center justify-center gap-2"
-                  style={{ minHeight: 44, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activo), color: activo ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto }}
-                >
-                  {TEXTO_ESTILO[estilo]}
-                  {activo && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
-                </button>
-              );
-            })}
-          </div>
-          <span data-aviso-marcador style={{ ...etiqueta, color: P.tenue }}>
-            {estadoMarcador.sinPaso
-              ? "En el Cronograma no hay ningún paso «Cóctel»: quítalo con «Ninguna»."
-              : "Se quita solo al marcar «Cóctel» en Tiempo real."}
-          </span>
-        </div>
-      )}
-
-      {/* Llamando a las mesas: cuál se ve, Anterior / Siguiente y Terminar. */}
-      {enMesas && (
-        <div data-llamada-mesas className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
-          <div className="flex items-baseline justify-between gap-3">
-            <span data-mesa-en-pantalla style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
-              {titulosMesas[indiceMesa]}
-            </span>
-            <span data-cuenta-mesas style={{ ...cifra, fontSize: M.texto - 1, color: P.tenue, flexShrink: 0 }}>
-              {indiceMesa + 1} de {titulosMesas.length}
-            </span>
-          </div>
-          <div className="flex items-stretch gap-2.5">
-            {[-1, 1].map((direccion) => {
-              const destino = indiceMesa + direccion;
-              const puede = destino >= 0 && destino < titulosMesas.length;
-              return (
-                <button
-                  key={direccion}
-                  data-paso-mesa={direccion}
-                  disabled={!puede}
-                  onClick={() => irAMesa(destino)}
-                  className="flex-1 flex items-center justify-center gap-1.5"
-                  style={{
-                    minHeight: M.play - 4,
-                    borderRadius: 14,
-                    ...tecla(false),
-                    color: P.texto,
-                    fontWeight: 600,
-                    fontSize: M.texto,
-                    opacity: puede ? 1 : 0.45,
-                    touchAction: "manipulation",
-                    transition: SUAVE,
-                  }}
-                >
-                  {direccion < 0 && <ChevronLeft size={20} aria-hidden />}
-                  {direccion < 0 ? "Anterior" : "Siguiente"}
-                  {direccion > 0 && <ChevronRight size={20} aria-hidden />}
-                </button>
-              );
-            })}
-          </div>
-          <button
-            data-terminar-mesas
-            onClick={() => irAMesa(null)}
-            className="flex items-center justify-center"
-            style={{ minHeight: 44, borderRadius: 12, ...tecla(false), color: P.texto, fontWeight: 600, fontSize: M.texto }}
-          >
-            Terminar · vuelve {alReposo(tituloReposo)}
-          </button>
-        </div>
-      )}
-
-      {/* En marcha o en pausa y por dónde va. El ▶ / ⏸, en su botón de
-          arriba (v115.4: el grande de aquí hacía lo mismo). */}
-      {r.cuantas > 0 && !enMesas && !soloPantalla && (
-        <div data-transporte-video className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
-          <div className="flex items-baseline justify-between gap-3">
-            <span data-estado-video className="flex items-center gap-1.5 truncate" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
-              {!puesto ? (
-                "Nada puesto todavía"
-              ) : (
-                <>
-                  {tituloPuesto} ·{" "}
-                  {ref.pausado ? <Pause size={14} fill="currentColor" aria-hidden /> : <Play size={14} fill="currentColor" aria-hidden />}
-                  {ref.pausado ? "En pausa" : esLogo ? "En bucle" : "En marcha"}
-                </>
-              )}
-            </span>
-            {!esLogo && posicion != null && (
-              <span data-tiempo-video style={{ ...cifra, fontSize: M.texto - 1, color: P.tenue, flexShrink: 0 }}>
-                {duracion ? `${formatearTiempo(posicion)} / ${formatearTiempo(duracion)}` : formatearTiempo(posicion)}
-              </span>
-            )}
-          </div>
-          <div className="rounded-full" style={{ ...hueco, height: 7, overflow: "hidden", padding: 1 }}>
-            <div
-              className="rounded-full"
-              style={{ height: 5, width: !esLogo && duracion ? `${Math.min(100, (posicion / duracion) * 100)}%` : 0, ...rellenoAvance, transition: "width .9s linear" }}
-            />
-          </div>
-        </div>
-      )}
-
+      <div className="flex gap-2 mt-1">
+        {Object.values(ESTILOS_MARCADOR).map((estilo) => {
+          const activo = marcador.estilo === estilo;
+          return (
+            <button
+              key={estilo}
+              data-estilo-pantalla={estilo}
+              onClick={() => ponerMarcador(marcador.en, estilo)}
+              aria-pressed={activo}
+              className="flex-1 flex items-center justify-center gap-2"
+              style={{ minHeight: 44, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activo), color: activo ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto }}
+            >
+              {TEXTO_ESTILO[estilo]}
+              {activo && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
+            </button>
+          );
+        })}
+      </div>
+      <span data-aviso-marcador style={{ ...etiqueta, color: P.tenue }}>
+        {estadoMarcador.sinPaso
+          ? "En el Cronograma no hay ningún paso «Cóctel»: quítalo con «Ninguna»."
+          : "Se quita solo al marcar «Cóctel» en Tiempo real."}
+      </span>
     </div>
   );
 
-  // El sonido (v113, él: «que haya que elegirla expresamente»): por
-  // defecto, ninguna. Apagada, la que aún no ha tenido su toque.
+  // Llamando a las mesas: cuál se ve, Anterior / Siguiente y, con el mando
+  // de antes, Terminar (con el de tiempos, lo quita el siguiente tiempo).
+  const tarjetaMesas = enMesas && (
+    <div data-llamada-mesas className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span data-mesa-en-pantalla style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
+          {titulosMesas[indiceMesa]}
+        </span>
+        <span data-cuenta-mesas style={{ ...cifra, fontSize: M.texto - 1, color: P.tenue, flexShrink: 0 }}>
+          {indiceMesa + 1} de {titulosMesas.length}
+        </span>
+      </div>
+      <div className="flex items-stretch gap-2.5">
+        {[-1, 1].map((direccion) => {
+          const destino = indiceMesa + direccion;
+          const puede = destino >= 0 && destino < titulosMesas.length;
+          return (
+            <button
+              key={direccion}
+              data-paso-mesa={direccion}
+              disabled={!puede}
+              onClick={() => irAMesa(destino)}
+              className="flex-1 flex items-center justify-center gap-1.5"
+              style={{
+                minHeight: M.play - 4,
+                borderRadius: 14,
+                ...tecla(false),
+                color: P.texto,
+                fontWeight: 600,
+                fontSize: M.texto,
+                opacity: puede ? 1 : 0.45,
+                touchAction: "manipulation",
+                transition: SUAVE,
+              }}
+            >
+              {direccion < 0 && <ChevronLeft size={20} aria-hidden />}
+              {direccion < 0 ? "Anterior" : "Siguiente"}
+              {direccion > 0 && <ChevronRight size={20} aria-hidden />}
+            </button>
+          );
+        })}
+      </div>
+      {!porTiempos && (
+      <button
+        data-terminar-mesas
+        onClick={() => irAMesa(null)}
+        className="flex items-center justify-center"
+        style={{ minHeight: 44, borderRadius: 12, ...tecla(false), color: P.texto, fontWeight: 600, fontSize: M.texto }}
+      >
+        Terminar · vuelve {alReposo(tituloReposo)}
+      </button>
+      )}
+    </div>
+  );
+
+  // En marcha o en pausa y por dónde va. El ▶ / ⏸, en su botón de arriba
+  // (v115.4: el grande de aquí hacía lo mismo). Con el mando por tiempos,
+  // solo el de una sorpresa (lo demás va en bucle).
+  const tarjetaTransporte = (porTiempos ? Boolean(refSorpresa) : r.cuantas > 0 && !enMesas && !soloPantalla) && (
+    <div data-transporte-video className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
+      <div className="flex items-baseline justify-between gap-3">
+        <span data-estado-video className="flex items-center gap-1.5 truncate" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
+          {!puesto ? (
+            "Nada puesto todavía"
+          ) : (
+            <>
+              {tituloPuesto} ·{" "}
+              {refTransporte.pausado ? <Pause size={14} fill="currentColor" aria-hidden /> : <Play size={14} fill="currentColor" aria-hidden />}
+              {refTransporte.pausado ? "En pausa" : esLogo ? "En bucle" : "En marcha"}
+            </>
+          )}
+        </span>
+        {!esLogo && posicion != null && (
+          <span data-tiempo-video style={{ ...cifra, fontSize: M.texto - 1, color: P.tenue, flexShrink: 0 }}>
+            {duracion ? `${formatearTiempo(posicion)} / ${formatearTiempo(duracion)}` : formatearTiempo(posicion)}
+          </span>
+        )}
+      </div>
+      <div className="rounded-full" style={{ ...hueco, height: 7, overflow: "hidden", padding: 1 }}>
+        <div
+          className="rounded-full"
+          style={{ height: 5, width: !esLogo && duracion ? `${Math.min(100, (posicion / duracion) * 100)}%` : 0, ...rellenoAvance, transition: "width .9s linear" }}
+        />
+      </div>
+    </div>
+  );
+
+  // El estilo del marcador, con el mando por tiempos: dónde sale lo dice
+  // la Programación; aquí, con relleno o sin él.
+  const enMarcadorAhora = listaPantallas.some((p) => p.muestra === "marcador");
+  const ponerEstilo = (estilo) => {
+    ajusteMarcadorRef.current = { valor: { en: marcador.en, estilo }, hasta: Date.now() + AJUSTE_MESA };
+    repintar();
+    enviarOrden("estiloMarcador", estilo);
+  };
+  const tarjetaEstiloMarcador = porTiempos && enMarcadorAhora && (
+    <div data-tarjeta-marcador className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
+      <span style={etiqueta}>Marcador</span>
+      <div className="flex gap-2">
+        {Object.values(ESTILOS_MARCADOR).map((estilo) => {
+          const activo = marcador.estilo === estilo;
+          return (
+            <button
+              key={estilo}
+              data-estilo-pantalla={estilo}
+              onClick={() => ponerEstilo(estilo)}
+              aria-pressed={activo}
+              className="flex-1 flex items-center justify-center gap-2"
+              style={{ minHeight: 44, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activo), color: activo ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto }}
+            >
+              {TEXTO_ESTILO[estilo]}
+              {activo && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  // Cada grupo con su rótulo (y, a la derecha, lo que conviene saber).
+  const rotuloGrupo = (texto, nota = null) => (
+    <div className="flex items-baseline justify-between gap-3" style={{ padding: "2px 4px 0" }}>
+      <span style={etiqueta}>{texto}</span>
+      {nota && <span style={{ fontSize: M.etiqueta + 1, color: P.tenue, textAlign: "right" }}>{nota}</span>}
+    </div>
+  );
+  // Las teclas, repartidas en filas parejas: dos en el móvil, hasta cinco
+  // en el ordenador.
+  const rejilla = (teclas) => {
+    const filas = Math.max(1, Math.ceil(teclas.length / (esTactil ? POR_FILA.tactil : POR_FILA.ordenador)));
+    return (
+      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.ceil(teclas.length / filas))}, minmax(0, 1fr))` }}>
+        {teclas}
+      </div>
+    );
+  };
+
+  const botonesYTarjetas = puedeEditar ? (
+    editor
+  ) : porTiempos ? (
+    <div className="flex flex-col gap-3" data-mando-tiempos>
+      {piezas.tiempos.length > 0 ? (
+        <>
+          {rotuloGrupo("Tiempos")}
+          {rejilla(piezas.tiempos.map((t) => teclaPieza(t)))}
+        </>
+      ) : (
+        <p style={{ fontSize: M.texto, color: P.tenue, padding: "0 4px" }}>Todavía no hay tiempos: créalos en Configuración → Cronograma.</p>
+      )}
+      {tarjetaMesas}
+      {tarjetaEstiloMarcador}
+      {piezas.sorpresas.length > 0 && (
+        <>
+          {rotuloGrupo("Sorpresas", "encima; al acabar, el Piloto")}
+          {rejilla(piezas.sorpresas.map((x) => teclaPieza(x, { titulo: x.titulo })))}
+        </>
+      )}
+      {tarjetaTransporte}
+      {rotuloGrupo("Piloto automático")}
+      {teclaPieza(piezas.piloto, { titulo: piezas.piloto.titulo, notaFija: "en todas las pantallas" })}
+    </div>
+  ) : (
+    <div className="flex flex-col gap-3">
+      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columnasBotones}, minmax(0, 1fr))` }}>
+        {visibles.map((b) => (b.clave === BOTON_MESAS ? teclaMesas(b) : b.clave === BOTON_MARCADOR ? teclaMarcador(b) : null))}
+      </div>
+      {tarjetaMarcadorDeAntes}
+      {tarjetaMesas}
+      {tarjetaTransporte}
+    </div>
+  );
+
+  // El volumen de la que suena: con el mando por tiempos, la principal
+  // (v125.5; ya no se elige aquí, lo dice la Programación).
   const sonido = r.cuantas > 0 && !soloPantalla && (
-        <div className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
-          <span style={etiqueta}>Sonido del vídeo</span>
-          <div className="flex flex-wrap gap-2">
-            {[{ numero: null, puedeSonar: true }, ...r.numeradas].map((p) => {
-              const activa = p.numero == null ? r.suena.length === 0 : r.suena.includes(p.numero);
-              return (
-                <button
-                  key={p.numero ?? "ninguna"}
-                  data-sonido-pantalla={p.numero ?? "ninguna"}
-                  onClick={() => elegirSonido(p)}
-                  aria-pressed={activa}
-                  className="flex items-center justify-center gap-2"
-                  style={{
-                    minHeight: 44,
-                    minWidth: 56,
-                    padding: "0 14px",
-                    borderRadius: 12,
-                    transition: SUAVE,
-                    ...tecla(activa),
-                    color: activa ? P.texto : P.tenue,
-                    fontWeight: 600,
-                    fontSize: M.texto,
-                    opacity: p.puedeSonar ? 1 : 0.45,
-                  }}
-                >
-                  {p.numero == null ? "Ninguna" : p.numero}
-                  {activa && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
-                </button>
-              );
-            })}
-          </div>
+        <div data-volumen-principal className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
+          <span style={etiqueta}>Volumen · suena la pantalla {principal}</span>
           {/* El volumen, como en Audio: silenciar y la barra; debajo, − / +
               (mantener pulsado sigue) con la cifra en medio. */}
           <div data-volumen-video className="flex flex-col gap-2.5 mt-1" style={{ opacity: conSonido ? 1 : 0.45 }}>

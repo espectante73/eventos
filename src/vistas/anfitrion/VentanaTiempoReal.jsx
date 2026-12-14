@@ -10,8 +10,8 @@
 // Arriba, la alarma de los que faltan por entrar (v111.5): salta al marcar
 // el paso de después de la Recepción (AlarmaLlegadas).
 //
-// Al marcar Acreditación, Cóctel o Acomodación, la pantalla de la tele
-// cambia sola (v122, CronogramaConPantalla).
+// Al marcar un paso, las pantallas ponen lo programado para él, como si se
+// tocara en el mando (v125.5, CronogramaConPantalla).
 import { VentanaFlotante } from "../../components/VentanaFlotante";
 import { CronogramaConPantalla } from "../../components/CronogramaConPantalla";
 import { marcasAbiertas } from "../../lib/tiemposReales";
@@ -26,6 +26,7 @@ export function VentanaTiempoReal({ data, onCerrar }) {
       {hayPasos ? (
         <CronogramaConPantalla
           conPantalla={Boolean(data.esAnfitrion)}
+          evento={evento}
           horaInicio={evento.cronogramaHoraInicio || "18:00"}
           bloques={evento.cronogramaBloques}
           reales={evento.cronogramaReales}

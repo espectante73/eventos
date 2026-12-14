@@ -42,6 +42,17 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125.5",
+    cambios: [
+      "El mando nuevo de Multimedia (tu boceto, paso 2.1): un botón por cada tiempo del Cronograma («1 · Acreditación», «2 · Cóctel»…), uno por sorpresa y el Piloto automático. Al tocar uno, cada pantalla enseña lo programado para ella y la principal suena: la pista en bucle, el sonido del vídeo o nada.",
+      "Arriba, «Ahora»: el tiempo en que se está y desde qué hora, lo que enseña cada pantalla (la principal, con su altavoz verde) y qué suena. El que se ve va partido en ⏮ | ⏸ / ▶; los tiempos ya pasados llevan su hora real («✓ 19:58»), y el que le falta algo en alguna pantalla lo dice («Falta en la 2»).",
+      "Una sorpresa sale encima del tiempo, que sigue marcado con «Ahora»: tocarlo vuelve a lo suyo. Al acabar la sorpresa, el Piloto automático en todas.",
+      "Tiempo real y el mando, una sola pieza: tocar un tiempo en el mando lo apunta en Tiempo real (el día del evento o en Modo Pruebas), y marcarlo en Tiempo real lo pone en las pantallas. Volver atrás quita las marcas de después.",
+      "Un solo volumen, el de la pantalla principal: ya no se elige aquí cuál suena. Las mesas y el marcador salen con el tiempo que los tiene programados; del marcador, aquí solo se cambia el estilo.",
+      "Mientras llega el paso 2.2, la parte «Audio» sigue ahí: no la uses a la vez, o sonarían las dos.",
+    ],
+  },
+  {
     version: "125.4",
     cambios: [
       "Pantalla principal (tú: «la pantalla elegida como principal distinta al resto… con icono verde audio, las demás icono tachado rojo»): la elegida va en color invertido, como la pestaña abierta, con el altavoz verde; las otras tres, con el altavoz tachado en rojo.",

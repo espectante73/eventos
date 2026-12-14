@@ -150,6 +150,8 @@ export function ProgramacionMultimedia({
   // Al quitar una sorpresa: su vídeo fuera de este ordenador y, si es la que
   // se ve, las pantallas al Logo (PanelVideo).
   alQuitarSorpresa = async () => {},
+  // Tras cargar o quitar una pista: que la pantalla la lea (PanelVideo).
+  alCambiarPistas = null,
   desplazable = null,
 }) {
   const lista = botonesVideo(evento);
@@ -234,6 +236,8 @@ export function ProgramacionMultimedia({
     try {
       await guardarPista(clave, archivo);
       await leerMezclas();
+      // La pantalla de este ordenador la lee ya (v125.5: la principal suena).
+      alCambiarPistas?.();
     } catch (error) {
       preguntar({ titulo: "No se pudo guardar el audio", texto: "Puede que el navegador no tenga sitio para un archivo tan grande.", detalle: error?.message, soloAviso: true });
     }
@@ -242,6 +246,7 @@ export function ProgramacionMultimedia({
     try {
       await borrarPista(clave);
       await leerMezclas();
+      alCambiarPistas?.();
     } catch (error) {
       preguntar({ titulo: "No se pudo eliminar el audio", texto: "Vuelve a probar.", detalle: error?.message, soloAviso: true });
     }

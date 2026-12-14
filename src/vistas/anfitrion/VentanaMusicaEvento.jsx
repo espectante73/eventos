@@ -2068,7 +2068,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       )}
       {parte === "video" && ordenandoBotones && (
         <p className="mt-2 px-1" style={ayudaPanel}>
-          Cada tiempo del Cronograma y cada sorpresa: qué se ve, en qué pantallas y qué suena. Vale para todos los dispositivos; los archivos, en cada ordenador.
+          Cada tiempo del Cronograma y cada sorpresa: qué se ve en cada pantalla y qué suena en la principal. Vale para todos los dispositivos; los archivos, en cada ordenador.
         </p>
       )}
     </div>
@@ -2578,6 +2578,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             persistEvento={data.esAnfitrion ? persistEvento : null}
             editandoBotones={ordenandoBotones}
             desplazable={desplazableVideoRef}
+            marcarTiempoReal={data.marcarTiempoReal}
           />
         </div>
       )}

@@ -110,7 +110,9 @@ export function resumenPantallas(pantallas = {}, videos = [], version = null) {
     // La llamada a las mesas: la de la que suena o, si no, la primera que
     // tiene los nombres. Y las que no los tienen (las de antes no lo dicen:
     // ya avisa la versión).
-    mesas: (lista.find((p) => p.sonido && p.mesas) || lista.find((p) => p.mesas))?.mesas || null,
+    // Con el mando por tiempos no todas enseñan las mesas (v125.5): primero,
+    // una que las está enseñando.
+    mesas: (lista.find((p) => p.mesas?.indice != null) || lista.find((p) => p.sonido && p.mesas) || lista.find((p) => p.mesas))?.mesas || null,
     sinNombres: lista.filter((p) => p.mesas === null).map((p) => p.numero ?? null),
     // El marcador: en qué pantalla y con qué estilo, según la que suena o
     // la primera que lo cuenta (null: ninguna tiene los nombres).
@@ -176,7 +178,8 @@ export function esperaHasta(a, ahora = Date.now()) {
 // (vídeo en su punto, pausa, mesas, marcador y sonido). Se cuentan, no se
 // miran relojes: los de los ordenadores no tienen por qué coincidir. La
 // recién abierta (turno 0) también se pone con las demás.
-const ORDENES_QUE_CUENTAN = ["poner", "mesas", "terminarMesas", "marcador", "sonido", "pausa", "reanudar", "principio", "volumen", "silencio"];
+// «momento» y «estiloMarcador», las del mando por tiempos (v125.5).
+const ORDENES_QUE_CUENTAN = ["poner", "mesas", "terminarMesas", "marcador", "sonido", "pausa", "reanudar", "principio", "volumen", "silencio", "momento", "estiloMarcador"];
 export const cuentaLaOrden = (accion) => ORDENES_QUE_CUENTAN.includes(accion);
 // Cuánto después de verse una orden se apunta: así, quien la cuenta ya la
 // enseña, y la que la copie no copia lo de antes.
