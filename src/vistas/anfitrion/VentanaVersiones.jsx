@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125.2",
+    cambios: [
+      "Programación, primero la pantalla (tú: «lo primero sería elegir la pantalla… ¿qué es lo que se ve? ¿qué es lo que se oye?»). Al abrir un tiempo salen los números de las pantallas, cada uno con lo que enseña debajo; el elegido se pinta en color invertido de la Apariencia puesta y, pegado a él, su recuadro: «Se ve» (Vídeo, Mesas, Marcador o Piloto) y su archivo.",
+      "La pantalla principal (tú: «se elige una vez para toda la noche… el ordenador más potente, el que da el sonido»), arriba de todo. Solo ella suena: su recuadro dice «Con sonido» en verde y trae «Se oye» (Pista, Del vídeo o Nada); las demás, «Sin sonido» en rojo y «Suena la principal». «Del vídeo» solo vale si la principal enseña un vídeo.",
+      "Las sorpresas, igual: en cada pantalla, su «Vídeo» o «Sigue igual» (lo que ya se veía). El Piloto automático, uno para todas, suena en la principal. Lo ya elegido en la 125 se respeta.",
+    ],
+  },
+  {
     version: "125.1",
     cambios: [
       "Ajuste (tú: «dentro de Audio, Mezcla indica una mezcla de audio»; «¿ese botón es Solo audio?»): en Programación, el audio suelto de un tiempo o una sorpresa pasa a llamarse «Solo audio»: «Audio: Solo audio · Del vídeo · Ninguno». Es el mismo de antes; lo ya elegido no cambia.",

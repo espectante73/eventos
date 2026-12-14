@@ -203,6 +203,10 @@ CREATE TABLE public.evento (
     -- dispositivos. Vacío = los de fábrica. Público: no es nada personal.
     -- Sin «not null» (1.7.7).
     "botonesVideo" jsonb,
+    -- La pantalla principal de Multimedia (v125.2, él): una para toda la
+    -- noche, el ordenador más potente, el ÚNICO que suena
+    -- (lib/programacion.js). Vacío = la 1. Público: no es nada personal.
+    "pantallaPrincipal" integer,
     CONSTRAINT evento_id_check CHECK (id)
 );
 

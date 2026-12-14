@@ -94,6 +94,65 @@ export const TEMA_POR_DEFECTO = "anodizado";
 // «PANTALLA ABIERTA». Una sola pieza: VentanaMusicaEvento y PanelVideo.
 export const ENCENDIDO_ROJO = { background: "linear-gradient(180deg, #A63B45, #7E2630)", border: "1px solid rgba(255,255,255,0.22)" };
 export const LETRA_SOBRE_ROJO = "#F2EDE3";
+
+// La TECLA del mando, la que sobresale (v20.15): sobre chasis claro se ve
+// porque es MÁS blanca que el fondo y lleva su canto marcado; sobre metal
+// oscuro, porque es más clara. Una sola pieza: el mando
+// (VentanaMusicaEvento) y el recuadro invertido de Programación.
+export function teclaDeChasis(claro, activa, { oro, borde } = {}) {
+  return claro
+    ? {
+        background: activa
+          ? "linear-gradient(180deg, #FFFFFF 0%, #F6F1E6 48%, #D8CDB6 100%)"
+          : "linear-gradient(180deg, #FDFBF6 0%, #EDE7DA 48%, #CFC5AE 100%)",
+        boxShadow: activa
+          ? "inset 0 1px 0 rgba(255,255,255,1), inset 0 -2px 4px rgba(90,74,44,0.28), 0 6px 14px rgba(70,58,36,0.30)"
+          : "inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -2px 3px rgba(90,74,44,0.2), 0 4px 10px rgba(70,58,36,0.22)",
+        border: `1px solid ${activa ? oro : borde || "rgba(120, 92, 40, 0.34)"}`,
+      }
+    : {
+        background: activa
+          ? "linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.17) 45%, rgba(0,0,0,0.14) 100%)"
+          : "linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.09) 45%, rgba(0,0,0,0.18) 100%)",
+        boxShadow: activa
+          ? "inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 3px rgba(0,0,0,0.42), 0 6px 16px rgba(0,0,0,0.5)"
+          : "inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -2px 3px rgba(0,0,0,0.36), 0 4px 12px rgba(0,0,0,0.4)",
+        border: `1px solid ${activa ? oro : borde || "rgba(255,255,255,0.14)"}`,
+      };
+}
+
+// Lo elegido, en COLOR INVERTIDO de la Apariencia puesta (v125.2, él: «color
+// invertido de la apariencia seleccionada»; boceto 3): el color de la letra
+// pasa a fondo y el del chasis a letra. Dentro, las teclas de la familia
+// contraria: sobre un tema claro, el recuadro es oscuro, y al revés.
+export function invertido(P) {
+  const claro = !!P.claro;
+  const oro = claro ? "#D9B778" : "#7A5C24";
+  const tenue = claro ? "rgba(246, 238, 220, 0.62)" : "rgba(20, 22, 20, 0.6)";
+  return {
+    fondo: P.texto,
+    letra: claro ? "#FFFDF6" : P.oscuro,
+    oro,
+    tenue,
+    // La opción elegida, del color del tema (clara sobre lo oscuro, oscura
+    // sobre lo claro); las demás, teclas de la familia contraria.
+    tecla: (activa) =>
+      claro
+        ? teclaDeChasis(activa, activa, { oro })
+        : activa
+          ? { background: P.oscuro, border: `1px solid ${P.oscuro}`, boxShadow: "0 4px 10px rgba(0,0,0,0.35)" }
+          : teclaDeChasis(true, false),
+    letraTecla: (activa) => (activa ? P.texto : tenue),
+  };
+}
+
+// Si una pantalla suena o no (v125.2, él: «si tiene audio o no, mejor con
+// icono rojo verde con check»), con cualquier acabado. El altavoz sobre lo
+// invertido, un verde más vivo: el de la pastilla se apaga sobre lo oscuro.
+export const CON_SONIDO = "#2F8A4C";
+export const SIN_SONIDO = "#B3261E";
+export const ALTAVOZ_VIVO = "#3FB560";
+
 export const CLAVE_TEMA = "musica-evento-tema";
 // Clave con la que se guarda una imagen de fondo propia en el mismo
 // almacén que las pistas (lib/almacenPistas.js) -- una imagen puede

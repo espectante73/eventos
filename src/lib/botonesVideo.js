@@ -51,8 +51,9 @@ export function botonesVideo(evento) {
     if (!clave || vistos.has(clave)) continue;
     vistos.add(clave);
     // Con su programación, si la tiene (v125, lib/programacion.js): sin
-    // esto, reordenar o renombrar la borraría.
-    const programa = Object.fromEntries(["pantallas", "audio"].filter((k) => b?.[k] !== undefined).map((k) => [k, b[k]]));
+    // esto, reordenar o renombrar la borraría. `pantallas`, la de la v125;
+    // `imagenes`, la de la v125.2.
+    const programa = Object.fromEntries(["imagenes", "pantallas", "audio"].filter((k) => b?.[k] !== undefined).map((k) => [k, b[k]]));
     lista.push({ clave, titulo: limpiar(b?.titulo) || deFabrica(clave) || "Vídeo", ...programa });
   }
   for (const b of BOTONES_DE_FABRICA) if (DE_LA_APP.has(b.clave) && !vistos.has(b.clave)) lista.push({ ...b });

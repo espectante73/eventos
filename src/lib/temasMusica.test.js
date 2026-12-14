@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { leerAspecto, guardarAspecto, fusionarOrden, PANELES, PANELES_VIDEO, TEMA_POR_DEFECTO } from "./temasMusica";
+import { leerAspecto, guardarAspecto, fusionarOrden, PANELES, PANELES_VIDEO, TEMA_POR_DEFECTO, TEMAS_MUSICA, invertido, teclaDeChasis } from "./temasMusica";
 
 describe("leerAspecto", () => {
   beforeEach(() => localStorage.clear());
@@ -69,5 +69,23 @@ describe("fusionarOrden", () => {
   it("cambia de sitio los que se ven y deja quietos los que no", () => {
     expect(fusionarOrden(["pantalla", "botones", "sonido", "videos"], ["botones", "pantalla", "videos"])).toEqual(["botones", "pantalla", "sonido", "videos"]);
     expect(fusionarOrden(["bloques", "reproductor", "volumen", "pistas"], ["volumen", "bloques", "reproductor"])).toEqual(["volumen", "bloques", "reproductor", "pistas"]);
+  });
+});
+
+// v125.2 (él: «color invertido de la apariencia seleccionada»; boceto 3).
+describe("invertido: lo elegido, en color invertido de la Apariencia", () => {
+  it("la letra pasa a fondo y el chasis a letra; dentro, las teclas de la familia contraria", () => {
+    const oscuro = invertido(TEMAS_MUSICA.anodizado);
+    expect([oscuro.fondo, oscuro.letra]).toEqual(["#F2EDE3", "#12201A"]);
+    // Recuadro claro: la elegida, oscura como el chasis; las demás, claras.
+    expect(oscuro.tecla(true).background).toBe("#12201A");
+    expect(oscuro.tecla(false)).toEqual(teclaDeChasis(true, false));
+    const claro = invertido(TEMAS_MUSICA.champan);
+    expect([claro.fondo, claro.letra]).toEqual(["#2E2618", "#FFFDF6"]);
+    // Recuadro oscuro: la elegida, clara; las demás, oscuras.
+    expect(claro.tecla(true)).toEqual(teclaDeChasis(true, true, { oro: claro.oro }));
+    expect(claro.tecla(false)).toEqual(teclaDeChasis(false, false));
+    // La letra de la elegida, la del tema: se lee sobre su tecla.
+    expect(claro.letraTecla(true)).toBe("#2E2618");
   });
 });

@@ -410,12 +410,13 @@ describe("la página de Música", () => {
   // v125 (paso 1 de la reforma de Multimedia): «Programación»
   // (ProgramacionMultimedia, dentro de PanelVideo) sustituye a «Ordenar
   // botones» (v120). Tiempos del Cronograma («1 · Recepción»),
-  // sorpresas y Piloto automático; una sola fila abierta.
-  it("«Programación»: los tiempos del Cronograma con su número, una fila abierta, y lo elegido guardado en su paso", async () => {
+  // sorpresas y Piloto automático; una sola fila abierta. v125.2: primero
+  // la pantalla, y la principal, una para toda la noche (la que suena).
+  it("«Programación»: primero la pantalla; lo de cada una, guardado en su paso; la principal, la única que suena", async () => {
     conCerrojos(true);
     const guardados = [];
     function ConEvento() {
-      const [evento, setEvento] = useState({ ...data.evento, botonesVideo: null });
+      const [evento, setEvento] = useState({ ...data.evento, botonesVideo: null, pantallaPrincipal: null });
       const persistEvento = (e) => {
         guardados.push(e);
         setEvento(e);
@@ -428,44 +429,68 @@ describe("la página de Música", () => {
     });
     await soloMando();
     const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-    await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
-    const panel = document.body.querySelector("[data-menu-panel]");
+    const de = (selector) => document.body.querySelector(selector);
+    await pulsar(de('[aria-label="Apariencia"]'));
+    const panel = de("[data-menu-panel]");
     await pulsar([...panel.querySelectorAll("[data-parte-aspecto] button")].find((b) => b.textContent.trim() === "Vídeo"));
-    expect(document.body.querySelector("[data-programacion]")).toBeNull();
+    expect(de("[data-programacion]")).toBeNull();
     expect(panel.querySelector("[data-ordenar-botones]").textContent).toContain("Programación");
     await pulsar(panel.querySelector("[data-ordenar-botones]"));
     // Mientras se programa, la rejilla no está: nada se pone sin querer.
-    expect(document.body.querySelector("[data-boton-video]")).toBeNull();
+    expect(de("[data-boton-video]")).toBeNull();
     const filas = (grupo) => [...document.body.querySelectorAll(`[data-grupo-programacion="${grupo}"] [data-abrir-pieza]`)].map((b) => b.querySelector("span").textContent);
     expect(filas("tiempos")).toEqual(["1 · Recepción", "2 · Cóctel", "3 · Baile"]);
     expect(filas("sorpresas")).toEqual(["Fotos 1", "Fotos 2"]);
     expect(filas("piloto")).toEqual(["Piloto automático"]);
+    // La principal, de entrada la 1.
+    expect(de('[data-principal="1"]').getAttribute("aria-pressed")).toBe("true");
+    expect(de("[data-falta-sql-principal]")).toBeNull();
     // Plegadas, cada una dice en una línea qué se ve, dónde y qué suena.
-    expect(document.body.querySelector('[data-pieza="tiempo:1"] [data-resumen-pieza]').textContent).toBe("Piloto · Todas · Solo audio");
+    const resumenDe = (id) => de(`[data-pieza="${id}"] [data-resumen-pieza]`).textContent;
+    expect(resumenDe("tiempo:1")).toBe("Piloto en todas · Pista");
     // Una sola abierta.
-    await pulsar(document.body.querySelector('[data-abrir-pieza="tiempo:1"]'));
-    await pulsar(document.body.querySelector('[data-abrir-pieza="sorpresa:fotos1"]'));
+    await pulsar(de('[data-abrir-pieza="tiempo:1"]'));
+    await pulsar(de('[data-abrir-pieza="sorpresa:fotos1"]'));
     expect([...document.body.querySelectorAll("[data-pieza-abierta]")].map((d) => d.dataset.piezaAbierta)).toEqual(["sorpresa:fotos1"]);
-    // Un tiempo: imagen, pantallas y audio, guardados DENTRO de su paso.
-    await pulsar(document.body.querySelector('[data-abrir-pieza="tiempo:1"]'));
-    await pulsar(document.body.querySelector('[data-opcion="imagen-1-video"]'));
-    await pulsar(document.body.querySelector('[data-opcion="pantalla-1-4"]'));
-    await pulsar(document.body.querySelector('[data-opcion="audio-1-video"]'));
-    const bloques = guardados.at(-1).cronogramaBloques;
-    expect(bloques[1]).toEqual({ texto: "Cóctel", duracionMin: 30, programa: { clave: "1", imagen: "video", pantallas: [1, 2, 3], audio: "video" } });
+    // Abierta: los números de las pantallas y, pegado, el recuadro de la
+    // principal, con sonido.
+    await pulsar(de('[data-abrir-pieza="tiempo:1"]'));
+    const recuadro = () => de('[data-pieza-abierta="tiempo:1"] [data-recuadro-pantalla]');
+    expect(recuadro().dataset.recuadroPantalla).toBe("1");
+    expect(recuadro().textContent).toContain("Principal");
+    expect(recuadro().querySelector("[data-sonido-pantalla]").dataset.sonidoPantalla).toBe("si");
+    expect(de('[data-pantalla-pieza="1-1"]').getAttribute("aria-pressed")).toBe("true");
+    // Lo que se ve en la 1 y lo que suena, guardado DENTRO de su paso.
+    await pulsar(de('[data-opcion="imagen-1-1-video"]'));
+    await pulsar(de('[data-opcion="audio-1-video"]'));
+    let bloques = guardados.at(-1).cronogramaBloques;
+    expect(bloques[1]).toEqual({ texto: "Cóctel", duracionMin: 30, programa: { clave: "1", imagenes: { 1: "video", 2: "piloto", 3: "piloto", 4: "piloto" }, audio: "video" } });
     expect(bloques.map((b) => b.programa.clave)).toEqual(["0", "1", "2"]);
-    expect(document.body.querySelector('[data-pieza="tiempo:1"] [data-resumen-pieza]').textContent).toBe("Vídeo · 1 2 3 · Del vídeo");
-    // En el ordenador, su archivo, justo debajo de lo que lo pide: el
-    // vídeo bajo la Imagen y, sin audio suelto, ninguno bajo el Audio.
-    expect(document.body.querySelector('[data-archivo="video-1"]').textContent).toBe("Sin cargar");
-    expect(document.body.querySelector('[data-archivo="audio-1"]')).toBeNull();
-    const rotulos = [...document.body.querySelector('[data-pieza-abierta="tiempo:1"]').children].map((l) => l.firstChild.textContent);
-    expect(rotulos).toEqual(["Imagen", "Archivo", "Pantallas", "Audio"]);
-    // Sin pantallas, no se guarda y lo dice.
-    const cuantos = guardados.length;
-    for (const n of [1, 2, 3]) await pulsar(document.body.querySelector(`[data-opcion="pantalla-1-${n}"]`));
-    expect(guardados).toHaveLength(cuantos + 2);
-    expect(document.body.querySelector("[data-aviso-programacion]").textContent).toBe("Elige al menos una pantalla: sin ninguna, no se vería en ningún sitio.");
+    expect(resumenDe("tiempo:1")).toBe("Vídeo en la 1 · Del vídeo");
+    // En el ordenador, su archivo, justo debajo de lo que lo pide: el vídeo
+    // bajo «Se ve» y, sin pista, ninguno bajo «Se oye».
+    expect(recuadro().querySelector('[data-archivo="video-1"]').textContent).toBe("Sin cargar");
+    expect(recuadro().querySelector('[data-archivo="audio-1"]')).toBeNull();
+    expect([...recuadro().children].slice(1).map((l) => l.firstChild.textContent)).toEqual(["Se ve", "Archivo", "Se oye"]);
+    // Otra pantalla: su recuadro, sin sonido y sin «Se oye».
+    await pulsar(de('[data-pantalla-pieza="1-3"]'));
+    expect(recuadro().dataset.recuadroPantalla).toBe("3");
+    expect(recuadro().querySelector("[data-sonido-pantalla]").dataset.sonidoPantalla).toBe("no");
+    expect(recuadro().querySelector('[data-opcion^="audio-"]')).toBeNull();
+    expect(recuadro().querySelector("[data-suena-principal]").textContent).toBe("Suena la principal (la 1).");
+    await pulsar(de('[data-opcion="imagen-1-3-mesas"]'));
+    expect(guardados.at(-1).cronogramaBloques[1].programa.imagenes[3]).toBe("mesas");
+    expect(de('[data-pantalla-pieza="1-3"]').textContent).toBe("3Mesas");
+    // Quitarle el vídeo a la principal: suena la pista, y lo dice.
+    await pulsar(de('[data-pantalla-pieza="1-1"]'));
+    await pulsar(de('[data-opcion="imagen-1-1-piloto"]'));
+    expect(guardados.at(-1).cronogramaBloques[1].programa.audio).toBe("mezcla");
+    expect(de("[data-aviso-programacion]").textContent).toBe("El audio pasa a «Pista»: la pantalla principal (la 1) ya no enseña un vídeo.");
+    // La principal pasa a la 2: guardada en el evento, y ahora suena ella.
+    await pulsar(de('[data-principal="2"]'));
+    expect(guardados.at(-1).pantallaPrincipal).toBe(2);
+    expect(recuadro().querySelector("[data-sonido-pantalla]").dataset.sonidoPantalla).toBe("no");
+    expect(recuadro().querySelector("[data-suena-principal]").textContent).toBe("Suena la principal (la 2).");
     vista.desmontar();
   });
 
@@ -515,7 +540,7 @@ describe("la página de Música", () => {
     expect(guardados.at(-1).map((b) => b.clave)).toEqual(["logo", "fotos2", "fotos1", "mesas", "marcador"]);
     // Sus pantallas y su audio, en su botón.
     await pulsar(document.body.querySelector('[data-opcion="audio-fotos2-ninguno"]'));
-    expect(guardados.at(-1).find((b) => b.clave === "fotos2")).toMatchObject({ pantallas: [1, 2, 3, 4], audio: "ninguno" });
+    expect(guardados.at(-1).find((b) => b.clave === "fotos2")).toMatchObject({ imagenes: { 1: "video", 2: "video", 3: "video", 4: "video" }, audio: "ninguno" });
     // Añadir: al final y ya abierta.
     await pulsar(document.body.querySelector("[data-anadir-sorpresa]"));
     const nueva = guardados.at(-1).at(-1);
@@ -539,7 +564,7 @@ describe("la página de Música", () => {
     vista.desmontar();
   });
 
-  it("«Programación» sin el SQL de la v120: lo dice y no guarda las sorpresas", async () => {
+  it("«Programación» sin el SQL de la v120 ni el de la v125.2: lo dice y no guarda las sorpresas ni la principal", async () => {
     conCerrojos(true);
     const guardados = [];
     let vista;
@@ -555,6 +580,10 @@ describe("la página de Música", () => {
     expect(document.body.querySelector("[data-aviso-programacion]").textContent).toContain("Falta subir el SQL de la versión 120");
     await pulsar(document.body.querySelector('[data-abrir-pieza="sorpresa:fotos2"]'));
     await pulsar(document.body.querySelector('[data-mover-sorpresa="fotos2-antes"]'));
+    // Sin el de la v125.2, la principal es la 1 y no se cambia: lo dice.
+    expect(document.body.querySelector("[data-falta-sql-principal]").textContent).toContain("Falta subir el SQL de la versión 125.2");
+    await pulsar(document.body.querySelector('[data-principal="3"]'));
+    expect(document.body.querySelector('[data-principal="1"]').getAttribute("aria-pressed")).toBe("true");
     expect(guardados).toEqual([]);
     vista.desmontar();
   });

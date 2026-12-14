@@ -122,6 +122,7 @@ import {
   fusionarOrden,
   ENCENDIDO_ROJO,
   LETRA_SOBRE_ROJO,
+  teclaDeChasis,
 } from "../../lib/temasMusica";
 
 // Qué decir de cada estado del canal de Realtime. El icono de wifi
@@ -1317,6 +1318,9 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     oroRelleno: T.oroRelleno,
     mando: T.mando,
     oscuro: T.oscuro,
+    // Claro u oscuro: lo necesita el color invertido (invertido(P),
+    // lib/temasMusica.js).
+    claro,
   };
   const RELIEVE = claro
     ? "inset 0 1px 0 rgba(255,255,255,0.55), 0 8px 20px rgba(90,74,44,0.18)"
@@ -1328,33 +1332,10 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // abajo) + filo de luz en el borde superior y filo oscuro en el
   // inferior. Eso es literalmente un bisel, y es lo que separa "botón
   // de metal" de "rectángulo de color".
-  const tecla = (activa) =>
-    claro
-      ? {
-          // Sobre chasis claro, una tecla se ve porque es MÁS blanca
-          // que el fondo y lleva su propio canto marcado -- al revés
-          // que sobre metal oscuro, donde se ve porque es más clara.
-          background: conFoto
-            ? materialTecla(activa)
-            : activa
-              ? "linear-gradient(180deg, #FFFFFF 0%, #F6F1E6 48%, #D8CDB6 100%)"
-              : "linear-gradient(180deg, #FDFBF6 0%, #EDE7DA 48%, #CFC5AE 100%)",
-          boxShadow: activa
-            ? "inset 0 1px 0 rgba(255,255,255,1), inset 0 -2px 4px rgba(90,74,44,0.28), 0 6px 14px rgba(70,58,36,0.30)"
-            : "inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -2px 3px rgba(90,74,44,0.2), 0 4px 10px rgba(70,58,36,0.22)",
-          border: `1px solid ${activa ? T.oro : T.bordePanel}`,
-        }
-      : {
-          background: conFoto
-            ? materialTecla(activa)
-            : activa
-              ? "linear-gradient(180deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.17) 45%, rgba(0,0,0,0.14) 100%)"
-              : "linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.09) 45%, rgba(0,0,0,0.18) 100%)",
-          boxShadow: activa
-            ? "inset 0 1px 0 rgba(255,255,255,0.55), inset 0 -2px 3px rgba(0,0,0,0.42), 0 6px 16px rgba(0,0,0,0.5)"
-            : "inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -2px 3px rgba(0,0,0,0.36), 0 4px 12px rgba(0,0,0,0.4)",
-          border: `1px solid ${activa ? T.oro : "rgba(255,255,255,0.14)"}`,
-        };
+  const tecla = (activa) => ({
+    ...teclaDeChasis(claro, activa, { oro: T.oro, borde: claro ? T.bordePanel : undefined }),
+    ...(conFoto ? { background: materialTecla(activa) } : {}),
+  });
 
   // HUECO: lo contrario -- una zona rehundida en el chasis, como el
   // visor de un equipo. Sombra hacia DENTRO y un filo claro abajo (la

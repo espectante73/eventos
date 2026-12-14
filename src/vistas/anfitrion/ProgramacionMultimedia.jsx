@@ -2,37 +2,48 @@
 // el tiempo real»; lib/programacion.js). Sustituye a «Ordenar botones»
 // (v120) y, como él, solo la ve el anfitrión.
 //
-// Tres grupos (él: «1 · Acreditación», «2 · Cóctel»…; «Programación», lo
+// Cuatro grupos (él: «1 · Acreditación», «2 · Cóctel»…; «Programación», lo
 // programado frente al Piloto automático):
+// - Pantalla principal: una para toda la noche, la que suena (v125.2, él).
 // - Tiempos: los pasos del Cronograma, en su orden. Se nombran y se añaden
 //   allí, no aquí: una sola lista (norma 1.2.7).
 // - Sorpresas: los vídeos sueltos; se añaden, renombran, ordenan y quitan.
 // - Piloto automático: el Logo, uno para todas las pantallas.
-// Cada fila, plegada, dice en una línea qué se ve, dónde y qué suena; abierta
-// (una sola a la vez), sus opciones, una línea cada una. En el ordenador,
-// además, sus archivos: se guardan en ESE ordenador (lib/almacenPistas.js),
-// el vídeo con PanelVideo (avisa a la pantalla) y el audio aquí.
+// Cada fila, plegada, dice en una línea qué se ve, dónde y qué suena.
+// Abierta (una sola a la vez), PRIMERO LA PANTALLA (v125.2, él; boceto 3):
+// sus números en fila y, pegado debajo del elegido, su recuadro en color
+// invertido de la Apariencia (invertido(P), lib/temasMusica.js) con «Se ve»
+// y, en la principal, «Se oye». En el ordenador, además, sus archivos: se
+// guardan en ESE ordenador (lib/almacenPistas.js), el vídeo con PanelVideo
+// (avisa a la pantalla) y la pista aquí.
 //
 // Este paso solo programa: el mando sigue como estaba hasta el siguiente.
 import { useEffect, useState } from "react";
-import { Upload, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus } from "lucide-react";
+import { Upload, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus, Check, X, Volume1 } from "lucide-react";
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "../../components/PreguntaSeguridad";
 import { guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { MAX_TITULO_BOTON, botonesVideo, faltaSqlBotonesVideo, renombrarBoton, quitarBoton } from "../../lib/botonesVideo";
 import { NUMEROS_PANTALLA } from "../../lib/pantallas";
+import { invertido, CON_SONIDO, SIN_SONIDO, ALTAVOZ_VIVO, LETRA_SOBRE_ROJO } from "../../lib/temasMusica";
 import {
-  IMAGENES,
+  IMAGEN_VIDEO,
+  AUDIO_VIDEO,
   AUDIOS,
   AUDIOS_PILOTO,
   tiemposDe,
   sorpresasDe,
   pilotoDe,
+  pantallaPrincipalDe,
+  faltaSqlPrincipal,
   cambiarTiempo,
   cambiarBoton,
+  cambiarPrincipal,
   moverSorpresa,
   ordenarSorpresas,
   anadirSorpresa,
-  pideVideo,
+  imagenesPosibles,
+  textoImagen,
+  suenaEn,
   pideMezcla,
   resumen,
 } from "../../lib/programacion";
@@ -40,9 +51,12 @@ import { useOrdenArrastrable } from "../../lib/useOrdenArrastrable";
 import { useGuardarAlCerrar } from "../../lib/useGuardarAlCerrar";
 
 export const TEXTO_SIN_SQL_BOTONES = "Falta subir el SQL de la versión 120: hasta entonces, los cambios de las sorpresas no se guardan.";
-// La columna de los rótulos («Imagen», «Pantallas», «Audio»): la misma en
-// todas las líneas, para que las opciones empiecen a la misma altura.
+export const TEXTO_SIN_SQL_PRINCIPAL = "Falta subir el SQL de la versión 125.2: hasta entonces, la principal es la 1 y no se puede cambiar.";
+// La columna de los rótulos («Nombre», «Se oye»…): la misma en todas las
+// líneas, para que las opciones empiecen a la misma altura. Dentro del
+// recuadro, más estrecha: ahí van cuatro opciones en una línea (norma 1.2.6).
 const ANCHO_ROTULO = 76;
+const ANCHO_ROTULO_RECUADRO = 58;
 
 // El nombre de una sorpresa o del Logo: se guarda al salir del campo o con
 // Intro, y también al cerrar (trampa 2.4); Esc lo deja como estaba.
@@ -100,14 +114,26 @@ export function ProgramacionMultimedia({
 }) {
   const lista = botonesVideo(evento);
   const bloques = Array.isArray(evento?.cronogramaBloques) ? evento.cronogramaBloques : [];
+  const principal = pantallaPrincipalDe(evento);
   const tiempos = tiemposDe(evento);
   const piloto = pilotoDe(evento);
   const sinSql = faltaSqlBotonesVideo(evento);
+  const sinSqlPrincipal = faltaSqlPrincipal(evento);
+  const inv = invertido(P);
+  // El altavoz sobre las teclas del chasis: sobre las oscuras, el verde vivo.
+  const altavoz = P.claro ? CON_SONIDO : ALTAVOZ_VIVO;
   const [abierta, setAbierta] = useState(null);
+  // La pantalla cuyo recuadro se ve en la fila abierta; al abrir, la
+  // principal (la que suena).
+  const [pantallaVista, setPantallaVista] = useState(null);
   const [aviso, setAviso] = useState("");
-  const alternar = (id) => setAbierta((a) => (a === id ? null : id));
+  const abrir = (id) => {
+    setAbierta(id);
+    setPantallaVista(null);
+  };
+  const alternar = (id) => abrir(abierta === id ? null : id);
 
-  // Los audios sueltos («Solo audio») guardados en ESTE ordenador.
+  // Los audios sueltos («Pista») guardados en ESTE ordenador.
   const [mezclas, setMezclas] = useState({});
   const leerMezclas = () =>
     leerTodasLasPistas()
@@ -118,7 +144,7 @@ export function ProgramacionMultimedia({
   }, [esTactil]);
 
   const guardarTiempo = (indice, cambios) => {
-    const r = cambiarTiempo(bloques, indice, cambios);
+    const r = cambiarTiempo(bloques, indice, cambios, principal);
     setAviso(r.aviso);
     if (r.bloques !== bloques) persistEvento({ ...evento, cronogramaBloques: r.bloques });
   };
@@ -134,11 +160,20 @@ export function ProgramacionMultimedia({
     persistEvento({ ...evento, botonesVideo: r.lista });
     return true;
   };
-  const guardarBoton = (clave, cambios) => guardarLista(cambiarBoton(lista, clave, cambios));
+  const guardarBoton = (clave, cambios) => guardarLista(cambiarBoton(lista, clave, cambios, principal));
   const quitarSorpresa = async (clave) => {
     if (!guardarLista(quitarBoton(lista, clave))) return;
-    setAbierta(null);
+    abrir(null);
     await alQuitarSorpresa(clave);
+  };
+  const elegirPrincipal = (n) => {
+    if (sinSqlPrincipal) {
+      setAviso(TEXTO_SIN_SQL_PRINCIPAL);
+      return;
+    }
+    const r = cambiarPrincipal(evento, n);
+    setAviso(r.aviso);
+    if (r.cambios) persistEvento({ ...evento, ...r.cambios });
   };
 
   // El arrastre de las sorpresas (lib/useOrdenArrastrable.js, el de «Mover
@@ -174,14 +209,19 @@ export function ProgramacionMultimedia({
 
   // ---------- Las piezas de cada línea ----------
 
-  const linea = (rotulo, contenido) => (
+  // Sobre el chasis (NORMAL) o dentro del recuadro invertido (INVERTIDA):
+  // los mismos pasos, sus colores y su medida.
+  const NORMAL = { texto: P.texto, tenue: P.tenue, tecla, letraTecla: (a) => (a ? P.texto : P.tenue), ancho: ANCHO_ROTULO, compacta: false };
+  const INVERTIDA = { texto: inv.letra, tenue: inv.tenue, tecla: inv.tecla, letraTecla: inv.letraTecla, ancho: ANCHO_ROTULO_RECUADRO, compacta: true };
+
+  const linea = (rotulo, contenido, pal = NORMAL) => (
     <div className="flex items-center gap-2">
-      <span style={{ ...etiqueta, width: ANCHO_ROTULO, flexShrink: 0 }}>{rotulo}</span>
+      <span style={{ ...etiqueta, color: pal.tenue, width: pal.ancho, flexShrink: 0 }}>{rotulo}</span>
       {contenido}
     </div>
   );
 
-  const opcion = (dato, texto, activa, onClick) => (
+  const opcion = (dato, texto, activa, onClick, pal = NORMAL, apagada = false) => (
     <button
       key={dato}
       data-opcion={dato}
@@ -191,41 +231,31 @@ export function ProgramacionMultimedia({
       style={{
         minHeight: 38,
         minWidth: 38,
-        padding: "0 10px",
+        padding: pal.compacta ? "0 6px" : "0 10px",
         borderRadius: 10,
         transition: SUAVE,
-        ...tecla(activa),
-        color: activa ? P.texto : P.tenue,
+        ...pal.tecla(activa),
+        color: pal.letraTecla(activa),
+        opacity: apagada ? 0.35 : 1,
         fontWeight: 600,
-        fontSize: M.texto,
+        fontSize: pal.compacta ? M.texto - 1 : M.texto,
         whiteSpace: "nowrap",
       }}
     >
       {texto}
     </button>
   );
-  const opciones = (grupo, posibles, actual, alElegir) => (
-    <div className="flex gap-1.5 min-w-0">
-      {posibles.map((o) => opcion(`${grupo}-${o.clave}`, o.texto, actual === o.clave, () => alElegir(o.clave)))}
-    </div>
-  );
-  // Las pantallas: se marcan y desmarcan; al menos una.
-  const casillasPantallas = (pieza, alCambiar) => (
-    <div className="flex gap-1.5 min-w-0">
-      {NUMEROS_PANTALLA.map((n) => {
-        const activa = pieza.pantallas.includes(n);
-        return opcion(`pantalla-${pieza.clave}-${n}`, n, activa, () =>
-          alCambiar({ pantallas: activa ? pieza.pantallas.filter((x) => x !== n) : [...pieza.pantallas, n] })
-        );
-      })}
+  const opciones = (grupo, posibles, actual, alElegir, pal = NORMAL, apagada = () => false) => (
+    <div className="flex gap-1 min-w-0">
+      {posibles.map((o) => opcion(`${grupo}-${o.clave}`, o.texto, actual === o.clave, () => alElegir(o.clave), pal, apagada(o.clave)))}
     </div>
   );
 
   // Un archivo de este ordenador: la papelera delante, lejos del pulgar
   // (v117, su boceto 2), y fuera de la etiqueta: tocarla no abre el selector.
-  const archivo = ({ tipo, rotulo, pieza, nombre, accept, onElegir, onQuitar }) =>
+  const archivo = ({ tipo, pieza, nombre, accept, onElegir, onQuitar, pal }) =>
     linea(
-      rotulo,
+      "Archivo",
       <div className="flex-1 min-w-0 flex items-center gap-2">
         <span className="flex items-center justify-center" style={{ width: TAMANO_BOTON_QUITAR, flexShrink: 0 }}>
           {nombre && (
@@ -243,51 +273,148 @@ export function ProgramacionMultimedia({
           )}
         </span>
         <label className="flex-1 min-w-0 flex items-center gap-2" style={{ fontSize: M.texto, cursor: "pointer" }}>
-          <span data-archivo={`${tipo}-${pieza.clave}`} className="truncate flex-1" style={{ color: nombre ? P.texto : P.tenue }}>
+          <span data-archivo={`${tipo}-${pieza.clave}`} className="truncate flex-1" style={{ color: nombre ? pal.texto : pal.tenue }}>
             {nombre || "Sin cargar"}
           </span>
-          <span className="flex items-center gap-1 px-3 py-1.5" style={{ borderRadius: 10, ...tecla(false), color: P.texto, flexShrink: 0 }}>
+          <span className="flex items-center gap-1 px-3 py-1.5" style={{ borderRadius: 10, ...pal.tecla(false), color: pal.texto, flexShrink: 0 }}>
             <Upload size={14} /> Elegir
           </span>
           <input type="file" accept={accept} className="hidden" onChange={(e) => onElegir(e.target.files?.[0])} />
         </label>
-      </div>
+      </div>,
+      pal
     );
 
-  // Cada archivo, justo debajo de lo que lo pide (v125.1, él): «Archivo»
-  // bajo la Imagen (o el Nombre) y bajo el Audio. En el móvil no se cargan:
-  // una nota al pie lo dice.
-  const archivoVideo = (pieza) =>
+  // Cada archivo, justo debajo de lo que lo pide (v125.1, él): el vídeo bajo
+  // «Se ve» y la pista bajo «Se oye». En el móvil no se cargan: una nota al
+  // pie lo dice.
+  const archivoVideo = (pieza, pal = NORMAL) =>
     !esTactil &&
-    pideVideo(pieza) &&
     archivo({
       tipo: "video",
-      rotulo: "Archivo",
       pieza,
       nombre: videos[pieza.clave],
       accept: "video/*",
       onElegir: (a) => cargarVideo(pieza.clave, a),
       onQuitar: () => quitarVideo(pieza.clave),
+      pal,
     });
-  const archivoAudio = (pieza) =>
+  const archivoAudio = (pieza, pal = NORMAL) =>
     !esTactil &&
     pideMezcla(pieza) &&
     archivo({
       tipo: "audio",
-      rotulo: "Archivo",
       pieza,
       nombre: mezclas[pieza.clave],
       accept: "audio/*",
       onElegir: (a) => cargarMezcla(pieza.clave, a),
       onQuitar: () => quitarMezcla(pieza.clave),
+      pal,
     });
-  const notaArchivos = (pieza) =>
+  const notaArchivos = (pide, pal = NORMAL) =>
     esTactil &&
-    (pideVideo(pieza) || pideMezcla(pieza)) && (
-      <p className="px-1" style={{ fontSize: M.texto - 1, color: P.tenue }}>
+    pide && (
+      <p className="px-1" style={{ fontSize: M.texto - 1, color: pal.tenue }}>
         Los archivos se cargan en el ordenador, en Multimedia.
       </p>
     );
+
+  // ---------- Primero la pantalla (v125.2, boceto 3) ----------
+
+  // Los números, en fila: debajo de cada uno, lo que se ve; el altavoz, en
+  // la que suena. El elegido, invertido y pegado a su recuadro.
+  const teclasPantalla = (pieza, vista) => (
+    <div className="flex items-end gap-1.5">
+      {NUMEROS_PANTALLA.map((n) => {
+        const elegida = n === vista;
+        const suena = suenaEn(pieza, n);
+        return (
+          <button
+            key={n}
+            data-pantalla-pieza={`${pieza.clave}-${n}`}
+            onClick={() => setPantallaVista(n)}
+            aria-pressed={elegida}
+            aria-label={`Pantalla ${n}: ${textoImagen(pieza, n)}${suena ? ", con sonido" : ""}`}
+            className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5"
+            style={
+              elegida
+                ? { height: 60, borderRadius: "12px 12px 0 0", background: inv.fondo, color: inv.letra, border: `1px solid ${inv.fondo}`, transition: SUAVE }
+                : { height: 50, borderRadius: 10, ...tecla(false), color: P.tenue, transition: SUAVE }
+            }
+          >
+            <span className="flex items-center gap-1" style={{ fontSize: M.texto + 3, fontWeight: 700, lineHeight: 1 }}>
+              {n}
+              {suena && <Volume1 size={13} strokeWidth={2.6} aria-hidden style={{ color: elegida ? (P.claro ? ALTAVOZ_VIVO : CON_SONIDO) : altavoz }} />}
+            </span>
+            <span className="truncate max-w-full px-1" style={{ fontSize: M.etiqueta, fontWeight: 600, color: elegida ? inv.oro : P.tenue }}>
+              {textoImagen(pieza, n)}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  // El recuadro de la pantalla elegida: su nombre, si suena (verde con ✓ o
+  // rojo con ✕, él), «Se ve» y, solo en la principal, «Se oye»: las demás no
+  // suenan.
+  const recuadro = (pieza, n, guardar) => {
+    const esPrincipal = n === pieza.principal;
+    const suena = suenaEn(pieza, n);
+    const primera = n === NUMEROS_PANTALLA[0];
+    const ultima = n === NUMEROS_PANTALLA.at(-1);
+    return (
+      <div
+        data-recuadro-pantalla={n}
+        className="flex flex-col gap-2.5 px-2.5 py-3"
+        style={{ background: inv.fondo, color: inv.letra, borderRadius: `${primera ? 0 : 14}px ${ultima ? 0 : 14}px 14px 14px`, boxShadow: "0 8px 18px rgba(20,15,5,0.3)" }}
+      >
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <span className="flex items-baseline gap-1.5 min-w-0" style={{ fontSize: M.titulo, fontWeight: 700 }}>
+            Pantalla {n}
+            {esPrincipal && <span style={{ fontSize: M.texto - 1, fontWeight: 600, color: inv.oro }}>Principal</span>}
+          </span>
+          <span
+            data-sonido-pantalla={suena ? "si" : "no"}
+            className="flex items-center gap-1.5"
+            style={{ height: 28, padding: "0 10px 0 4px", borderRadius: 999, background: suena ? CON_SONIDO : SIN_SONIDO, color: LETRA_SOBRE_ROJO, fontSize: M.texto - 1, fontWeight: 700, flexShrink: 0 }}
+          >
+            <span className="flex items-center justify-center" style={{ width: 20, height: 20, borderRadius: "50%", background: "rgba(255,255,255,0.22)" }}>
+              {suena ? <Check size={12} strokeWidth={3.2} aria-hidden /> : <X size={12} strokeWidth={3.2} aria-hidden />}
+            </span>
+            {suena ? "Con sonido" : "Sin sonido"}
+          </span>
+        </div>
+        {linea("Se ve", opciones(`imagen-${pieza.clave}-${n}`, imagenesPosibles(pieza), pieza.imagenes[n], (v) => guardar({ pantalla: n, imagen: v }), INVERTIDA), INVERTIDA)}
+        {pieza.imagenes[n] === IMAGEN_VIDEO && archivoVideo(pieza, INVERTIDA)}
+        {esPrincipal ? (
+          <>
+            {linea(
+              "Se oye",
+              opciones(`audio-${pieza.clave}`, AUDIOS, pieza.audio, (v) => guardar({ audio: v }), INVERTIDA, (c) => c === AUDIO_VIDEO && pieza.imagenes[n] !== IMAGEN_VIDEO),
+              INVERTIDA
+            )}
+            {archivoAudio(pieza, INVERTIDA)}
+          </>
+        ) : (
+          <p data-suena-principal className="px-0.5" style={{ fontSize: M.texto - 1, color: inv.tenue }}>
+            Suena la principal (la {pieza.principal}).
+          </p>
+        )}
+        {notaArchivos(pieza.imagenes[n] === IMAGEN_VIDEO || (esPrincipal && pideMezcla(pieza)), INVERTIDA)}
+      </div>
+    );
+  };
+
+  const porPantalla = (pieza, guardar) => {
+    const vista = pantallaVista ?? pieza.principal;
+    return (
+      <div data-por-pantalla className="flex flex-col pt-1">
+        {teclasPantalla(pieza, vista)}
+        {recuadro(pieza, vista, guardar)}
+      </div>
+    );
+  };
 
   // ---------- Una fila: plegada, una línea; abierta, sus opciones ----------
 
@@ -322,7 +449,7 @@ export function ProgramacionMultimedia({
             className="flex-1 min-w-0 flex items-center gap-2 px-3"
             style={{ minHeight: 44, borderRadius: 12, ...tecla(abiertaEsta), color: P.texto, transition: SUAVE }}
           >
-            <span className="truncate" style={{ fontWeight: 600, fontSize: M.texto, maxWidth: "58%" }}>
+            <span className="truncate" style={{ fontWeight: 600, fontSize: M.texto, maxWidth: "52%" }}>
               {pieza.rotulo}
             </span>
             <span data-resumen-pieza className="flex-1 min-w-0 truncate text-right" style={{ color: P.tenue, fontSize: M.texto - 1 }}>
@@ -366,6 +493,36 @@ export function ProgramacionMultimedia({
   return (
     <div data-programacion className="flex flex-col gap-3">
       {grupo(
+        "principal",
+        "Pantalla principal",
+        <>
+          <div className="flex gap-1.5">
+            {NUMEROS_PANTALLA.map((n) => (
+              <button
+                key={n}
+                data-principal={n}
+                onClick={() => elegirPrincipal(n)}
+                aria-pressed={n === principal}
+                aria-label={`Pantalla ${n}${n === principal ? ", la principal" : ""}`}
+                className="flex-1 flex items-center justify-center gap-1"
+                style={{ height: 44, borderRadius: 12, ...tecla(n === principal), color: n === principal ? P.texto : P.tenue, fontSize: M.texto + 3, fontWeight: 700, transition: SUAVE }}
+              >
+                {n}
+                {n === principal && <Volume1 size={14} strokeWidth={2.6} aria-hidden style={{ color: altavoz }} />}
+              </button>
+            ))}
+          </div>
+          <p className="px-1 pt-1" style={{ fontSize: M.texto - 1, color: P.tenue }}>
+            Una para toda la noche: el ordenador más potente, el único que suena.
+          </p>
+          {sinSqlPrincipal && (
+            <p data-falta-sql-principal className="px-1" style={{ fontSize: M.texto - 1, color: P.oro }}>
+              {TEXTO_SIN_SQL_PRINCIPAL}
+            </p>
+          )}
+        </>
+      )}
+      {grupo(
         "tiempos",
         "Tiempos",
         tiempos.length === 0 ? (
@@ -373,19 +530,7 @@ export function ProgramacionMultimedia({
             El Cronograma aún no tiene pasos: cada uno será un tiempo.
           </p>
         ) : (
-          tiempos.map((t) =>
-            fila(
-              t,
-              <>
-                {linea("Imagen", opciones(`imagen-${t.clave}`, IMAGENES, t.imagen, (v) => guardarTiempo(t.indice, { imagen: v })))}
-                {archivoVideo(t)}
-                {linea("Pantallas", casillasPantallas(t, (c) => guardarTiempo(t.indice, c)))}
-                {linea("Audio", opciones(`audio-${t.clave}`, AUDIOS, t.audio, (v) => guardarTiempo(t.indice, { audio: v })))}
-                {archivoAudio(t)}
-                {notaArchivos(t)}
-              </>
-            )
-          )
+          tiempos.map((t) => fila(t, porPantalla(t, (c) => guardarTiempo(t.indice, c))))
         )
       )}
       {grupo(
@@ -397,11 +542,7 @@ export function ProgramacionMultimedia({
               s,
               <>
                 {linea("Nombre", <CampoNombre key={s.titulo} pieza={s} onRenombrar={(titulo) => guardarLista(renombrarBoton(lista, s.clave, titulo))} P={P} hueco={hueco} M={M} />)}
-                {archivoVideo(s)}
-                {linea("Pantallas", casillasPantallas(s, (c) => guardarBoton(s.clave, c)))}
-                {linea("Audio", opciones(`audio-${s.clave}`, AUDIOS, s.audio, (v) => guardarBoton(s.clave, { audio: v })))}
-                {archivoAudio(s)}
-                {notaArchivos(s)}
+                {porPantalla(s, (c) => guardarBoton(s.clave, c))}
                 {/* Quitarla, lejos del pulgar; moverla, de su lado. */}
                 <div className="flex items-center justify-between gap-2 zurdo:flex-row-reverse pt-1">
                   <BotonQuitar
@@ -430,7 +571,7 @@ export function ProgramacionMultimedia({
             data-anadir-sorpresa
             onClick={() => {
               const r = anadirSorpresa(lista);
-              if (guardarLista(r)) setAbierta(`sorpresa:${r.clave}`);
+              if (guardarLista(r)) abrir(`sorpresa:${r.clave}`);
             }}
             className="w-full flex items-center justify-center gap-2 mt-1"
             style={{ minHeight: 44, borderRadius: 12, ...tecla(false), color: P.texto, fontWeight: 600, fontSize: M.texto }}
@@ -448,13 +589,13 @@ export function ProgramacionMultimedia({
             <>
               {linea("Nombre", <CampoNombre key={piloto.titulo} pieza={piloto} onRenombrar={(titulo) => guardarLista(renombrarBoton(lista, piloto.clave, titulo))} P={P} hueco={hueco} M={M} />)}
               {archivoVideo(piloto)}
-              {linea("Audio", opciones("audio-piloto", AUDIOS_PILOTO, piloto.audio, (v) => guardarBoton(piloto.clave, { audio: v })))}
+              {linea("Se oye", opciones("audio-piloto", AUDIOS_PILOTO, piloto.audio, (v) => guardarBoton(piloto.clave, { audio: v })))}
               {archivoAudio(piloto)}
-              {notaArchivos(piloto)}
+              {notaArchivos(true)}
             </>
           )}
           <p className="px-1 pt-1" style={{ fontSize: M.texto - 1, color: P.tenue }}>
-            Uno para todas las pantallas: toma el control si lo programado no sale o nadie da una orden.
+            Uno para todas las pantallas: toma el control si lo programado no sale o nadie da una orden. Suena en la principal.
           </p>
         </>
       )}

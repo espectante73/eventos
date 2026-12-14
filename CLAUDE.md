@@ -424,11 +424,12 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    `supabase/schema.test.js`.
 8. **Multimedia: el mando marca el tiempo real** (él, reforma v125). Un
    solo lugar de mando aunque lo lleven varios; las pantallas obedecen el
-   «dónde estamos», no órdenes sueltas. Cada tiempo del Cronograma y cada
-   sorpresa programa qué se ve, dónde y qué suena (`lib/programacion.js`).
-   El **Piloto automático**, uno para todas, no es lo programado: manda
-   solo si eso falla o nadie da una orden. El mando nunca finge: sin
-   conexión, lo dice.
+   «dónde estamos», no órdenes sueltas. Cada tiempo y cada sorpresa
+   programa, pantalla a pantalla, qué se ve y qué suena
+   (`lib/programacion.js`). **La pantalla principal se elige una vez para
+   toda la noche**: el ordenador más potente, el ÚNICO que suena. El
+   **Piloto automático**, uno para todas, manda solo si lo programado
+   falla o nadie ordena. El mando nunca finge: sin conexión, lo dice.
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo
 
