@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125.1",
+    cambios: [
+      "Ajuste (tú: «dentro de Audio, Mezcla indica una mezcla de audio»; «¿ese botón es Solo audio?»): en Programación, el audio suelto de un tiempo o una sorpresa pasa a llamarse «Solo audio»: «Audio: Solo audio · Del vídeo · Ninguno». Es el mismo de antes; lo ya elegido no cambia.",
+      "Cada archivo sale justo debajo de lo que lo pide, con el rótulo «Archivo»: el vídeo bajo la Imagen (en las sorpresas y el Piloto, bajo el Nombre) y el audio bajo el Audio. En el móvil, una nota dice que se cargan en el ordenador.",
+    ],
+  },
+  {
     version: "125",
     cambios: [
       "Paso 1 de la reforma de Multimedia (tú: «el mando marca el tiempo real»). «Ordenar botones» pasa a «Programación» (Apariencia → Vídeo, solo tú), en tres grupos: los Tiempos del Cronograma, con su número y su nombre («1 · Acreditación», «2 · Cóctel»…); las Sorpresas (los vídeos sueltos: se añaden, renombran, ordenan y quitan); y el Piloto automático (el Logo), uno para todas las pantallas.",

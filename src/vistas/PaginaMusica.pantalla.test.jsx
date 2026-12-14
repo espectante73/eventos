@@ -441,7 +441,7 @@ describe("la página de Música", () => {
     expect(filas("sorpresas")).toEqual(["Fotos 1", "Fotos 2"]);
     expect(filas("piloto")).toEqual(["Piloto automático"]);
     // Plegadas, cada una dice en una línea qué se ve, dónde y qué suena.
-    expect(document.body.querySelector('[data-pieza="tiempo:1"] [data-resumen-pieza]').textContent).toBe("Piloto · Todas · Mezcla");
+    expect(document.body.querySelector('[data-pieza="tiempo:1"] [data-resumen-pieza]').textContent).toBe("Piloto · Todas · Solo audio");
     // Una sola abierta.
     await pulsar(document.body.querySelector('[data-abrir-pieza="tiempo:1"]'));
     await pulsar(document.body.querySelector('[data-abrir-pieza="sorpresa:fotos1"]'));
@@ -455,9 +455,12 @@ describe("la página de Música", () => {
     expect(bloques[1]).toEqual({ texto: "Cóctel", duracionMin: 30, programa: { clave: "1", imagen: "video", pantallas: [1, 2, 3], audio: "video" } });
     expect(bloques.map((b) => b.programa.clave)).toEqual(["0", "1", "2"]);
     expect(document.body.querySelector('[data-pieza="tiempo:1"] [data-resumen-pieza]').textContent).toBe("Vídeo · 1 2 3 · Del vídeo");
-    // En el ordenador, sus archivos: el vídeo y, sin mezcla, nada más.
+    // En el ordenador, su archivo, justo debajo de lo que lo pide: el
+    // vídeo bajo la Imagen y, sin audio suelto, ninguno bajo el Audio.
     expect(document.body.querySelector('[data-archivo="video-1"]').textContent).toBe("Sin cargar");
-    expect(document.body.querySelector('[data-archivo="mezcla-1"]')).toBeNull();
+    expect(document.body.querySelector('[data-archivo="audio-1"]')).toBeNull();
+    const rotulos = [...document.body.querySelector('[data-pieza-abierta="tiempo:1"]').children].map((l) => l.firstChild.textContent);
+    expect(rotulos).toEqual(["Imagen", "Archivo", "Pantallas", "Audio"]);
     // Sin pantallas, no se guarda y lo dice.
     const cuantos = guardados.length;
     for (const n of [1, 2, 3]) await pulsar(document.body.querySelector(`[data-opcion="pantalla-1-${n}"]`));

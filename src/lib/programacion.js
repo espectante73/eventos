@@ -32,12 +32,15 @@ export const IMAGENES = [
   { clave: IMAGEN_PILOTO, texto: "Piloto" },
 ];
 
-// Qué suena. «Ninguno»: la app calla (el DJ, por su canal de la mesa).
+// Qué suena. «Solo audio» (v125.1, él: «Mezcla» dentro de Audio sonaba a
+// mezclar sonidos, y «Aparte» no le decía nada): un audio suelto, en bucle
+// mientras dura el tiempo.
+// «Ninguno»: la app calla (el DJ, por su canal de la mesa).
 export const AUDIO_MEZCLA = "mezcla";
 export const AUDIO_VIDEO = "video";
 export const AUDIO_NINGUNO = "ninguno";
 export const AUDIOS = [
-  { clave: AUDIO_MEZCLA, texto: "Mezcla" },
+  { clave: AUDIO_MEZCLA, texto: "Solo audio" },
   { clave: AUDIO_VIDEO, texto: "Del vídeo" },
   { clave: AUDIO_NINGUNO, texto: "Ninguno" },
 ];
@@ -121,7 +124,7 @@ function aplicar(actual, cambios, { audios = AUDIOS, conImagen = true } = {}) {
     nuevo.pantallas = pantallas;
   }
   // «Del vídeo» solo con un vídeo: las mesas, el marcador y el Piloto no
-  // traen sonido. Si se elige otra imagen, el audio pasa a la mezcla.
+  // traen sonido. Si se elige otra imagen, el audio pasa a «Solo audio».
   if (nuevo.audio === AUDIO_VIDEO && nuevo.imagen && nuevo.imagen !== IMAGEN_VIDEO) {
     if ("audio" in cambios) {
       return { programa: null, aviso: `«${textoDe(AUDIOS, AUDIO_VIDEO)}» solo vale con un vídeo: «${textoDe(IMAGENES, nuevo.imagen)}» no trae sonido.` };

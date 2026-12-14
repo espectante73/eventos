@@ -11,7 +11,7 @@
 // Cada fila, plegada, dice en una línea qué se ve, dónde y qué suena; abierta
 // (una sola a la vez), sus opciones, una línea cada una. En el ordenador,
 // además, sus archivos: se guardan en ESE ordenador (lib/almacenPistas.js),
-// el vídeo con PanelVideo (avisa a la pantalla) y la mezcla aquí.
+// el vídeo con PanelVideo (avisa a la pantalla) y el audio aquí.
 //
 // Este paso solo programa: el mando sigue como estaba hasta el siguiente.
 import { useEffect, useState } from "react";
@@ -107,7 +107,7 @@ export function ProgramacionMultimedia({
   const [aviso, setAviso] = useState("");
   const alternar = (id) => setAbierta((a) => (a === id ? null : id));
 
-  // Las mezclas guardadas en ESTE ordenador (solo sus nombres).
+  // Los audios sueltos («Solo audio») guardados en ESTE ordenador.
   const [mezclas, setMezclas] = useState({});
   const leerMezclas = () =>
     leerTodasLasPistas()
@@ -160,7 +160,7 @@ export function ProgramacionMultimedia({
       await guardarPista(clave, archivo);
       await leerMezclas();
     } catch (error) {
-      preguntar({ titulo: "No se pudo guardar la mezcla", texto: "Puede que el navegador no tenga sitio para un archivo tan grande.", detalle: error?.message, soloAviso: true });
+      preguntar({ titulo: "No se pudo guardar el audio", texto: "Puede que el navegador no tenga sitio para un archivo tan grande.", detalle: error?.message, soloAviso: true });
     }
   };
   const quitarMezcla = async (clave) => {
@@ -168,7 +168,7 @@ export function ProgramacionMultimedia({
       await borrarPista(clave);
       await leerMezclas();
     } catch (error) {
-      preguntar({ titulo: "No se pudo eliminar la mezcla", texto: "Vuelve a probar.", detalle: error?.message, soloAviso: true });
+      preguntar({ titulo: "No se pudo eliminar el audio", texto: "Vuelve a probar.", detalle: error?.message, soloAviso: true });
     }
   };
 
@@ -232,9 +232,9 @@ export function ProgramacionMultimedia({
             <BotonQuitar
               borrar
               data-quitar-archivo={`${tipo}-${pieza.clave}`}
-              titulo={`Eliminar ${tipo === "video" ? "el vídeo" : "la mezcla"} de «${pieza.rotulo}» de este ordenador`}
+              titulo={`Eliminar ${tipo === "video" ? "el vídeo" : "el audio"} de «${pieza.rotulo}» de este ordenador`}
               pregunta={{
-                titulo: `¿Eliminar ${tipo === "video" ? "el vídeo" : "la mezcla"} de «${pieza.rotulo}» de este ordenador?`,
+                titulo: `¿Eliminar ${tipo === "video" ? "el vídeo" : "el audio"} de «${pieza.rotulo}» de este ordenador?`,
                 texto: "Se borra la copia guardada en Multimedia. El archivo de tu Mac no se toca: se puede volver a elegir.",
                 rotulo: "Sí, eliminar",
               }}
@@ -254,40 +254,40 @@ export function ProgramacionMultimedia({
       </div>
     );
 
-  const archivos = (pieza) => {
-    if (!pideVideo(pieza) && !pideMezcla(pieza)) return null;
-    if (esTactil) {
-      return (
-        <p className="px-1" style={{ fontSize: M.texto - 1, color: P.tenue }}>
-          {pideVideo(pieza) && pideMezcla(pieza) ? "El vídeo y la mezcla se cargan" : pideVideo(pieza) ? "El vídeo se carga" : "La mezcla se carga"} en el ordenador, en Multimedia.
-        </p>
-      );
-    }
-    return (
-      <>
-        {pideVideo(pieza) &&
-          archivo({
-            tipo: "video",
-            rotulo: "Vídeo",
-            pieza,
-            nombre: videos[pieza.clave],
-            accept: "video/*",
-            onElegir: (a) => cargarVideo(pieza.clave, a),
-            onQuitar: () => quitarVideo(pieza.clave),
-          })}
-        {pideMezcla(pieza) &&
-          archivo({
-            tipo: "mezcla",
-            rotulo: "Mezcla",
-            pieza,
-            nombre: mezclas[pieza.clave],
-            accept: "audio/*",
-            onElegir: (a) => cargarMezcla(pieza.clave, a),
-            onQuitar: () => quitarMezcla(pieza.clave),
-          })}
-      </>
+  // Cada archivo, justo debajo de lo que lo pide (v125.1, él): «Archivo»
+  // bajo la Imagen (o el Nombre) y bajo el Audio. En el móvil no se cargan:
+  // una nota al pie lo dice.
+  const archivoVideo = (pieza) =>
+    !esTactil &&
+    pideVideo(pieza) &&
+    archivo({
+      tipo: "video",
+      rotulo: "Archivo",
+      pieza,
+      nombre: videos[pieza.clave],
+      accept: "video/*",
+      onElegir: (a) => cargarVideo(pieza.clave, a),
+      onQuitar: () => quitarVideo(pieza.clave),
+    });
+  const archivoAudio = (pieza) =>
+    !esTactil &&
+    pideMezcla(pieza) &&
+    archivo({
+      tipo: "audio",
+      rotulo: "Archivo",
+      pieza,
+      nombre: mezclas[pieza.clave],
+      accept: "audio/*",
+      onElegir: (a) => cargarMezcla(pieza.clave, a),
+      onQuitar: () => quitarMezcla(pieza.clave),
+    });
+  const notaArchivos = (pieza) =>
+    esTactil &&
+    (pideVideo(pieza) || pideMezcla(pieza)) && (
+      <p className="px-1" style={{ fontSize: M.texto - 1, color: P.tenue }}>
+        Los archivos se cargan en el ordenador, en Multimedia.
+      </p>
     );
-  };
 
   // ---------- Una fila: plegada, una línea; abierta, sus opciones ----------
 
@@ -378,9 +378,11 @@ export function ProgramacionMultimedia({
               t,
               <>
                 {linea("Imagen", opciones(`imagen-${t.clave}`, IMAGENES, t.imagen, (v) => guardarTiempo(t.indice, { imagen: v })))}
+                {archivoVideo(t)}
                 {linea("Pantallas", casillasPantallas(t, (c) => guardarTiempo(t.indice, c)))}
                 {linea("Audio", opciones(`audio-${t.clave}`, AUDIOS, t.audio, (v) => guardarTiempo(t.indice, { audio: v })))}
-                {archivos(t)}
+                {archivoAudio(t)}
+                {notaArchivos(t)}
               </>
             )
           )
@@ -395,9 +397,11 @@ export function ProgramacionMultimedia({
               s,
               <>
                 {linea("Nombre", <CampoNombre key={s.titulo} pieza={s} onRenombrar={(titulo) => guardarLista(renombrarBoton(lista, s.clave, titulo))} P={P} hueco={hueco} M={M} />)}
+                {archivoVideo(s)}
                 {linea("Pantallas", casillasPantallas(s, (c) => guardarBoton(s.clave, c)))}
                 {linea("Audio", opciones(`audio-${s.clave}`, AUDIOS, s.audio, (v) => guardarBoton(s.clave, { audio: v })))}
-                {archivos(s)}
+                {archivoAudio(s)}
+                {notaArchivos(s)}
                 {/* Quitarla, lejos del pulgar; moverla, de su lado. */}
                 <div className="flex items-center justify-between gap-2 zurdo:flex-row-reverse pt-1">
                   <BotonQuitar
@@ -443,8 +447,10 @@ export function ProgramacionMultimedia({
             piloto,
             <>
               {linea("Nombre", <CampoNombre key={piloto.titulo} pieza={piloto} onRenombrar={(titulo) => guardarLista(renombrarBoton(lista, piloto.clave, titulo))} P={P} hueco={hueco} M={M} />)}
+              {archivoVideo(piloto)}
               {linea("Audio", opciones("audio-piloto", AUDIOS_PILOTO, piloto.audio, (v) => guardarBoton(piloto.clave, { audio: v })))}
-              {archivos(piloto)}
+              {archivoAudio(piloto)}
+              {notaArchivos(piloto)}
             </>
           )}
           <p className="px-1 pt-1" style={{ fontSize: M.texto - 1, color: P.tenue }}>

@@ -81,7 +81,7 @@ describe("los tiempos: los pasos del Cronograma", () => {
     expect(conVideo[1].programa.audio).toBe("video");
     const a = cambiarTiempo(conVideo, 1, { imagen: "piloto" });
     expect(a.bloques[1].programa).toMatchObject({ imagen: "piloto", audio: "mezcla" });
-    expect(a.aviso).toBe("El audio pasa a «Mezcla»: «Piloto» no trae sonido.");
+    expect(a.aviso).toBe("El audio pasa a «Solo audio»: «Piloto» no trae sonido.");
   });
 
   it("lo que no es una opción no se guarda", () => {
@@ -142,9 +142,9 @@ describe("las sorpresas y el Piloto automático", () => {
 describe("la fila plegada y los archivos", () => {
   it("el resumen: qué se ve, dónde y qué suena", () => {
     const [acreditacion, coctel] = tiemposDe({ cronogramaBloques: BLOQUES });
-    expect(resumen(acreditacion)).toBe("Marcador · 1 · Mezcla");
-    expect(resumen(coctel)).toBe("Piloto · Todas · Mezcla");
-    expect(resumen(pilotoDe({}))).toBe("Todas · Mezcla");
+    expect(resumen(acreditacion)).toBe("Marcador · 1 · Solo audio");
+    expect(resumen(coctel)).toBe("Piloto · Todas · Solo audio");
+    expect(resumen(pilotoDe({}))).toBe("Todas · Solo audio");
   });
 
   it("pide el vídeo solo si su imagen es un vídeo, y la mezcla solo si suena una", () => {
