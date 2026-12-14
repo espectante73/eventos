@@ -903,6 +903,9 @@ describe("la página de Música", () => {
       [baile, null],
       [coctel, null],
     ]);
+    // La Recepción no vuelve a empezar: desde su hora real, la de Tiempo real.
+    expect(video.ordenes.filter(([accion]) => accion === "momento").at(-1)[1].desde).toBe(reales[recepcion]);
+    expect(de("[data-desde]").textContent).toBe("desde las 18:00");
     vista.desmontar();
     // Fuera del día y sin Modo Pruebas, no apunta nada.
     marcas.length = 0;

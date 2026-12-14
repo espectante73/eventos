@@ -18,7 +18,7 @@ import { NUMEROS_PANTALLA, horaDeArranque } from "./pantallas";
 import { VIDEO_REPOSO } from "./ventanaMusica";
 import { IMAGEN_VIDEO, IMAGEN_MESAS, IMAGEN_MARCADOR, IMAGEN_SIGUE, AUDIO_MEZCLA, AUDIO_VIDEO, tiemposDe, pilotoDe, sorpresasDe } from "./programacion";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
-import { turnoDeMarcas, horaDeReal } from "./tiemposReales";
+import { turnoDeMarcas, horaDeReal, marcasAbiertas } from "./tiemposReales";
 
 // ---------- La orden ----------
 
@@ -105,15 +105,38 @@ export function horaDeTiempo(bloques, reales, indice) {
   return id && reales?.[id] ? horaDeReal(reales[id]) : "";
 }
 
-// Al marcar un paso en Tiempo real (el Cronograma, sin pasar por el mando),
-// la misma orden que si se tocara en el mando: una sola forma de hablar a
-// las pantallas. El fin, nada.
+// Desde cuándo se está en un tiempo: su hora real si ya está marcado
+// (volver a él no lo vuelve a empezar: la misma hora que dice Tiempo real)
+// o, si no, ahora.
+export function desdeDeTiempo(evento, indice, ahora = Date.now()) {
+  const id = idsDePasos(evento?.cronogramaBloques || [])[indice];
+  const real = id && marcasAbiertas(evento, ahora) ? evento?.cronogramaReales?.[id] : null;
+  return real || new Date(ahora).toISOString();
+}
+
+// El mando y Tiempo real son lo mismo (CLAUDE.md 1.11.8): marcar un paso en
+// el Cronograma manda la misma orden que tocarlo en el mando. El fin, nada.
 export function ordenAlMarcar(evento, id, ahora = Date.now()) {
   const ids = idsDePasos(evento?.cronogramaBloques || []);
   const indice = ids.indexOf(id);
   if (indice < 0) return null;
   const tiempo = tiemposDe(evento)[indice];
   return ["momento", { ...momentoDe(tiempo, evento), desde: new Date(ahora).toISOString() }, { a: horaDeArranque(ahora) }];
+}
+
+// Y quitar la última marca es volver atrás, como en el mando: las pantallas,
+// al tiempo que queda marcado (desde su hora real); sin ninguno, el Piloto.
+// Quitar el fin, nada: siguen en el último tiempo. `evento`, con las marcas
+// de ANTES de quitarla.
+export function ordenAlDesmarcar(evento, id, ahora = Date.now()) {
+  const ids = idsDePasos(evento?.cronogramaBloques || []);
+  if (!ids.includes(id)) return null;
+  const quedan = { ...(evento?.cronogramaReales || {}) };
+  delete quedan[id];
+  const { ultimo } = turnoDeMarcas(ids, quedan);
+  if (ultimo < 0) return ["momento", { ...momentoDe(pilotoDe(evento), evento), desde: new Date(ahora).toISOString() }, { a: horaDeArranque(ahora) }];
+  const desde = desdeDeTiempo({ ...evento, cronogramaReales: quedan }, ultimo, ahora);
+  return ["momento", { ...momentoDe(tiemposDe(evento)[ultimo], evento), desde }, { a: horaDeArranque(ahora) }];
 }
 
 // ---------- Lo que enseña el mando ----------

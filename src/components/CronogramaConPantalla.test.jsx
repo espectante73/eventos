@@ -50,6 +50,23 @@ it("al marcar un paso, las pantallas ponen lo programado para ese tiempo", async
   vista.desmontar();
 });
 
+// Él: «el mando ya es tiempo real, son lo mismo». Quitar la última marca =
+// volver atrás en el mando.
+it("al quitar la última marca, las pantallas vuelven al tiempo de antes, desde su hora real", async () => {
+  const onMarcar = vi.fn(async () => ({ aviso: "" }));
+  const reales = { [ACREDITACION]: "2026-12-11T19:00:00.000Z", [COCTEL]: "2026-12-11T19:30:00.000Z" };
+  const vista = dibujar({ conPantalla: true, onMarcar, evento: { modoPruebasActivo: true }, reales });
+  const fila = document.body.querySelector('[aria-label="Quitar la hora real de Cóctel"]');
+  await act(async () => fila.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  const si = [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Sí");
+  await act(async () => si.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(onMarcar).toHaveBeenCalledWith(COCTEL, null, COCTEL);
+  expect(canal.ordenes).toHaveLength(1);
+  expect(canal.ordenes[0][0]).toBe("momento");
+  expect(canal.ordenes[0][1]).toMatchObject({ tipo: "tiempo", indice: 0, desde: reales[ACREDITACION] });
+  vista.desmontar();
+});
+
 it("si no se guardó (otro marcó a la vez, sin permiso…), la pantalla no cambia", async () => {
   const vista = dibujar({ conPantalla: true, onMarcar: async () => ({ aviso: "Otra persona lo ha marcado a la vez." }) });
   await tocarPaso("Acreditación");

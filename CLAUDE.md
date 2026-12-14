@@ -421,14 +421,15 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    añadir el autor, la hora ni una vista con nombres. Las dadas con el
    Modo Pruebas puesto (`prueba`) se borran al salir de él. Lo vigila
    `supabase/schema.test.js`.
-8. **Multimedia: el mando marca el tiempo real** (él, reforma v125). Un
-   solo mando aunque lo lleven varios; las pantallas obedecen el «dónde
-   estamos», no órdenes sueltas, y tocar un tiempo lo marca en Tiempo real
-   (`lib/mandoTiempos.js`). Cada tiempo y cada sorpresa programa, pantalla
-   a pantalla, qué se ve y qué suena (`lib/programacion.js`). **La
-   principal se elige una vez para toda la noche**: el ordenador más
-   potente, el ÚNICO que suena. El **Piloto automático**, uno para todas, manda solo si lo programado
-   falla o nadie ordena. El mando nunca finge: sin conexión, lo dice.
+8. **Multimedia: el mando y Tiempo real son lo mismo** (él, v125):
+   tocar un tiempo es marcarlo, y volver atrás, desmarcar
+   (`lib/mandoTiempos.js`). Un solo mando aunque lo lleven varios; las
+   pantallas obedecen el «dónde estamos», no órdenes sueltas. Cada tiempo
+   y cada sorpresa programa, pantalla a pantalla, qué se ve y qué suena
+   (`lib/programacion.js`). **La principal se elige una vez para toda la
+   noche**: el ordenador más potente, el ÚNICO que suena. El **Piloto
+   automático**, uno para todas, manda solo si lo programado falla o nadie
+   ordena. El mando nunca finge: sin conexión, lo dice.
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo
 

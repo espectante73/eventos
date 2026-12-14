@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125.6",
+    cambios: [
+      "El mando y Tiempo real, lo mismo (tú: «el mando ya es tiempo real, ahora son lo mismo»): quitar la última marca en Tiempo real es volver atrás, como en el mando, y las pantallas vuelven al tiempo de antes (si no queda ninguno, el Piloto automático). Antes solo lo hacía el mando.",
+      "Volver a un tiempo ya marcado (atrás, o tras una sorpresa) no lo vuelve a empezar: «desde las…» dice su hora real, la misma que Tiempo real.",
+      "La norma del CLAUDE.md (1.11.8) lo dice así: el mando y Tiempo real son lo mismo; tocar un tiempo es marcarlo, y volver atrás, desmarcar.",
+    ],
+  },
+  {
     version: "125.5",
     cambios: [
       "El mando nuevo de Multimedia (tu boceto, paso 2.1): un botón por cada tiempo del Cronograma («1 · Acreditación», «2 · Cóctel»…), uno por sorpresa y el Piloto automático. Al tocar uno, cada pantalla enseña lo programado para ella y la principal suena: la pista en bucle, el sonido del vídeo o nada.",

@@ -1,7 +1,7 @@
 // El mando por tiempos (v125.5): lo que hace cada pantalla, cómo se apunta
 // en Tiempo real y lo que enseña el mando.
 import { describe, it, expect } from "vitest";
-import { momentoDe, piezasDelMando, planDePantalla, marcasParaIr, horaDeTiempo, ordenAlMarcar, resumenMando, textoSuena, faltasDePieza, textoFaltaEn } from "./mandoTiempos";
+import { momentoDe, piezasDelMando, planDePantalla, marcasParaIr, horaDeTiempo, ordenAlMarcar, ordenAlDesmarcar, desdeDeTiempo, resumenMando, textoSuena, faltasDePieza, textoFaltaEn } from "./mandoTiempos";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
 import { MARGEN_ARRANQUE } from "./pantallas";
 
@@ -112,6 +112,30 @@ describe("Tiempo real desde el mando", () => {
     expect(extra).toEqual({ a: AHORA + MARGEN_ARRANQUE });
     expect(ordenAlMarcar(evento, ID_FIN, AHORA)).toBeNull();
     expect(ordenAlMarcar(evento, "paso:otro", AHORA)).toBeNull();
+  });
+
+  // Él: «el mando ya es tiempo real, son lo mismo». Desmarcar en Tiempo real
+  // = volver atrás en el mando.
+  it("quitar la última marca vuelve las pantallas al tiempo que queda, desde su hora real; sin ninguno, el Piloto", () => {
+    const AHORA = Date.parse("2026-12-11T21:00:00Z");
+    const reales = { [ACREDITACION]: "2026-12-11T19:58:00Z", [COCTEL]: "2026-12-11T20:14:00Z", [ID_FIN]: "2026-12-11T23:59:00Z" };
+    const delDia = { ...evento, modoPruebasActivo: true, cronogramaReales: reales };
+    const [accion, valor, extra] = ordenAlDesmarcar(delDia, COCTEL, AHORA);
+    expect(accion).toBe("momento");
+    expect(valor).toMatchObject({ tipo: "tiempo", clave: "0", indice: 0, desde: "2026-12-11T19:58:00Z" });
+    expect(extra).toEqual({ a: AHORA + MARGEN_ARRANQUE });
+    expect(ordenAlDesmarcar({ ...delDia, cronogramaReales: { [ACREDITACION]: reales[ACREDITACION] } }, ACREDITACION, AHORA)[1]).toMatchObject({ tipo: "piloto", clave: "logo" });
+    // El fin: las pantallas siguen en el último tiempo.
+    expect(ordenAlDesmarcar(delDia, ID_FIN, AHORA)).toBeNull();
+  });
+
+  it("desde cuándo se está en un tiempo: su hora real si está marcado (el día del evento o en Modo Pruebas); si no, ahora", () => {
+    const AHORA = Date.parse("2026-12-11T21:00:00Z");
+    const reales = { [ACREDITACION]: "2026-12-11T19:58:00Z" };
+    expect(desdeDeTiempo({ ...evento, modoPruebasActivo: true, cronogramaReales: reales }, 0, AHORA)).toBe("2026-12-11T19:58:00Z");
+    expect(desdeDeTiempo({ ...evento, modoPruebasActivo: true, cronogramaReales: reales }, 1, AHORA)).toBe(new Date(AHORA).toISOString());
+    // Las de otro evento, pasado: no cuentan.
+    expect(desdeDeTiempo({ ...evento, fecha: "2026-11-13", cronogramaReales: reales }, 0, AHORA)).toBe(new Date(AHORA).toISOString());
   });
 });
 

@@ -72,7 +72,7 @@ import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, borrarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
 import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO } from "../../lib/temasMusica";
-import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, marcasParaIr, horaDeTiempo } from "../../lib/mandoTiempos";
+import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, marcasParaIr, horaDeTiempo, desdeDeTiempo } from "../../lib/mandoTiempos";
 import { pantallaPrincipalDe } from "../../lib/programacion";
 import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
 import { BOTON_MESAS, BOTON_MARCADOR, botonesVideo, videosDe, tituloBoton } from "../../lib/botonesVideo";
@@ -419,7 +419,9 @@ export function PanelVideo({
       avisarAnterior(r.anteriores);
       return;
     }
-    const desde = new Date().toISOString();
+    // Un tiempo ya marcado (volver atrás, o a él tras una sorpresa), desde
+    // su hora real: la misma que dice Tiempo real.
+    const desde = pieza.tipo === "tiempo" ? desdeDeTiempo(evento, pieza.indice) : new Date().toISOString();
     const momento = { ...momentoDe(pieza, evento), desde };
     const tiempo = pieza.tipo === "tiempo" ? { clave: pieza.clave, rotulo: pieza.rotulo, indice: pieza.indice, desde } : null;
     ajusteMomentoRef.current = { momento, tiempo, hasta: Date.now() + AJUSTE_MESA };
