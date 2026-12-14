@@ -97,6 +97,17 @@ export const LETRA_SOBRE_ROJO = "#F2EDE3";
 // La letra de lo NO elegido sobre una tecla oscura: clara, no apagada (él,
 // v125.3). Lo elegido se distingue por la tecla y su filo dorado.
 export const LETRA_CLARA_SOBRE_OSCURO = "rgba(246, 238, 220, 0.9)";
+// Sobre fondo oscuro, letra clara; SIEMPRE (él, v125.4: «aquí el fondo
+// oscuro no pone la letra clara»). Lo elegido se rellena del oro del tema:
+// en los claros (Champán, Marfil) ese oro es oscuro y pide letra clara; en
+// los oscuros es claro y pide la del chasis. Se mira el propio oro, no si
+// el tema es claro: con una foto de fondo, eso lo decide la foto.
+export const LETRA_CLARA = "#FFFDF6";
+const luzDe = (hex) => {
+  const n = parseInt(String(hex).replace("#", ""), 16);
+  return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+};
+export const letraSobreOro = (P) => (luzDe(P.oro) < 0.5 ? LETRA_CLARA : P.oscuro);
 
 // La TECLA del mando, la que sobresale (v20.15): sobre chasis claro se ve
 // porque es MÁS blanca que el fondo y lleva su canto marcado; sobre metal
@@ -137,7 +148,7 @@ export function invertido(P) {
   const apagada = claro ? LETRA_CLARA_SOBRE_OSCURO : "rgba(20, 22, 20, 0.8)";
   return {
     fondo: P.texto,
-    letra: claro ? "#FFFDF6" : P.oscuro,
+    letra: claro ? LETRA_CLARA : P.oscuro,
     oro,
     tenue,
     // La opción elegida, del color del tema (clara sobre lo oscuro, oscura
@@ -158,6 +169,8 @@ export function invertido(P) {
 export const CON_SONIDO = "#2F8A4C";
 export const SIN_SONIDO = "#B3261E";
 export const ALTAVOZ_VIVO = "#3FB560";
+// El altavoz tachado sobre tecla oscura: un rojo más vivo, por lo mismo.
+export const SIN_SONIDO_VIVO = "#F0625A";
 
 export const CLAVE_TEMA = "musica-evento-tema";
 // Clave con la que se guarda una imagen de fondo propia en el mismo

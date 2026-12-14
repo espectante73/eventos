@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125.4",
+    cambios: [
+      "Pantalla principal (tú: «la pantalla elegida como principal distinta al resto… con icono verde audio, las demás icono tachado rojo»): la elegida va en color invertido, como la pestaña abierta, con el altavoz verde; las otras tres, con el altavoz tachado en rojo.",
+      "Arreglo (tú: «aquí el fondo oscuro no pone la letra clara»): en Multimedia, lo elegido relleno de dorado («Vídeo», «Horizontal», «Listo», el salto de segundos) llevaba letra oscura sobre el dorado oscuro de Champán y Marfil. Ahora, sobre fondo oscuro, letra clara siempre.",
+    ],
+  },
+  {
     version: "125.3",
     cambios: [
       "Arreglo (tú: «hay una norma que impide botones desiguales»): en Programación, los botones de cada línea («Se ve», «Se oye», el Piloto) son todos iguales y llenan la línea. Si el más largo no cabe, todos se abrevian («Marcador» → «Marc.»); en el ordenador, donde caben, enteros.",

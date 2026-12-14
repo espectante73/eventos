@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { leerAspecto, guardarAspecto, fusionarOrden, PANELES, PANELES_VIDEO, TEMA_POR_DEFECTO, TEMAS_MUSICA, invertido, teclaDeChasis } from "./temasMusica";
+import { leerAspecto, guardarAspecto, fusionarOrden, PANELES, PANELES_VIDEO, TEMA_POR_DEFECTO, TEMAS_MUSICA, invertido, teclaDeChasis, letraSobreOro, LETRA_CLARA } from "./temasMusica";
 
 describe("leerAspecto", () => {
   beforeEach(() => localStorage.clear());
@@ -87,5 +87,17 @@ describe("invertido: lo elegido, en color invertido de la Apariencia", () => {
     expect(claro.tecla(false)).toEqual(teclaDeChasis(false, false));
     // La letra de la elegida, la del tema: se lee sobre su tecla.
     expect(claro.letraTecla(true)).toBe("#2E2618");
+  });
+});
+
+// v125.4 (él: «aquí el fondo oscuro no pone la letra clara»).
+describe("letraSobreOro: lo elegido, relleno del oro del tema", () => {
+  it("sobre el oro oscuro de los temas claros, letra clara; sobre el oro claro, la oscura del chasis", () => {
+    expect(letraSobreOro(TEMAS_MUSICA.champan)).toBe(LETRA_CLARA);
+    expect(letraSobreOro(TEMAS_MUSICA.marfil)).toBe(LETRA_CLARA);
+    expect(letraSobreOro(TEMAS_MUSICA.anodizado)).toBe("#12201A");
+    expect(letraSobreOro(TEMAS_MUSICA.grafito)).toBe("#131516");
+    // Con una foto clara sobre un tema oscuro manda el oro, no la foto.
+    expect(letraSobreOro({ ...TEMAS_MUSICA.anodizado, claro: true })).toBe("#12201A");
   });
 });

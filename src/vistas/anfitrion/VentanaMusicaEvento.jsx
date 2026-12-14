@@ -123,6 +123,7 @@ import {
   ENCENDIDO_ROJO,
   LETRA_SOBRE_ROJO,
   teclaDeChasis,
+  letraSobreOro,
 } from "../../lib/temasMusica";
 
 // Qué decir de cada estado del canal de Realtime. El icono de wifi
@@ -1584,7 +1585,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
                         fontSize: M.texto - 1,
                         fontWeight: 600,
                         transition: SUAVE,
-                        ...(s === salto ? { background: P.oro, color: P.oscuro } : { background: P.panelVivo, color: P.texto }),
+                        ...(s === salto ? { background: P.oro, color: letraSobreOro(P) } : { background: P.panelVivo, color: P.texto }),
                       }}
                     >
                       {s < 60 ? `${s}s` : "1min"}
@@ -1832,7 +1833,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   const casilla = { flex: 1, minWidth: 0, borderRadius: 12, padding: "6px 3px 5px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, ...tecla(false), color: P.texto, transition: SUAVE };
   const muestra = { width: 40, height: 28, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", border: `1px solid ${P.bordePanel}` };
   const nombreCasilla = { fontSize: TIPO.micro + 1, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" };
-  const pastilla = (activa) => ({ borderRadius: R.redondo, padding: "6px 12px", fontSize: TIPO.pequeno + 1, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", transition: SUAVE, ...(activa ? { background: P.oro, color: P.oscuro } : { ...tecla(false), color: P.texto }) });
+  const pastilla = (activa) => ({ borderRadius: R.redondo, padding: "6px 12px", fontSize: TIPO.pequeno + 1, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", transition: SUAVE, ...(activa ? { background: P.oro, color: letraSobreOro(P) } : { ...tecla(false), color: P.texto }) });
   const ayudaPanel = { fontSize: TIPO.pequeno, color: P.tenue };
   const elegida = { border: `2px solid ${P.oro}`, padding: "5px 2px 4px" };
   // Los nombres, cortos: caben cinco en el móvil («Verde», no «Verde anodizado»).

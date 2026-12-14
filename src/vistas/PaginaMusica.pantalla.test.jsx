@@ -442,8 +442,10 @@ describe("la página de Música", () => {
     expect(filas("tiempos")).toEqual(["1 · Recepción", "2 · Cóctel", "3 · Baile"]);
     expect(filas("sorpresas")).toEqual(["Fotos 1", "Fotos 2"]);
     expect(filas("piloto")).toEqual(["Piloto automático"]);
-    // La principal, de entrada la 1.
+    // La principal, de entrada la 1: la única con el altavoz verde; las
+    // demás, tachado (él).
     expect(de('[data-principal="1"]').getAttribute("aria-pressed")).toBe("true");
+    expect([1, 2, 3, 4].map((n) => de(`[data-principal="${n}"] [data-icono-sonido]`).dataset.iconoSonido)).toEqual(["si", "no", "no", "no"]);
     expect(de("[data-falta-sql-principal]")).toBeNull();
     // Plegadas, cada una dice en una línea qué se ve, dónde y qué suena.
     const resumenDe = (id) => de(`[data-pieza="${id}"] [data-resumen-pieza]`).textContent;
@@ -489,6 +491,7 @@ describe("la página de Música", () => {
     // La principal pasa a la 2: guardada en el evento, y ahora suena ella.
     await pulsar(de('[data-principal="2"]'));
     expect(guardados.at(-1).pantallaPrincipal).toBe(2);
+    expect([1, 2, 3, 4].map((n) => de(`[data-principal="${n}"] [data-icono-sonido]`).dataset.iconoSonido)).toEqual(["no", "si", "no", "no"]);
     expect(recuadro().querySelector("[data-sonido-pantalla]").dataset.sonidoPantalla).toBe("no");
     expect(recuadro().querySelector("[data-suena-principal]").textContent).toBe("Suena la principal (la 2).");
     vista.desmontar();

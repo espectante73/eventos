@@ -19,12 +19,12 @@
 //
 // Este paso solo programa: el mando sigue como estaba hasta el siguiente.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Upload, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus, Check, X, Volume1 } from "lucide-react";
+import { Upload, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus, Check, X, Volume1, VolumeX } from "lucide-react";
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "../../components/PreguntaSeguridad";
 import { guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { MAX_TITULO_BOTON, botonesVideo, faltaSqlBotonesVideo, renombrarBoton, quitarBoton } from "../../lib/botonesVideo";
 import { NUMEROS_PANTALLA } from "../../lib/pantallas";
-import { invertido, CON_SONIDO, SIN_SONIDO, ALTAVOZ_VIVO, LETRA_SOBRE_ROJO, LETRA_CLARA_SOBRE_OSCURO } from "../../lib/temasMusica";
+import { invertido, CON_SONIDO, SIN_SONIDO, SIN_SONIDO_VIVO, ALTAVOZ_VIVO, LETRA_SOBRE_ROJO, LETRA_CLARA_SOBRE_OSCURO } from "../../lib/temasMusica";
 import {
   IMAGEN_VIDEO,
   AUDIO_VIDEO,
@@ -553,12 +553,23 @@ export function ProgramacionMultimedia({
                 data-principal={n}
                 onClick={() => elegirPrincipal(n)}
                 aria-pressed={n === principal}
-                aria-label={`Pantalla ${n}${n === principal ? ", la principal" : ""}`}
-                className="flex-1 flex items-center justify-center gap-1"
-                style={{ height: 44, borderRadius: 12, ...tecla(n === principal), color: n === principal ? P.texto : P.tenue, fontSize: M.texto + 3, fontWeight: 700, transition: SUAVE }}
+                aria-label={`Pantalla ${n}${n === principal ? ", la principal, con sonido" : ", sin sonido"}`}
+                className="flex-1 flex items-center justify-center gap-1.5"
+                // La principal, distinta del resto (él): invertida como la
+                // pestaña elegida, con el altavoz verde; las demás, tachado
+                // en rojo.
+                style={
+                  n === principal
+                    ? { height: 44, borderRadius: 12, background: inv.fondo, color: inv.letra, border: `1px solid ${inv.fondo}`, boxShadow: "0 6px 14px rgba(20,15,5,0.3)", fontSize: M.texto + 3, fontWeight: 700, transition: SUAVE }
+                    : { height: 44, borderRadius: 12, ...tecla(false), color: NORMAL.letraTecla(false), fontSize: M.texto + 3, fontWeight: 700, transition: SUAVE }
+                }
               >
                 {n}
-                {n === principal && <Volume1 size={14} strokeWidth={2.6} aria-hidden style={{ color: altavoz }} />}
+                {n === principal ? (
+                  <Volume1 data-icono-sonido="si" size={16} strokeWidth={2.6} aria-hidden style={{ color: P.claro ? ALTAVOZ_VIVO : CON_SONIDO }} />
+                ) : (
+                  <VolumeX data-icono-sonido="no" size={16} strokeWidth={2.6} aria-hidden style={{ color: P.claro ? SIN_SONIDO : SIN_SONIDO_VIVO }} />
+                )}
               </button>
             ))}
           </div>
