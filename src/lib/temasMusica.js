@@ -94,6 +94,9 @@ export const TEMA_POR_DEFECTO = "anodizado";
 // «PANTALLA ABIERTA». Una sola pieza: VentanaMusicaEvento y PanelVideo.
 export const ENCENDIDO_ROJO = { background: "linear-gradient(180deg, #A63B45, #7E2630)", border: "1px solid rgba(255,255,255,0.22)" };
 export const LETRA_SOBRE_ROJO = "#F2EDE3";
+// La letra de lo NO elegido sobre una tecla oscura: clara, no apagada (él,
+// v125.3). Lo elegido se distingue por la tecla y su filo dorado.
+export const LETRA_CLARA_SOBRE_OSCURO = "rgba(246, 238, 220, 0.9)";
 
 // La TECLA del mando, la que sobresale (v20.15): sobre chasis claro se ve
 // porque es MÁS blanca que el fondo y lleva su canto marcado; sobre metal
@@ -128,7 +131,10 @@ export function teclaDeChasis(claro, activa, { oro, borde } = {}) {
 export function invertido(P) {
   const claro = !!P.claro;
   const oro = claro ? "#D9B778" : "#7A5C24";
-  const tenue = claro ? "rgba(246, 238, 220, 0.62)" : "rgba(20, 22, 20, 0.6)";
+  // Sobre lo oscuro, la letra clara de verdad (él: «no se aclaran las letras
+  // si el fondo es oscuro»): los rótulos y lo no elegido se tienen que leer.
+  const tenue = claro ? "rgba(246, 238, 220, 0.8)" : "rgba(20, 22, 20, 0.68)";
+  const apagada = claro ? LETRA_CLARA_SOBRE_OSCURO : "rgba(20, 22, 20, 0.8)";
   return {
     fondo: P.texto,
     letra: claro ? "#FFFDF6" : P.oscuro,
@@ -142,7 +148,7 @@ export function invertido(P) {
         : activa
           ? { background: P.oscuro, border: `1px solid ${P.oscuro}`, boxShadow: "0 4px 10px rgba(0,0,0,0.35)" }
           : teclaDeChasis(true, false),
-    letraTecla: (activa) => (activa ? P.texto : tenue),
+    letraTecla: (activa) => (activa ? P.texto : apagada),
   };
 }
 

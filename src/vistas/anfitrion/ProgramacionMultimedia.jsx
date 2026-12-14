@@ -18,13 +18,13 @@
 // (avisa a la pantalla) y la pista aquí.
 //
 // Este paso solo programa: el mando sigue como estaba hasta el siguiente.
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Upload, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus, Check, X, Volume1 } from "lucide-react";
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "../../components/PreguntaSeguridad";
 import { guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { MAX_TITULO_BOTON, botonesVideo, faltaSqlBotonesVideo, renombrarBoton, quitarBoton } from "../../lib/botonesVideo";
 import { NUMEROS_PANTALLA } from "../../lib/pantallas";
-import { invertido, CON_SONIDO, SIN_SONIDO, ALTAVOZ_VIVO, LETRA_SOBRE_ROJO } from "../../lib/temasMusica";
+import { invertido, CON_SONIDO, SIN_SONIDO, ALTAVOZ_VIVO, LETRA_SOBRE_ROJO, LETRA_CLARA_SOBRE_OSCURO } from "../../lib/temasMusica";
 import {
   IMAGEN_VIDEO,
   AUDIO_VIDEO,
@@ -57,6 +57,46 @@ export const TEXTO_SIN_SQL_PRINCIPAL = "Falta subir el SQL de la versión 125.2:
 // recuadro, más estrecha: ahí van cuatro opciones en una línea (norma 1.2.6).
 const ANCHO_ROTULO = 76;
 const ANCHO_ROTULO_RECUADRO = 58;
+const RELLENO = 10;
+const RELLENO_COMPACTO = 6;
+
+// Los botones de una línea (norma 1.2.4, su captura: «hay una norma que
+// impide botones desiguales»): todos iguales, llenando la línea. Si el
+// rótulo más largo no cabe en su hueco, TODOS pasan a su forma corta
+// (`corto`: «Marc.»); en el ordenador, enteros. Se mide con lo que de
+// verdad ocupa cada rótulo, no con el tipo de dispositivo.
+const HUECO_OPCIONES = 4;
+function OpcionesIguales({ posibles, tamano, relleno, pintar }) {
+  const caja = useRef(null);
+  const medidas = useRef(null);
+  const [cortos, setCortos] = useState(false);
+  useLayoutEffect(() => {
+    const el = caja.current;
+    const Vigia = el?.ownerDocument?.defaultView?.ResizeObserver;
+    if (!el || !Vigia) return undefined;
+    const medir = () => {
+      const columna = (el.clientWidth - HUECO_OPCIONES * (posibles.length - 1)) / posibles.length;
+      const mas = Math.max(0, ...[...medidas.current.children].map((n) => n.offsetWidth));
+      setCortos(columna > 0 && mas + relleno * 2 + 2 > columna);
+    };
+    const vigia = new Vigia(medir);
+    vigia.observe(el);
+    medir();
+    return () => vigia.disconnect();
+  }, [posibles, relleno]);
+  return (
+    <div ref={caja} className="flex-1 min-w-0 relative" style={{ display: "grid", gridTemplateColumns: `repeat(${posibles.length}, minmax(0, 1fr))`, gap: HUECO_OPCIONES }}>
+      {posibles.map((o) => pintar(o, cortos && o.corto ? o.corto : o.texto))}
+      <div ref={medidas} aria-hidden className="absolute" style={{ visibility: "hidden", height: 0, overflow: "hidden", whiteSpace: "nowrap", pointerEvents: "none" }}>
+        {posibles.map((o) => (
+          <span key={o.clave} style={{ display: "inline-block", fontSize: tamano, fontWeight: 600 }}>
+            {o.texto}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 // El nombre de una sorpresa o del Logo: se guarda al salir del campo o con
 // Intro, y también al cerrar (trampa 2.4); Esc lo deja como estaba.
@@ -211,7 +251,9 @@ export function ProgramacionMultimedia({
 
   // Sobre el chasis (NORMAL) o dentro del recuadro invertido (INVERTIDA):
   // los mismos pasos, sus colores y su medida.
-  const NORMAL = { texto: P.texto, tenue: P.tenue, tecla, letraTecla: (a) => (a ? P.texto : P.tenue), ancho: ANCHO_ROTULO, compacta: false };
+  // Lo no elegido, sobre tecla oscura, en letra clara (él: «no se aclaran
+  // las letras si el fondo es oscuro»).
+  const NORMAL = { texto: P.texto, tenue: P.tenue, tecla, letraTecla: (a) => (a ? P.texto : P.claro ? P.tenue : LETRA_CLARA_SOBRE_OSCURO), ancho: ANCHO_ROTULO, compacta: false };
   const INVERTIDA = { texto: inv.letra, tenue: inv.tenue, tecla: inv.tecla, letraTecla: inv.letraTecla, ancho: ANCHO_ROTULO_RECUADRO, compacta: true };
 
   const linea = (rotulo, contenido, pal = NORMAL) => (
@@ -227,11 +269,10 @@ export function ProgramacionMultimedia({
       data-opcion={dato}
       onClick={onClick}
       aria-pressed={activa}
-      className="flex items-center justify-center"
+      className="w-full min-w-0 flex items-center justify-center"
       style={{
         minHeight: 38,
-        minWidth: 38,
-        padding: pal.compacta ? "0 6px" : "0 10px",
+        padding: `0 ${pal.compacta ? RELLENO_COMPACTO : RELLENO}px`,
         borderRadius: 10,
         transition: SUAVE,
         ...pal.tecla(activa),
@@ -242,13 +283,16 @@ export function ProgramacionMultimedia({
         whiteSpace: "nowrap",
       }}
     >
-      {texto}
+      <span className="truncate">{texto}</span>
     </button>
   );
   const opciones = (grupo, posibles, actual, alElegir, pal = NORMAL, apagada = () => false) => (
-    <div className="flex gap-1 min-w-0">
-      {posibles.map((o) => opcion(`${grupo}-${o.clave}`, o.texto, actual === o.clave, () => alElegir(o.clave), pal, apagada(o.clave)))}
-    </div>
+    <OpcionesIguales
+      posibles={posibles}
+      tamano={pal.compacta ? M.texto - 1 : M.texto}
+      relleno={pal.compacta ? RELLENO_COMPACTO : RELLENO}
+      pintar={(o, texto) => opcion(`${grupo}-${o.clave}`, texto, actual === o.clave, () => alElegir(o.clave), pal, apagada(o.clave))}
+    />
   );
 
   // Un archivo de este ordenador: la papelera delante, lejos del pulgar
@@ -321,33 +365,39 @@ export function ProgramacionMultimedia({
 
   // ---------- Primero la pantalla (v125.2, boceto 3) ----------
 
-  // Los números, en fila: debajo de cada uno, lo que se ve; el altavoz, en
-  // la que suena. El elegido, invertido y pegado a su recuadro.
+  // Las pestañas, en fila (su boceto): «Pantalla 1… 4» y, tras una raya, lo
+  // que se ve en ella (en el ordenador, el nombre del vídeo si está
+  // cargado); el altavoz, en la que suena. La elegida, invertida y pegada a
+  // su recuadro.
   const teclasPantalla = (pieza, vista) => (
     <div className="flex items-end gap-1.5">
       {NUMEROS_PANTALLA.map((n) => {
         const elegida = n === vista;
         const suena = suenaEn(pieza, n);
+        const archivoVisto = pieza.imagenes[n] === IMAGEN_VIDEO ? videos[pieza.clave] : "";
+        const debajo = archivoVisto || textoImagen(pieza, n);
         return (
           <button
             key={n}
             data-pantalla-pieza={`${pieza.clave}-${n}`}
             onClick={() => setPantallaVista(n)}
             aria-pressed={elegida}
-            aria-label={`Pantalla ${n}: ${textoImagen(pieza, n)}${suena ? ", con sonido" : ""}`}
-            className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5"
+            aria-label={`Pantalla ${n}: ${debajo}${suena ? ", con sonido" : ""}`}
+            className="flex-1 min-w-0 flex flex-col items-center justify-center px-1.5"
             style={
               elegida
-                ? { height: 60, borderRadius: "12px 12px 0 0", background: inv.fondo, color: inv.letra, border: `1px solid ${inv.fondo}`, transition: SUAVE }
-                : { height: 50, borderRadius: 10, ...tecla(false), color: P.tenue, transition: SUAVE }
+                ? { height: 68, borderRadius: "12px 12px 0 0", background: inv.fondo, color: inv.letra, border: `1px solid ${inv.fondo}`, transition: SUAVE }
+                : { height: 58, borderRadius: 10, ...tecla(false), color: P.texto, transition: SUAVE }
             }
           >
-            <span className="flex items-center gap-1" style={{ fontSize: M.texto + 3, fontWeight: 700, lineHeight: 1 }}>
-              {n}
-              {suena && <Volume1 size={13} strokeWidth={2.6} aria-hidden style={{ color: elegida ? (P.claro ? ALTAVOZ_VIVO : CON_SONIDO) : altavoz }} />}
+            <span className="flex items-baseline gap-1 whitespace-nowrap" style={{ lineHeight: 1 }}>
+              <span style={{ fontSize: M.etiqueta + 0.5, fontWeight: 600 }}>Pantalla</span>{" "}
+              <span style={{ fontSize: M.texto + 3, fontWeight: 700 }}>{n}</span>
+              {suena && <Volume1 size={13} strokeWidth={2.6} aria-hidden style={{ alignSelf: "center", color: elegida ? (P.claro ? ALTAVOZ_VIVO : CON_SONIDO) : altavoz }} />}
             </span>
-            <span className="truncate max-w-full px-1" style={{ fontSize: M.etiqueta, fontWeight: 600, color: elegida ? inv.oro : P.tenue }}>
-              {textoImagen(pieza, n)}
+            <span aria-hidden className="block" style={{ width: "78%", height: 1, margin: "5px 0 4px", background: elegida ? inv.oro : P.linea || P.tenue, opacity: elegida ? 0.55 : 1 }} />
+            <span data-se-ve-pantalla className="truncate max-w-full" style={{ fontSize: M.etiqueta, fontWeight: 600, color: elegida ? inv.oro : NORMAL.letraTecla(false) }}>
+              {debajo}
             </span>
           </button>
         );

@@ -480,7 +480,7 @@ describe("la página de Música", () => {
     expect(recuadro().querySelector("[data-suena-principal]").textContent).toBe("Suena la principal (la 1).");
     await pulsar(de('[data-opcion="imagen-1-3-mesas"]'));
     expect(guardados.at(-1).cronogramaBloques[1].programa.imagenes[3]).toBe("mesas");
-    expect(de('[data-pantalla-pieza="1-3"]').textContent).toBe("3Mesas");
+    expect(de('[data-pantalla-pieza="1-3"]').textContent).toBe("Pantalla 3Mesas");
     // Quitarle el vídeo a la principal: suena la pista, y lo dice.
     await pulsar(de('[data-pantalla-pieza="1-1"]'));
     await pulsar(de('[data-opcion="imagen-1-1-piloto"]'));
@@ -492,6 +492,52 @@ describe("la página de Música", () => {
     expect(recuadro().querySelector("[data-sonido-pantalla]").dataset.sonidoPantalla).toBe("no");
     expect(recuadro().querySelector("[data-suena-principal]").textContent).toBe("Suena la principal (la 2).");
     vista.desmontar();
+  });
+
+  // v125.3 (su captura: «hay una norma que impide botones desiguales»,
+  // 1.2.4): los botones de una línea, todos iguales; si el más largo no
+  // cabe, todos en su forma corta («Marc.»).
+  it("«Programación»: los botones de una línea, iguales; si no caben, abreviados", async () => {
+    conCerrojos(true);
+    // Medidas de mentira SOLO para la línea de botones y sus rótulos
+    // medidos; lo demás mide como siempre (si no, otras pantallas guardan
+    // medidas falsas y fallan las pruebas siguientes).
+    const proto = HTMLElement.prototype;
+    const ancho = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth");
+    const ocupa = Object.getOwnPropertyDescriptor(proto, "offsetWidth");
+    let anchoLinea = 400;
+    const esLinea = (el) => el.style?.gridTemplateColumns?.startsWith("repeat(");
+    Object.defineProperty(proto, "clientWidth", { configurable: true, get() { return esLinea(this) ? anchoLinea : ancho.get.call(this); } });
+    Object.defineProperty(proto, "offsetWidth", { configurable: true, get() { return this.parentElement?.parentElement && esLinea(this.parentElement.parentElement) ? this.textContent.length * 8 : ocupa.get.call(this); } });
+    let vista;
+    try {
+      const montarCon = async () => {
+        await act(async () => {
+          vista = montar(<PaginaMusica data={{ ...data, evento: { ...data.evento, botonesVideo: null, pantallaPrincipal: null } }} />);
+        });
+        await soloMando();
+        const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+        await pulsar(document.body.querySelector('[aria-label="Apariencia"]'));
+        const panel = document.body.querySelector("[data-menu-panel]");
+        await pulsar([...panel.querySelectorAll("[data-parte-aspecto] button")].find((b) => b.textContent.trim() === "Vídeo"));
+        await pulsar(panel.querySelector("[data-ordenar-botones]"));
+        await pulsar(document.body.querySelector('[data-abrir-pieza="tiempo:0"]'));
+      };
+      const textos = () => [...document.body.querySelectorAll('[data-opcion^="imagen-0-1-"]')].map((b) => b.textContent);
+      await montarCon();
+      // Cabe: enteros, y la línea, cuatro columnas iguales.
+      expect(textos()).toEqual(["Vídeo", "Mesas", "Marcador", "Piloto"]);
+      expect(document.body.querySelector('[data-opcion="imagen-0-1-video"]').parentElement.style.gridTemplateColumns).toBe("repeat(4, minmax(0, 1fr))");
+      vista.desmontar();
+      // No cabe («Marcador» pide 64 + relleno y el hueco es de 50): abreviado.
+      anchoLinea = 212;
+      await montarCon();
+      expect(textos()).toEqual(["Vídeo", "Mesas", "Marc.", "Piloto"]);
+    } finally {
+      vista?.desmontar();
+      delete proto.clientWidth;
+      Object.defineProperty(proto, "offsetWidth", ocupa);
+    }
   });
 
   it("«Programación»: las sorpresas se renombran, se mueven, se añaden y se quitan; el Piloto, su nombre y su audio", async () => {

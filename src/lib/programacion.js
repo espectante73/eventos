@@ -28,7 +28,8 @@ import { pasoAcreditacion } from "./tiempoRealEnPantalla";
 import { pasoAcomodacion } from "./llamadaMesas";
 
 // Qué se ve en una pantalla durante un tiempo. «Piloto»: nada propio, se
-// ve el Piloto automático.
+// ve el Piloto automático. `corto`: si en la línea no caben todas iguales
+// (norma 1.2.4, su boceto: «Marc.» en el móvil, entero en el ordenador).
 export const IMAGEN_VIDEO = "video";
 export const IMAGEN_MESAS = "mesas";
 export const IMAGEN_MARCADOR = "marcador";
@@ -36,14 +37,14 @@ export const IMAGEN_PILOTO = "piloto";
 export const IMAGENES = [
   { clave: IMAGEN_VIDEO, texto: "Vídeo" },
   { clave: IMAGEN_MESAS, texto: "Mesas" },
-  { clave: IMAGEN_MARCADOR, texto: "Marcador" },
+  { clave: IMAGEN_MARCADOR, texto: "Marcador", corto: "Marc." },
   { clave: IMAGEN_PILOTO, texto: "Piloto" },
 ];
 // Durante una sorpresa: su vídeo o, en esa pantalla, lo que ya se veía.
 export const IMAGEN_SIGUE = "sigue";
 export const IMAGENES_SORPRESA = [
   { clave: IMAGEN_VIDEO, texto: "Vídeo" },
-  { clave: IMAGEN_SIGUE, texto: "Sigue igual" },
+  { clave: IMAGEN_SIGUE, texto: "Sigue igual", corto: "Igual" },
 ];
 
 // Qué suena, solo en la principal. «Pista» (él, boceto 3): un audio
@@ -54,7 +55,7 @@ export const AUDIO_VIDEO = "video";
 export const AUDIO_NINGUNO = "ninguno";
 export const AUDIOS = [
   { clave: AUDIO_MEZCLA, texto: "Pista" },
-  { clave: AUDIO_VIDEO, texto: "Del vídeo" },
+  { clave: AUDIO_VIDEO, texto: "Del vídeo", corto: "Vídeo" },
   { clave: AUDIO_NINGUNO, texto: "Nada" },
 ];
 // El Piloto automático no tiene «Del vídeo»: el Logo nunca suena (v113).

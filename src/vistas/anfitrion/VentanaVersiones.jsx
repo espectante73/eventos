@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125.3",
+    cambios: [
+      "Arreglo (tú: «hay una norma que impide botones desiguales»): en Programación, los botones de cada línea («Se ve», «Se oye», el Piloto) son todos iguales y llenan la línea. Si el más largo no cabe, todos se abrevian («Marcador» → «Marc.»); en el ordenador, donde caben, enteros.",
+      "Las pestañas, como en tu boceto: «Pantalla 1… 4» y, tras una raya, lo que se ve en ella; en el ordenador, el nombre del vídeo si está cargado. El recuadro sigue con el color de ahora (el A, elegido por ti).",
+      "Letras claras sobre fondo oscuro (tú: «no se aclaran las letras si el fondo es oscuro»): los rótulos y los botones no elegidos se leen bien en el recuadro oscuro y en las Apariencias oscuras.",
+    ],
+  },
+  {
     version: "125.2",
     cambios: [
       "Programación, primero la pantalla (tú: «lo primero sería elegir la pantalla… ¿qué es lo que se ve? ¿qué es lo que se oye?»). Al abrir un tiempo salen los números de las pantallas, cada uno con lo que enseña debajo; el elegido se pinta en color invertido de la Apariencia puesta y, pegado a él, su recuadro: «Se ve» (Vídeo, Mesas, Marcador o Piloto) y su archivo.",
