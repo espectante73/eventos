@@ -52,7 +52,7 @@ const OIDO_PUERTA = 20;
 export const AVISOS_MICRO = {
   sinNavegador: "Este navegador no deja usar el micrófono. En el iPhone, abre la app con Safari.",
   sinPermiso: "No hay permiso para usar el micrófono. Tócalo otra vez y acepta cuando lo pregunte; si no pregunta, en Ajustes → Safari → Micrófono.",
-  sinOrdenador: "El ordenador que reproduce el sonido no contesta. Mira que tenga Multimedia abierto con «Audio».",
+  sinOrdenador: "La pantalla principal no contesta. Mira que esté abierta y que se haya tocado una vez («Pantalla completa»).",
   sinConexion: "El móvil y el ordenador no consiguen hablarse: el wifi no lo deja. Prueba con el móvil en datos (4G), sin wifi.",
   cortado: "Se ha cortado el micrófono. Si se bloqueó la pantalla, vuelve a abrirlo.",
 };

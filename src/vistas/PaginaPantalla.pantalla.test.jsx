@@ -9,9 +9,17 @@ let ordenes = null; // el onOrden que la pantalla le da al canal
 let otraPantalla = null; // su onEstado: lo que cuentan las demás pantallas
 const estados = [];
 const enviadas = []; // las órdenes que manda la pantalla (v125.5: «finSorpresa»)
+// El canal de la música (v125.7): en él se apunta la principal para el
+// micrófono de emergencia.
+let musica = null;
+const estadosMusica = [];
 vi.mock("../lib/useMandoMusica", () => ({
   CANAL_VIDEO: "video-evento",
-  useMandoMusica: ({ onOrden, onEstado }) => {
+  useMandoMusica: ({ onOrden, onEstado, onSenal, canal, rol }) => {
+    if (canal !== "video-evento") {
+      musica = { onOrden, onSenal, rol };
+      return { enviarEstado: (e) => estadosMusica.push(e), enviarOrden: () => {}, enviarSenal: () => {}, aparato: "yo" };
+    }
     ordenes = onOrden;
     otraPantalla = onEstado;
     return { enviarEstado: (e) => estados.push(e), enviarOrden: (...o) => enviadas.push(o), hayPantalla: false, aparato: "yo" };
@@ -20,6 +28,14 @@ vi.mock("../lib/useMandoMusica", () => ({
 let guardados = {};
 // Las pistas (v125.5): solo suenan en la principal.
 let pistasGuardadas = {};
+// El micrófono, sin red: lo que importa es qué le da la pantalla.
+let receptor = null;
+vi.mock("../lib/useMicrofonoEvento", () => ({
+  useMicroReceptor: (props) => {
+    receptor = props;
+    return { escuchando: false, alSenal: () => {} };
+  },
+}));
 vi.mock("../lib/almacenPistas", () => ({ leerTodosLosVideos: async () => guardados, leerTodasLasPistas: async () => pistasGuardadas }));
 
 const { PaginaPantalla } = await import("./PaginaPantalla");
@@ -31,11 +47,25 @@ beforeEach(() => {
   URL.createObjectURL = (blob) => `blob:${blob}`;
   URL.revokeObjectURL = () => {};
   estados.length = 0;
+  estadosMusica.length = 0;
+  musica = null;
+  receptor = null;
   enviadas.length = 0;
   pistasGuardadas = {};
   localStorage.clear();
 });
+// Una prueba que falla no llega a desmontar: sin esto, su pantalla seguiría
+// oyendo y contando, y tiraría también las siguientes.
+const abiertas = [];
 afterEach(() => {
+  while (abiertas.length) {
+    const v = abiertas.pop();
+    try {
+      v.desmontar();
+    } catch {
+      // Ya desmontada.
+    }
+  }
   delete navigator.locks;
   vi.useRealTimers();
 });
@@ -45,6 +75,7 @@ async function abrir(data) {
   await act(async () => {
     vista = montar(<PaginaPantalla data={data} />);
   });
+  abiertas.push(vista);
   await act(async () => {}); // lee los vídeos
   return vista;
 }
@@ -149,6 +180,8 @@ describe("la pantalla de la tele", () => {
       principal: 1,
       suena: null,
       hayPista: {},
+      // La pista que suena aquí (v125.7): ninguna.
+      pista: null,
     });
     vista.desmontar();
   });
@@ -672,6 +705,97 @@ describe("el mando por tiempos", () => {
     const vista = await abrir({ ...delAnfitrion, evento });
     await act(async () => ordenes({ accion: "estiloMarcador", valor: "borde" }));
     expect(estados.at(-1).marcador.estilo).toBe("borde");
+    vista.desmontar();
+  });
+});
+
+// v125.7: ya no hay «Audio»; el micrófono y el salto de la pista, en la principal.
+describe("la principal, sin «Audio»", () => {
+  const evento = {
+    pantallaPrincipal: 2,
+    cronogramaBloques: [
+      { texto: "Recepción", duracionMin: 15 },
+      { texto: "Cóctel", duracionMin: 30, programa: { imagenes: { 1: "piloto", 2: "piloto", 3: "piloto", 4: "piloto" }, audio: "mezcla" } },
+    ],
+  };
+  const coctel = momentoDe(piezasDelMando(evento).tiempos[1], evento);
+  // La que suena va en bucle (la otra, tras el toque, solo se desbloquea).
+  const pistaQueSuena = () => [...document.body.querySelectorAll("[data-pista-pantalla]")].find((a) => a.getAttribute("src") && a.loop);
+
+  it("el número elegido en la pregunta de Multimedia es el suyo, al momento", async () => {
+    guardados = conFotos;
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir({ evento });
+    expect(document.body.querySelector("[data-numero-pantalla]").textContent).toBe("PANTALLA 1");
+    localStorage.setItem("pantalla-evento-numero", "3");
+    await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: "pantalla-evento-numero", newValue: "3" })));
+    expect(document.body.querySelector("[data-numero-pantalla]").textContent).toBe("PANTALLA 3");
+    vista.desmontar();
+  });
+
+  it("el micrófono: solo en la principal y tras su toque; guarda los ajustes y baja todo mientras se habla", async () => {
+    guardados = conFotos;
+    pistasGuardadas = { 1: { nombre: "mezcla-dj.mp3", datos: "P1" } };
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const otra = await abrir({ evento });
+    await pulsar(document.body);
+    expect(musica).toBe(null);
+    otra.desmontar();
+
+    localStorage.setItem("pantalla-evento-numero", "2");
+    const vista = await abrir({ evento });
+    // Sin su toque, el navegador no la dejaría sonar: no se apunta.
+    expect(musica).toBe(null);
+    await pulsar(document.body);
+    expect(musica.rol).toBe("reproductor");
+    expect(document.body.querySelector("[data-micro-evento]")).not.toBe(null);
+    expect(estadosMusica.at(-1).micro).toBeTruthy();
+
+    // La ruedita del mando: se guarda aquí y se le cuenta.
+    await act(async () => musica.onOrden({ accion: "ajustesMicro", valor: { ...estadosMusica.at(-1).micro, bajada: 4 } }));
+    expect(JSON.parse(localStorage.getItem("multimedia-ajustes-micro")).bajada).toBe(4);
+    expect(estadosMusica.at(-1).micro.bajada).toBe(4);
+
+    // Hablando, la pista baja; al callar, vuelve.
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    const pista = pistaQueSuena();
+    await act(async () => new Promise((r) => setTimeout(r, 1700)));
+    const antes = pista.volume;
+    expect(antes).toBeGreaterThan(0);
+    await act(async () => receptor.alEmpezar());
+    expect(pista.volume).toBeLessThan(antes);
+    await act(async () => receptor.alTerminar());
+    expect(pista.volume).toBeCloseTo(antes);
+    vista.desmontar();
+  });
+
+  it("la pista que suena: lo cuenta al mando y se adelanta o atrasa con «saltarPista»", async () => {
+    guardados = conFotos;
+    pistasGuardadas = { 1: { nombre: "mezcla-dj.mp3", datos: "P1" } };
+    localStorage.setItem("pantalla-evento-numero", "2");
+    const vista = await abrir({ evento });
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    expect(estados.at(-1).pista).toMatchObject({ clave: "1", nombre: "mezcla-dj.mp3" });
+    const pista = pistaQueSuena();
+    pista.currentTime = 252;
+    await act(async () => ordenes({ accion: "saltarPista", valor: 30 }));
+    expect(pista.currentTime).toBe(282);
+    await act(async () => ordenes({ accion: "saltarPista", valor: -600 }));
+    expect(pista.currentTime).toBe(0);
+    await act(async () => new Promise((r) => setTimeout(r, 150)));
+    expect(estados.at(-1).pista.posicion).toBe(0);
+    vista.desmontar();
+  });
+
+  it("las demás no tienen pista: «saltarPista» no hace nada", async () => {
+    guardados = conFotos;
+    pistasGuardadas = { 1: { nombre: "mezcla-dj.mp3", datos: "P1" } };
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir({ evento });
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    expect(estados.at(-1).pista).toBe(null);
+    await act(async () => ordenes({ accion: "saltarPista", valor: 30 }));
+    expect(pistaQueSuena()).toBeUndefined();
     vista.desmontar();
   });
 });

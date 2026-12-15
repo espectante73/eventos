@@ -116,7 +116,7 @@ en la propuesta cuáles se han comprobado. Lo fuerza
    parte. ⚠️ Las que se usan **mientras se mira otra cosa** —como la Lista
    o Novedades— son ventanas de verdad del sistema
    (`usePopupWindow`); Multimedia, en el ordenador, una página propia
-   (`lib/ventanaMusica.js`) que sigue sonando aunque se cierre la app; en
+   (`lib/ventanaMusica.js`) que sigue mandando aunque se cierre la app; en
    el móvil, dentro de la app, con la barra de ventanas (`BarraVentanas`).
 3. **Todo al alcance del pulgar QUE ELIJA CADA UNO.** La app entera se
    acomoda a esa elección; la derecha es solo lo que sale por defecto

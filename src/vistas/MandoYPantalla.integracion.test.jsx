@@ -33,8 +33,8 @@ vi.mock("../lib/useMandoMusica", async () => {
           enviarEstado: (e) => setTimeout(() => otros().forEach((o) => o.onEstado?.(e)), 0),
         };
       }
-      const hayPantalla = bus.oyentes.some((o) => o !== yo.current && o.canal === canal && o.rol === "pantalla");
-      return { conectado: true, estadoCanal: "SUBSCRIBED", detalleCanal: "", hayReproductor: false, hayMando: false, hayPantalla, reproductoresOtros: 0, aparato: yo.current.aparato, ...fns.current };
+      const hay = (r) => bus.oyentes.some((o) => o !== yo.current && o.canal === canal && o.rol === r);
+      return { conectado: true, estadoCanal: "SUBSCRIBED", detalleCanal: "", hayReproductor: hay("reproductor"), hayMando: false, hayPantalla: hay("pantalla"), reproductoresOtros: 0, aparato: yo.current.aparato, ...fns.current };
     },
   };
 });
@@ -80,12 +80,10 @@ it("tocar «1 · Acreditación» en el mando pone el marcador en la pantalla, y 
     mando = montar(<PaginaMusica data={data} />);
   });
   await act(async () => new Promise((r) => setTimeout(r, 50)));
-  const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
   const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
   // El ordenador dice primero qué hace (v115.3): este, solo mando.
   await pulsar(document.body.querySelector('[data-papel="mando"]'));
   await pulsar(document.body.querySelector("[data-confirmar-papel]"));
-  await pulsar(boton("Vídeo"));
   // La pantalla cuenta su estado cada 3 s; aquí, al montar el mando le pide.
   await act(async () => new Promise((r) => setTimeout(r, 50)));
   await pulsar(document.body.querySelector('[data-pieza="tiempo:0"]'));
@@ -96,6 +94,45 @@ it("tocar «1 · Acreditación» en el mando pone el marcador en la pantalla, y 
   await act(async () => new Promise((r) => setTimeout(r, 3200)));
   expect(document.body.querySelector("[data-ahora]").textContent).toBe("Ahora: 1 · Acreditación");
   expect(document.body.querySelector('[data-caja-pantalla="1"] [data-que-ensena]').textContent).toBe("Marcador");
+  mando.desmontar();
+  pantalla.desmontar();
+}, 15000);
+
+// v125.7: sin «Audio», el micrófono suena en la pantalla principal. Con su
+// toque, el mando la encuentra (se enciende «Micro») y la ruedita le llega
+// y se guarda allí.
+it("el micro: la pantalla principal, con su toque, enciende el «Micro» del mando y guarda la ruedita", async () => {
+  Object.defineProperty(navigator, "locks", { configurable: true, value: { request: async (_n, _o, alObtener) => alObtener({}) } });
+  URL.createObjectURL = (b) => `blob:${b}`;
+  URL.revokeObjectURL = () => {};
+  localStorage.setItem("pantalla-evento-numero", "1");
+  let pantalla, mando;
+  await act(async () => {
+    pantalla = montar(<PaginaPantalla data={data} />);
+  });
+  // El mando, un móvil (sin la pregunta): aquí todo comparte documento, y
+  // cualquier clic sería también el toque de la pantalla.
+  const matchMediaAntes = window.matchMedia;
+  window.matchMedia = () => ({ matches: true });
+  try {
+    await act(async () => {
+      mando = montar(<PaginaMusica data={data} />);
+    });
+  } finally {
+    window.matchMedia = matchMediaAntes;
+  }
+  const de = (sel) => document.body.querySelector(sel);
+  const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await act(async () => new Promise((r) => setTimeout(r, 50)));
+  // Sin el toque de la pantalla, no puede sonar: el mando no la encuentra.
+  expect(de("[data-microfono]").disabled).toBe(true);
+  await pulsar(de("[data-numero-pantalla]"));
+  await act(async () => new Promise((r) => setTimeout(r, 50)));
+  expect(de("[data-microfono]").disabled).toBe(false);
+  await pulsar(de("[data-ruedita-micro]"));
+  await pulsar(de('[data-ajuste-micro="graves-mas"]'));
+  await act(async () => new Promise((r) => setTimeout(r, 50)));
+  expect(JSON.parse(localStorage.getItem("multimedia-ajustes-micro")).graves).toBe(1);
   mando.desmontar();
   pantalla.desmontar();
 }, 15000);

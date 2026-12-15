@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125.7",
+    cambios: [
+      "Multimedia, una sola (paso 2.2): ya no hay «Audio». El ordenador dice al entrar qué es: «Pantalla 1, 2, 3 o 4» (se abre sola, con ese número; la principal lleva su altavoz) o «Solo mando». Sea cual sea, también es mando. El móvil y el iPad, siempre mando.",
+      "El número es uno solo: el de esa pregunta y el de la propia pantalla. Cambiarlo en un sitio lo cambia en el otro.",
+      "El micrófono de emergencia suena por la pantalla principal (cuando ya se ha tocado una vez) y, mientras se habla, baja todo lo que suena en ella: la pista y el vídeo. Su ruedita guarda los ajustes allí. El ordenador que ES la principal no tiene «Micro»: se oiría a sí mismo.",
+      "La pista del tiempo que suena (tú: «son pistas de unos 20 minutos… la música del DJ ya pregrabada»): en el mando, su nombre y por dónde va («4:12 / 20:00»), con « y » para adelantarla o atrasarla 10 s, 30 s o 1 min (lo eliges al lado). Al volver a ese tiempo, sigue donde se dejó.",
+      "Las pistas ya cargadas siguen donde estaban (Programación → «Se oye»). Fuera también el reloj de la cabecera («En hora» / «retraso»), que medía el bloque de «Audio»: el tiempo y su hora real ya están en «Ahora». La cortinilla vuelve en el paso 3.",
+    ],
+  },
+  {
     version: "125.6",
     cambios: [
       "El mando y Tiempo real, lo mismo (tú: «el mando ya es tiempo real, ahora son lo mismo»): quitar la última marca en Tiempo real es volver atrás, como en el mando, y las pantallas vuelven al tiempo de antes (si no queda ninguno, el Piloto automático). Antes solo lo hacía el mando.",

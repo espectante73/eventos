@@ -5,15 +5,10 @@ import {
   abrirVentanaPantalla,
   NOMBRE_VENTANA_PANTALLA,
   despuesDe,
-  parteRecordada,
-  recordarParte,
-  pedirParte,
-  alPedirParte,
   esVistaMusica,
   abrirVentanaMusica,
   cogerCerrojoMusica,
   PAPEL_VACIO,
-  alternarPapel,
   papelElegido,
   papelRecordado,
   recordarPapel,
@@ -92,40 +87,41 @@ describe("una sola Música por aparato", () => {
   });
 });
 
-// v115.3 (él): el móvil y el iPad, siempre mando; el ordenador elige.
+// v115.3 (él): el móvil y el iPad, siempre mando; el ordenador elige. v125.7:
+// una pantalla o «Solo mando»; ya no hay «Audio».
 describe("qué hace el ordenador en Multimedia", () => {
   beforeEach(() => localStorage.clear());
 
-  it("Audio y Vídeo van juntos; «Solo mando», solo", () => {
-    let p = alternarPapel(PAPEL_VACIO, "audio");
-    expect(p).toEqual({ audio: true, video: false, mando: false });
-    p = alternarPapel(p, "video");
-    expect(p).toEqual({ audio: true, video: true, mando: false });
-    p = alternarPapel(p, "mando");
-    expect(p).toEqual({ audio: false, video: false, mando: true });
-    p = alternarPapel(p, "video");
-    expect(p).toEqual({ audio: false, video: true, mando: false });
-    expect(alternarPapel(p, "video")).toEqual(PAPEL_VACIO);
-  });
-
   it("sin nada marcado no se puede seguir", () => {
     expect(papelElegido(PAPEL_VACIO)).toBe(false);
-    expect(papelElegido({ ...PAPEL_VACIO, mando: true })).toBe(true);
+    expect(papelElegido({ pantalla: true, mando: false })).toBe(true);
+    expect(papelElegido({ pantalla: false, mando: true })).toBe(true);
   });
 
   it("lo de la última vez sale ya marcado; lo raro o vacío, sin marcar", () => {
     expect(papelRecordado()).toEqual(PAPEL_VACIO);
-    recordarPapel({ audio: true, video: true, mando: false });
-    expect(papelRecordado()).toEqual({ audio: true, video: true, mando: false });
+    recordarPapel({ pantalla: true, mando: false });
+    expect(papelRecordado()).toEqual({ pantalla: true, mando: false });
+    recordarPapel({ pantalla: false, mando: true });
+    expect(papelRecordado()).toEqual({ pantalla: false, mando: true });
     localStorage.setItem("multimedia-papel", "{roto");
     expect(papelRecordado()).toEqual(PAPEL_VACIO);
     expect(papelRecordado({ getItem: () => { throw new Error("privado"); } })).toEqual(PAPEL_VACIO);
   });
 
-  it("la cabecera lo dice en corto", () => {
-    expect(textoPapel({ audio: true, video: true })).toBe("Audio · Vídeo");
-    expect(textoPapel({ video: true })).toBe("Vídeo");
-    expect(textoPapel({ mando: true })).toBe("Mando");
+  it("lo guardado antes de v125.7: «Vídeo» es pantalla; «Audio» solo, a preguntar", () => {
+    localStorage.setItem("multimedia-papel", JSON.stringify({ audio: true, video: true, mando: false }));
+    expect(papelRecordado()).toEqual({ pantalla: true, mando: false });
+    localStorage.setItem("multimedia-papel", JSON.stringify({ audio: true, video: false, mando: false }));
+    expect(papelRecordado()).toEqual(PAPEL_VACIO);
+    localStorage.setItem("multimedia-papel", JSON.stringify({ audio: false, video: false, mando: true }));
+    expect(papelRecordado()).toEqual({ pantalla: false, mando: true });
+  });
+
+  it("la cabecera lo dice en corto, con el número de la pantalla", () => {
+    expect(textoPapel({ pantalla: true }, 2)).toBe("Pantalla 2");
+    expect(textoPapel({ pantalla: true }, null)).toBe("Pantalla");
+    expect(textoPapel({ mando: true }, 2)).toBe("Mando");
     expect(textoPapel(null)).toBe("Mando");
   });
 });
@@ -247,29 +243,5 @@ describe("la pantalla de la tele (?pantalla)", () => {
     expect(despuesDe("logo")).toBe(null);
     expect(despuesDe("fotos1")).toBe("logo");
     expect(despuesDe("fotos2")).toBe("logo");
-  });
-
-  it("cada aparato recuerda su pestaña de Multimedia", () => {
-    localStorage.clear();
-    expect(parteRecordada()).toBe("audio");
-    recordarParte("video");
-    expect(parteRecordada()).toBe("video");
-  });
-
-  // v115.2: «Acreditación» abre Multimedia en Vídeo, donde está el «Marcador».
-  it("pedir una pestaña: se recuerda y la oye Multimedia, en esta página o en otra", () => {
-    localStorage.clear();
-    const oidas = [];
-    const soltar = alPedirParte((p) => oidas.push(p));
-    pedirParte("video");
-    expect(parteRecordada()).toBe("video");
-    // La otra página se entera por el almacén, aunque repita la pestaña.
-    window.dispatchEvent(new StorageEvent("storage", { key: "multimedia-parte-pedida", newValue: "video:123" }));
-    window.dispatchEvent(new StorageEvent("storage", { key: "otra-cosa", newValue: "video:1" }));
-    window.dispatchEvent(new StorageEvent("storage", { key: "multimedia-parte-pedida", newValue: "rara:1" }));
-    expect(oidas).toEqual(["video", "video", "audio"]);
-    soltar();
-    pedirParte("audio");
-    expect(oidas).toHaveLength(3);
   });
 });

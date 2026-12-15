@@ -179,87 +179,39 @@ export function cogerCerrojoMusica(alResultado, cerrojos = globalThis.navigator?
   };
 }
 
-// Qué hace cada dispositivo en Multimedia (v115.3, él: «si el dispositivo
-// es móvil siempre sea mando, y que solo pregunte si es Mac o PC»). El
-// móvil y el iPad son siempre mando, sin preguntar: no pueden reproducir
-// (las canciones y los vídeos se cargan en el ordenador). El ordenador
-// elige al entrar: «Audio» (la música, por los altavoces), «Vídeo» (abre
-// la pantalla de la tele), los dos, o «Solo mando». Pregunta siempre: el
-// clic de «Listo» es el que deja sonar al navegador; lo de la última vez
-// sale ya marcado.
+// Qué hace cada ordenador en Multimedia (v125.7, él): es una de las
+// pantallas o «Solo mando»; en los dos casos, también mando. Ya no hay
+// «Audio»: lo que suena, suena en la pantalla principal (CLAUDE.md
+// 1.11.8). El móvil y el iPad son siempre mando, sin preguntar. El
+// ordenador pregunta siempre: el clic de «Listo» es el que abre la
+// pantalla (CLAUDE.md 2.2); lo de la última vez sale ya marcado. Aquí solo
+// se guarda SI es pantalla: su número es el de la propia pantalla
+// (leerNumeroPantalla, lib/pantallas.js), una sola pieza: cambiarlo en un
+// sitio lo cambia en el otro.
 const CLAVE_PAPEL = "multimedia-papel";
-export const PAPEL_VACIO = { audio: false, video: false, mando: false };
-export const papelElegido = (p) => Boolean(p?.audio || p?.video || p?.mando);
-// «Solo mando» no va con los otros dos; Audio y Vídeo, sí.
-export function alternarPapel(papel, clave) {
-  const marcada = !papel[clave];
-  if (clave === "mando") return { audio: false, video: false, mando: marcada };
-  return { ...papel, [clave]: marcada, mando: false };
-}
+export const PAPEL_VACIO = { pantalla: false, mando: false };
+export const papelElegido = (p) => Boolean(p?.pantalla || p?.mando);
 export function papelRecordado(almacen = globalThis.localStorage) {
   try {
     const p = JSON.parse(almacen?.getItem(CLAVE_PAPEL) || "null");
-    return p && papelElegido(p) ? { audio: Boolean(p.audio), video: Boolean(p.video), mando: Boolean(p.mando) } : PAPEL_VACIO;
+    // El de antes de v125.7: «Vídeo» abría la pantalla; «Audio» solo ya no
+    // existe y vuelve a preguntar.
+    if (p?.pantalla || p?.video) return { pantalla: true, mando: false };
+    if (p?.mando) return { pantalla: false, mando: true };
   } catch {
-    return PAPEL_VACIO;
+    // Sin almacenamiento, o algo ilegible: se pregunta sin nada marcado.
   }
+  return PAPEL_VACIO;
 }
 export function recordarPapel(papel, almacen = globalThis.localStorage) {
   try {
-    almacen?.setItem(CLAVE_PAPEL, JSON.stringify(papel));
+    almacen?.setItem(CLAVE_PAPEL, JSON.stringify({ pantalla: Boolean(papel?.pantalla), mando: Boolean(papel?.mando) }));
   } catch {
     // Sin almacenamiento (modo privado): la próxima vez sale sin marcar.
   }
 }
-// Lo que dice la cabecera: «Audio · Vídeo», «Audio», «Vídeo» o «Mando».
-export function textoPapel(papel) {
-  const partes = [papel?.audio && "Audio", papel?.video && "Vídeo"].filter(Boolean);
-  return partes.length ? partes.join(" · ") : "Mando";
-}
-
-// Cada aparato recuerda su pestaña de Multimedia (Audio o Vídeo): el móvil
-// del colaborador del vídeo abre directamente en Vídeo (v58).
-const CLAVE_PARTE = "multimedia-parte";
-export function parteRecordada() {
-  try {
-    return localStorage.getItem(CLAVE_PARTE) === "video" ? "video" : "audio";
-  } catch {
-    return "audio";
-  }
-}
-export function recordarParte(parte) {
-  try {
-    localStorage.setItem(CLAVE_PARTE, parte);
-  } catch {
-    // Sin almacenamiento: abrirá en Audio, nada más.
-  }
-}
-
-// Abrir Multimedia en una parte desde fuera (v115.2: «Acreditación» lleva
-// al «Marcador», en Vídeo; él: «que se abriera en multimedia como todo lo
-// demás»). Si ya estaba abierta —su página en el Mac, o montada dentro de
-// la app en el móvil—, cambia de parte sola; si no, abre en ella. La marca
-// lleva la hora para que la otra página se entere aunque repita la parte.
-const CLAVE_PEDIDA = "multimedia-parte-pedida";
-const parteValida = (p) => (p === "video" ? "video" : "audio");
-export function pedirParte(parte, win = globalThis.window) {
-  recordarParte(parte);
-  try {
-    win.localStorage.setItem(CLAVE_PEDIDA, `${parte}:${Date.now()}`);
-  } catch {
-    // Sin almacenamiento: la otra página no se entera; esta, sí.
-  }
-  win.dispatchEvent(new win.CustomEvent(CLAVE_PEDIDA, { detail: parte }));
-}
-export function alPedirParte(alPedir, win = globalThis.window) {
-  const deOtraPagina = (e) => {
-    if (e.key === CLAVE_PEDIDA && e.newValue) alPedir(parteValida(e.newValue.split(":")[0]));
-  };
-  const deEstaPagina = (e) => alPedir(parteValida(e.detail));
-  win.addEventListener("storage", deOtraPagina);
-  win.addEventListener(CLAVE_PEDIDA, deEstaPagina);
-  return () => {
-    win.removeEventListener("storage", deOtraPagina);
-    win.removeEventListener(CLAVE_PEDIDA, deEstaPagina);
-  };
+// Lo que dice la cabecera: «Pantalla 2» o «Mando».
+export function textoPapel(papel, numero) {
+  if (!papel?.pantalla) return "Mando";
+  return numero != null ? `Pantalla ${numero}` : "Pantalla";
 }

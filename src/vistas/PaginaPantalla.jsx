@@ -39,12 +39,18 @@
 // sorpresa, al acabar, pasa al Piloto automático y lo cuenta a las demás
 // («finSorpresa»). Las órdenes de antes (poner, mesas, marcador, sonido)
 // siguen valiendo: las usan los mandos de solo «Mesas» o «Marcador».
+//
+// La principal es también la del micrófono de emergencia (v125.7, antes
+// en «Audio»): mientras se habla, baja todo lo suyo, vídeo y pista. Y la
+// pista que suena se adelanta o atrasa desde el mando («saltarPista»).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos, leerTodasLasPistas } from "../lib/almacenPistas";
 import { planDePantalla } from "../lib/mandoTiempos";
 import { pantallaPrincipalDe } from "../lib/programacion";
 import { porcentajeAVolumen } from "../lib/volumen";
+import { useMicroReceptor } from "../lib/useMicrofonoEvento";
+import { leerAjustesMicro, guardarAjustesMicro, normalizarAjustesMicro, factorBajada } from "../lib/ajustesMicro";
 import { VERSION_APP } from "../constants";
 import { anunciarVersionTele } from "../lib/versionTele";
 import { cogerCerrojoPantalla, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
@@ -63,6 +69,8 @@ import {
   puntoAlQueIr,
   posicionAhora,
   APUNTAR_TRAS,
+  alCambiarNumeroPantalla,
+  puntoDeSalto,
 } from "../lib/pantallas";
 import { diapositivasMesas, tituloDiapositiva, limitarIndice } from "../lib/llamadaMesas";
 import { DiapositivaMesa } from "./DiapositivaMesa";
@@ -79,15 +87,17 @@ const LATIDO_ESTADO = 3000; // cada cuánto le cuenta al mando qué se ve
 // una se anuncia en cada latido.
 const ESPERA_NUMERO = LATIDO_ESTADO + 500;
 
-// Con sonido o sin él (`suena`) y a su volumen (la misma curva que la
-// música, lib/volumen.js).
+// El volumen: el del mando (la misma curva que la música, lib/volumen.js),
+// más bajo mientras suena el micrófono (`bajada`, v125.7).
+const volumenDe = (sonido) => porcentajeAVolumen(sonido.volumen) * (sonido.bajada ?? 1);
+// Con sonido o sin él (`suena`) y a su volumen.
 function ajustarSonido(el, suena, sonido) {
   if (!el) return;
   el.muted = !suena || Boolean(sonido.silenciado);
-  el.volume = porcentajeAVolumen(sonido.volumen);
+  el.volume = volumenDe(sonido);
 }
 // El volumen de la pista: el del mando, o 0 en silencio.
-const volumenPista = (sonido) => (sonido.silenciado ? 0 : porcentajeAVolumen(sonido.volumen));
+const volumenPista = (sonido) => (sonido.silenciado ? 0 : volumenDe(sonido));
 const PASO_FUNDIDO = 50; // ms entre paso y paso del fundido de las pistas
 
 const numeroFinito = (n) => (Number.isFinite(n) ? n : null);
@@ -170,8 +180,10 @@ function Reproductor({ data }) {
   const [volumen, setVolumen] = useState(VOLUMEN_PANTALLA);
   const [silenciado, setSilenciado] = useState(false);
   const [pausado, setPausado] = useState(false);
+  // Mientras suena el micrófono, todo baja a esta parte (1: nada).
+  const [bajadaMicro, setBajadaMicro] = useState(1);
   const sonidoRef = useRef({});
-  sonidoRef.current = { numero, elegida, puedeSonar, volumen, silenciado, pausado, conMarcador: false };
+  sonidoRef.current = { numero, elegida, puedeSonar, volumen, silenciado, pausado, conMarcador: false, bajada: bajadaMicro };
   const arranqueRef = useRef(null);
   // Cuántas órdenes ha visto y cuántas están a punto de verse (v122.4,
   // lib/pantallas.js, hayQueCopiar).
@@ -190,7 +202,12 @@ function Reproductor({ data }) {
   const audioActivoRef = useRef(0);
   const pistaRef = useRef(null);
   const pistaUrlsRef = useRef({});
+  const pistaNombresRef = useRef({});
   const [pistasLeidas, setPistasLeidas] = useState({});
+  // La voz del micrófono (v125.7): su <audio> y el sonido del navegador
+  // que la sube nacen en el primer toque, con los demás.
+  const microAudioRef = useRef(null);
+  const microContextoRef = useRef(null);
   const posicionesPistaRef = useRef({});
   const fundidoPistaRef = useRef(null);
   const arranquePistaRef = useRef(null);
@@ -322,14 +339,20 @@ function Reproductor({ data }) {
     // Las pistas de cada pieza (v125.5): solo suenan en la principal, pero
     // cada una cuenta cuáles tiene, para que el mando diga lo que falta.
     let pistas = {};
+    const nombres = {};
     try {
       const guardadas = await leerTodasLasPistas();
-      for (const [clave, v] of Object.entries(guardadas)) if (v?.datos) pistas[clave] = URL.createObjectURL(v.datos);
+      for (const [clave, v] of Object.entries(guardadas)) {
+        if (!v?.datos) continue;
+        pistas[clave] = URL.createObjectURL(v.datos);
+        nombres[clave] = v.nombre || null;
+      }
     } catch {
       pistas = {};
     }
     urlsRef.current = nuevas;
     pistaUrlsRef.current = pistas;
+    pistaNombresRef.current = nombres;
     setPistasLeidas(Object.fromEntries(Object.keys(pistas).map((clave) => [clave, true])));
     setUrls(nuevas);
   }, []);
@@ -434,11 +457,20 @@ function Reproductor({ data }) {
   // Si cambia lo elegido o el volumen mientras se ve un vídeo, se nota ya;
   // también en la pista (si no está a medio fundido: él lo lee solo).
   useEffect(() => {
-    ajustarSonido(videos.current[visibleRef.current], suenaVideo(poniendoRef.current), { volumen, silenciado });
+    ajustarSonido(videos.current[visibleRef.current], suenaVideo(poniendoRef.current), { volumen, silenciado, bajada: bajadaMicro });
     const pista = pistaActiva();
-    if (pista && !fundidoPistaRef.current) pista.volume = volumenPista({ volumen, silenciado });
+    if (pista && !fundidoPistaRef.current) pista.volume = volumenPista({ volumen, silenciado, bajada: bajadaMicro });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [numero, elegida, puedeSonar, volumen, silenciado, momento]);
+  }, [numero, elegida, puedeSonar, volumen, silenciado, momento, bajadaMicro]);
+
+  // Adelantar o atrasar la pista que suena (v125.7). Solo la principal
+  // tiene pista: en las demás no hace nada.
+  const saltarPista = (segundos) => {
+    const el = pistaActiva();
+    if (!el) return false;
+    el.currentTime = puntoDeSalto(el.currentTime, segundos, el.duration);
+    return true;
+  };
 
   // El toque que deja sonar: el primero en esta pantalla (normalmente,
   // «Pantalla completa»). Dentro del propio toque se ponen en marcha los
@@ -489,6 +521,17 @@ function Reproductor({ data }) {
             el.muted = false;
           });
       });
+      // La voz del micrófono (v125.7): su <audio> y el sonido del
+      // navegador que la sube, con el permiso de este toque.
+      const voz = microAudioRef.current;
+      if (voz) voz.play()?.then?.(() => voz.pause())?.catch?.(() => {});
+      try {
+        const Contexto = window.AudioContext || window.webkitAudioContext;
+        if (Contexto && !microContextoRef.current) microContextoRef.current = new Contexto();
+        microContextoRef.current?.resume?.()?.catch?.(() => {});
+      } catch {
+        // Sin él, la voz suena igual, sin subirla.
+      }
       setPuedeSonar(true);
     };
     const eventos = ["click", "touchend", "keydown"];
@@ -511,6 +554,9 @@ function Reproductor({ data }) {
     guardarNumeroPantalla(n);
     setNumero(n);
   };
+  // Elegido en la pregunta de Multimedia, en este mismo ordenador (v125.7):
+  // el mismo número, una sola pieza.
+  useEffect(() => alCambiarNumeroPantalla((n) => n != null && setNumero(n)), []);
   const repetido = numero != null && Object.values(vigentes(otras)).some((o) => o.numero === numero);
 
   // Al abrir, el logo QUIETO (v115.4, él: «empieza el logo solo, no
@@ -621,7 +667,16 @@ function Reproductor({ data }) {
       principal,
       suena: planAhora?.sonido ?? null,
       hayPista: Object.fromEntries(Object.keys(pistaUrlsRef.current).map((clave) => [clave, true])),
+      // La pista que suena aquí (solo en la principal), para adelantarla o
+      // atrasarla desde el mando (v125.7).
+      pista: estadoPista(),
     };
+  };
+  const estadoPista = () => {
+    const el = pistaActiva();
+    if (!el) return null;
+    const clave = pistaRef.current;
+    return { clave, nombre: pistaNombresRef.current[clave] || null, posicion: numeroFinito(el.currentTime), duracion: numeroFinito(el.duration), pausado: el.paused };
   };
 
   // Una orden cuenta cuando ya se ve (a su hora, un poco después).
@@ -727,7 +782,10 @@ function Reproductor({ data }) {
       else if (accion === "sonido") setElegida(valor ?? null);
       else if (accion === "pausa") pausar();
       else if (accion === "reanudar") reanudar(a, desde, clave);
-      else if (accion === "principio") {
+      else if (accion === "saltarPista") {
+        // Para que el mando vea ya por dónde va.
+        if (saltarPista(valor)) setTimeout(() => enviarEstado(estado()), 100);
+      } else if (accion === "principio") {
         alPrincipio(a);
         // Para que el mando vea ya por dónde va (la posición sola no avisa).
         setTimeout(() => enviarEstado(estado()), esperaHasta(a) + 100);
@@ -783,6 +841,9 @@ function Reproductor({ data }) {
       cerrojo?.release?.().catch?.(() => {});
     };
   }, []);
+  // La principal: la que dice el momento o, sin él, la Programación.
+  const esPrincipal = numero != null && numero === (momento?.principal ?? pantallaPrincipalDe(evento));
+
   const ponerCompleta = () => {
     const raiz = document.documentElement;
     (raiz.requestFullscreen || raiz.webkitRequestFullscreen)?.call(raiz)?.catch?.(() => {});
@@ -818,6 +879,10 @@ function Reproductor({ data }) {
       {[0, 1].map((i) => (
         <audio key={`pista-${i}`} ref={(nodo) => (audios.current[i] = nodo)} preload="auto" data-pista-pantalla={i} />
       ))}
+      {/* El micrófono de emergencia (v125.7): en la principal, ya con su
+          toque (sin él, la voz no podría sonar y el mando lo creería). */}
+      <audio ref={microAudioRef} data-micro-evento />
+      {esPrincipal && puedeSonar && <MicroDeLaPrincipal audio={microAudioRef} contexto={microContextoRef} alBajar={setBajadaMicro} />}
       {/* La llamada a las mesas, encima del vídeo; al terminar, se funde. */}
       {ultimaMesaRef.current && (
         <div className="absolute inset-0" style={{ opacity: indiceMesa != null ? 1 : 0, transition: `opacity ${FUNDIDO}ms ease`, pointerEvents: "none" }}>
@@ -879,4 +944,51 @@ function Reproductor({ data }) {
       )}
     </div>
   );
+}
+
+// El micrófono de emergencia (v125.7, antes en «Audio»): suena en la
+// principal, la única que suena (CLAUDE.md 1.11.8). Se apunta en el canal
+// de la música como «el que reproduce»: ahí lo busca el mando. Mientras se
+// habla, baja todo lo de esta pantalla lo que diga la ruedita; sus ajustes
+// se guardan aquí y se le cuentan al mando.
+function MicroDeLaPrincipal({ audio, contexto, alBajar }) {
+  const [ajustes, setAjustes] = useState(() => leerAjustesMicro());
+  const ajustesRef = useRef(ajustes);
+  ajustesRef.current = ajustes;
+  const hablandoRef = useRef(false);
+  // El canal se abre más abajo: las señales salen por esta ref.
+  const enviarSenalRef = useRef(null);
+  const enviarSenal = useCallback((senal) => enviarSenalRef.current?.(senal), []);
+  const alEmpezar = useCallback(() => {
+    hablandoRef.current = true;
+    alBajar(factorBajada(ajustesRef.current.bajada));
+  }, [alBajar]);
+  const alTerminar = useCallback(() => {
+    hablandoRef.current = false;
+    alBajar(1);
+  }, [alBajar]);
+  const receptor = useMicroReceptor({ enviarSenal, ventana: window, activo: true, audio, contexto, ajustes, alEmpezar, alTerminar });
+  const { enviarEstado, enviarSenal: senal } = useMandoMusica({
+    rol: "reproductor",
+    onSenal: (s) => receptor.alSenal(s),
+    onOrden: ({ accion, valor } = {}) => {
+      if (accion === "ajustesMicro") {
+        const limpios = normalizarAjustesMicro(valor);
+        guardarAjustesMicro(limpios);
+        setAjustes(limpios);
+      } else if (accion === "pedirEstado") enviarEstado({ micro: ajustesRef.current });
+    },
+  });
+  enviarSenalRef.current = senal;
+  // La «Bajada» cambiada con el micro abierto: se nota ya.
+  useEffect(() => {
+    if (hablandoRef.current) alBajar(factorBajada(ajustes.bajada));
+  }, [ajustes.bajada, alBajar]);
+  // Sus ajustes, al mando: al cambiar y en cada latido.
+  useEffect(() => {
+    enviarEstado({ micro: ajustes });
+    const latido = setInterval(() => enviarEstado({ micro: ajustesRef.current }), LATIDO_ESTADO);
+    return () => clearInterval(latido);
+  }, [ajustes, enviarEstado]);
+  return null;
 }

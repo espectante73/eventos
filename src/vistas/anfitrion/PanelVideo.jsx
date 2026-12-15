@@ -66,12 +66,12 @@
 // con su hora real. Sin el panel «Sonido del vídeo»: suena la principal.
 // Los de solo «Mesas» o «Marcador» siguen con sus botones de antes.
 import { useEffect, useReducer, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, Check } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music } from "lucide-react";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
 import { guardarVideo, borrarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
-import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO } from "../../lib/temasMusica";
+import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro } from "../../lib/temasMusica";
 import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, marcasParaIr, horaDeTiempo, desdeDeTiempo } from "../../lib/mandoTiempos";
 import { pantallaPrincipalDe } from "../../lib/programacion";
 import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
@@ -111,6 +111,10 @@ const POR_FILA = { tactil: 2, ordenador: 5 };
 // La columna del nombre en «Vídeos de este ordenador» (v120: ya no son
 // solo «Logo» y «Fotos 1»).
 const ANCHO_NOMBRE_VIDEO = 120;
+
+// Cuánto salta la pista con « y », en segundos (v125.7, él: «de 10 en 10,
+// o 30, o 1 minuto»).
+const SALTOS = [10, 30, 60];
 
 // «al Logo» o, renombrado, «a «Portada»».
 const alReposo = (titulo) => (titulo === "Logo" ? "al Logo" : `a «${titulo}»`);
@@ -256,6 +260,8 @@ export function PanelVideo({
   const enMarcador = !estadoMarcador.terminado && marcador.en != null;
   // La tarjeta para elegir la pantalla, abierta al tocar «Marcador».
   const [eligiendoMarcador, setEligiendoMarcador] = useState(false);
+  // Cuánto salta la pista con « y ».
+  const [salto, setSalto] = useState(30);
   // Una pantalla con una versión anterior no conoce lo nuevo: lo dice en
   // vez de no hacer nada (v115.1, él: «está el botón pero no lo abre»).
   const avisarAnterior = (numeros) =>
@@ -308,9 +314,9 @@ export function PanelVideo({
   }, [esTactil]);
 
   const aviso = (titulo, texto) => preguntar({ titulo, texto, soloAviso: true });
-  // Con la entrada de v115.3: el ordenador de la tele marca «Vídeo» al
+  // Con la entrada de v125.7: el ordenador de la tele elige su número al
   // entrar y la pantalla se abre sola.
-  const TEXTO_SIN_PANTALLA = "Ábrela en el ordenador de la tele: entra en Multimedia y marca «VÍDEO».";
+  const TEXTO_SIN_PANTALLA = "Ábrela en el ordenador de la tele: en Multimedia, elige su número («Pantalla 1», «2»…).";
   // Abierta, pero sin noticias suyas en los últimos segundos: casi siempre
   // el móvil, que vuelve de estar bloqueado y reconecta. No es que le
   // falten los nombres (v121.2, él: «me llegan mensajes… conéctate a la
@@ -893,6 +899,84 @@ export function PanelVideo({
     </div>
   );
 
+  // ---------- La pista que suena (v125.7, él) ----------
+  // Sus pistas eran las mezclas del DJ, de unos 20 minutos, ya grabadas:
+  // « y » la adelantan o atrasan en la principal, la única que suena. Al
+  // volver a ese tiempo, sigue donde se dejó.
+  const conPista = porTiempos ? listaPantallas.find((p) => p.pista?.clave) : null;
+  const pistaAhora = conPista ? { ...conPista.pista, visto: conPista.visto } : null;
+  const posicionPista = pistaAhora ? posicionAhora(pistaAhora, ahora) : null;
+  const tarjetaPista = pistaAhora && (
+    <div data-tarjeta-pista className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
+      <div className="flex items-baseline justify-between gap-3 min-w-0">
+        <span data-nombre-pista className="flex items-center gap-1.5 min-w-0" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
+          <Music size={14} aria-hidden style={{ flexShrink: 0, color: P.oro }} />
+          <span className="truncate">{pistaAhora.nombre || "Pista"}</span>
+        </span>
+        {posicionPista != null && (
+          <span data-tiempo-pista style={{ ...cifra, fontSize: M.texto - 1, color: P.tenue, flexShrink: 0 }}>
+            {pistaAhora.duracion ? `${formatearTiempo(posicionPista)} / ${formatearTiempo(pistaAhora.duracion)}` : formatearTiempo(posicionPista)}
+          </span>
+        )}
+      </div>
+      <div className="rounded-full" style={{ ...hueco, height: 7, overflow: "hidden", padding: 1 }}>
+        <div
+          className="rounded-full"
+          style={{ height: 5, width: pistaAhora.duracion && posicionPista != null ? `${Math.min(100, (posicionPista / pistaAhora.duracion) * 100)}%` : 0, ...rellenoAvance, transition: "width .9s linear" }}
+        />
+      </div>
+      {/* « y » y cuánto saltan, los tres a la vista en la misma fila; sin
+          invertir con la mano (CLAUDE.md 1.4, regla 3: «atrás» quedaría a
+          la derecha). */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-3">
+          {[-1, 1].map((direccion) => {
+            const texto = `${direccion < 0 ? "Atrás" : "Adelante"} ${salto < 60 ? `${salto} segundos` : "1 minuto"}`;
+            const Icono = direccion < 0 ? ChevronsLeft : ChevronsRight;
+            return (
+              <button
+                key={direccion}
+                data-saltar-pista={direccion}
+                onClick={() => enviarOrden("saltarPista", direccion * salto)}
+                title={texto}
+                aria-label={texto}
+                className="flex items-center justify-center"
+                style={{ width: M.salto, height: M.salto, borderRadius: 14, ...tecla(false), color: P.texto, transition: SUAVE, touchAction: "manipulation" }}
+              >
+                <Icono size={esTactil ? 22 : 19} />
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${SALTOS.length}, 52px)`, flexShrink: 0 }}>
+          {SALTOS.map((s) => {
+            const puesto = s === salto;
+            return (
+              <button
+                key={s}
+                data-salto={s}
+                aria-pressed={puesto}
+                onClick={() => setSalto(s)}
+                className="flex items-center justify-center"
+                style={{
+                  minHeight: 44,
+                  borderRadius: 12,
+                  ...tecla(puesto),
+                  ...(puesto ? { background: P.oro, color: letraSobreOro(P) } : { color: P.texto }),
+                  fontSize: M.texto,
+                  fontWeight: 600,
+                  transition: SUAVE,
+                }}
+              >
+                {s < 60 ? `${s}s` : "1min"}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
   // Cada grupo con su rótulo (y, a la derecha, lo que conviene saber).
   const rotuloGrupo = (texto, nota = null) => (
     <div className="flex items-baseline justify-between gap-3" style={{ padding: "2px 4px 0" }}>
@@ -925,6 +1009,7 @@ export function PanelVideo({
       )}
       {tarjetaMesas}
       {tarjetaEstiloMarcador}
+      {tarjetaPista}
       {piezas.sorpresas.length > 0 && (
         <>
           {rotuloGrupo("Sorpresas", "encima; al acabar, el Piloto")}

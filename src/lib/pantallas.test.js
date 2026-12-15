@@ -20,6 +20,8 @@ import {
   hayQueCopiar,
   puntoAlQueIr,
   DESFASE_MAXIMO,
+  alCambiarNumeroPantalla,
+  puntoDeSalto,
 } from "./pantallas";
 import { BOTONES_DE_FABRICA, videosDe } from "./botonesVideo";
 
@@ -44,6 +46,36 @@ describe("el número de cada pantalla", () => {
     expect(siguienteLibre([])).toBe(1);
     expect(siguienteLibre([1, 3])).toBe(2);
     expect(siguienteLibre([1, 2, 3, 4])).toBeNull();
+  });
+
+  // v125.7: la pregunta de Multimedia y la pantalla, el mismo número.
+  it("cambiado en otra página de este ordenador, se entera", () => {
+    localStorage.clear();
+    const oidos = [];
+    const soltar = alCambiarNumeroPantalla((n) => oidos.push(n));
+    localStorage.setItem("pantalla-evento-numero", "2");
+    window.dispatchEvent(new StorageEvent("storage", { key: "pantalla-evento-numero", newValue: "2" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "otra-cosa", newValue: "4" }));
+    expect(oidos).toEqual([2]);
+    soltar();
+    window.dispatchEvent(new StorageEvent("storage", { key: "pantalla-evento-numero", newValue: "2" }));
+    expect(oidos).toEqual([2]);
+    localStorage.clear();
+  });
+});
+
+// v125.7 (él): las mezclas del DJ, de unos 20 minutos, se adelantan y atrasan.
+describe("el salto de la pista", () => {
+  it("adelanta y atrasa sin pasarse del principio ni del final", () => {
+    expect(puntoDeSalto(252, 30, 1200)).toBe(282);
+    expect(puntoDeSalto(252, -60, 1200)).toBe(192);
+    expect(puntoDeSalto(5, -10, 1200)).toBe(0);
+    expect(puntoDeSalto(1195, 30, 1200)).toBe(1199);
+  });
+
+  it("sin saber cuánto dura, solo frena en el principio", () => {
+    expect(puntoDeSalto(100, 60, NaN)).toBe(160);
+    expect(puntoDeSalto(undefined, 10, null)).toBe(10);
   });
 });
 

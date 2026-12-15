@@ -46,6 +46,26 @@ export function guardarNumeroPantalla(numero, almacen = globalThis.localStorage)
   }
 }
 
+// El número cambiado en otra página de este ordenador (v125.7): la
+// pregunta de Multimedia («Pantalla 1 · 2 · 3 · 4») y la propia pantalla
+// comparten el mismo número; cambiarlo en una lo cambia en la otra.
+export function alCambiarNumeroPantalla(alCambiar, win = globalThis.window) {
+  const oir = (e) => {
+    if (e.key === CLAVE_NUMERO) alCambiar(leerNumeroPantalla(win.localStorage));
+  };
+  win.addEventListener("storage", oir);
+  return () => win.removeEventListener("storage", oir);
+}
+
+// Adelantar o atrasar la pista que suena (v125.7, él: mezclas del DJ de
+// unos 20 minutos, ya grabadas). Sin pasarse del principio ni del final:
+// el último segundo, para que no salte sola al principio del bucle.
+export function puntoDeSalto(actual, segundos, duracion) {
+  const destino = (Number(actual) || 0) + (Number(segundos) || 0);
+  const tope = Number.isFinite(duracion) && duracion > 1 ? duracion - 1 : Infinity;
+  return Math.max(0, Math.min(tope, destino));
+}
+
 // El primero libre (1, 2, 3…): el que se propone la primera vez.
 export function siguienteLibre(ocupados = []) {
   return NUMEROS_PANTALLA.find((n) => !ocupados.includes(n)) ?? null;

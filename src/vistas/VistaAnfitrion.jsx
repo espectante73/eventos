@@ -7,7 +7,7 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { enlaceNovedades } from "../lib/url";
 import { usePopupWindow } from "../lib/usePopupWindow";
-import { abrirMusica, pedirParte } from "../lib/ventanaMusica";
+import { abrirMusica } from "../lib/ventanaMusica";
 // La página de Música (?musica) viaja en el trozo de esta vista: ver App.jsx.
 export { PaginaMusica } from "./PaginaMusica";
 export { PaginaPantalla } from "./PaginaPantalla";
@@ -315,16 +315,13 @@ export function VistaAnfitrion({ data, setRol, anfitrionToken, onCerrarSesion, e
   const abrirMesas = useCallback(() => {
     if (esAparatoTactil() || !abrirMesasPopup()) toggle("mesas");
   }, [abrirMesasPopup]);
-  // El marcador va con la acreditación (v70.8) y vive en Multimedia →
-  // Vídeo, como todo lo que sale en la tele (él, v115.2: «que se abriera en
-  // multimedia como todo lo demás»; antes, una ventana aparte que no la
-  // movía). Al abrir la acreditación, en el Mac se abre sola (en el móvil
-  // no, para no tapar la pantalla); «Marcador en Multimedia», cuando sea.
-  // Dentro del propio clic: si no, Safari bloquea la ventana.
-  const verMarcador = () => {
-    pedirParte("video");
-    abrirMusicaEvento();
-  };
+  // El marcador va con la acreditación (v70.8) y vive en Multimedia, como
+  // todo lo que sale en la tele (él, v115.2: «que se abriera en multimedia
+  // como todo lo demás»; antes, una ventana aparte que no la movía). Al
+  // abrir la acreditación, en el Mac se abre sola (en el móvil no, para no
+  // tapar la pantalla); «Marcador en Multimedia», cuando sea. Dentro del
+  // propio clic: si no, Safari bloquea la ventana.
+  const verMarcador = () => abrirMusicaEvento();
   const marcador = {
     abrir: verMarcador,
     abrirAlAcreditar: () => {
