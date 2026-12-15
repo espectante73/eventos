@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "127.1",
+    cambios: [
+      "Tus fotos del álbum, también desde el móvil. Con muchas seguidas, un iPhone podía quedarse sin memoria a medias: ahora la app suelta cada foto al terminarla, la pantalla no se apaga mientras suben y, si se corta la conexión un momento, lo intenta otra vez.",
+      "En el móvil, la línea de «Elegidas» habla de «Elegir», no de arrastrar.",
+    ],
+  },
+  {
     version: "127",
     cambios: [
       "El álbum admite fotos tuyas, además de las de los invitados. En «Día del evento», arrástralas a «Elegidas» (o con «Elegir»): las que no vienen en el ZIP ya no se rechazan; la app pregunta si se añaden y si son de familia (arriba) o van a «Momentos». No quita ninguna de las que ya están y, si arrastras la misma otra vez, no se repite.",

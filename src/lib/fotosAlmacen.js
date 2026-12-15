@@ -54,19 +54,30 @@ export function reducirImagen(file, anchoMax, altoMax, calidad = CALIDAD) {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const escala = Math.min(1, anchoMax / img.width, altoMax / img.height);
-      const ancho = Math.round(img.width * escala);
-      const alto = Math.round(img.height * escala);
       const canvas = document.createElement("canvas");
-      canvas.width = ancho;
-      canvas.height = alto;
-      canvas.getContext("2d").drawImage(img, 0, 0, ancho, alto);
-      URL.revokeObjectURL(url);
-      canvas.toBlob(
-        (blob) => (blob ? resolve(blob) : reject(new Error("No se pudo preparar la imagen"))),
-        "image/jpeg",
-        calidad
-      );
+      // El lienzo se vacía al terminar (v127.1): el iPhone tiene un tope para
+      // todos los que hay a la vez y tarda en soltarlos; con muchas fotos
+      // seguidas se quedaría sin sitio.
+      const terminar = (blob) => {
+        canvas.width = 0;
+        canvas.height = 0;
+        if (blob) resolve(blob);
+        else reject(new Error("No se pudo preparar la imagen"));
+      };
+      try {
+        const escala = Math.min(1, anchoMax / img.width, altoMax / img.height);
+        const ancho = Math.round(img.width * escala);
+        const alto = Math.round(img.height * escala);
+        canvas.width = ancho;
+        canvas.height = alto;
+        canvas.getContext("2d").drawImage(img, 0, 0, ancho, alto);
+        canvas.toBlob(terminar, "image/jpeg", calidad);
+      } catch (_) {
+        // Sin sitio, no hay dónde dibujar: sin esto se quedaba esperando.
+        terminar(null);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);

@@ -43,6 +43,8 @@ import { Boton, EnlaceTexto } from "../../components/Boton";
 import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
 import { supabase } from "../../supabaseClient";
 import { crearZip } from "../../lib/zip";
+import { esAparatoTactil } from "../../lib/mano";
+import { pantallaDespierta } from "../../lib/pantallaDespierta";
 import { descargarBlob } from "../../lib/descargas";
 import { bajarFotosFiesta, archivoFotosEvento, CUBO_FOTOS_FIESTA } from "../../lib/fotosFiesta";
 import {
@@ -437,6 +439,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
     // `deFamilia`: dónde van las tuyas; null, no se añaden. `quitarOtras`:
     // si salen las del ZIP que no vienen.
     const hacer = async (deFamilia, quitarOtras) => {
+      const dormir = pantallaDespierta();
       let r = { total: enAlbum };
       if (deFamilia !== null) {
         setAvance({ hechas: 0, de: nuevas.length });
@@ -449,6 +452,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
         r = { ...r, aviso: z.aviso, total: z.aviso ? r.total : z.total, fallidas: (r.fallidas || 0) + z.fallidas };
       }
       setAvance(null);
+      dormir();
       setFotos(await obtenerFotosFiesta());
       if (r.aviso) preguntar({ titulo: "No se pudo", texto: r.aviso, soloAviso: true });
       else contar(r.total === enAlbum && (r.fallidas || r.ilegibles?.length) ? "No se ha añadido ninguna" : "Álbum preparado", r);
@@ -474,7 +478,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
     }
     preguntar({
       titulo: nuevas.length === 1 ? "¿Añadir 1 foto tuya?" : `¿Añadir ${nuevas.length} fotos tuyas?`,
-      texto: `${nuevas.length === 1 ? "No viene" : "No vienen"} en el ZIP de los invitados. Se ${nuevas.length === 1 ? "añade" : "añaden"} al álbum sin quitar ninguna.${albumAbierto ? "\nEl álbum está abierto: se verán según suban." : ""}`,
+      texto: `${nuevas.length === 1 ? "No viene" : "No vienen"} en el ZIP de los invitados. Se ${nuevas.length === 1 ? "añade" : "añaden"} al álbum sin quitar ninguna.${albumAbierto ? "\nEl álbum está abierto: se verán según suban." : ""}${nuevas.length > 5 ? "\nDeja la app a la vista hasta que termine." : ""}`,
       peligro: false,
       alCancelar: () => seguir(null),
       alConfirmar: () =>
@@ -641,7 +645,9 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
               onDragLeave={() => setEncima(false)}
               onDrop={soltarEnAlbum}
             >
-              {sinSqlAlbum ? "Falta subir el SQL de la versión 111." : "Arrastra aquí las del ZIP que quieras en el álbum, o fotos tuyas."}
+              {sinSqlAlbum ? "Falta subir el SQL de la versión 111." : esAparatoTactil()
+                  ? "Con «Elegir», fotos tuyas o las del ZIP que quieras en el álbum."
+                  : "Arrastra aquí las del ZIP que quieras en el álbum, o fotos tuyas."}
             </CeldaTexto>
             <Boton
               onClick={() => campoArchivos.current?.click()}

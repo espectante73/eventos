@@ -84,6 +84,7 @@ import {
   alCambiarNumeroPantalla,
   puntoDeSalto,
 } from "../lib/pantallas";
+import { pantallaDespierta } from "../lib/pantallaDespierta";
 import { diapositivasMesas, tituloDiapositiva, limitarIndice } from "../lib/llamadaMesas";
 import { DiapositivaMesa } from "./DiapositivaMesa";
 import { MarcadorEntrada } from "./MarcadorEntrada";
@@ -1000,17 +1001,11 @@ function Reproductor({ data }) {
     const alCambiar = () => setCompleta(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
     document.addEventListener("fullscreenchange", alCambiar);
     document.addEventListener("webkitfullscreenchange", alCambiar);
-    let cerrojo = null;
-    const pedirDespierto = () => {
-      if (document.visibilityState === "visible") navigator.wakeLock?.request("screen").then((c) => (cerrojo = c)).catch(() => {});
-    };
-    pedirDespierto();
-    document.addEventListener("visibilitychange", pedirDespierto);
+    const dormir = pantallaDespierta();
     return () => {
       document.removeEventListener("fullscreenchange", alCambiar);
       document.removeEventListener("webkitfullscreenchange", alCambiar);
-      document.removeEventListener("visibilitychange", pedirDespierto);
-      cerrojo?.release?.().catch?.(() => {});
+      dormir();
     };
   }, []);
 

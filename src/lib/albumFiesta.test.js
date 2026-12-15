@@ -103,18 +103,22 @@ describe("las tuyas: las que añade el anfitrión", () => {
     expect(fotosDeInvitados(todas)).toEqual(FOTOS);
   });
 
-  const montar = ({ fallaSubir = "", noAnota = "", noAbre = "" } = {}) => {
-    const hecho = { subidas: [], anotadas: [], borradas: [], avance: [] };
+  const montar = ({ fallaSubir = "", noAnota = "", noAbre = "", corta = 0 } = {}) => {
+    const hecho = { subidas: [], anotadas: [], borradas: [], avance: [], de: [] };
     let n = 0;
+    let cortes = corta;
     return {
       hecho,
+      esperar: async () => {},
       nuevoId: () => `n${++n}`,
       reducir: async (a, lado) => {
         if (a.name === noAbre) throw new Error("no se lee");
+        hecho.de.push(a.name || a.lado);
         return { size: 10, lado };
       },
       subir: async (ruta, blob) => {
         if (fallaSubir && ruta.startsWith(fallaSubir)) throw new Error("no");
+        if (cortes-- > 0) throw new Error("se cortó");
         hecho.subidas.push([ruta, blob.lado]);
       },
       anotar: async (f) => {
@@ -142,6 +146,18 @@ describe("las tuyas: las que añade el anfitrión", () => {
     expect(r).toEqual({ anadidas: 1, fallidas: 2, ilegibles: [] });
     expect(m.hecho.anotadas.map((a) => a.archivo)).toEqual(["2.jpg|2", "3.jpg|3"]);
     expect(m.hecho.borradas).toEqual(["n1", "n2"].flatMap((id) => [rutaOriginal(id), rutaMedio(id), rutaMini(id)]));
+  });
+
+  it("la foto grande se abre una sola vez: cada copia sale de la anterior", async () => {
+    const m = montar();
+    await anadirTuyas({ archivos: [{ name: "1.jpg", size: 1 }], deFamilia: false, ...m });
+    expect(m.hecho.de).toEqual(["1.jpg", 2560, 1600]);
+  });
+
+  it("una subida que se corta se intenta otra vez", async () => {
+    const m = montar({ corta: 2 });
+    expect(await anadirTuyas({ archivos: [{ name: "1.jpg", size: 1 }], deFamilia: false, ...m })).toEqual({ anadidas: 1, fallidas: 0, ilegibles: [] });
+    expect(m.hecho.subidas.length).toBe(3);
   });
 
   it("la que este navegador no abre se cuenta por su nombre y no sube nada", async () => {
@@ -217,7 +233,7 @@ describe("preparar el álbum", () => {
     expect(t).toContain("3 ya estaban: no se repiten.");
     expect(t).toContain("1 no es una foto y no se ha añadido: x.mov");
     expect(t).toContain("4 no se pudieron abrir: a.HEIC, b.HEIC, c.HEIC…. Si son del iPhone (HEIC)");
-    expect(t).toContain("2 no se pudieron subir: vuelve a arrastrarlas; las que ya están no se repiten.");
+    expect(t).toContain("2 no se pudieron subir: vuelve a elegirlas; las que ya están no se repiten.");
   });
 });
 

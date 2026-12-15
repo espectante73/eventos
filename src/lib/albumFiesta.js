@@ -113,12 +113,22 @@ export const fueraDelAlbum = (fotos, reconocidas) => {
 
 // Añade las tuyas, una a una y por su nombre (es el orden en que saldrán).
 // De cada una, sus tres copias y, si están, su apunte en la base; si algo
-// falla se borra lo subido y se sigue con la siguiente.
+// falla se borra lo subido y se sigue con la siguiente. Pensado también para
+// el móvil (v127.1, él): la foto grande se abre una sola vez (cada copia sale
+// de la anterior) y una subida que se corta se intenta otra vez.
 //   subir(ruta, blob) lanza si falla; borrar(rutas);
 //   anotar({ id, archivo, deFamilia }) → si quedó apuntada.
 // Devuelve { anadidas, fallidas, ilegibles }: las ilegibles, por su nombre
 // (un formato que este navegador no abre).
-export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, alAvanzar, reducir = reducirImagen, nuevoId = () => crypto.randomUUID() }) {
+export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, alAvanzar, reducir = reducirImagen, nuevoId = () => crypto.randomUUID(), esperar = () => new Promise((r) => setTimeout(r, 2000)) }) {
+  const subirConOtroIntento = async (ruta, blob) => {
+    try {
+      await subir(ruta, blob);
+    } catch (_) {
+      await esperar();
+      await subir(ruta, blob);
+    }
+  };
   const enOrden = [...archivos].sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
   const ilegibles = [];
   let anadidas = 0;
@@ -128,16 +138,18 @@ export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, 
     let copias = null;
     const id = nuevoId();
     try {
+      const original = await prepararFotoFiesta(archivo, reducir);
+      const medio = await reducir(original, MEDIO[0], MEDIO[0], MEDIO[1]);
       copias = [
-        [rutaOriginal(id), await prepararFotoFiesta(archivo, reducir)],
-        [rutaMedio(id), await reducir(archivo, MEDIO[0], MEDIO[0], MEDIO[1])],
-        [rutaMini(id), await reducir(archivo, MINI[0], MINI[0], MINI[1])],
+        [rutaOriginal(id), original],
+        [rutaMedio(id), medio],
+        [rutaMini(id), await reducir(medio, MINI[0], MINI[0], MINI[1])],
       ];
     } catch (_) {
       ilegibles.push(archivo.name);
     }
     if (copias) {
-      const subidas = await Promise.allSettled(copias.map(([ruta, blob]) => subir(ruta, blob)));
+      const subidas = await Promise.allSettled(copias.map(([ruta, blob]) => subirConOtroIntento(ruta, blob)));
       const bien = subidas.every((s) => s.status === "fulfilled") && (await anotar({ id, archivo: claveArchivo(archivo), deFamilia: Boolean(deFamilia) }));
       if (bien) anadidas++;
       else {
@@ -199,9 +211,9 @@ export function textoAlbumPreparado({ total, fallidas = 0, desconocidos = [], re
   }
   if (ilegibles.length) {
     const n = ilegibles.length;
-    lineas.push(`${n} no se ${n === 1 ? "pudo" : "pudieron"} abrir: ${algunas(ilegibles)}. Si son del iPhone (HEIC), arrástralas con la app abierta en Safari.`);
+    lineas.push(`${n} no se ${n === 1 ? "pudo" : "pudieron"} abrir: ${algunas(ilegibles)}. Si son del iPhone (HEIC), añádelas con la app abierta en Safari.`);
   }
-  if (fallidas) lineas.push(`${fallidas} no se ${fallidas === 1 ? "pudo" : "pudieron"} subir: vuelve a arrastrar${fallidas === 1 ? "la" : "las"}; las que ya están no se repiten.`);
+  if (fallidas) lineas.push(`${fallidas} no se ${fallidas === 1 ? "pudo" : "pudieron"} subir: vuelve a elegir${fallidas === 1 ? "la" : "las"}; las que ya están no se repiten.`);
   return lineas.join("\n");
 }
 
