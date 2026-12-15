@@ -2590,16 +2590,19 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_cola_emails(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.anfitrion_ver_cola_emails(uuid, text) TO authenticated;
 
--- La llama el reloj (pg_cron) cada hora (v111.2): de cada tipo, si ya es la
--- hora de su tanda siguiente, la manda entera. Una tanda al día de cada
--- tipo como mucho (si hoy ya salió alguno de ese tipo, espera a mañana),
--- solo con lo suyo abierto, nunca en Modo Pruebas (irían todos a él) y sin
--- pasar de los 100 del día. Devuelve cuántos ha mandado.
+-- La llama el reloj (pg_cron) cada 5 minutos (v111.2): de cada tipo, si ya
+-- es la hora de su tanda siguiente, la manda POCO A POCO, 8 cada vez
+-- (v127.2): pg_net los suelta todos juntos al acabar y Resend solo acepta 10
+-- por segundo; una tanda de 49 perdió unos 40. Una tanda al día de cada tipo
+-- como mucho (si hoy ya salió otro de ese tipo, espera a mañana; la que ya
+-- empezó, sigue), solo con lo suyo abierto, nunca en Modo Pruebas (irían
+-- todos a él) y sin pasar de los 100 del día. Devuelve cuántos ha mandado.
 CREATE FUNCTION public.emails_enviar_cola() RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
 declare
+  c_de_una_vez constant integer := 8;
   v_hoy date := (now() at time zone 'Atlantic/Canary')::date;
   v_tipo text;
   v_tanda integer;
@@ -2611,15 +2614,18 @@ begin
   end if;
   foreach v_tipo in array array['album', 'opinion'] loop
     continue when not email_tanda_abierto(v_tipo);
-    continue when exists (select 1 from avisos_enviados a
-                           where a."tipo" = v_tipo and (a."creadoEn" at time zone 'Atlantic/Canary')::date = v_hoy);
     v_tanda := (select min(c."tanda") from album_cola c
                  where c."tipo" = v_tipo and c."enviadoEn" is null and c."enviarDesde" <= now());
     continue when v_tanda is null;
+    continue when not exists (select 1 from album_cola c
+                               where c."tipo" = v_tipo and c."tanda" = v_tanda and (c."enviadoEn" at time zone 'Atlantic/Canary')::date = v_hoy)
+      and exists (select 1 from avisos_enviados a
+                   where a."tipo" = v_tipo and (a."creadoEn" at time zone 'Atlantic/Canary')::date = v_hoy);
     continue when (select count(*) from avisos_enviados a where (a."creadoEn" at time zone 'UTC')::date = (now() at time zone 'UTC')::date)
        + (select count(*) from album_cola c where c."tipo" = v_tipo and c."enviadoEn" is null and c."tanda" = v_tanda) > 100;
     for r in select c.* from album_cola c
-              where c."tipo" = v_tipo and c."enviadoEn" is null and c."tanda" = v_tanda order by c."email" loop
+              where c."tipo" = v_tipo and c."enviadoEn" is null and c."tanda" = v_tanda
+              order by c."email" limit c_de_una_vez - v_n loop
       update album_cola c set "enviadoEn" = now() where c."id" = r."id";
       perform enviar_email(
         r."email", r."asunto", r."html", null, null,
@@ -5576,11 +5582,11 @@ create policy fotos_fiesta_borra on storage.objects
 -- ============================================================
 -- 9. TAREAS PROGRAMADAS (pg_cron)
 -- ============================================================
--- Cada hora, a y 5 (hora UTC; en Canarias, en invierno, la misma): las
--- tandas de los emails en tandas (v111.2; v124, el álbum y el de opinión y
--- fotos). Con el mismo nombre se sustituye, no se duplica: por eso sigue
--- llamándose 'album-cola'.
-select cron.schedule('album-cola', '5 * * * *', 'select public.emails_enviar_cola()');
+-- Cada 5 minutos (v127.2; antes, cada hora): las tandas de los emails en
+-- tandas (v111.2; v124, el álbum y el de opinión y fotos), de 8 en 8. Con el
+-- mismo nombre se sustituye, no se duplica: por eso sigue llamándose
+-- 'album-cola'.
+select cron.schedule('album-cola', '*/5 * * * *', 'select public.emails_enviar_cola()');
 
 
 -- Fin del archivo.

@@ -13,6 +13,9 @@ import { CUBO_FOTOS_FIESTA } from "../../lib/fotosFiesta";
 import { rutaMini } from "../../lib/albumFiesta";
 
 const SEGUNDOS_ENLACE = 3600;
+// Cuatro por fila en el móvil; más, si la ventana se ensancha.
+const ANCHO_MINIATURA = 68;
+const ALTO_LISTA = 300;
 
 function Cuadricula({ fotos, onQuitar }) {
   const [enlaces, setEnlaces] = useState({});
@@ -36,20 +39,24 @@ function Cuadricula({ fotos, onQuitar }) {
     };
   }, [clave]);
   return (
-    <div className="grid grid-cols-4 gap-1 overflow-y-auto" style={{ maxHeight: 240 }}>
-      {fotos.map((f, i) => (
-        <div key={f.id} data-foto-tuya={f.id} className="relative overflow-hidden rounded" style={{ aspectRatio: "1", background: C.paperDark }}>
-          {enlaces[rutaMini(f.id)] && <img src={enlaces[rutaMini(f.id)]} alt={`Foto tuya ${i + 1}`} loading="lazy" className="block w-full h-full" style={{ objectFit: "cover" }} />}
-          <div className="absolute top-1 right-1 zurdo:right-auto zurdo:left-1">
-            <BotonQuitar
-              borrar
-              titulo={`Eliminar la foto tuya ${i + 1}`}
-              pregunta={{ titulo: "¿Eliminar esta foto?", texto: "Sale del álbum y se borra para siempre de la app. La de tu ordenador no se toca.", rotulo: "Sí, eliminar" }}
-              onClick={() => onQuitar(f)}
-            />
+    // La altura va FUERA de la rejilla (v127.2): puesta en ella, con muchas
+    // fotos encogía las filas hasta aplastarlas en vez de deslizarse.
+    <div className="overflow-y-auto" style={{ maxHeight: ALTO_LISTA }}>
+      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${ANCHO_MINIATURA}px, 1fr))` }}>
+        {fotos.map((f, i) => (
+          <div key={f.id} data-foto-tuya={f.id} className="relative overflow-hidden rounded" style={{ aspectRatio: "1", background: C.paperDark }}>
+            {enlaces[rutaMini(f.id)] && <img src={enlaces[rutaMini(f.id)]} alt={`Foto tuya ${i + 1}`} loading="lazy" className="block w-full h-full" style={{ objectFit: "cover" }} />}
+            <div className="absolute top-1 right-1 zurdo:right-auto zurdo:left-1">
+              <BotonQuitar
+                borrar
+                titulo={`Eliminar la foto tuya ${i + 1}`}
+                pregunta={{ titulo: "¿Eliminar esta foto?", texto: "Sale del álbum y se borra para siempre de la app. La de tu ordenador no se toca.", rotulo: "Sí, eliminar" }}
+                onClick={() => onQuitar(f)}
+              />
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

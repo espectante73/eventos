@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "127.2",
+    cambios: [
+      "Arreglado: en «Tuyas», con muchas fotos las miniaturas salían aplastadas unas sobre otras. Ahora se ven enteras, la lista se desliza y, si ensanchas la ventana, caben más por fila.",
+      "Arreglado: la tanda automática de los emails (opinión y fotos, álbum) salía toda de golpe y el servicio de correo solo acepta 10 por segundo: de la segunda tanda del email de opinión se perdieron unos 40. Ahora salen de 8 en 8, cada 5 minutos desde las 10:00 (con el SQL de esta versión).",
+    ],
+  },
+  {
     version: "127.1",
     cambios: [
       "Tus fotos del álbum, también desde el móvil. Con muchas seguidas, un iPhone podía quedarse sin memoria a medias: ahora la app suelta cada foto al terminarla, la pantalla no se apaga mientras suben y, si se corta la conexión un momento, lo intenta otra vez.",

@@ -27,6 +27,12 @@ it("plegada no pide nada; al desplegar, sus miniaturas una sola vez", async () =
   await act(async () => {});
   expect(pedidas).toEqual([["album/a-mini.jpg", "album/rota-mini.jpg"]]);
   expect([...document.body.querySelectorAll("img")].map((i) => i.getAttribute("src"))).toEqual(["https://x/album/a-mini.jpg"]);
+  // La rejilla no lleva la altura ni el deslizar (v127.2): los lleva la caja
+  // de fuera. En la misma, con 77 fotos las filas salían aplastadas.
+  const rejilla = document.body.querySelector("[data-foto-tuya]").parentElement;
+  expect(rejilla.className).toContain("grid");
+  expect(rejilla.className + (rejilla.style.maxHeight || "")).not.toMatch(/overflow|px/);
+  expect(rejilla.parentElement.style.maxHeight).toBeTruthy();
   // La que no tiene enlace sale sin imagen, pero se puede eliminar igual.
   expect(document.body.querySelector('[data-foto-tuya="rota"] button')).toBeTruthy();
   vista.desmontar();

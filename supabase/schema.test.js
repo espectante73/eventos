@@ -355,7 +355,11 @@ describe("las fotos de la fiesta", () => {
     expect(c).toMatch(/a\."tipo" = v_tipo and \(a\."creadoEn" at time zone 'Atlantic\/Canary'\)::date = v_hoy/);
     expect(c).toContain("> 100;");
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.emails_enviar_cola() FROM PUBLIC, anon, authenticated;");
-    expect(sql).toContain("select cron.schedule('album-cola', '5 * * * *', 'select public.emails_enviar_cola()');");
+    // De 8 en 8 (v127.2): pg_net los suelta todos juntos y Resend acepta 10
+    // por segundo; la primera tanda automática perdió unos 40 de 49.
+    expect(c).toContain("c_de_una_vez constant integer := 8;");
+    expect(c).toContain('order by c."email" limit c_de_una_vez - v_n loop');
+    expect(sql).toContain("select cron.schedule('album-cola', '*/5 * * * *', 'select public.emails_enviar_cola()');");
   });
 
   // v124 (él: «A, sin escanear nada»): con su enlace personal sube fotos sin
