@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "126",
+    cambios: [
+      "El mando ya no finge (paso 4, primera entrega). Sin conexión lo dice en rojo: «No estoy conectado», con lo último que supo («2 · Cóctel, hace 20 s»). Los botones se quedan como estaban, apagados. Antes, a los 10 segundos ponía «Sin abrir» y todo en ▶, aunque las teles siguieran bien: es lo que pasó la noche del evento.",
+      "Lo que se toca sin conexión sale por otra vía, y dice si ha salido o si hay que volver a tocar. Si no ha salido, tampoco se apunta en Tiempo real, y nada se queda guardado para saltar más tarde.",
+      "«No contesta», en rojo, en la pantalla que se para mientras las demás siguen: es la señal para que otra haga de ella. La que se cierra a propósito sigue siendo «Sin abrir». Si callan todas y el móvil está bien (se cae la wifi del local), también lo dice.",
+      "Al desbloquear el móvil: «Conectando…», con lo que se sabía a la vista, hasta que se pone al día solo.",
+      "Y con conexión: si se toca un botón y ninguna pantalla lo hace, avisa de que no ha llegado.",
+    ],
+  },
+  {
     version: "125.9",
     cambios: [
       "Las reglas del sonido (paso 3). Vuelve la cortinilla: suena en la pantalla principal al pasar al tiempo siguiente, mientras la música de antes baja y la nueva sube. No suena con las sorpresas, ni al volver atrás, ni si el tiempo que empieza es del DJ. Su archivo se carga con los demás, en «Archivos de este ordenador».",

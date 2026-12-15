@@ -32,6 +32,7 @@ const NOMBRE_CANAL = "musica-evento";
 // tiene su permiso en la base (puede_usar_canal, schema.sql).
 export const CANAL_VIDEO = "video-evento";
 const ESPERA_REINTENTO = 4000;
+const ESPERA_WEB = 5000; // lo que se espera a la otra vía (v126)
 // Si en este tiempo no ha llegado nada del otro aparato Y el canal no
 // está unido, se da por caído. 12s da margen de sobra: el reproductor
 // anuncia su estado cada 3.
@@ -294,10 +295,20 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
   // es un mando: más vale que un toque se pierda a que la app reviente
   // en plena boda. `extra`, lo que acompaña a la orden sin cambiar su
   // valor (la hora de arranque de un vídeo, v113): quien no lo conoce lo
-  // ignora.
-  const enviarOrden = useCallback((accion, valor, extra = {}) => {
+  // ignora. `porLaWeb` (v126): por la otra vía de Supabase, la de las
+  // páginas web, cuando el canal no oye nada; promete "ok" o "error".
+  const enviarOrden = useCallback((accion, valor, extra = {}, { porLaWeb = false } = {}) => {
+    const payload = { ...extra, accion, valor };
+    if (porLaWeb) {
+      const canal = canalRef.current;
+      if (!canal) return Promise.resolve("error");
+      return canal.httpSend("orden", payload, { timeout: ESPERA_WEB }).then(
+        () => "ok",
+        () => "error"
+      );
+    }
     try {
-      canalRef.current?.send({ type: "broadcast", event: "orden", payload: { ...extra, accion, valor } });
+      canalRef.current?.send({ type: "broadcast", event: "orden", payload });
     } catch {
       // Un toque perdido es preferible a la app reventando en plena boda.
     }
@@ -337,6 +348,9 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
     // Quién es este aparato: cada pantalla lo dice en su estado, para que
     // el mando las distinga (v113).
     aparato: ID_APARATO,
+    // Mirar ya si la conexión sigue viva (v126: el mando, con todas las
+    // pantallas calladas a la vez).
+    comprobar: comprobarConexion,
     enviarOrden,
     enviarEstado,
     enviarSenal,

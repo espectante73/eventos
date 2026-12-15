@@ -43,6 +43,7 @@ import { AJUSTES_MICRO_DE_FABRICA, leerAjustesMicro, normalizarAjustesMicro, pas
 import { abrirVentanaPantalla, papelRecordado, recordarPapel, textoPapel } from "../../lib/ventanaMusica";
 import { NUMEROS_PANTALLA, leerNumeroPantalla, guardarNumeroPantalla, alCambiarNumeroPantalla } from "../../lib/pantallas";
 import { pantallaPrincipalDe } from "../../lib/programacion";
+import { CONECTADO, CONECTANDO, SIN_CONEXION, tituloConexion } from "../../lib/conexionMando";
 import { PanelVideo } from "./PanelVideo";
 import { mesasApagadas } from "../../lib/llamadaMesas";
 import { marcadorTerminado, pasoCoctel } from "../../lib/marcadorPantalla";
@@ -61,6 +62,7 @@ import {
   ENCENDIDO_ROJO,
   LETRA_SOBRE_ROJO,
   CON_SONIDO,
+  rojoConexion,
   ALTAVOZ_VIVO,
   teclaDeChasis,
   letraSobreOro,
@@ -221,6 +223,10 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     apagado: soloPantalla,
   });
   enviarSenalRef.current = enviarSenal;
+  // Si el mando oye a las pantallas (v126): lo sabe PanelVideo. Hasta que
+  // se dibuja (la pregunta del ordenador), lo que diga este canal.
+  const [conexionPantallas, setConexionPantallas] = useState(null);
+  const conexion = conexionPantallas ?? (conectado ? CONECTADO : CONECTANDO);
   // En cuanto están los dos, la principal cuenta sus ajustes, sin esperar
   // a su latido.
   useEffect(() => {
@@ -863,15 +869,15 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         </h3>
         {!soloPantalla && (
           <span className="flex items-center gap-2" style={{ flexShrink: 0 }}>
-            {/* Con conexión o sin ella: sin ella, el mando no llega a las
-                pantallas (el mando nunca finge, CLAUDE.md 1.11.8). */}
+            {/* Con conexión o sin ella: lo mismo que dice «Ahora» (v126; el
+                mando nunca finge, CLAUDE.md 1.11.8). */}
             <span
-              data-conexion-mando={conectado}
+              data-conexion-mando={conexion}
               className="flex items-center"
-              style={{ color: conectado ? P.oro : claro ? "#B3303E" : "#E88C97" }}
-              title={conectado ? "Conectado" : "Sin conexión: el mando no llega a las pantallas. Se reintenta solo."}
+              style={{ color: conexion === CONECTADO ? P.oro : conexion === SIN_CONEXION ? rojoConexion(P) : P.tenue }}
+              title={conexion === CONECTADO ? "Conectado" : `${tituloConexion(conexion)} Se reintenta solo.`}
             >
-              {conectado ? <Wifi size={16} /> : <WifiOff size={16} />}
+              {conexion === SIN_CONEXION ? <WifiOff size={16} /> : <Wifi size={16} />}
             </span>
             {rol !== "sin-definir" && (
               <>
@@ -1008,6 +1014,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       ) : (
         <div ref={desplazableRef} className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO }}>
           <PanelVideo
+            alCambiarConexion={setConexionPantallas}
             P={P}
             tecla={tecla}
             tarjeta={tarjeta}

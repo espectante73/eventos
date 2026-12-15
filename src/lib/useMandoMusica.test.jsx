@@ -9,6 +9,7 @@ import { useMandoMusica } from "./useMandoMusica";
 // error sube hasta React y tumba la ventana entera -- y la ventana de
 // música tiene que seguir funcionando sin canal, porque la música se
 // reproduce en local. Esta prueba fija ese comportamiento.
+const canalFalso = vi.hoisted(() => ({ lanza: true, enviados: [], contesta: async () => ({ success: true }) }));
 vi.mock("../supabaseClient", () => ({
   supabase: {
     channel: () => ({
@@ -16,9 +17,15 @@ vi.mock("../supabaseClient", () => ({
         return this;
       },
       subscribe() {
+        if (!canalFalso.lanza) return;
         throw new Error("WebSocket not available: fallo simulado");
       },
       presenceState: () => ({}),
+      httpSend(...mensaje) {
+        canalFalso.enviados.push(mensaje);
+        return canalFalso.contesta();
+      },
+      state: "errored",
     }),
     removeChannel: () => {},
   },
@@ -38,4 +45,28 @@ describe("useMandoMusica con Realtime caído", () => {
     });
     expect(div.textContent).toBe("no|CHANNEL_ERROR");
   });
+});
+
+// v126: con el canal caído, una orden por la otra vía dice si ha salido.
+it("la otra vía (porLaWeb): «ok» si ha salido, «error» si no; nunca lanza", async () => {
+  let mando;
+  function Sonda2() {
+    mando = useMandoMusica({ rol: "mando" });
+    return null;
+  }
+  const montar = () =>
+    act(async () => {
+      createRoot(document.createElement("div")).render(<Sonda2 />);
+    });
+  const mandar = () => mando.enviarOrden("momento", { clave: "1" }, { a: 5 }, { porLaWeb: true });
+  await montar();
+  expect(await mandar()).toBe("error"); // ni canal hay
+  canalFalso.lanza = false;
+  await montar();
+  expect(await mandar()).toBe("ok");
+  expect(canalFalso.enviados.at(-1)).toEqual(["orden", { a: 5, accion: "momento", valor: { clave: "1" } }, { timeout: expect.any(Number) }]);
+  canalFalso.contesta = async () => {
+    throw new Error("sin red");
+  };
+  expect(await mandar()).toBe("error");
 });

@@ -81,9 +81,11 @@ export function vigentes(pantallas = {}, ahora = Date.now()) {
 }
 
 // Apunta un estado recién llegado. Una pantalla de antes de la v113 no
-// dice qué aparato es: cuenta como una.
+// dice qué aparato es: cuenta como una. La que se cierra se despide
+// (v126): fuera ya.
 export function apuntarEstado(pantallas, estado, ahora = Date.now()) {
   if (!estado) return pantallas;
+  if (estado.cerrada) return Object.fromEntries(Object.entries(vigentes(pantallas, ahora)).filter(([id]) => id !== estado.aparato));
   return { ...vigentes(pantallas, ahora), [estado.aparato || "?"]: { ...estado, visto: ahora } };
 }
 

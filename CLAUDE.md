@@ -431,13 +431,14 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    (`lib/relevoPantallas.js`). El **Piloto automático**, uno para todas,
    manda solo si lo programado falla o nadie ordena. «DJ» calla la app,
    también el Piloto; sin botón en el mando: el DJ baja ese canal en su
-   mesa. El mando nunca finge: sin conexión, lo dice.
+   mesa. El mando nunca finge: sin conexión, lo dice
+   (`lib/conexionMando.js`).
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo
 
 No ofrecerlo como pendiente.
 
-- ✅ **Licencia**: privada, todos los derechos reservados (README). Cerrado.
+- ✅ **Licencia**: privada, todos los derechos reservados (README).
 - **El mapa de la app sigue público** hasta que él lo retome: antes, él
   pone privado el repositorio (Vercel despliega igual; al desarrollador
   que lo revisa habría que invitarle).

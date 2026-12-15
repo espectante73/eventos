@@ -71,13 +71,19 @@
 // pantalla y qué suena. El que se ve, partido en ⏮ | ⏸ / ▶; los ya pasados,
 // con su hora real. Sin el panel «Sonido del vídeo»: suena la principal.
 // Los de solo «Mesas» o «Marcador» siguen con sus botones de antes.
+//
+// El mando nunca finge (v126, lib/conexionMando.js): sin conexión lo dice
+// en rojo, con lo último que supo y los botones apagados; lo que se toca
+// sale por otra vía y dice si ha salido. Una pantalla que deja de contestar
+// mientras las demás hablan es «No contesta», no «Sin abrir».
 import { useEffect, useReducer, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music, Film, X } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music, Film, X, Wifi, WifiOff } from "lucide-react";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
-import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
+import { usePantallasDelMando } from "../../lib/usePantallasDelMando";
+import { CONECTADO, CONECTANDO, SIN_CONEXION, tituloConexion, textoUltimo, textoMudas, tituloMudas, TEXTO_TODAS_MUDAS } from "../../lib/conexionMando";
 import { guardarVideo, borrarVideo, leerTodosLosVideos, guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
-import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro } from "../../lib/temasMusica";
+import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro, rojoConexion } from "../../lib/temasMusica";
 import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, marcasParaIr, horaDeTiempo, desdeDeTiempo } from "../../lib/mandoTiempos";
 import { pantallaPrincipalDe, archivosDe, CLAVE_CORTINILLA } from "../../lib/programacion";
 import { relevosDe, suplentesDe, sinToque, textoSinToque, notasSuplente, textoRelevo } from "../../lib/relevoPantallas";
@@ -85,8 +91,6 @@ import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiempo
 import { BOTON_MESAS, BOTON_MARCADOR, botonesVideo, videosDe, tituloBoton } from "../../lib/botonesVideo";
 import { ProgramacionMultimedia } from "./ProgramacionMultimedia";
 import {
-  apuntarEstado,
-  vigentes,
   resumenPantallas,
   textoFalta,
   textoPantallas,
@@ -103,9 +107,7 @@ import { formatearTiempo } from "../../lib/formato";
 import { useMantenerPulsado } from "../../lib/useMantenerPulsado";
 import { ESTILOS_MARCADOR, TEXTO_ESTILO, estiloValido } from "../../lib/marcadorPantalla";
 
-const REPASO_PANTALLAS = 3000; // cada cuánto se olvidan las que se cerraron
 const MIRAR_PANTALLA_AQUI = 1000; // cada cuánto se mira si la de este ordenador sigue abierta
-const AVANCE = 1000; // cada cuánto se mueve la barra de avance
 // Mientras se toca el volumen, el mando enseña lo suyo: lo que cuenta la
 // pantalla llega un instante después y haría saltar la cifra.
 const AJUSTE_VISIBLE = 1500;
@@ -152,6 +154,8 @@ export function PanelVideo({
   // Apuntar en Tiempo real el tiempo que se toca (v125.5): el de
   // useLedgerData, el mismo que usa el Cronograma.
   marcarTiempoReal = null,
+  // Para el icono de la cabecera de Multimedia (v126): el mismo estado.
+  alCambiarConexion = null,
   // Sin él (pruebas, otro uso), en columna y en el orden de siempre.
   colocar = (partes) => (
     <div className="flex flex-col gap-3" style={{ maxWidth: M.ancho, margin: "0 auto" }}>
@@ -160,22 +164,18 @@ export function PanelVideo({
   ),
 }) {
   const soloPantalla = !botones.todo;
-  // Lo último que ha contado cada pantalla, por aparato.
-  const [pantallas, setPantallas] = useState({});
-  const { hayPantalla: hayPresente, enviarOrden } = useMandoMusica({
-    canal: CANAL_VIDEO,
-    rol: "mando",
-    onEstado: (e) => e && setPantallas((p) => apuntarEstado(p, e)),
-  });
+  // Lo que cuenta cada pantalla, por aparato, y si se las oye de verdad
+  // (v126). Sin conexión, `pantallas` es lo último que se supo.
+  const { pantallas, mudas, todasMudas, conexion, oido, nota, hayPresente, enviarOrden, esperarA, ahora: ahoraMismo } = usePantallasDelMando();
+  const conectado = conexion === CONECTADO;
+  // Se oye a alguna. Si no (sin conexión, o ninguna contesta), lo que se
+  // enseña es lo último que se supo, con las barras de avance paradas.
+  const oye = conectado && !todasMudas;
+  const ahora = oye ? ahoraMismo : oido;
   useEffect(() => {
-    const repaso = setInterval(() => setPantallas((p) => vigentes(p)), REPASO_PANTALLAS);
-    return () => clearInterval(repaso);
-  }, []);
-  const [ahora, setAhora] = useState(() => Date.now());
-  useEffect(() => {
-    const avance = setInterval(() => setAhora(Date.now()), AVANCE);
-    return () => clearInterval(avance);
-  }, []);
+    alCambiarConexion?.(conexion);
+  }, [conexion, alCambiarConexion]);
+  useEffect(() => () => alCambiarConexion?.(null), [alCambiarConexion]);
   // Enseñar al momento lo que se acaba de pedir. Con la hora, dos toques
   // en el mismo milisegundo no repintaban (el mando se quedaba en la mesa de
   // antes).
@@ -191,7 +191,7 @@ export function PanelVideo({
   const cuantosBotones = visibles.length;
   const filasBotones = Math.ceil(cuantosBotones / (esTactil ? POR_FILA.tactil : POR_FILA.ordenador));
   const columnasBotones = filasBotones > 0 ? Math.ceil(cuantosBotones / filasBotones) : 1;
-  const hayPantalla = hayPresente || r.cuantas > 0;
+  const hayPantalla = hayPresente || r.cuantas > 0 || mudas.length > 0;
 
   // El transporte, el de la pantalla que manda (la que suena o la 1).
   const ref = r.referencia;
@@ -201,12 +201,15 @@ export function PanelVideo({
   const porTiempos = !soloPantalla;
   const piezas = piezasDelMando(evento);
   const principal = pantallaPrincipalDe(evento);
-  const rm = resumenMando(pantallas, piezas, principal);
+  const rm = resumenMando(pantallas, piezas, principal, mudas);
   // Lo que se acaba de tocar, mientras las pantallas lo cuentan.
   const ajusteMomentoRef = useRef(null);
   const ajusteMomento = ajusteMomentoRef.current && Date.now() < ajusteMomentoRef.current.hasta ? ajusteMomentoRef.current : null;
   const momentoVisto = ajusteMomento ? ajusteMomento.momento : rm.momento;
   const tiempoVisto = ajusteMomento?.tiempo ?? rm.tiempo;
+  // Lo último que salió sin conexión (v126); con ella, mandan las pantallas.
+  const enviadoRef = useRef(null);
+  if (conectado) enviadoRef.current = null;
   // Una sorpresa que se ve: su barra de avance, la de la pantalla que la
   // enseña (mejor la que suena).
   const listaPantallas = Object.values(pantallas);
@@ -288,11 +291,6 @@ export function PanelVideo({
     enviarOrden("marcador", en, { estilo, a: horaDeArranque() });
   };
 
-  // Recién conectado, el mando no sabe nada: se lo pide a la pantalla.
-  useEffect(() => {
-    if (hayPantalla) enviarOrden("pedirEstado");
-  }, [hayPantalla, enviarOrden]);
-
   // Los vídeos y las pistas guardados en ESTE ordenador (solo sus nombres).
   const [guardados, setGuardados] = useState({});
   const [pistas, setPistas] = useState({});
@@ -342,7 +340,31 @@ export function PanelVideo({
   // cuente, para que el siguiente toque ya valga.
   const sinNoticias = () => {
     enviarOrden("pedirEstado");
-    aviso("La pantalla aún no contesta", "Suele ser la conexión del móvil, que se recupera sola: espera unos segundos y vuelve a tocar.");
+    if (todasMudas) aviso(tituloMudas(mudas), TEXTO_TODAS_MUDAS);
+    else aviso("La pantalla aún no contesta", "Suele ser la conexión del móvil, que se recupera sola: espera unos segundos y vuelve a tocar.");
+  };
+  // ¿Se puede mandar? Conectado, si hay alguna pantalla que conteste. Sin
+  // conexión, siempre se intenta: no saber de ellas no es que no estén.
+  // `conNombres`: hace falta haber sabido antes qué mesas tienen.
+  const puedeMandar = ({ conNombres = false } = {}) => {
+    if (!conectado) {
+      if (!conNombres || r.cuantas > 0) return true;
+      aviso(tituloConexion(conexion), `${textoUltimo(null, 0)} Espera unos segundos y vuelve a tocar.`);
+      return false;
+    }
+    if (!hayPantalla) {
+      aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
+      return false;
+    }
+    if (r.cuantas === 0 || todasMudas) {
+      sinNoticias();
+      return false;
+    }
+    if (todasAnteriores) {
+      avisarAnterior(r.anteriores);
+      return false;
+    }
+    return true;
   };
 
   const empezarMesas = () => {
@@ -350,18 +372,7 @@ export function PanelVideo({
       aviso(apagadoMesas.titulo, apagadoMesas.texto);
       return;
     }
-    if (!hayPantalla) {
-      aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
-      return;
-    }
-    if (r.cuantas === 0) {
-      sinNoticias();
-      return;
-    }
-    if (todasAnteriores) {
-      avisarAnterior(r.anteriores);
-      return;
-    }
+    if (!puedeMandar({ conNombres: true })) return;
     if (!r.mesas) {
       aviso("Las pantallas no tienen los nombres", "Ábrelas con la cuenta del anfitrión: los nombres de las mesas solo los ve él.");
       return;
@@ -378,18 +389,7 @@ export function PanelVideo({
       aviso("La acreditación ha terminado", "El marcador se quitó al marcar «Cóctel» en Tiempo real. Si se marcó sin querer, desmárcalo allí.");
       return;
     }
-    if (!hayPantalla) {
-      aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
-      return;
-    }
-    if (r.cuantas === 0) {
-      sinNoticias();
-      return;
-    }
-    if (todasAnteriores) {
-      avisarAnterior(r.anteriores);
-      return;
-    }
+    if (!puedeMandar({ conNombres: true })) return;
     if (!r.marcador) {
       aviso("Las pantallas no tienen los nombres", "Ábrelas con la cuenta del anfitrión: las familias solo las ve él.");
       return;
@@ -430,32 +430,32 @@ export function PanelVideo({
     }
   };
   // Tocar una pieza: cada pantalla, lo suyo, todas a la vez.
-  const tocarPieza = (pieza) => {
-    if (!hayPantalla) {
-      aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
-      return;
-    }
-    if (r.cuantas === 0) {
-      sinNoticias();
-      return;
-    }
-    if (todasAnteriores) {
-      avisarAnterior(r.anteriores);
-      return;
-    }
+  const tocarPieza = async (pieza) => {
+    if (!puedeMandar()) return;
+    // Sin conexión, lo último que salió vale más que lo último que se supo.
+    const antes = (!conectado && enviadoRef.current) || { momento: momentoVisto, tiempo: tiempoVisto };
     // Un tiempo ya marcado (volver atrás, o a él tras una sorpresa), desde
     // su hora real: la misma que dice Tiempo real.
     const desde = pieza.tipo === "tiempo" ? desdeDeTiempo(evento, pieza.indice) : new Date().toISOString();
     // Con lo que se ve y el tiempo de ahora: «Sigue igual» y el DJ (v125.9).
-    const tiempoDeAhora = piezas.tiempos.find((t) => t.clave === tiempoVisto?.clave) || null;
-    const momento = { ...momentoDe(pieza, evento, { visto: momentoVisto, tiempo: tiempoDeAhora }), desde };
+    const tiempoDeAhora = piezas.tiempos.find((t) => t.clave === antes.tiempo?.clave) || null;
+    const momento = { ...momentoDe(pieza, evento, { visto: antes.momento, tiempo: tiempoDeAhora }), desde };
     const tiempo = pieza.tipo === "tiempo" ? { clave: pieza.clave, rotulo: pieza.rotulo, indice: pieza.indice, desde } : null;
     // Con una sorpresa, se sigue en el tiempo de antes, aunque las pantallas
     // aún no lo hayan contado (tres toques seguidos).
-    ajusteMomentoRef.current = { momento, tiempo: tiempo || tiempoVisto, hasta: Date.now() + AJUSTE_MESA };
-    ajusteMesaRef.current = null;
-    repintar();
-    enviarOrden("momento", momento, { a: horaDeArranque() });
+    const queda = { momento, tiempo: tiempo || antes.tiempo };
+    if (conectado) {
+      ajusteMomentoRef.current = { ...queda, hasta: Date.now() + AJUSTE_MESA };
+      ajusteMesaRef.current = null;
+      repintar();
+      enviarOrden("momento", momento, { a: horaDeArranque() });
+      esperarA(`${pieza.tipo}:${pieza.clave}`, pieza.rotulo);
+    } else {
+      // Aquí no se pinta como hecho: no se ve. Y si no ha salido, tampoco
+      // se apunta en Tiempo real.
+      if (!(await enviarOrden("momento", momento, { a: horaDeArranque() }))) return;
+      enviadoRef.current = queda;
+    }
     if (tiempo) apuntarTiempo(pieza.indice);
   };
 
@@ -477,6 +477,8 @@ export function PanelVideo({
   };
 
   const avisos = [
+    // Una que ha dejado de contestar (v126).
+    ...(porTiempos && mudas.length > 0 && !todasMudas ? [textoMudas(mudas)] : []),
     // Lo primero: con una versión anterior, la pantalla no hace caso.
     ...(r.anteriores.length > 0 ? [textoAnteriores(r.anteriores)] : []),
     ...r.repetidos.map((n) => `Dos pantallas son la ${n}: cambia el número en una de ellas.`),
@@ -584,7 +586,40 @@ export function PanelVideo({
     </>
   );
 
-  const pantallaDeAntes = (
+  // Sin conexión, o conectando (v126): lo dice la propia tarjeta de arriba,
+  // con lo último que se supo.
+  const rojo = rojoConexion(P);
+  const IconoConexion = conexion === CONECTANDO ? Wifi : todasMudas ? MonitorOff : WifiOff;
+  const avisoConexion = (que) => (
+    <>
+      <div className="flex items-center gap-2" style={{ color: conexion === CONECTANDO ? P.texto : rojo }}>
+        <IconoConexion size={18} style={{ flexShrink: 0 }} />
+        <span data-conexion={todasMudas ? "mudas" : conexion} style={{ fontSize: M.texto + 1, fontWeight: 700 }}>
+          {todasMudas ? tituloMudas(mudas) : tituloConexion(conexion)}
+        </span>
+      </div>
+      <span data-ultimo style={{ fontSize: M.texto, color: P.texto }}>
+        {textoUltimo(que, oido)}
+        {todasMudas && ` ${TEXTO_TODAS_MUDAS}`}
+      </span>
+    </>
+  );
+  // Qué pasó con lo último que se tocó, si no ha llegado o no se sabe.
+  const lineaNota = nota && (
+    <span data-nota-orden role="status" style={{ fontSize: M.texto, fontWeight: 600, color: rojo }}>
+      {nota}
+    </span>
+  );
+  // Los botones, apagados sin conexión: se pueden tocar (salen por la otra
+  // vía), pero se ve que no se está mandando como siempre.
+  const apagable = (contenido) => contenido && <div style={{ opacity: conexion === SIN_CONEXION || todasMudas ? 0.45 : 1, transition: SUAVE }}>{contenido}</div>;
+
+  const pantallaDeAntes = !oye ? (
+    <div data-en-pantalla className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
+      {avisoConexion(enMesas ? titulosMesas[indiceMesa] : r.poniendo && tituloDe(r.poniendo))}
+      {lineaNota}
+    </div>
+  ) : (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue, fontSize: M.texto }}>
         {hayPantalla ? <Monitor size={18} /> : <MonitorOff size={18} />}
@@ -671,6 +706,9 @@ export function PanelVideo({
   const pantallaPorTiempos = (
     <div className="flex flex-col gap-3">
       <div data-en-pantalla className="flex flex-col gap-2.5 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue }}>
+        {!oye ? (
+          avisoConexion(tiempoVisto?.rotulo || momentoVisto?.titulo)
+        ) : (
         <div className="flex items-center gap-2">
           {hayPantalla ? <Monitor size={18} style={{ flexShrink: 0 }} /> : <MonitorOff size={18} style={{ flexShrink: 0 }} />}
           <span data-ahora className="truncate" style={{ fontSize: M.texto + 1, fontWeight: 700 }}>
@@ -682,14 +720,18 @@ export function PanelVideo({
             </span>
           )}
         </div>
-        {hayPantalla && (
+        )}
+        {lineaNota}
+        {(conectado ? hayPantalla : r.cuantas > 0) && (
           <>
-            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${NUMEROS_PANTALLA.length}, minmax(0, 1fr))` }}>
+            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${NUMEROS_PANTALLA.length}, minmax(0, 1fr))`, opacity: conectado ? 1 : 0.45 }}>
               {rm.cajas.map((c) => (
                 <button
                   key={c.numero}
                   data-caja-pantalla={c.numero}
                   data-principal={c.principal || undefined}
+                  // Con el mando sordo, la que falla puede que no falle.
+                  disabled={!oye}
                   onClick={() => setRelevando((n) => (n === c.numero ? null : c.numero))}
                   aria-expanded={relevando === c.numero}
                   title={`Elegir qué pantalla hace de la ${c.numero}`}
@@ -700,14 +742,14 @@ export function PanelVideo({
                     {c.numero}
                     {c.principal && <Volume1 size={15} strokeWidth={2.6} aria-label="la principal: la que suena" style={{ color: verde }} />}
                   </span>
-                  <span data-que-ensena className="truncate" style={{ fontSize: M.etiqueta + 1, color: P.tenue, maxWidth: "100%", padding: "0 4px" }}>
+                  <span data-que-ensena className="truncate" style={{ fontSize: M.etiqueta + 1, color: c.muda ? rojo : P.tenue, maxWidth: "100%", padding: "0 2px" }}>
                     {c.texto}
                   </span>
                 </button>
               ))}
             </div>
-            {tarjetaRelevo}
-            {relevos.map((x) => (
+            {oye && tarjetaRelevo}
+            {oye && relevos.map((x) => (
               <div key={x.numero} data-relevo={x.numero} className="flex items-center gap-3">
                 <span className="truncate" style={{ fontSize: M.texto, fontWeight: 600, color: P.oro }}>
                   {textoRelevo(x)}
@@ -717,14 +759,16 @@ export function PanelVideo({
                 </button>
               </div>
             ))}
-            <span data-suena className="flex items-center gap-1.5" style={{ fontSize: M.texto - 1, color: P.tenue }}>
-              <Volume1 size={15} strokeWidth={2.6} aria-hidden style={{ color: verde, flexShrink: 0 }} />
-              {textoSuena(rm, piezas, principal)}
-            </span>
+            {oye && (
+              <span data-suena className="flex items-center gap-1.5" style={{ fontSize: M.texto - 1, color: P.tenue }}>
+                <Volume1 size={15} strokeWidth={2.6} aria-hidden style={{ color: verde, flexShrink: 0 }} />
+                {textoSuena(rm, piezas, principal)}
+              </span>
+            )}
           </>
         )}
       </div>
-      {avisos.length > 0 && (
+      {conectado && avisos.length > 0 && (
         <div data-avisos-pantallas className="flex flex-col gap-1 px-4 py-2" style={{ ...tarjeta, color: P.oro, fontSize: M.texto }}>
           {avisos.map((a) => (
             <span key={a}>{a}</span>
@@ -1344,5 +1388,5 @@ export function PanelVideo({
         </div>
   );
 
-  return colocar({ pantalla, botones: botonesYTarjetas, sonido, videos });
+  return colocar({ pantalla, botones: puedeEditar ? botonesYTarjetas : apagable(botonesYTarjetas), sonido: apagable(sonido), videos });
 }

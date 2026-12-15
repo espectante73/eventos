@@ -171,6 +171,8 @@ export const SIN_SONIDO = "#B3261E";
 export const ALTAVOZ_VIVO = "#3FB560";
 // El altavoz tachado sobre tecla oscura: un rojo más vivo, por lo mismo.
 export const SIN_SONIDO_VIVO = "#F0625A";
+// Sin conexión (v126): el icono de la cabecera y la tarjeta «Ahora».
+export const rojoConexion = (P) => (P.claro ? "#B3303E" : "#E88C97");
 
 export const CLAVE_TEMA = "musica-evento-tema";
 // Clave con la que se guarda una imagen de fondo propia en el mismo

@@ -1000,3 +1000,12 @@ describe("la cortinilla y la música que sigue", () => {
     vista.desmontar();
   });
 });
+
+// v126: la que se cierra a propósito se despide; así el mando sabe que no
+// se ha colgado.
+it("al cerrarla, se despide; y la que se despide deja de contar", async () => {
+  const vista = await abrir();
+  await act(async () => window.dispatchEvent(new Event("pagehide")));
+  expect(estados.at(-1)).toEqual({ aparato: expect.any(String), cerrada: true });
+  vista.desmontar();
+});

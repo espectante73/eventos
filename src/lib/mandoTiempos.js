@@ -204,7 +204,9 @@ function masContado(lista, clave) {
 // - momento: lo que se ve ahora { tipo, clave } (un tiempo, una sorpresa
 //   encima o el Piloto).
 // - cajas: por cada número, lo que enseña ("Sin abrir" si no está).
-export function resumenMando(pantallas = {}, piezas = { tiempos: [], sorpresas: [], piloto: null }, principal = NUMEROS_PANTALLA[0]) {
+// `mudas`: los números de las que han dejado de contestar sin despedirse
+// (v126, lib/conexionMando.js).
+export function resumenMando(pantallas = {}, piezas = { tiempos: [], sorpresas: [], piloto: null }, principal = NUMEROS_PANTALLA[0], mudas = []) {
   const lista = Object.values(pantallas);
   const claveTiempo = masContado(lista, (p) => p.tiempo?.clave);
   const tiempo = claveTiempo == null ? null : lista.find((p) => p.tiempo?.clave === claveTiempo).tiempo;
@@ -223,14 +225,16 @@ export function resumenMando(pantallas = {}, piezas = { tiempos: [], sorpresas: 
     const p = laDelPuesto(lista, n);
     // La que se fue a hacer de otra, lo dice en su sitio.
     const fuera = p ? null : lista.find((x) => x.propio === n);
-    return { numero: n, abierta: Boolean(p), texto: p ? texto(p) : fuera ? `Hace de ${fuera.numero}` : "Sin abrir", principal: n === principal };
+    const muda = mudas.includes(n);
+    return { numero: n, abierta: Boolean(p) && !muda, muda, texto: muda ? "No contesta" : p ? texto(p) : fuera ? `Hace de ${fuera.numero}` : "Sin abrir", principal: n === principal };
   });
-  return { tiempo, momento, cajas, principal: deLaPrincipal || null };
+  return { tiempo, momento, cajas, principal: deLaPrincipal || null, principalMuda: mudas.includes(principal) };
 }
 
 // Qué suena, en una línea: «Suena la 1: la pista de «2 · Cóctel», en bucle.»
 export function textoSuena(resumen, piezas, principal) {
   const p = resumen.principal;
+  if (resumen.principalMuda) return `La ${principal} no contesta: no puedo saber si está sonando.`;
   if (!p) return `La pantalla principal (la ${principal}) no está abierta: no suena nada.`;
   if (p.callada) return `La ${principal} está callada: devuélvele el puesto para que suene.`;
   if (!p.puedeSonar) return `La ${principal} aún no puede sonar: toca esa pantalla una vez (por ejemplo, «Pantalla completa»).`;

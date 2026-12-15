@@ -930,6 +930,7 @@ function Reproductor({ data }) {
     onEstado: (e) => {
       if (!e?.aparato) return;
       setOtras((o) => apuntarEstado(o, e));
+      if (e.cerrada) return;
       // El relevo (v125.8), antes de copiar nada: si otra hace de esta, se
       // calla. Y lo que cuenta la que tiene cada puesto, para seguirla.
       if (e.numero != null && !e.callada) ultimasRef.current[e.numero] = { ...e, visto: Date.now() };
@@ -952,6 +953,14 @@ function Reproductor({ data }) {
     return () => clearInterval(latido);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poniendo, urls, puesto, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, marcador, momento, tiempo, pistasLeidas, conMarcador, enviarEstado]);
+
+  // Al cerrarla, se despide (v126): así el mando distingue «Sin abrir» de
+  // «No contesta» (se colgó, se apagó o se quedó sin internet).
+  useEffect(() => {
+    const despedirse = () => enviarEstado({ aparato, cerrada: true });
+    window.addEventListener("pagehide", despedirse);
+    return () => window.removeEventListener("pagehide", despedirse);
+  }, [enviarEstado, aparato]);
 
   // Su versión, a las demás ventanas de este ordenador (v122.1,
   // lib/versionTele.js): si queda atrás, la principal lo avisa.
