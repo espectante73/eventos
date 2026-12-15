@@ -19,6 +19,8 @@ import {
   preguntaQuitar,
   vaConLasDeFamilia,
   albumDeRevision,
+  elegirUna,
+  prepararCopias,
   destinatariosAlbum,
   pendientesAlbum,
   cupoDeHoy,
@@ -179,11 +181,10 @@ describe("las tuyas: las que añade el anfitrión", () => {
     expect(borradas).toEqual([rutaOriginal("t"), rutaMedio("t"), rutaMini("t")]);
   });
 
-  it("quitar la de un invitado: solo sus dos copias pequeñas, nunca la suya, y la pregunta lo dice", async () => {
+  it("quitar la de un invitado no borra ningún archivo, y la pregunta lo dice", async () => {
     const borradas = [];
-    await quitarDelAlbum({ foto: FOTOS[2], quitar: async () => true, borrar: async (r) => borradas.push(...r) });
-    expect(borradas).toEqual([rutaMedio("c"), rutaMini("c")]);
-    expect(borradas).not.toContain(FOTOS[2].ruta);
+    expect(await quitarDelAlbum({ foto: FOTOS[2], quitar: async () => true, borrar: async (r) => borradas.push(...r) })).toEqual({ aviso: "" });
+    expect(borradas).toEqual([]);
     expect(preguntaQuitar(FOTOS[2]).texto).toContain("no se borra");
     expect(preguntaQuitar(FOTOS[2]).rotulo).toBeUndefined();
     expect(preguntaQuitar(suya).rotulo).toBe("Sí, eliminar");
@@ -200,6 +201,61 @@ describe("las tuyas: las que añade el anfitrión", () => {
     const enlaces = Object.fromEntries(["c", "t"].flatMap((id) => [rutaMini(id), rutaMedio(id)]).map((r) => [r, `URL:${r}`]));
     const album = albumDeRevision([suya, ...FOTOS, { ...FOTOS[0], id: "z", elegida: true }], { ...enlaces, "fiesta/c.jpg": "URL:original" });
     expect(album.fotos.map((f) => [f.id, f.deFamilia, f.original])).toEqual([["c", true, "URL:original"], ["t", false, undefined]]);
+  });
+
+  // v127.4: la base marca la lista que recibe y desmarca las demás.
+  it("elegir una: entra con las que ya estaban; las tuyas no van en la lista", async () => {
+    const pedidas = [];
+    const elegir = async (ids) => pedidas.push(ids);
+    expect(await elegirUna({ id: "a", leer: async () => [suya, ...FOTOS], elegir })).toEqual({ aviso: "" });
+    expect(pedidas).toEqual([["c", "a"]]);
+  });
+
+  it("elegir una: sin conexión, o si la eliminó quien la subió, el álbum no se toca", async () => {
+    const elegir = vi.fn(async () => 1);
+    expect((await elegirUna({ id: "a", leer: async () => [], elegir })).aviso).toMatch(/No se pudo añadir/);
+    expect((await elegirUna({ id: "a", leer: async () => [FOTOS[2]], elegir })).aviso).toMatch(/la ha eliminado/);
+    expect(elegir).not.toHaveBeenCalled();
+    expect((await elegirUna({ id: "a", leer: async () => FOTOS, elegir: async () => null })).aviso).toMatch(/No se pudo/);
+  });
+
+  it("sin elegir: solo las de los invitados, la más nueva primero; sin sus dos copias, sin enlaces", () => {
+    const enlaces = { [rutaMini("a")]: "MINI", [rutaMedio("a")]: "MEDIO", [rutaMini("b")]: "MINI" };
+    const nueva = foto("n", "Ana", "23:59");
+    const { sinElegir } = albumDeRevision([suya, { ...suya, id: "t2", elegida: false }, ...FOTOS, nueva], enlaces);
+    expect(sinElegir[0]).toEqual({ id: "n" });
+    expect(sinElegir.map((f) => f.id).sort()).toEqual(["a", "b", "n"]);
+    expect(sinElegir.find((f) => f.id === "a")).toEqual({ id: "a", mini: "MINI", medio: "MEDIO" });
+    expect(sinElegir.find((f) => f.id === "b")).toEqual({ id: "b" });
+  });
+
+  it("las copias de «Sin elegir»: de tres en tres, la que falla se cuenta y al cerrar se para", async () => {
+    const fotos = [..."123456"].map((id) => foto(id, "Ana", "20:00"));
+    const subidas = [];
+    const tengo = [];
+    let aLaVez = 0;
+    let maximo = 0;
+    const comun = {
+      fotos,
+      bajar: async (ruta) => {
+        maximo = Math.max(maximo, ++aLaVez);
+        await new Promise((r) => setTimeout(r, 2));
+        aLaVez--;
+        if (ruta === "fiesta/4.jpg") throw new Error("no");
+        return {};
+      },
+      subir: async (ruta) => subidas.push(ruta),
+      reducir: async (_, lado) => lado,
+    };
+    expect(await prepararCopias({ ...comun, alTener: (c) => tengo.push(c) })).toBe(1);
+    expect(maximo).toBe(3);
+    expect(tengo).toHaveLength(5);
+    expect(tengo[0]).toEqual([[rutaMedio("1"), 1600], [rutaMini("1"), 640]]);
+    expect(subidas).toHaveLength(10);
+    const otras = [];
+    await prepararCopias({ ...comun, sigue: () => false, alTener: (c) => otras.push(c) });
+    expect(otras).toEqual([]);
+    expect(fotos).toHaveLength(6);
   });
 });
 
@@ -228,7 +284,7 @@ describe("preparar el álbum", () => {
   it("sube la mini y la mediana solo de las nuevas, y las de antes que no vienen salen", async () => {
     const m = montar({ total: 2 });
     const r = await prepararAlbum({ fotos: FOTOS, reconocidas: [{ foto: FOTOS[0] }, { foto: FOTOS[1] }], quitarOtras: true, ...m });
-    expect(m.subidas).toEqual([rutaMini("a"), rutaMedio("a"), rutaMini("b"), rutaMedio("b")]);
+    expect(m.subidas).toEqual([rutaMedio("a"), rutaMini("a"), rutaMedio("b"), rutaMini("b")]);
     expect(m.elegidas).toEqual([["a", "b"]]);
     expect(m.borradas).toEqual([rutaMini("c"), rutaMedio("c")]);
     expect(r).toEqual({ total: 2, fallidas: 0, aviso: "" });

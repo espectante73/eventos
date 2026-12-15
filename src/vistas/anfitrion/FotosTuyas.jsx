@@ -45,7 +45,7 @@ function Cuadricula({ fotos, onQuitar }) {
       <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${ANCHO_MINIATURA}px, 1fr))` }}>
         {fotos.map((f, i) => (
           <div key={f.id} data-foto-tuya={f.id} className="relative overflow-hidden rounded" style={{ aspectRatio: "1", background: C.paperDark }}>
-            {enlaces[rutaMini(f.id)] && <img src={enlaces[rutaMini(f.id)]} alt={`Foto tuya ${i + 1}`} loading="lazy" className="block w-full h-full" style={{ objectFit: "cover" }} />}
+            {enlaces[rutaMini(f.id)] && <img src={enlaces[rutaMini(f.id)]} alt={`Foto tuya ${i + 1}`} loading="lazy" className="block w-full h-full" style={{ objectFit: "cover", objectPosition: "50% 25%" }} />}
             <div className="absolute top-1 right-1 zurdo:right-auto zurdo:left-1">
               <BotonQuitar
                 borrar

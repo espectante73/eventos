@@ -51,11 +51,43 @@ it("tocar una la abre en grande: «N de 5», flechas que paran en los extremos y
   vista.desmontar();
 });
 
+// v127.4 (él): las verticales, recortadas a 16:9, salían sin cabeza.
+it("las de familia, enteras: la fila se reparte según la forma de cada una, y se recuerda", () => {
+  const ancho = window.innerWidth;
+  window.innerWidth = 390;
+  const vista = montar(<VentanaAlbum album={{ fotos: [1, 2, 3].map((n) => ({ id: `v${n}`, deFamilia: true, mini: `${n}`, medio: `${n}` })) }} evento={{}} onCerrar={() => {}} />);
+  const tarjeta = (n) => document.body.querySelector(`[data-foto-album="v${n}"]`);
+  const cargar = (n, ancho, alto) => {
+    const img = tarjeta(n).querySelector("img");
+    Object.defineProperties(img, { naturalWidth: { value: ancho }, naturalHeight: { value: alto } });
+    act(() => img.dispatchEvent(new Event("load")));
+  };
+  cargar(1, 900, 1600);
+  cargar(2, 1600, 900);
+  const formas = () => [1, 2, 3].map((n) => Number(tarjeta(n).style.aspectRatio.split("/")[0]));
+  expect(formas()).toEqual([900 / 1600, 1600 / 900, 1]);
+  expect([1, 2].map((n) => parseFloat(tarjeta(n).style.flexGrow))).toEqual([900 / 1600, 1600 / 900]);
+  expect([...document.body.querySelectorAll("[data-fila-album]")].map((f) => f.children.length)).toEqual([2, 2]);
+  vista.pulsar(tarjeta(1));
+  vista.pulsar(document.body.querySelector('[aria-label="Cerrar"]'));
+  expect(formas()).toEqual([900 / 1600, 1600 / 900, 1]);
+  vista.desmontar();
+  // En una pantalla ancha, tres por fila.
+  window.innerWidth = 1200;
+  const ancha = montar(<VentanaAlbum album={{ fotos: [1, 2, 3, 4].map((n) => ({ id: `v${n}`, deFamilia: true, mini: `${n}`, medio: `${n}` })) }} evento={{}} onCerrar={() => {}} />);
+  expect([...document.body.querySelectorAll("[data-fila-album]")].map((f) => f.querySelectorAll("button").length)).toEqual([3, 1]);
+  ancha.desmontar();
+  window.innerWidth = ancho;
+});
+
 it("un invitado no puede quitar ni mover nada", () => {
   const vista = montar(<VentanaAlbum album={ALBUM} evento={{}} onCerrar={() => {}} />);
   vista.pulsar(document.body.querySelector('[data-foto-album="f1"]'));
   expect(document.body.querySelector("[data-mover-foto]")).toBeNull();
   expect(document.body.querySelector(".boton-quitar")).toBeNull();
+  expect(document.body.querySelector("[data-al-album]")).toBeNull();
+  vista.pulsar(document.body.querySelector('[aria-label="Cerrar"]'));
+  expect(document.body.textContent).not.toContain("Sin elegir");
   vista.desmontar();
 });
 

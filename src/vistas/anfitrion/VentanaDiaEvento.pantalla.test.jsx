@@ -310,14 +310,32 @@ it("las tuyas: cuentan en «Elegidas», no en las de los invitados, y su papeler
   cajon.mockRestore();
 });
 
-it("«Ver» el álbum: sin elegidas no se puede; sin el SQL de la v127.3, mover lo dice", async () => {
+it("«Ver» el álbum: relee las fotos, y «Al álbum» mete una sin perder las que ya estaban", async () => {
+  const cajon = vi.spyOn(supabase.storage, "from").mockReturnValue({ createSignedUrls: async (rutas) => ({ data: rutas.map((path) => ({ path, signedUrl: `u:${path}` })) }) });
+  const elegidas = [];
+  let lista = [DE_INVITADO];
+  const data = { evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: async () => lista, elegirAlbum: async (ids) => elegidas.push(ids) };
+  const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Como lo verán los invitados: quita fotos o cámbialas de sitio.");
+  // Otra persona sube una con la ventana ya abierta.
+  lista = [DE_INVITADO, { ...DE_INVITADO, id: "9", ruta: "fiesta/9.jpg", elegida: false }];
+  vista.pulsar(document.body.querySelector("[data-revisar-album]"));
+  await act(async () => {});
+  await act(async () => {});
+  expect(document.body.textContent).toContain("1 de invitados sin elegir: decide una a una.");
+  vista.pulsar(document.body.querySelector('[data-foto-album="9"]'));
+  vista.pulsar(document.body.querySelector("[data-al-album]"));
+  await act(async () => {});
+  expect(elegidas).toEqual([["1", "9"]]);
+  expect(document.body.querySelector("[data-elegidas]").textContent).toBe("Elegidas · 2");
+  vista.desmontar();
+  cajon.mockRestore();
+});
+
+it("«Ver» el álbum: sin el SQL de la v127.3, mover lo dice", async () => {
   const cajon = vi.spyOn(supabase.storage, "from").mockReturnValue({ createSignedUrls: async (rutas) => ({ data: rutas.map((path) => ({ path, signedUrl: `u:${path}` })) }), remove: async () => ({}) });
   const ver = () => document.body.querySelector("[data-revisar-album]");
-  const vacio = montar(<VentanaDiaEvento data={{ evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: async () => [{ ...DE_INVITADO, elegida: false }] }} onCerrar={() => {}} />);
-  await act(async () => {});
-  expect(ver().disabled).toBe(true);
-  vacio.desmontar();
-
   const movidas = [];
   let lista = [DE_INVITADO];
   const data = { evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: async () => lista, moverFotoAlbum: async (id, f) => Boolean(movidas.push([id, f])) };
@@ -326,6 +344,7 @@ it("«Ver» el álbum: sin elegidas no se puede; sin el SQL de la v127.3, mover 
     const vista = montar(<VentanaDiaEvento data={{ ...data }} onCerrar={() => {}} />);
     await act(async () => {});
     vista.pulsar(ver());
+    await act(async () => {});
     await act(async () => {});
     vista.pulsar(document.body.querySelector("[data-foto-album]"));
     vista.pulsar(boton("A Familia"));

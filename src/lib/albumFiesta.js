@@ -10,6 +10,11 @@
 // La original solo se baja al pulsar «Descargar». Las grandes, en la
 // cuadrícula, gastarían unos 20 GB con 140 personas; el plan gratis da 5.
 //
+// Y desde la app, una a una (v127.4, él: «quiero tener en cuenta la
+// sensibilidad de los demás invitados»): al revisar el álbum, «Sin elegir»
+// enseña las que han subido y no están. Solo las ve el anfitrión; ninguna
+// entra sola.
+//
 // En el tablón lo ve SOLO quien tiene email y entra con su enlace personal
 // (él), con el álbum abierto: tablon_album le da un pase de 2 horas y, con
 // él en la cabecera «x-album», el cajón deja pedir los enlaces de las
@@ -72,6 +77,34 @@ export const claveArchivo = (archivo) => `${normal(archivo?.name)}|${archivo?.si
 
 // Safari y Chrome no siempre dicen el tipo de una HEIC: entonces, por su final.
 const esFoto = (archivo) => (archivo?.type ? archivo.type.startsWith("image/") : /\.(jpe?g|png|heic|heif|webp)$/i.test(archivo?.name || ""));
+
+// El cajón de las fotos, con la sesión del anfitrión. subir y bajar lanzan
+// si falla.
+export const cajonAlbum = (supabase) => {
+  const cajon = () => supabase.storage.from(CUBO_FOTOS_FIESTA);
+  return {
+    subir: async (ruta, blob) => {
+      const { error } = await cajon().upload(ruta, blob, { contentType: "image/jpeg", upsert: true });
+      if (error) throw error;
+    },
+    bajar: async (ruta) => {
+      const { data, error } = await cajon().download(ruta);
+      if (error || !data) throw error || new Error("No se pudo bajar la foto");
+      return data;
+    },
+    borrar: (rutas) => cajon().remove(rutas),
+  };
+};
+
+// Las dos copias pequeñas de una foto, [ruta, blob]: la mini sale de la
+// mediana, para no abrir la grande dos veces.
+async function copiasPequenas(id, archivo, reducir) {
+  const medio = await reducir(archivo, MEDIO[0], MEDIO[0], MEDIO[1]);
+  return [
+    [rutaMedio(id), medio],
+    [rutaMini(id), await reducir(medio, MINI[0], MINI[0], MINI[1])],
+  ];
+}
 
 // Las fotos arrastradas, por el nombre que les dio el ZIP. El Mac puede
 // escribir las tildes de otra forma (NFD): se comparan igualadas. Una que
@@ -139,12 +172,7 @@ export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, 
     const id = nuevoId();
     try {
       const original = await prepararFotoFiesta(archivo, reducir);
-      const medio = await reducir(original, MEDIO[0], MEDIO[0], MEDIO[1]);
-      copias = [
-        [rutaOriginal(id), original],
-        [rutaMedio(id), medio],
-        [rutaMini(id), await reducir(medio, MINI[0], MINI[0], MINI[1])],
-      ];
+      copias = [[rutaOriginal(id), original], ...(await copiasPequenas(id, original, reducir))];
     } catch (_) {
       ilegibles.push(archivo.name);
     }
@@ -162,13 +190,13 @@ export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, 
   return { anadidas, fallidas, ilegibles };
 }
 
-// Quita una foto del álbum: primero en la base (deja de verse) y después sus
-// archivos. Una tuya se borra para siempre; la de un invitado solo sale (sus
-// dos copias pequeñas) y se puede volver a elegir: la suya no se toca.
+// Quita una foto del álbum. Una tuya se borra para siempre: primero en la
+// base (deja de verse) y después sus archivos. La de un invitado solo sale:
+// vuelve a «Sin elegir», y ahí se ve con sus copias pequeñas (v127.4).
 // Devuelve { aviso }.
 export async function quitarDelAlbum({ foto, quitar, borrar }) {
   if (!(await quitar(foto.id))) return { aviso: "No se pudo quitar la foto. Vuelve a intentarlo." };
-  await borrar([...(esTuya(foto) ? [rutaOriginal(foto.id)] : []), rutaMedio(foto.id), rutaMini(foto.id)]);
+  if (esTuya(foto)) await borrar([rutaOriginal(foto.id), rutaMedio(foto.id), rutaMini(foto.id)]);
   return { aviso: "" };
 }
 
@@ -176,7 +204,43 @@ export async function quitarDelAlbum({ foto, quitar, borrar }) {
 export const preguntaQuitar = (foto) =>
   esTuya(foto)
     ? { titulo: "¿Eliminar esta foto?", texto: "Sale del álbum y se borra para siempre de la app. La que tienes en tu móvil o en tu ordenador no se toca.", rotulo: "Sí, eliminar" }
-    : { titulo: "¿Quitar esta foto del álbum?", texto: "Es de un invitado: no se borra, y puedes volver a elegirla con su nombre del ZIP." };
+    : { titulo: "¿Quitar esta foto del álbum?", texto: "Es de un invitado: no se borra. Vuelve a «Sin elegir», donde solo la ves tú." };
+
+// Mete en el álbum UNA de un invitado (v127.4). La base marca la lista que
+// recibe y desmarca las demás: se relee antes, para que entren también las
+// que ya estaban (o las que eligió en otro dispositivo). Si no viene en la
+// lista, no se toca nada: sin conexión, `leer` da una lista vacía y el
+// álbum se quedaría solo con esta. Devuelve { aviso }.
+export async function elegirUna({ id, leer, elegir }) {
+  const deInvitados = fotosDeInvitados(await leer());
+  if (!deInvitados.some((f) => f.id === id)) return { aviso: "No se pudo añadir. Comprueba la conexión; si la tienes, quien subió la foto la ha eliminado." };
+  const total = await elegir([...deInvitados.filter((f) => f.elegida).map((f) => f.id), id]);
+  return { aviso: typeof total === "number" ? "" : "No se pudo añadir la foto. Vuelve a intentarlo." };
+}
+
+// Las copias pequeñas de las que aún no las tienen (v127.4), la primera vez
+// que se ven en «Sin elegir»: abrir a la vez 50 fotos enteras gastaría la
+// memoria del móvil y, cada vez, la descarga del plan gratis. Van de tres en
+// tres y quedan en el cajón para la próxima. alTener([[ruta, blob]…]) según
+// salen; sigue() dice si continuar. Devuelve cuántas fallaron.
+export async function prepararCopias({ fotos, bajar, subir, alTener, sigue = () => true, reducir = reducirImagen }) {
+  const cola = [...fotos];
+  let fallidas = 0;
+  const hilera = async () => {
+    while (cola.length && sigue()) {
+      const foto = cola.shift();
+      try {
+        const copias = await copiasPequenas(foto.id, await bajar(foto.ruta), reducir);
+        for (const [ruta, blob] of copias) await subir(ruta, blob);
+        if (sigue()) alTener(copias);
+      } catch (_) {
+        fallidas++;
+      }
+    }
+  };
+  await Promise.all([hilera(), hilera(), hilera()]);
+  return fallidas;
+}
 
 // En qué apartado sale (v127.3): donde la puso el anfitrión al revisarlo o,
 // si no la movió, donde la marcó quien la subió. Va aparte de `deFamilia`
@@ -196,8 +260,7 @@ export async function prepararAlbum({ fotos, reconocidas, quitarOtras, subir, el
   let hechas = 0;
   for (const { foto, archivo } of porSubir) {
     try {
-      await subir(rutaMini(foto.id), await reducir(archivo, MINI[0], MINI[0], MINI[1]));
-      await subir(rutaMedio(foto.id), await reducir(archivo, MEDIO[0], MEDIO[0], MEDIO[1]));
+      for (const [ruta, blob] of await copiasPequenas(foto.id, archivo, reducir)) await subir(ruta, blob);
     } catch (_) {
       fallaron.add(foto.id);
     }
@@ -257,7 +320,16 @@ const conEnlaces = (fotos, enlaces) =>
 // álbum antes de mostrarlo»): las elegidas, en el orden en que las da
 // tablon_album, con los enlaces que pide el anfitrión.
 export const elegidasEnOrden = (fotos) => (fotos || []).filter((f) => f.elegida).sort((a, b) => new Date(a.creadaEn) - new Date(b.creadaEn));
-export const albumDeRevision = (fotos, enlaces) => ({ fotos: conEnlaces(elegidasEnOrden(fotos), enlaces) });
+// `sinElegir` (v127.4): las de los invitados que no están, la más nueva
+// primero. Sin `mini`, aún se está preparando.
+export const sinElegir = (fotos) => fotosDeInvitados(fotos).filter((f) => !f.elegida).sort((a, b) => new Date(b.creadaEn) - new Date(a.creadaEn));
+export const albumDeRevision = (fotos, enlaces) => ({
+  fotos: conEnlaces(elegidasEnOrden(fotos), enlaces),
+  sinElegir: sinElegir(fotos).map((f) => {
+    const [mini, medio] = [enlaces[rutaMini(f.id)], enlaces[rutaMedio(f.id)]];
+    return { id: f.id, ...(mini && medio ? { mini, medio } : {}) };
+  }),
+});
 
 // El álbum para el tablón: null si no lo puede ver (sin enlace personal,
 // sin email, cerrado o vacío). Cada foto: { id, deFamilia, mini, medio, original }.

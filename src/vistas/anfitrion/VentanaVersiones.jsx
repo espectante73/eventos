@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "127.4",
+    cambios: [
+      "Aprobar una a una las fotos de los invitados. En «Revisar el álbum» → «Ver», debajo del álbum está «Sin elegir»: las que han subido y no están en él. Solo las ve el anfitrión y ninguna entra sola. Toca una para verla en grande: «Al álbum» la añade y sale la siguiente; si no, pasa de largo y se queda fuera.",
+      "Las más nuevas, primero. Si quitas del álbum una de un invitado, vuelve ahí. La primera vez tardan un poco en verse: la app prepara su copia pequeña. Elegirlas con el ZIP sigue igual.",
+      "Arreglado: en el álbum, las fotos de familia en vertical salían recortadas, con las cabezas cortadas. Ahora cada una se ve entera. En «Momentos», que van en cuadrados, el recorte respeta más la parte de arriba.",
+    ],
+  },
+  {
     version: "127.3",
     cambios: [
       "Revisar el álbum antes de abrirlo. En «Día del evento», «Revisar el álbum» → «Ver» lo enseña tal como lo verán los invitados. Toca una foto para quitarla o cambiarla de sitio («A Familia» / «A Momentos»): al quitarla se pasa a la siguiente (con el SQL de esta versión).",

@@ -27,7 +27,8 @@
 // solas, una por día a las 10:00 (la lista de espera, en la base).
 // v127 (él): las que arrastra y no son del ZIP son suyas: se preguntan y se
 // añaden sin quitar ninguna; debajo, «Tuyas», para eliminar alguna. v127.3
-// (él): «Ver» lo abre como lo verán los invitados, para revisarlo antes.
+// (él): «Ver» lo abre como lo verán los invitados, para revisarlo antes; y
+// v127.4, con las de los invitados sin elegir, para aprobarlas una a una.
 //
 // «Email de opinión y fotos» (v124, él: «la encuesta y las fotos entren por
 // un email»): la misma fila que el del álbum (FilaEmailEnTandas), con las
@@ -47,7 +48,7 @@ import { crearZip } from "../../lib/zip";
 import { esAparatoTactil } from "../../lib/mano";
 import { pantallaDespierta } from "../../lib/pantallaDespierta";
 import { descargarBlob } from "../../lib/descargas";
-import { bajarFotosFiesta, archivoFotosEvento, CUBO_FOTOS_FIESTA } from "../../lib/fotosFiesta";
+import { bajarFotosFiesta, archivoFotosEvento } from "../../lib/fotosFiesta";
 import {
   reconocerArchivosAlbum,
   fueraDelAlbum,
@@ -55,6 +56,9 @@ import {
   textoAlbumPreparado,
   anadirTuyas,
   quitarDelAlbum,
+  sinElegir,
+  elegirUna,
+  cajonAlbum,
   fotosTuyas,
   fotosDeInvitados,
   CAMPO_PLANTILLA_ALBUM,
@@ -87,6 +91,8 @@ import { cuentaMarcas } from "../../lib/tiemposReales";
 import { fotosAbiertasAhora, fechaCierrePasada, participacion } from "../../lib/encuesta";
 
 // «12 fotos» y «De 5 familias, en un ZIP.», contando cada familia una vez.
+const cajon = cajonAlbum(supabase);
+
 // En dos líneas, como las demás filas: en una no cabía junto al botón.
 const cuantas = (n, una, varias) => `${n} ${n === 1 ? una : varias}`;
 export function cuentaFotosFiesta(fotos) {
@@ -419,11 +425,6 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
   const [avance, setAvance] = useState(null);
   const [encima, setEncima] = useState(false);
   const campoArchivos = useRef(null);
-  const subirAlCajon = async (ruta, blob) => {
-    const { error } = await supabase.storage.from(CUBO_FOTOS_FIESTA).upload(ruta, blob, { contentType: "image/jpeg", upsert: true });
-    if (error) throw error;
-  };
-  const borrarDelCajon = (rutas) => supabase.storage.from(CUBO_FOTOS_FIESTA).remove(rutas);
   const llenarAlbum = async (archivos) => {
     if (sinSqlAlbum || avance || !archivos?.length) return;
     const lista = await obtenerFotosFiesta();
@@ -445,12 +446,12 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
       let r = { total: enAlbum };
       if (deFamilia !== null) {
         setAvance({ hechas: 0, de: nuevas.length });
-        const t = await anadirTuyas({ archivos: nuevas, deFamilia, subir: subirAlCajon, anotar: anotarFotoAlbum, borrar: borrarDelCajon, alAvanzar: (hechas, de) => setAvance({ hechas, de }) });
+        const t = await anadirTuyas({ archivos: nuevas, deFamilia, subir: cajon.subir, anotar: anotarFotoAlbum, borrar: cajon.borrar, alAvanzar: (hechas, de) => setAvance({ hechas, de }) });
         r = { total: enAlbum + t.anadidas, fallidas: t.fallidas, ilegibles: t.ilegibles };
       }
       if (reconocidas.length) {
         setAvance({ hechas: 0, de: reconocidas.filter((x) => !x.foto.elegida).length });
-        const z = await prepararAlbum({ fotos: lista, reconocidas, quitarOtras, subir: subirAlCajon, elegir: elegirAlbum, borrar: borrarDelCajon, alAvanzar: (hechas, de) => setAvance({ hechas, de }) });
+        const z = await prepararAlbum({ fotos: lista, reconocidas, quitarOtras, subir: cajon.subir, elegir: elegirAlbum, borrar: cajon.borrar, alAvanzar: (hechas, de) => setAvance({ hechas, de }) });
         r = { ...r, aviso: z.aviso, total: z.aviso ? r.total : z.total, fallidas: (r.fallidas || 0) + z.fallidas };
       }
       setAvance(null);
@@ -495,12 +496,24 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
   };
   // Quitar una (en «Tuyas» o al revisar el álbum): la tuya desaparece; la de
   // un invitado deja de estar elegida. Y cambiarla de apartado. Las dos
-  // últimas necesitan el SQL de la v127.3.
+  // últimas necesitan el SQL de la v127.3. Elegir una (v127.4), no.
   const [revisando, setRevisando] = useState(false);
+  const pendientes = sinElegir(fotos).length;
+  // Al abrir se releen: pueden haber subido más con esta ventana abierta.
+  const revisar = async () => {
+    const lista = await obtenerFotosFiesta();
+    if (lista.length) setFotos(lista);
+    setRevisando(true);
+  };
+  const elegir = async (foto) => {
+    const r = await elegirUna({ id: foto.id, leer: obtenerFotosFiesta, elegir: elegirAlbum });
+    if (!r.aviso) setFotos((antes) => (antes || []).map((f) => (f.id === foto.id ? { ...f, elegida: true } : f)));
+    return r;
+  };
   const FALTA_SQL_REVISAR = { aviso: "Falta subir el SQL de la versión 127.3." };
   const quitar = async (foto) => {
     if (!foto.archivo && !("albumFamilia" in foto)) return FALTA_SQL_REVISAR;
-    const r = await quitarDelAlbum({ foto, quitar: quitarFotoAlbum, borrar: borrarDelCajon });
+    const r = await quitarDelAlbum({ foto, quitar: quitarFotoAlbum, borrar: cajon.borrar });
     if (!r.aviso) setFotos((antes) => (antes || []).flatMap((f) => (f.id !== foto.id ? [f] : f.archivo ? [] : [{ ...f, elegida: false, albumFamilia: null }])));
     return r;
   };
@@ -700,9 +713,9 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
             {!sinSqlAlbum && (
               <>
                 <CeldaTexto fila={filaVer} Icono={Eye} titulo={<b>Revisar el álbum</b>}>
-                  {elegidas ? "Como lo verán los invitados: quita fotos o cámbialas de sitio." : "Elige antes alguna foto."}
+                  {pendientes ? `Como lo verán. ${pendientes} de invitados sin elegir: decide una a una.` : "Como lo verán los invitados: quita fotos o cámbialas de sitio."}
                 </CeldaTexto>
-                <Boton onClick={() => setRevisando(true)} disabled={!elegidas || Boolean(avance)} className={CELDA_BOTON} style={{ gridRow: filaVer }} data-revisar-album>
+                <Boton onClick={revisar} disabled={Boolean(avance)} className={CELDA_BOTON} style={{ gridRow: filaVer }} data-revisar-album>
                   Ver
                 </Boton>
               </>
@@ -746,7 +759,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
           onCerrar={() => setVerOpiniones(false)}
         />
       )}
-      {revisando && fotos && <VentanaRevisarAlbum fotos={fotos} evento={evento} onQuitar={quitar} onMover={mover} onCerrar={() => setRevisando(false)} />}
+      {revisando && fotos && <VentanaRevisarAlbum fotos={fotos} evento={evento} onQuitar={quitar} onMover={mover} onElegir={elegir} onCerrar={() => setRevisando(false)} />}
       {ventanaPregunta}
     </VentanaFlotante>
   );
