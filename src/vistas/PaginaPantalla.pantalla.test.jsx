@@ -160,6 +160,10 @@ describe("la pantalla de la tele", () => {
       aparato: "yo",
       version: VERSION_APP,
       numero: null,
+      // El relevo (v125.8): ninguno.
+      propio: null,
+      puestoDesde: 0,
+      callada: false,
       poniendo: "logo",
       hay: { logo: true },
       sonido: false,
@@ -796,6 +800,97 @@ describe("la principal, sin «Audio»", () => {
     expect(estados.at(-1).pista).toBe(null);
     await act(async () => ordenes({ accion: "saltarPista", valor: 30 }));
     expect(pistaQueSuena()).toBeUndefined();
+    vista.desmontar();
+  });
+});
+
+// v125.8 (él): «si surge una emergencia, elegir que la pantalla 2 se
+// comporte como la 1, porque ya lo tiene todo».
+describe("el relevo: que otra haga de la que falla", () => {
+  // El Cóctel: en la 1, su vídeo y su pista; en las demás, el Piloto.
+  const evento = {
+    pantallaPrincipal: 1,
+    cronogramaBloques: [
+      { texto: "Recepción", duracionMin: 15 },
+      { texto: "Cóctel", duracionMin: 30, programa: { imagenes: { 1: "video", 2: "piloto", 3: "piloto", 4: "piloto" }, audio: "mezcla" } },
+    ],
+  };
+  const coctel = momentoDe(piezasDelMando(evento).tiempos[1], evento);
+  const conCoctel = { ...conFotos, 1: { nombre: "coctel.mp4", datos: "V1" } };
+  const pistaPuesta = () => [...document.body.querySelectorAll("[data-pista-pantalla]")].find((a) => a.getAttribute("src") && a.loop);
+  const numeroPuesto = () => document.body.querySelector("[data-numero-pantalla]").textContent;
+  const laUno = (extra = {}) => ({ ...deOtra({ aparato: "uno", numero: 1, turno: 1, poniendo: "1", posicion: 40, duracion: 90 }), propio: null, puestoDesde: 0, callada: false, momento: coctel, pista: { clave: "1", nombre: "dj.mp3", posicion: 600, duracion: 1200, pausado: false }, ...extra });
+
+  async function abrirDe(numero) {
+    guardados = conCoctel;
+    pistasGuardadas = { 1: { nombre: "dj.mp3", datos: "P1" } };
+    localStorage.setItem("pantalla-evento-numero", String(numero));
+    const vista = await abrir({ evento });
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    return vista;
+  }
+
+  it("la 2 hace de la 1 a mitad del tiempo: su imagen y la pista por donde iba, sin esperar a otra orden", async () => {
+    relojFalso();
+    const vista = await abrirDe(2);
+    await act(async () => otraPantalla(laUno()));
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    expect(pistaPuesta()).toBeUndefined();
+    // La 1 se apaga: pasan veinte segundos hasta que se pide el relevo.
+    await act(async () => vi.advanceTimersByTime(20000));
+    await act(async () => ordenes({ accion: "relevo", valor: { aparato: "yo", numero: 1, desde: 1000 } }));
+    expect(numeroPuesto()).toBe("PANTALLA 1");
+    expect(visible().getAttribute("src")).toBe("blob:V1");
+    const pista = pistaPuesta();
+    expect(pista.getAttribute("src")).toBe("blob:P1");
+    await act(async () => pista.dispatchEvent(new Event("loadedmetadata")));
+    expect(pista.currentTime).toBe(600);
+    expect(estados.at(-1)).toMatchObject({ numero: 1, propio: 2, puestoDesde: 1000, callada: false, suena: "pista", sonido: true, momento: { clave: "1" } });
+    vista.desmontar();
+    // Recargada, sigue haciendo de la 1.
+    const otra = await abrir({ evento });
+    expect(estados.at(-1)).toMatchObject({ numero: 1, propio: 2, puestoDesde: 1000 });
+    otra.desmontar();
+  });
+
+  it("la 1 que vuelve se calla sola y sigue con su imagen; al devolverle el puesto, suena por donde iba la 2", async () => {
+    const vista = await abrirDe(1);
+    expect(estados.at(-1)).toMatchObject({ suena: "pista", sonido: true });
+    await pulsar(document.body);
+    expect(musica).not.toBeNull();
+    await act(async () => otraPantalla(laUno({ aparato: "dos", propio: 2, puestoDesde: 1000, pista: { clave: "1", nombre: "dj.mp3", posicion: 700, duracion: 1200, pausado: true } })));
+    expect(estados.at(-1)).toMatchObject({ numero: 1, callada: true, suena: null, sonido: false, pista: null });
+    expect(visible().getAttribute("src")).toBe("blob:V1");
+    expect(document.body.querySelector("[data-numero-repetido]")).toBeNull();
+    expect(document.body.querySelector("[data-relevo-pantalla]").textContent).toContain("callada");
+    // Una orden nueva tampoco la hace sonar.
+    await act(async () => ordenes({ accion: "momento", valor: momentoDe(piezasDelMando(evento).tiempos[0], evento) }));
+    expect(estados.at(-1).sonido).toBe(false);
+    await act(async () => ordenes({ accion: "momento", valor: coctel }));
+    await act(async () => ordenes({ accion: "devolver", valor: { numero: 1, desde: 2000 } }));
+    expect(estados.at(-1)).toMatchObject({ numero: 1, callada: false, puestoDesde: 2000, suena: "pista", sonido: true });
+    const pista = pistaPuesta();
+    await act(async () => pista.dispatchEvent(new Event("loadedmetadata")));
+    expect(pista.currentTime).toBe(700);
+    vista.desmontar();
+  });
+
+  it("al devolver el puesto, la 2 vuelve a ser la 2: su imagen y sin sonido", async () => {
+    const vista = await abrirDe(2);
+    await act(async () => ordenes({ accion: "relevo", valor: { aparato: "yo", numero: 1, desde: 1000 } }));
+    expect(estados.at(-1).sonido).toBe(true);
+    await act(async () => ordenes({ accion: "devolver", valor: { numero: 1, desde: 2000 } }));
+    expect(numeroPuesto()).toBe("PANTALLA 2");
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    expect(estados.at(-1)).toMatchObject({ numero: 2, propio: null, sonido: false, suena: null, pista: null });
+    vista.desmontar();
+  });
+
+  it("cambiar el número a mano, a mitad del tiempo, también pone lo de ese número", async () => {
+    const vista = await abrirDe(2);
+    await pulsar(document.body.querySelector('[data-elegir-numero="1"]'));
+    expect(visible().getAttribute("src")).toBe("blob:V1");
+    expect(estados.at(-1)).toMatchObject({ numero: 1, propio: null, suena: "pista" });
     vista.desmontar();
   });
 });

@@ -44,11 +44,17 @@
 // pueda mover los paneles, ponerlo en vertical, ponerlo en horizontal»):
 // «En pantalla», «Botones» (con las tarjetas que salen al usarlos:
 // Marcador, Acomodación y la barra de avance), «Sonido del vídeo» y
-// «Vídeos de este ordenador». Los coloca `colocar` (VentanaMusicaEvento),
+// «Archivos de este ordenador». Los coloca `colocar` (VentanaMusicaEvento),
 // el mismo que coloca los de Audio, con el orden y la disposición que se
 // eligen en la Apariencia.
 //
-// La papelera de cada vídeo cargado (v117, su boceto 2): a la izquierda del
+// Los archivos (v125.8, él: «que estén todos los archivos en todos los
+// lugares disponibles, se muestren o no»): la misma lista en todos los
+// ordenadores (archivosDe, lib/programacion.js), vídeos y pistas, con su
+// cuenta. Así cualquiera puede hacer de otro: tocando su caja en «Ahora» se
+// elige quién lo releva (lib/relevoPantallas.js).
+//
+// La papelera de cada archivo cargado (v117, su boceto 2): a la izquierda del
 // todo; borra la copia guardada en este ordenador, no el archivo. Si el que
 // se quita es el que se ve, las pantallas vuelven al Logo.
 //
@@ -66,14 +72,15 @@
 // con su hora real. Sin el panel «Sonido del vídeo»: suena la principal.
 // Los de solo «Mesas» o «Marcador» siguen con sus botones de antes.
 import { useEffect, useReducer, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music, Film, X } from "lucide-react";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { useMandoMusica, CANAL_VIDEO } from "../../lib/useMandoMusica";
-import { guardarVideo, borrarVideo, leerTodosLosVideos } from "../../lib/almacenPistas";
+import { guardarVideo, borrarVideo, leerTodosLosVideos, guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
 import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro } from "../../lib/temasMusica";
 import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, marcasParaIr, horaDeTiempo, desdeDeTiempo } from "../../lib/mandoTiempos";
-import { pantallaPrincipalDe } from "../../lib/programacion";
+import { pantallaPrincipalDe, archivosDe } from "../../lib/programacion";
+import { relevosDe, suplentesDe, sinToque, textoSinToque, notasSuplente, textoRelevo } from "../../lib/relevoPantallas";
 import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
 import { BOTON_MESAS, BOTON_MARCADOR, botonesVideo, videosDe, tituloBoton } from "../../lib/botonesVideo";
 import { ProgramacionMultimedia } from "./ProgramacionMultimedia";
@@ -108,9 +115,10 @@ const AJUSTE_MESA = 2500;
 // En el ordenador, hasta cinco botones por fila; en el móvil, dos (en una
 // fila no caben sus nombres).
 const POR_FILA = { tactil: 2, ordenador: 5 };
-// La columna del nombre en «Vídeos de este ordenador» (v120: ya no son
-// solo «Logo» y «Fotos 1»).
-const ANCHO_NOMBRE_VIDEO = 120;
+// La columna del nombre en «Archivos de este ordenador»: cabe «4 · Picoteo
+// y Cena» (v125.8: también los tiempos).
+const ANCHO_NOMBRE_ARCHIVO = 150;
+const ANCHO_LISTA_ARCHIVOS = 600;
 
 // Cuánto salta la pista con « y », en segundos (v125.7, él: «de 10 en 10,
 // o 30, o 1 minuto»).
@@ -260,6 +268,9 @@ export function PanelVideo({
   const enMarcador = !estadoMarcador.terminado && marcador.en != null;
   // La tarjeta para elegir la pantalla, abierta al tocar «Marcador».
   const [eligiendoMarcador, setEligiendoMarcador] = useState(false);
+  // El relevo (v125.8): el número tocado en «Ahora», para elegir quién hace
+  // de esa pantalla.
+  const [relevando, setRelevando] = useState(null);
   // Cuánto salta la pista con « y ».
   const [salto, setSalto] = useState(30);
   // Una pantalla con una versión anterior no conoce lo nuevo: lo dice en
@@ -282,8 +293,9 @@ export function PanelVideo({
     if (hayPantalla) enviarOrden("pedirEstado");
   }, [hayPantalla, enviarOrden]);
 
-  // Los vídeos guardados en ESTE ordenador (solo sus nombres).
+  // Los vídeos y las pistas guardados en ESTE ordenador (solo sus nombres).
   const [guardados, setGuardados] = useState({});
+  const [pistas, setPistas] = useState({});
   // Su tarjeta nace PLEGADA, como «Pistas por bloque» en Audio (v117, él:
   // «esto plegado, no debe estar a la vista»): se usa antes de la fiesta,
   // no en directo. «Abrir la pantalla» queda fuera, siempre a la vista.
@@ -292,8 +304,14 @@ export function PanelVideo({
     leerTodosLosVideos()
       .then((t) => setGuardados(Object.fromEntries(Object.entries(t).map(([c, v]) => [c, v.nombre]))))
       .catch(() => setGuardados({}));
+  const leerPistas = () =>
+    leerTodasLasPistas()
+      .then((t) => setPistas(Object.fromEntries(Object.entries(t).map(([c, v]) => [c, v.nombre]))))
+      .catch(() => setPistas({}));
   useEffect(() => {
-    if (!esTactil) leerGuardados();
+    if (esTactil) return;
+    leerGuardados();
+    leerPistas();
   }, [esTactil]);
   // La pantalla de ESTE ordenador, abierta (v120.1): «Abrir la pantalla»
   // pasa a «PANTALLA ABIERTA», en rojo y latiendo; tocarlo la trae delante.
@@ -442,6 +460,8 @@ export function PanelVideo({
     ...(r.anteriores.length > 0 ? [textoAnteriores(r.anteriores)] : []),
     ...r.repetidos.map((n) => `Dos pantallas son la ${n}: cambia el número en una de ellas.`),
     ...(r.sinNombres.length > 0 ? [textoSinNombres(r.sinNombres)] : []),
+    // Las de reserva, listas para relevar a la principal (v125.8).
+    ...(porTiempos && sinToque(pantallas, principal).length > 0 ? [textoSinToque(sinToque(pantallas, principal), principal)] : []),
     // Con el mando por tiempos, lo que falta lo dice cada botón.
     ...(porTiempos ? [] : r.faltas.map(textoFalta)),
   ];
@@ -469,9 +489,29 @@ export function PanelVideo({
     }
   };
 
+  const cargarPista = async (clave, archivo) => {
+    if (!archivo) return;
+    try {
+      await guardarPista(clave, archivo);
+      await leerPistas();
+      enviarOrden("recargar");
+    } catch (error) {
+      preguntar({ titulo: "No se pudo guardar el audio", texto: "Puede que el navegador no tenga sitio para un archivo tan grande.", detalle: error?.message, soloAviso: true });
+    }
+  };
+  const quitarPista = async (clave) => {
+    try {
+      await borrarPista(clave);
+      await leerPistas();
+      enviarOrden("recargar");
+    } catch (error) {
+      preguntar({ titulo: "No se pudo eliminar el audio", texto: "Vuelve a probar.", detalle: error?.message, soloAviso: true });
+    }
+  };
+
   // «Programación» (v125, ProgramacionMultimedia.jsx; antes «Ordenar
-  // botones», v120): solo el anfitrión. Usa la carga y el borrado de vídeos
-  // de aquí, que avisan a la pantalla de este ordenador.
+  // botones», v120): solo el anfitrión. Usa la carga y el borrado de
+  // archivos de aquí, que avisan a la pantalla de este ordenador.
   const puedeEditar = Boolean(persistEvento) && editandoBotones;
   // Quitar una sorpresa: su vídeo, de este ordenador; si es la que se ve,
   // las pantallas vuelven al Logo.
@@ -491,12 +531,13 @@ export function PanelVideo({
       M={M}
       SUAVE={SUAVE}
       esTactil={esTactil}
-      preguntar={preguntar}
       videos={guardados}
       cargarVideo={cargar}
       quitarVideo={quitar}
       alQuitarSorpresa={alQuitarSorpresa}
-      alCambiarPistas={() => enviarOrden("recargar")}
+      pistas={pistas}
+      cargarPista={cargarPista}
+      quitarPista={quitarPista}
       desplazable={desplazable}
     />
   );
@@ -544,6 +585,67 @@ export function PanelVideo({
   // «Ahora» (v125.5, su boceto): el tiempo en que se está y desde cuándo,
   // lo que enseña cada pantalla (la principal, con su altavoz) y qué suena.
   const verde = P.claro ? CON_SONIDO : ALTAVOZ_VIVO;
+
+  // El relevo (v125.8, lib/relevoPantallas.js): se toca la caja de la que
+  // falla y se elige cuál hace de ella. Se deshace con «Devolver».
+  const archivos = archivosDe(evento);
+  const relevos = porTiempos ? relevosDe(pantallas) : [];
+  const relevar = (aparato, numero) => {
+    setRelevando(null);
+    enviarOrden("relevo", { aparato, numero, desde: Date.now() });
+  };
+  const devolver = ({ numero, propio, haVuelto }) => {
+    const hacer = () => enviarOrden("devolver", { numero, desde: Date.now() });
+    if (haVuelto) {
+      hacer();
+      return;
+    }
+    // Sin la de siempre, el puesto se queda vacío: se avisa antes.
+    preguntar({
+      titulo: `La ${numero} todavía no ha vuelto. ¿Devolverle el puesto?`,
+      texto: `La ${propio} vuelve a lo suyo y en la ${numero} no habrá nada${numero === principal ? ", tampoco sonido," : ""} hasta que se abra.`,
+      alConfirmar: hacer,
+    });
+  };
+  const botonPequeno = { minHeight: 44, borderRadius: 12, ...tecla(false), color: P.texto, fontSize: M.texto, fontWeight: 600, transition: SUAVE, touchAction: "manipulation" };
+  const suplentes = relevando == null ? [] : suplentesDe(pantallas, relevando, { principal, version: VERSION_APP, archivos });
+  const notaRelevo =
+    suplentes.length === 0
+      ? `No hay otra pantalla que pueda hacerlo. En otro ordenador, abre Multimedia y elige «Pantalla ${relevando}».`
+      : relevando === principal && `Solo si la ${relevando} se ha parado: si perdió la wifi pero sigue sonando, se oirían las dos.`;
+  const tarjetaRelevo = relevando != null && (
+    <div data-tarjeta-relevo={relevando} className="flex flex-col gap-2 pt-2.5" style={{ borderTop: `1px solid ${P.linea}` }}>
+      {/* La salida, arriba (norma 1.2.5). */}
+      <div className="flex items-center justify-between gap-2">
+        <span style={{ fontSize: M.texto + 1, fontWeight: 700, color: P.texto }}>¿Cuál hace de la {relevando}?</span>
+        <button data-cerrar-relevo onClick={() => setRelevando(null)} aria-label="Cerrar sin cambiar nada" className="flex items-center justify-center" style={{ ...botonPequeno, width: 44, flexShrink: 0 }}>
+          <X size={18} aria-hidden />
+        </button>
+      </div>
+      {suplentes.length > 0 && (
+        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${suplentes.length}, minmax(0, 1fr))` }}>
+          {suplentes.map((x) => {
+            const notas = notasSuplente(x, relevando === principal);
+            return (
+              <button key={x.aparato} data-releva={x.numero} onClick={() => relevar(x.aparato, relevando)} className="flex flex-col items-center justify-center py-2 px-1 min-w-0" style={botonPequeno}>
+                <span style={{ fontSize: M.texto + 2, fontWeight: 700 }}>La {x.numero}</span>
+                {(notas.length ? notas : ["Lista"]).map((t) => (
+                  <span key={t} className="truncate" style={{ fontSize: M.etiqueta + 1, maxWidth: "100%", color: notas.length ? P.tenue : verde }}>
+                    {t}
+                  </span>
+                ))}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {notaRelevo && (
+        <span data-nota-relevo style={{ fontSize: M.texto - 1, color: P.tenue }}>
+          {notaRelevo}
+        </span>
+      )}
+    </div>
+  );
   const pantallaPorTiempos = (
     <div className="flex flex-col gap-3">
       <div data-en-pantalla className="flex flex-col gap-2.5 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue }}>
@@ -562,23 +664,37 @@ export function PanelVideo({
           <>
             <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${NUMEROS_PANTALLA.length}, minmax(0, 1fr))` }}>
               {rm.cajas.map((c) => (
-                <div
+                <button
                   key={c.numero}
                   data-caja-pantalla={c.numero}
                   data-principal={c.principal || undefined}
+                  onClick={() => setRelevando((n) => (n === c.numero ? null : c.numero))}
+                  aria-expanded={relevando === c.numero}
+                  title={`Elegir qué pantalla hace de la ${c.numero}`}
                   className="flex flex-col items-center py-1.5 min-w-0"
-                  style={{ ...hueco, borderRadius: 10, opacity: c.abierta ? 1 : 0.55 }}
+                  style={{ ...tecla(relevando === c.numero), borderRadius: 10, transition: SUAVE, touchAction: "manipulation" }}
                 >
-                  <span className="flex items-center gap-1" style={{ fontSize: M.texto + 2, fontWeight: 700, color: P.texto }}>
+                  <span className="flex items-center gap-1" style={{ fontSize: M.texto + 2, fontWeight: 700, color: c.abierta ? P.texto : P.tenue }}>
                     {c.numero}
                     {c.principal && <Volume1 size={15} strokeWidth={2.6} aria-label="la principal: la que suena" style={{ color: verde }} />}
                   </span>
                   <span data-que-ensena className="truncate" style={{ fontSize: M.etiqueta + 1, color: P.tenue, maxWidth: "100%", padding: "0 4px" }}>
                     {c.texto}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
+            {tarjetaRelevo}
+            {relevos.map((x) => (
+              <div key={x.numero} data-relevo={x.numero} className="flex items-center gap-3">
+                <span className="truncate" style={{ fontSize: M.texto, fontWeight: 600, color: P.oro }}>
+                  {textoRelevo(x)}
+                </span>
+                <button data-devolver={x.numero} onClick={() => devolver(x)} className="px-3" style={{ ...botonPequeno, flexShrink: 0 }}>
+                  Devolver
+                </button>
+              </div>
+            ))}
             <span data-suena className="flex items-center gap-1.5" style={{ fontSize: M.texto - 1, color: P.tenue }}>
               <Volume1 size={15} strokeWidth={2.6} aria-hidden style={{ color: verde, flexShrink: 0 }} />
               {textoSuena(rm, piezas, principal)}
@@ -1107,6 +1223,8 @@ export function PanelVideo({
         </div>
   );
 
+  // Los archivos de la noche, los mismos en todos los ordenadores (v125.8).
+  const nombreDe = ({ tipo, clave }) => (tipo === "pista" ? pistas : guardados)[clave];
   const videos = !esTactil && !soloPantalla && (
         <div className="flex flex-col" style={tarjeta}>
           <button
@@ -1116,50 +1234,63 @@ export function PanelVideo({
             className="w-full flex items-center justify-between px-4"
             style={{ minHeight: 48, color: P.texto }}
           >
-            <span style={etiqueta}>Vídeos de este ordenador</span>
-            <span className="flex items-center gap-2" style={{ fontSize: M.texto - 1, color: P.tenue }}>
-              {listaVideos.filter((v) => guardados[v.clave]).length}/{listaVideos.length}
+            <span style={etiqueta}>Archivos de este ordenador</span>
+            <span data-cuenta-archivos className="flex items-center gap-2" style={{ fontSize: M.texto - 1, color: P.tenue }}>
+              {archivos.filter((a) => nombreDe(a)).length}/{archivos.length}
               <ChevronDown size={16} style={{ transform: videosAbierto ? "rotate(180deg)" : "none", transition: SUAVE }} />
             </span>
           </button>
           {videosAbierto && (
-          <div className="flex flex-col gap-2 px-4 pb-3">
-          {listaVideos.map(({ clave, titulo }) => (
+          // Estrecha también en el Mac: «Elegir», cerca de su nombre (norma 1.2.6).
+          <div className="flex flex-col gap-2 px-4 pb-3" style={{ maxWidth: ANCHO_LISTA_ARCHIVOS }}>
+          {archivos.map((a) => {
+            const { tipo, clave, nombre } = a;
+            const esPista = tipo === "pista";
+            const cargado = nombreDe(a);
+            const Icono = esPista ? Music : Film;
+            const que = `${esPista ? "la pista" : "el vídeo"} de «${nombre}»`;
+            return (
             // La papelera, delante del nombre y fuera de la etiqueta: tocarla
             // no abre el selector de archivos. Sin cargar, solo su hueco.
-            <div key={clave} className="flex items-center gap-3">
+            <div key={`${tipo}-${clave}`} data-fila-archivo={`${tipo}-${clave}`} className="flex items-center gap-3">
               <span className="flex items-center justify-center" style={{ width: 24, flexShrink: 0 }}>
-                {guardados[clave] && (
+                {cargado && (
                   <BotonQuitar
                     borrar
-                    data-quitar-video={clave}
-                    titulo={`Eliminar «${titulo}» de este ordenador`}
+                    data-quitar-video={esPista ? undefined : clave}
+                    data-quitar-pista={esPista ? clave : undefined}
+                    titulo={`Eliminar ${que} de este ordenador`}
                     pregunta={{
-                      titulo: `¿Eliminar «${titulo}» de este ordenador?`,
+                      titulo: `¿Eliminar ${que} de este ordenador?`,
                       texto:
-                        r.poniendo === clave && clave !== VIDEO_REPOSO
+                        !esPista && r.poniendo === clave && clave !== VIDEO_REPOSO
                           ? `Es el que se ve ahora: las pantallas vuelven ${alReposo(tituloReposo)}. El archivo de tu Mac no se toca: se puede volver a elegir.`
                           : "Se borra la copia guardada en Multimedia. El archivo de tu Mac no se toca: se puede volver a elegir.",
                       rotulo: "Sí, eliminar",
                     }}
-                    onClick={() => quitar(clave)}
+                    onClick={() => (esPista ? quitarPista(clave) : quitar(clave))}
                   />
                 )}
               </span>
               <label className="flex-1 min-w-0 flex items-center gap-3" style={{ fontSize: M.texto, color: P.texto, cursor: "pointer" }}>
-                <span className="truncate" style={{ width: ANCHO_NOMBRE_VIDEO, flexShrink: 0, fontWeight: 600 }}>
-                  {titulo}
+                <span className="flex items-center gap-2" style={{ width: ANCHO_NOMBRE_ARCHIVO, flexShrink: 0, fontWeight: 600 }}>
+                  <Icono size={14} aria-label={esPista ? "Pista" : "Vídeo"} style={{ flexShrink: 0, color: P.oro }} />
+                  <span className="truncate">{nombre}</span>
                 </span>
-                <span className="truncate flex-1" style={{ color: guardados[clave] ? P.texto : P.tenue }}>
-                  {guardados[clave] || "Sin cargar"}
+                <span className="truncate flex-1" style={{ color: cargado ? P.texto : P.tenue }}>
+                  {cargado || "Sin cargar"}
                 </span>
                 <span className="flex items-center gap-1 px-3 py-1.5" style={{ borderRadius: 10, ...tecla(false), color: P.texto }}>
                   <Upload size={14} /> Elegir
                 </span>
-                <input type="file" accept="video/*" className="hidden" onChange={(e) => cargar(clave, e.target.files?.[0])} />
+                <input type="file" accept={esPista ? "audio/*" : "video/*"} className="hidden" onChange={(e) => (esPista ? cargarPista : cargar)(clave, e.target.files?.[0])} />
               </label>
             </div>
-          ))}
+            );
+          })}
+          <p style={{ fontSize: M.texto - 1, color: P.tenue }}>
+            Carga los mismos en todos los ordenadores: así cualquiera puede hacer de otro si falla.
+          </p>
           </div>
           )}
           {/* «Abrir la pantalla», siempre a la vista, fuera de lo plegado

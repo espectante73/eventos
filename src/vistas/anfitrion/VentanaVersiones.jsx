@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125.8",
+    cambios: [
+      "Los mismos archivos en todos los ordenadores (tú: «lo sensato es que estén todos los archivos en todos los lugares disponibles, se muestren o no»), paso 2.3. «Vídeos de este ordenador» pasa a «Archivos de este ordenador»: la lista entera, con los vídeos y las pistas de cada tiempo, las sorpresas y el Piloto, y su cuenta («12/14»). Es la misma sea cual sea su número.",
+      "El relevo (tú: «si surge una emergencia, elegir que la pantalla 2 se comporte como la 1, porque ya lo tiene todo»): en «Ahora», se toca el número de la pantalla que falla y se elige cuál hace de ella, también desde el móvil. Cada una dice si está lista, si le faltan archivos o si hay que tocarla una vez para que suene.",
+      "La que toma el puesto lo hace en el momento: la imagen que tocaba allí y, si era la principal, la pista por donde iba y el micrófono. La otra se calla; si estaba apagada y vuelve, también, sola. «Devolver» deja a cada una en lo suyo.",
+      "Arreglado de paso: cambiar el número de una pantalla a mitad de un tiempo la dejaba con su imagen de antes y sin sonido hasta tocar otro tiempo.",
+      "Lo que la app no puede evitar: si la 1 solo pierde la wifi, sigue sonando sola y no oye que otra hace de ella: se oirían las dos. El mando lo avisa antes de elegir.",
+    ],
+  },
+  {
     version: "125.7",
     cambios: [
       "Multimedia, una sola (paso 2.2): ya no hay «Audio». El ordenador dice al entrar qué es: «Pantalla 1, 2, 3 o 4» (se abre sola, con ese número; la principal lleva su altavoz) o «Solo mando». Sea cual sea, también es mando. El móvil y el iPad, siempre mando.",

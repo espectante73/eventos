@@ -34,7 +34,10 @@ vi.mock("../lib/useMandoMusica", () => ({
 const almacen = vi.hoisted(() => ({ pistas: {}, videos: null, borrados: [] }));
 vi.mock("../lib/almacenPistas", () => ({
   guardarPista: async () => {},
-  borrarPista: async (clave) => almacen.borrados.push(["pista", String(clave)]),
+  borrarPista: async (clave) => {
+    almacen.borrados.push(["pista", String(clave)]);
+    almacen.pistas = {};
+  },
   leerTodasLasPistas: async () => almacen.pistas,
   guardarVideo: async () => {},
   borrarVideo: async (clave) => {
@@ -300,7 +303,7 @@ describe("la página de Música", () => {
       expect(abiertasVentana).toEqual(["pantalla-evento"]);
       expect(localStorage.getItem("pantalla-evento-numero")).toBe("3");
       expect(JSON.parse(localStorage.getItem("multimedia-papel"))).toEqual({ pantalla: true, mando: false });
-      expect(document.body.textContent).toContain("Vídeos de este ordenador");
+      expect(document.body.textContent).toContain("Archivos de este ordenador");
       expect(de("[data-papel-cabecera]").textContent).toBe("Pantalla 3");
       // Con el ancho del ordenador, no el del móvil: cortaba los nombres.
       expect(de('[data-paneles="video"]').style.maxWidth).toBe("900px");
@@ -332,12 +335,12 @@ describe("la página de Música", () => {
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     // Plegada (v117, él): solo el título y la cuenta, hasta abrirla; «Abrir
     // la pantalla», fuera de lo plegado (v117.1, él).
-    expect(document.body.textContent).toContain("Vídeos de este ordenador1/3");
+    expect(document.body.textContent).toContain("Archivos de este ordenador1/7");
     expect(document.body.textContent).not.toContain("logo.mp4");
     expect(document.body.querySelector("[data-abrir-pantalla]")).not.toBeNull();
     await act(async () => document.body.querySelector("[data-plegar-videos]").dispatchEvent(new MouseEvent("click", { bubbles: true })));
     const texto = document.body.textContent;
-    for (const t of ["Logo", "Fotos 1", "Fotos 2", "Vídeos de este ordenador", "logo.mp4", "Abrir la pantalla", "La pantalla no está abierta"]) {
+    for (const t of ["Logo", "Fotos 1", "Fotos 2", "Archivos de este ordenador", "logo.mp4", "Abrir la pantalla", "La pantalla no está abierta"]) {
       expect(texto).toContain(t);
     }
     // Sin pantalla abierta, un botón lo dice en vez de no hacer nada.
@@ -708,13 +711,85 @@ describe("la página de Música", () => {
     expect([...document.body.querySelectorAll("[data-quitar-video]")].map((b) => b.dataset.quitarVideo)).toEqual(["logo"]);
     video.ordenes = [];
     await pulsar(document.body.querySelector('[data-quitar-video="logo"]'));
-    expect(document.body.textContent).toContain("¿Eliminar «Logo» de este ordenador?");
+    expect(document.body.textContent).toContain("¿Eliminar el vídeo de «Logo» de este ordenador?");
     expect(almacen.borrados).toEqual([]);
     await pulsar(boton("Sí, eliminar"));
     expect(almacen.borrados).toEqual([["video", "logo"]]);
     expect(video.ordenes).toContainEqual(["recargar"]);
     expect(document.body.querySelector("[data-quitar-video]")).toBeNull();
     expect(document.body.textContent).toContain("Sin cargar");
+    vista.desmontar();
+  });
+
+  // v125.8 (él: «que estén todos los archivos en todos los lugares
+  // disponibles, se muestren o no»).
+  it("«Archivos de este ordenador»: la lista entera, vídeos y pistas, la misma sea cual sea su número; la pista también se quita", async () => {
+    conCerrojos(true);
+    almacen.pistas = { 1: { nombre: "mezcla-dj.mp3" } };
+    const bloques = [
+      { texto: "Recepción", duracionMin: 15, programa: { imagenes: { 1: "piloto", 2: "piloto", 3: "video", 4: "piloto" }, audio: "ninguno" } },
+      { texto: "Cóctel", duracionMin: 30 },
+    ];
+    const vista = await mandoPorTiempos({ cronogramaBloques: bloques });
+    expect(de("[data-cuenta-archivos]").textContent).toBe("2/6");
+    await pulsar(de("[data-plegar-videos]"));
+    // El vídeo de la Recepción solo lo enseña la 3; aquí, también.
+    expect([...document.body.querySelectorAll("[data-fila-archivo]")].map((f) => f.dataset.filaArchivo)).toEqual(["video-0", "pista-1", "video-fotos1", "video-fotos2", "video-logo", "pista-logo"]);
+    expect(de('[data-fila-archivo="pista-1"]').textContent).toContain("2 · Cóctel");
+    expect(de('[data-fila-archivo="pista-1"]').textContent).toContain("mezcla-dj.mp3");
+    expect(de('[data-fila-archivo="pista-1"] input').accept).toBe("audio/*");
+    video.ordenes = [];
+    await pulsar(de('[data-quitar-pista="1"]'));
+    expect(document.body.textContent).toContain("¿Eliminar la pista de «2 · Cóctel» de este ordenador?");
+    await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Sí, eliminar"));
+    expect(almacen.borrados).toEqual([["pista", "1"]]);
+    expect(video.ordenes).toContainEqual(["recargar"]);
+    expect(de("[data-cuenta-archivos]").textContent).toBe("1/6");
+    vista.desmontar();
+  });
+
+  // v125.8 (él: «si surge una emergencia, elegir que la pantalla 2 se
+  // comporte como la 1, porque ya lo tiene todo»).
+  it("el relevo: se toca la caja de la que falla, se elige cuál hace de ella y se devuelve el puesto", async () => {
+    conCerrojos(true);
+    const vista = await mandoPorTiempos();
+    // Al aparecer una pantalla, el mando le pide además que cuente.
+    const ordenes = () => video.ordenes.filter(([accion]) => accion !== "pedirEstado");
+    const pantalla = (aparato, numero, extra = {}) => ({ aparato, version: VERSION_APP, numero, propio: null, puestoDesde: 0, callada: false, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, hayPista: { 0: true, 1: true, 2: true, logo: true }, puedeSonar: true, sonido: false, muestra: "piloto", ...extra });
+    await act(async () => {
+      video.estado(pantalla("dos", 2));
+      video.estado(pantalla("tres", 3, { puedeSonar: false, hayPista: { logo: true } }));
+    });
+    // La de reserva sin su toque, avisada antes de que haga falta.
+    expect(de("[data-avisos-pantallas]").textContent).toContain("La 3 no podría sonar si hiciera de la 1: tócala una vez");
+    expect(de("[data-tarjeta-relevo]")).toBeNull();
+    await pulsar(de('[data-caja-pantalla="1"]'));
+    expect([...document.body.querySelectorAll("[data-releva]")].map((b) => [...b.children].map((x) => x.textContent))).toEqual([["La 2", "Lista"], ["La 3", "Faltan 3 archivos", "Tócala una vez"]]);
+    expect(de("[data-nota-relevo]").textContent).toContain("Solo si la 1 se ha parado");
+    // La X cierra sin cambiar nada.
+    video.ordenes = [];
+    await pulsar(de("[data-cerrar-relevo]"));
+    expect(de("[data-tarjeta-relevo]")).toBeNull();
+    expect(ordenes()).toEqual([]);
+    await pulsar(de('[data-caja-pantalla="1"]'));
+    await pulsar(de('[data-releva="2"]'));
+    expect(ordenes()).toEqual([["relevo", { aparato: "dos", numero: 1, desde: expect.any(Number) }]]);
+    expect(de("[data-tarjeta-relevo]")).toBeNull();
+    await act(async () => video.estado(pantalla("dos", 1, { propio: 2, puestoDesde: 5, sonido: true })));
+    expect(cajas().slice(0, 2)).toEqual([["1", "Piloto"], ["2", "Hace de 1"]]);
+    expect(de('[data-relevo="1"] span').textContent).toBe("La 2 hace de 1");
+    // Sin la 1 de vuelta, devolver pregunta: el puesto quedaría vacío.
+    video.ordenes = [];
+    await pulsar(de('[data-devolver="1"]'));
+    expect(document.body.textContent).toContain("La 1 todavía no ha vuelto");
+    expect(ordenes()).toEqual([]);
+    await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "No"));
+    // Ya está, callada: se devuelve al momento. Y no es «dos pantallas son la 1».
+    await act(async () => video.estado(pantalla("uno", 1, { callada: true })));
+    expect(de('[data-relevo="1"] span').textContent).toBe("La 2 hace de 1 · la 1 ha vuelto");
+    expect(document.body.textContent).not.toContain("Dos pantallas son la 1");
+    await pulsar(de('[data-devolver="1"]'));
+    expect(ordenes()).toEqual([["devolver", { numero: 1, desde: expect.any(Number) }]]);
     vista.desmontar();
   });
 

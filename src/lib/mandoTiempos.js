@@ -19,6 +19,7 @@ import { VIDEO_REPOSO } from "./ventanaMusica";
 import { IMAGEN_VIDEO, IMAGEN_MESAS, IMAGEN_MARCADOR, IMAGEN_SIGUE, AUDIO_MEZCLA, AUDIO_VIDEO, tiemposDe, pilotoDe, sorpresasDe } from "./programacion";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
 import { turnoDeMarcas, horaDeReal, marcasAbiertas } from "./tiemposReales";
+import { laDelPuesto } from "./relevoPantallas";
 
 // ---------- La orden ----------
 
@@ -54,7 +55,8 @@ export const piezasDelMando = (evento) => ({ tiempos: tiemposDe(evento), sorpres
 //   marcador y del Piloto, el Piloto automático).
 // - sonido: solo en la principal: "pista" (la de la pieza, en bucle),
 //   "video" (el del vídeo que enseña) o null.
-export function planDePantalla(momento, numero) {
+// `callada`: otra hace de ella (lib/relevoPantallas.js): lo suyo, sin sonido.
+export function planDePantalla(momento, numero, { callada = false } = {}) {
   if (!momento) return null;
   const imagen = momento.imagenes?.[numero];
   let plan;
@@ -63,7 +65,7 @@ export function planDePantalla(momento, numero) {
   else if (imagen === IMAGEN_VIDEO) plan = { video: momento.clave };
   else plan = { video: VIDEO_REPOSO, mesas: imagen === IMAGEN_MESAS, marcador: imagen === IMAGEN_MARCADOR };
   const completo = { sigue: false, video: null, bucle: true, mesas: false, marcador: false, ...plan };
-  const esPrincipal = numero === momento.principal;
+  const esPrincipal = numero === momento.principal && !callada;
   const sonido = !esPrincipal
     ? null
     : momento.audio === AUDIO_MEZCLA
@@ -165,7 +167,7 @@ export function resumenMando(pantallas = {}, piezas = { tiempos: [], sorpresas: 
   const lista = Object.values(pantallas);
   const claveTiempo = masContado(lista, (p) => p.tiempo?.clave);
   const tiempo = claveTiempo == null ? null : lista.find((p) => p.tiempo?.clave === claveTiempo).tiempo;
-  const deLaPrincipal = lista.find((p) => p.numero === principal);
+  const deLaPrincipal = laDelPuesto(lista, principal);
   const claveMomento = (p) => (p.momento ? `${p.momento.tipo}:${p.momento.clave}` : null);
   const elegido = (deLaPrincipal && claveMomento(deLaPrincipal)) || masContado(lista, claveMomento);
   const momento = elegido ? lista.find((p) => claveMomento(p) === elegido).momento : null;
@@ -177,8 +179,10 @@ export function resumenMando(pantallas = {}, piezas = { tiempos: [], sorpresas: 
     return titulos.get(p.poniendo) || "Vídeo";
   };
   const cajas = NUMEROS_PANTALLA.map((n) => {
-    const p = lista.find((x) => x.numero === n);
-    return { numero: n, abierta: Boolean(p), texto: p ? texto(p) : "Sin abrir", principal: n === principal };
+    const p = laDelPuesto(lista, n);
+    // La que se fue a hacer de otra, lo dice en su sitio.
+    const fuera = p ? null : lista.find((x) => x.propio === n);
+    return { numero: n, abierta: Boolean(p), texto: p ? texto(p) : fuera ? `Hace de ${fuera.numero}` : "Sin abrir", principal: n === principal };
   });
   return { tiempo, momento, cajas, principal: deLaPrincipal || null };
 }
@@ -187,6 +191,7 @@ export function resumenMando(pantallas = {}, piezas = { tiempos: [], sorpresas: 
 export function textoSuena(resumen, piezas, principal) {
   const p = resumen.principal;
   if (!p) return `La pantalla principal (la ${principal}) no está abierta: no suena nada.`;
+  if (p.callada) return `La ${principal} está callada: devuélvele el puesto para que suene.`;
   if (!p.puedeSonar) return `La ${principal} aún no puede sonar: toca esa pantalla una vez (por ejemplo, «Pantalla completa»).`;
   const m = resumen.momento;
   if (!m) return "Nada todavía: toca un tiempo.";
@@ -203,7 +208,7 @@ export function faltasDePieza(pieza, pantallas = {}) {
   const lista = Object.values(pantallas);
   const faltan = new Set();
   for (const n of NUMEROS_PANTALLA) {
-    const p = lista.find((x) => x.numero === n);
+    const p = laDelPuesto(lista, n);
     if (!p) continue;
     const plan = planDePantalla(momentoDe(pieza), n);
     // Debajo de las mesas y del marcador no se ve: ahí no hace falta.

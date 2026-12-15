@@ -16,6 +16,7 @@ import {
   textoImagen,
   pideVideo,
   pideMezcla,
+  archivosDe,
 } from "./programacion";
 import { botonesVideo } from "./botonesVideo";
 
@@ -216,5 +217,23 @@ describe("la fila plegada y los archivos", () => {
     expect(textoImagen(karaoke, 1)).toBe("Sigue igual");
     expect(pideVideo(karaoke)).toBe(true);
     expect(pideMezcla(karaoke)).toBe(true);
+  });
+});
+
+// v125.8 (él): los mismos archivos en todos los ordenadores.
+describe("los archivos de la noche", () => {
+  it("vídeos y pistas de los tiempos, las sorpresas y el Piloto, en el orden del mando; sin mirar en qué pantalla salen", () => {
+    const b1 = cambiarTiempo(BLOQUES, 1, { pantalla: 3, imagen: "video" }).bloques;
+    const bloques = cambiarTiempo(b1, 0, { audio: "ninguno" }).bloques;
+    const lista = archivosDe({ cronogramaBloques: bloques });
+    expect(lista.slice(0, 4)).toEqual([
+      { tipo: "video", clave: "1", nombre: "2 · Cóctel" },
+      { tipo: "pista", clave: "1", nombre: "2 · Cóctel" },
+      { tipo: "pista", clave: "2", nombre: "3 · Acomodación" },
+      { tipo: "pista", clave: "3", nombre: "4 · Postre" },
+    ]);
+    expect(lista.slice(4).map((a) => [a.tipo, a.nombre])).toEqual([["video", "Fotos 1"], ["video", "Fotos 2"], ["video", "Logo"], ["pista", "Logo"]]);
+    // Cambiar la principal no cambia lo que hay que cargar.
+    expect(archivosDe({ cronogramaBloques: bloques, pantallaPrincipal: 2 })).toEqual(lista);
   });
 });

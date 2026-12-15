@@ -110,12 +110,14 @@ export const esAnterior = (p, version) => !(Number(p?.version) >= Number(version
 const leFalta = (p, clave) => Boolean(p.hay) && p.hay[clave] !== true;
 export function resumenPantallas(pantallas = {}, videos = [], version = null) {
   const lista = Object.values(pantallas).sort((a, b) => (a.numero ?? 99) - (b.numero ?? 99));
-  const numeros = lista.map((p) => p.numero).filter((n) => n != null);
+  // La callada no cuenta como repetida: otra hace de ella (v125.8,
+  // lib/relevoPantallas.js).
+  const numeros = lista.filter((p) => !p.callada).map((p) => p.numero).filter((n) => n != null);
   return {
     cuantas: lista.length,
     // La que manda en el transporte y el volumen: la que suena; si no, la
     // de número más bajo.
-    referencia: lista.find((p) => p.sonido) || lista[0] || null,
+    referencia: lista.find((p) => p.sonido) || lista.find((p) => !p.callada) || lista[0] || null,
     poniendo: masRepetido(lista.map((p) => p.poniendo).filter(Boolean)),
     // Las que se pueden elegir para el sonido: con número, una vez cada uno.
     numeradas: [...new Set(numeros)].map((n) => ({ numero: n, puedeSonar: lista.some((p) => p.numero === n && p.puedeSonar) })),

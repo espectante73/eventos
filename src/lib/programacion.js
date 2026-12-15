@@ -315,6 +315,18 @@ export const suenaEn = (pieza, n) => n === pieza.principal && pieza.audio !== AU
 export const pideVideo = (pieza) => NUMEROS_PANTALLA.some((n) => pieza.imagenes[n] === IMAGEN_VIDEO);
 export const pideMezcla = (pieza) => pieza.audio === AUDIO_MEZCLA;
 
+// Todos los archivos de la noche: [{ tipo: "video" | "pista", clave,
+// nombre }], en el orden del mando. Los mismos en TODOS los ordenadores
+// (v125.8, él: «que estén todos los archivos en todos los lugares
+// disponibles, se muestren o no»): así cualquiera puede hacer de otro
+// (lib/relevoPantallas.js) sin cargar nada con prisas.
+export function archivosDe(evento) {
+  return [...tiemposDe(evento), ...sorpresasDe(evento), pilotoDe(evento)].flatMap((pieza) => {
+    const nombre = pieza.tipo === "tiempo" ? pieza.rotulo : pieza.titulo;
+    return [pideVideo(pieza) && { tipo: "video", clave: pieza.clave, nombre }, pideMezcla(pieza) && { tipo: "pista", clave: pieza.clave, nombre }].filter(Boolean);
+  });
+}
+
 // «la 1», «las 1 y 2», «las 1, 2 y 3».
 const cuales = (ns) => (ns.length === 1 ? `la ${ns[0]}` : `las ${ns.slice(0, -1).join(", ")} y ${ns.at(-1)}`);
 

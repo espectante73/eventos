@@ -43,10 +43,17 @@
 // La principal es también la del micrófono de emergencia (v125.7, antes
 // en «Audio»): mientras se habla, baja todo lo suyo, vídeo y pista. Y la
 // pista que suena se adelanta o atrasa desde el mando («saltarPista»).
+//
+// El relevo (v125.8, lib/relevoPantallas.js): si un ordenador falla, el
+// mando le dice a otro que haga de él («relevo»). Cambia su número y, en el
+// momento, pone lo de ese puesto: su imagen y, si es la principal, la pista
+// por donde iba. La que pierde el puesto se calla, también si vuelve más
+// tarde, hasta que se le devuelve («devolver»).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos, leerTodasLasPistas } from "../lib/almacenPistas";
 import { planDePantalla } from "../lib/mandoTiempos";
+import { leerPuesto, guardarPuesto, puestoNormal, alRelevar, alDevolver, alOir, puntoDePista } from "../lib/relevoPantallas";
 import { pantallaPrincipalDe } from "../lib/programacion";
 import { porcentajeAVolumen } from "../lib/volumen";
 import { useMicroReceptor } from "../lib/useMicrofonoEvento";
@@ -56,8 +63,6 @@ import { anunciarVersionTele } from "../lib/versionTele";
 import { cogerCerrojoPantalla, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
 import {
   NUMEROS_PANTALLA,
-  leerNumeroPantalla,
-  guardarNumeroPantalla,
   siguienteLibre,
   apuntarEstado,
   vigentes,
@@ -168,7 +173,14 @@ function Reproductor({ data }) {
   const [completa, setCompleta] = useState(false);
   // Su número (v113): el de este ordenador. Y lo que cuentan las demás
   // pantallas, para proponer uno libre y avisar si se repite.
-  const [numero, setNumero] = useState(() => leerNumeroPantalla());
+  // Su puesto: el número y, si hace de otra o está callada, también
+  // (v125.8, lib/relevoPantallas.js).
+  const [puesto, setPuesto] = useState(() => leerPuesto());
+  const puestoRef = useRef(puesto);
+  const { numero, callada } = puesto;
+  // Lo último que contó la que suena en cada número, aunque ya no conteste:
+  // por dónde iba la pista, para quien tome su puesto.
+  const ultimasRef = useRef({});
   const [otras, setOtras] = useState({});
   const otrasRef = useRef({});
   otrasRef.current = otras;
@@ -183,7 +195,7 @@ function Reproductor({ data }) {
   // Mientras suena el micrófono, todo baja a esta parte (1: nada).
   const [bajadaMicro, setBajadaMicro] = useState(1);
   const sonidoRef = useRef({});
-  sonidoRef.current = { numero, elegida, puedeSonar, volumen, silenciado, pausado, conMarcador: false, bajada: bajadaMicro };
+  sonidoRef.current = { numero, callada, elegida, puedeSonar, volumen, silenciado, pausado, conMarcador: false, bajada: bajadaMicro };
   const arranqueRef = useRef(null);
   // Cuántas órdenes ha visto y cuántas están a punto de verse (v122.4,
   // lib/pantallas.js, hayQueCopiar).
@@ -215,6 +227,8 @@ function Reproductor({ data }) {
   const mesaDelTiempoRef = useRef({ clave: null, indice: 0 });
   // Para avisar a las demás de que acabó una sorpresa (finSorpresa).
   const enviarOrdenRef = useRef(null);
+  // Cambiar de puesto, desde efectos que se montan antes (v125.8).
+  const cambiarPuestoRef = useRef(() => {});
 
   // La llamada a las mesas: sus diapositivas (null sin la cuenta del
   // anfitrión) y la que se ve (null: ninguna).
@@ -255,12 +269,15 @@ function Reproductor({ data }) {
   const marcadorRef = useRef(marcador);
   marcadorRef.current = marcador;
 
+  // Lo de esta pantalla en un momento, con su puesto de ahora mismo.
+  const miPlan = (m) => planDePantalla(m, sonidoRef.current.numero, { callada: sonidoRef.current.callada });
   // ¿Suena el vídeo `clave` aquí? Con el mando por tiempos, lo dice el plan
   // de esta pantalla; con las órdenes de antes, la elegida (suenaEsta).
   const suenaVideo = (clave) => {
     const ahora = sonidoRef.current;
+    if (ahora.callada) return false;
     if (momentoRef.current) {
-      const p = planDePantalla(momentoRef.current, ahora.numero);
+      const p = miPlan(momentoRef.current);
       return Boolean(ahora.puedeSonar) && p?.sonido === "video" && clave === p.video;
     }
     return suenaEsta({ ...ahora, clave });
@@ -461,7 +478,7 @@ function Reproductor({ data }) {
     const pista = pistaActiva();
     if (pista && !fundidoPistaRef.current) pista.volume = volumenPista({ volumen, silenciado, bajada: bajadaMicro });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [numero, elegida, puedeSonar, volumen, silenciado, momento, bajadaMicro]);
+  }, [numero, callada, elegida, puedeSonar, volumen, silenciado, momento, bajadaMicro]);
 
   // Adelantar o atrasar la pista que suena (v125.7). Solo la principal
   // tiene pista: en las demás no hace nada.
@@ -543,21 +560,18 @@ function Reproductor({ data }) {
   useEffect(() => {
     if (numero != null) return undefined;
     const t = setTimeout(() => {
-      const n = siguienteLibre(Object.values(vigentes(otrasRef.current)).map((o) => o.numero));
-      if (n == null) return;
-      guardarNumeroPantalla(n);
-      setNumero(n);
+      // El de una que está haciendo de otra sigue siendo suyo.
+      const n = siguienteLibre(Object.values(vigentes(otrasRef.current)).flatMap((o) => [o.numero, o.propio ?? null]));
+      if (n != null) cambiarPuestoRef.current(puestoNormal(n));
     }, ESPERA_NUMERO);
     return () => clearTimeout(t);
   }, [numero]);
-  const elegirNumero = (n) => {
-    guardarNumeroPantalla(n);
-    setNumero(n);
-  };
+  // A mano: el número elegido es el suyo, sin relevo.
+  const elegirNumero = (n) => n != null && n !== puestoRef.current.numero && cambiarPuestoRef.current(puestoNormal(n));
   // Elegido en la pregunta de Multimedia, en este mismo ordenador (v125.7):
   // el mismo número, una sola pieza.
-  useEffect(() => alCambiarNumeroPantalla((n) => n != null && setNumero(n)), []);
-  const repetido = numero != null && Object.values(vigentes(otras)).some((o) => o.numero === numero);
+  useEffect(() => alCambiarNumeroPantalla((n) => n != null && n !== puestoRef.current.numero && cambiarPuestoRef.current(puestoNormal(n))), []);
+  const repetido = numero != null && !callada && Object.values(vigentes(otras)).some((o) => o.numero === numero && !o.callada);
 
   // Al abrir, el logo QUIETO (v115.4, él: «empieza el logo solo, no
   // espera a poner play»): algo en pantalla desde el primer momento, y
@@ -570,9 +584,11 @@ function Reproductor({ data }) {
   // Hace lo de esta pantalla en un momento (lib/mandoTiempos.js,
   // planDePantalla). `quieto`: copiado de otra que está en pausa. `desde`:
   // el punto de su vídeo, si es el mismo que enseña la otra.
-  const aplicarMomento = (m, a, { quieto = false, desde = null } = {}) => {
+  // `seguir`: no es una orden nueva, sino otro puesto (v125.8): el vídeo que
+  // ya se ve no vuelve a empezar.
+  const aplicarMomento = (m, a, { quieto = false, desde = null, seguir = false } = {}) => {
     if (!m) return;
-    const plan = planDePantalla(m, sonidoRef.current.numero);
+    const plan = miPlan(m);
     momentoRef.current = m;
     setMomento(m);
     if (m.tipo === "tiempo") {
@@ -587,12 +603,12 @@ function Reproductor({ data }) {
       const clave = urlsRef.current[plan.video] ? plan.video : VIDEO_REPOSO;
       // Un tiempo con el vídeo que ya se ve (el Piloto, casi siempre) sigue
       // donde iba; una sorpresa empieza siempre.
-      const sigueIgual = plan.bucle && clave === poniendoRef.current;
+      const sigueIgual = (plan.bucle || seguir) && clave === poniendoRef.current;
       if (!sigueIgual) poner(clave, a, { bucle: plan.bucle, quieto, desde });
       else {
         const el = videos.current[visibleRef.current];
         if (el) {
-          el.loop = true;
+          el.loop = plan.bucle;
           ajustarSonido(el, suenaVideo(clave), sonidoRef.current);
           if (!quieto && sonidoRef.current.pausado) reanudar(a);
         }
@@ -605,6 +621,36 @@ function Reproductor({ data }) {
     }
     ponerPista(plan.sonido === "pista" ? plan.pista : null, a, { enMarcha: !quieto });
   };
+  // ---------- El relevo (v125.8, lib/relevoPantallas.js) ----------
+  // Otro número, o se calla, o vuelve a sonar: se hace ya lo de ese puesto,
+  // sin esperar a la próxima orden (él: que la 2 «se comporte como la 1»).
+  const tomarPuesto = () => {
+    const m = momentoRef.current;
+    if (!m) return;
+    const plan = miPlan(m);
+    const anterior = ultimasRef.current[puestoRef.current.numero] || null;
+    // La pista, por donde la llevaba la que tenía el puesto.
+    const punto = plan.pista ? puntoDePista(anterior, plan.pista) : null;
+    if (punto != null) posicionesPistaRef.current[plan.pista] = punto;
+    // El vídeo, igual, si era el mismo (el Logo da igual por dónde vaya).
+    const mismo = anterior && plan.video && plan.video !== VIDEO_REPOSO && plan.video === anterior.poniendo;
+    aplicarMomento(m, null, { quieto: Boolean(sonidoRef.current.pausado), desde: mismo ? () => posicionAhora(anterior) : null, seguir: true });
+    // Y las mesas, en la que se está llamando.
+    const { diapositivas: todas } = mesasRef.current;
+    const enMesas = plan.mesas && todas ? [anterior, ...Object.values(vigentes(otrasRef.current))].find((o) => o?.mesas?.indice != null) : null;
+    if (enMesas) aSuHora(null, () => setIndiceMesa(limitarIndice(enMesas.mesas.indice, todas.length)));
+  };
+  const cambiarPuesto = (nuevo) => {
+    const antes = puestoRef.current;
+    if (nuevo === antes) return;
+    puestoRef.current = nuevo;
+    sonidoRef.current = { ...sonidoRef.current, numero: nuevo.numero, callada: nuevo.callada };
+    guardarPuesto(nuevo);
+    setPuesto(nuevo);
+    if (nuevo.numero !== antes.numero || nuevo.callada !== antes.callada) tomarPuesto();
+  };
+  cambiarPuestoRef.current = cambiarPuesto;
+
   // Una sorpresa que acaba: el Piloto automático aquí y, en las demás, lo
   // mismo (las que la enseñaban acaban a la vez; las de «Sigue igual», no).
   const acabarSorpresa = (clave, avisar) => {
@@ -627,20 +673,25 @@ function Reproductor({ data }) {
     const ahora = sonidoRef.current;
     const el = videos.current[visibleRef.current];
     const m = momentoRef.current;
-    const planAhora = planDePantalla(m, ahora.numero);
+    const planAhora = miPlan(m);
     const principal = m?.principal ?? pantallaPrincipalDe(evento);
     return {
       aparato,
       // Para que el mando avise si esta sigue con una versión anterior.
       version: VERSION_APP,
       numero: ahora.numero,
+      // El relevo (v125.8): su número de siempre si hace de otra, desde
+      // cuándo, y si está callada porque otra hace de ella.
+      propio: puestoRef.current.propio,
+      puestoDesde: puestoRef.current.desde,
+      callada: puestoRef.current.callada,
       poniendo: poniendoRef.current,
       // Los que tiene cargados (v120): el mando da por que falta el que
       // no está, también uno añadido después.
       hay: Object.fromEntries(Object.keys(urlsRef.current).map((clave) => [clave, true])),
       // La que suena: con el mando por tiempos, la principal; con el de
       // antes, la elegida.
-      sonido: ahora.numero != null && (m ? ahora.numero === principal : ahora.elegida === ahora.numero),
+      sonido: ahora.numero != null && !ahora.callada && (m ? ahora.numero === principal : ahora.elegida === ahora.numero),
       puedeSonar: ahora.puedeSonar,
       pausado: ahora.pausado,
       posicion: numeroFinito(el?.currentTime),
@@ -704,7 +755,7 @@ function Reproductor({ data }) {
         tiempoRef.current = otra.tiempo;
         setTiempo(otra.tiempo);
       }
-      const suyo = planDePantalla(otra.momento, sonidoRef.current.numero);
+      const suyo = miPlan(otra.momento);
       const mismo = suyo && !suyo.sigue && suyo.video === otra.poniendo && otra.poniendo !== VIDEO_REPOSO;
       aplicarMomento(otra.momento, null, { quieto: Boolean(otra.pausado), desde: mismo ? () => posicionAhora(otra) : null });
       const { diapositivas: todas } = mesasRef.current;
@@ -742,6 +793,8 @@ function Reproductor({ data }) {
       if (cuentaLaOrden(accion)) apuntarOrden(a);
       if (accion === "momento") aplicarMomento(valor, a);
       else if (accion === "finSorpresa") acabarSorpresa(valor, false);
+      else if (accion === "relevo") cambiarPuesto(alRelevar(puestoRef.current, valor, aparato));
+      else if (accion === "devolver") cambiarPuesto(alDevolver(puestoRef.current, valor || {}));
       else if (accion === "estiloMarcador") setMarcador((mk) => ({ ...mk, estilo: estiloValido(valor) }));
       else if (accion === "poner") {
         // Un vídeo suelto (las órdenes de antes): fuera el momento. Quita la
@@ -756,7 +809,7 @@ function Reproductor({ data }) {
         // Con el mando por tiempos, pasar de mesa solo mueve las pantallas
         // que las enseñan (v125.5).
         if (momentoRef.current) {
-          if (planDePantalla(momentoRef.current, sonidoRef.current.numero)?.mesas) aSuHora(a, () => setIndiceMesa(indice));
+          if (miPlan(momentoRef.current)?.mesas) aSuHora(a, () => setIndiceMesa(indice));
           return;
         }
         // Debajo, el Logo: si sonaba un vídeo, se calla.
@@ -800,6 +853,10 @@ function Reproductor({ data }) {
     onEstado: (e) => {
       if (!e?.aparato) return;
       setOtras((o) => apuntarEstado(o, e));
+      // El relevo (v125.8), antes de copiar nada: si otra hace de esta, se
+      // calla. Y lo que cuenta la que tiene cada puesto, para seguirla.
+      if (e.numero != null && !e.callada) ultimasRef.current[e.numero] = { ...e, visto: Date.now() };
+      cambiarPuesto(alOir(puestoRef.current, e));
       if (!marcadorConocidoRef.current && e.marcador) {
         marcadorConocidoRef.current = true;
         setMarcador({ en: e.marcador.en ?? null, estilo: estiloValido(e.marcador.estilo) });
@@ -817,7 +874,7 @@ function Reproductor({ data }) {
     }, LATIDO_ESTADO);
     return () => clearInterval(latido);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poniendo, urls, numero, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, marcador, momento, tiempo, pistasLeidas, conMarcador, enviarEstado]);
+  }, [poniendo, urls, puesto, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, marcador, momento, tiempo, pistasLeidas, conMarcador, enviarEstado]);
 
   // Su versión, a las demás ventanas de este ordenador (v122.1,
   // lib/versionTele.js): si queda atrás, la principal lo avisa.
@@ -842,7 +899,7 @@ function Reproductor({ data }) {
     };
   }, []);
   // La principal: la que dice el momento o, sin él, la Programación.
-  const esPrincipal = numero != null && numero === (momento?.principal ?? pantallaPrincipalDe(evento));
+  const esPrincipal = numero != null && !callada && numero === (momento?.principal ?? pantallaPrincipalDe(evento));
 
   const ponerCompleta = () => {
     const raiz = document.documentElement;
@@ -933,6 +990,11 @@ function Reproductor({ data }) {
             {repetido && (
               <p data-numero-repetido style={{ fontSize: T.normal, color: C.goldClaro, fontWeight: 600 }}>
                 Otra pantalla también es la {numero}: elige otro número.
+              </p>
+            )}
+            {(callada || puesto.propio != null) && (
+              <p data-relevo-pantalla style={{ fontSize: T.normal, color: C.goldClaro, fontWeight: 600 }}>
+                {callada ? `Otra hace ahora de la ${numero}: esta está callada. El puesto se devuelve desde el mando.` : `Es la ${puesto.propio} y hace de la ${numero}, hasta que se devuelva el puesto desde el mando.`}
               </p>
             )}
             <p style={{ fontSize: T.normal }}>Arrastra esta ventana a la tele y pulsa:</p>

@@ -129,7 +129,7 @@ en la propuesta cuáles se han comprobado. Lo fuerza
      apartados de un formulario llevan solo su rótulo y una flecha grande
      (`SeccionPlegable sencilla`). Lo plegado que esconde algo que hay que
      ver, en su franja de otro tono con «Mostrar» / «Ocultar» del lado del
-     pulgar (`SeccionPlegable franja`; él: «lo usaremos más»).
+     pulgar (`SeccionPlegable franja`).
    - **Lo que es un LINK** a otro sitio —otra pantalla del login, otra
      web— → `EnlaceTexto`: subrayado y en gris, el estándar de internet.
      Suelto lleva `py-2`: en el móvil un link fino se falla.
@@ -352,9 +352,8 @@ Lo vigila `supabase/schema.test.js`.
 1. **Cada día, GitHub Actions hace un volcado de la base**
    (`.github/workflows/backup.yml`). Se guarda como **artifact** de esa
    ejecución (90 días), **nunca en un commit**: el repositorio es público y la base guarda
-   secretos. Por eso además excluye los datos de `config_secretos` y
-   `anfitrion_secreto`. Si el "secret scanning" de GitHub bloquea algo, es
-   la señal correcta.
+   secretos. Por eso excluye los datos de `config_secretos` y
+   `anfitrion_secreto`.
 2. **Necesita el secreto `SUPABASE_DB_URL` con la cadena "Session
    pooler"**: la "Direct connection" es solo IPv6 y GitHub no llega.
 3. ⚠️ **`pg_dump` tiene que ser de versión igual o mayor que el Postgres
@@ -427,9 +426,10 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    pantallas obedecen el «dónde estamos», no órdenes sueltas. Cada tiempo
    y cada sorpresa programa, pantalla a pantalla, qué se ve y qué suena
    (`lib/programacion.js`). **La principal se elige una vez para toda la
-   noche**: el ordenador más potente, el ÚNICO que suena. El **Piloto
-   automático**, uno para todas, manda solo si lo programado falla o nadie
-   ordena. El mando nunca finge: sin conexión, lo dice.
+   noche**: el ordenador más potente, el ÚNICO que suena. **Todos llevan
+   los mismos archivos** (él): si uno falla, otro hace de él desde el mando
+   (`lib/relevoPantallas.js`). El **Piloto automático**, uno para todas,
+   manda solo si lo programado falla o nadie ordena. El mando nunca finge: sin conexión, lo dice.
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo
 

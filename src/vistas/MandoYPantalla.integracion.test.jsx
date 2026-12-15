@@ -136,3 +136,64 @@ it("el micro: la pantalla principal, con su toque, enciende el «Micro» del man
   mando.desmontar();
   pantalla.desmontar();
 }, 15000);
+
+// v125.8: la 1 falla y, desde el mando, la 2 hace de ella: cambia de
+// imagen en el momento y la 1 se calla. Al devolver el puesto, cada una a
+// lo suyo. Las dos pantallas y el mando, de verdad.
+it("el relevo de punta a punta: la 2 hace de la 1 y se le devuelve", async () => {
+  Object.defineProperty(navigator, "locks", { configurable: true, value: { request: async (_n, _o, alObtener) => alObtener({}) } });
+  URL.createObjectURL = (b) => `blob:${b}`;
+  URL.revokeObjectURL = () => {};
+  const cajas = [];
+  const abrirPantalla = async (n) => {
+    localStorage.setItem("pantalla-evento-numero", String(n));
+    let vista;
+    const antes = new Set(document.body.children);
+    await act(async () => {
+      vista = montar(<PaginaPantalla data={data} />);
+    });
+    cajas.push([...document.body.children].find((c) => !antes.has(c)));
+    return vista;
+  };
+  const uno = await abrirPantalla(1);
+  const dos = await abrirPantalla(2);
+  let mando;
+  const matchMediaAntes = window.matchMedia;
+  window.matchMedia = () => ({ matches: true });
+  try {
+    await act(async () => {
+      mando = montar(<PaginaMusica data={data} />);
+    });
+  } finally {
+    window.matchMedia = matchMediaAntes;
+  }
+  const de = (sel) => document.body.querySelector(sel);
+  const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  const esperar = (ms) => act(async () => new Promise((r) => setTimeout(r, ms)));
+  const numeroDe = (i) => cajas[i].querySelector("[data-numero-pantalla]").textContent;
+  const marcadorEn = (i) => cajas[i].querySelector("[data-velo-marcador]")?.style.opacity === "1";
+  await esperar(50);
+  // La Acreditación: el marcador en la 1; la 2, el Piloto.
+  await pulsar(de('[data-pieza="tiempo:0"]'));
+  await esperar(1300);
+  expect([marcadorEn(0), marcadorEn(1)]).toEqual([true, false]);
+
+  await pulsar(de('[data-caja-pantalla="1"]'));
+  await pulsar(de('[data-releva="2"]'));
+  await esperar(100);
+  expect(numeroDe(1)).toBe("PANTALLA 1");
+  expect(marcadorEn(1)).toBe(true);
+  expect(cajas[0].querySelector("[data-relevo-pantalla]").textContent).toContain("callada");
+  expect(de('[data-relevo="1"] span').textContent).toBe("La 2 hace de 1 · la 1 ha vuelto");
+
+  await pulsar(de('[data-devolver="1"]'));
+  await esperar(100);
+  expect([numeroDe(0), numeroDe(1)]).toEqual(["PANTALLA 1", "PANTALLA 2"]);
+  expect([marcadorEn(0), marcadorEn(1)]).toEqual([true, false]);
+  // Lo cuentan las pantallas, ya con su puesto.
+  await esperar(50);
+  expect(de("[data-relevo]")).toBeNull();
+  mando.desmontar();
+  dos.desmontar();
+  uno.desmontar();
+}, 15000);

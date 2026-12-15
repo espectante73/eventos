@@ -13,15 +13,15 @@
 // Abierta (una sola a la vez), PRIMERO LA PANTALLA (v125.2, él; boceto 3):
 // sus números en fila y, pegado debajo del elegido, su recuadro en color
 // invertido de la Apariencia (invertido(P), lib/temasMusica.js) con «Se ve»
-// y, en la principal, «Se oye». En el ordenador, además, sus archivos: se
-// guardan en ESE ordenador (lib/almacenPistas.js), el vídeo con PanelVideo
-// (avisa a la pantalla) y la pista aquí.
+// y, en la principal, «Se oye». En el ordenador, además, sus archivos: los
+// carga y los quita PanelVideo, que los guarda en ESE ordenador
+// (lib/almacenPistas.js), avisa a la pantalla y enseña la lista entera
+// («Archivos de este ordenador», v125.8).
 //
 // Este paso solo programa: el mando sigue como estaba hasta el siguiente.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Upload, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus, Check, X, Volume1, VolumeX } from "lucide-react";
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "../../components/PreguntaSeguridad";
-import { guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { MAX_TITULO_BOTON, botonesVideo, faltaSqlBotonesVideo, renombrarBoton, quitarBoton } from "../../lib/botonesVideo";
 import { NUMEROS_PANTALLA } from "../../lib/pantallas";
 import { invertido, CON_SONIDO, SIN_SONIDO, SIN_SONIDO_VIVO, ALTAVOZ_VIVO, LETRA_SOBRE_ROJO, LETRA_CLARA_SOBRE_OSCURO } from "../../lib/temasMusica";
@@ -141,17 +141,18 @@ export function ProgramacionMultimedia({
   M,
   SUAVE,
   esTactil,
-  preguntar,
-  // Los vídeos guardados en este ordenador ({ clave: nombre }) y cómo se
-  // cargan y se quitan: los de PanelVideo, que avisan a la pantalla.
+  // Los vídeos y las pistas guardados en este ordenador ({ clave: nombre })
+  // y cómo se cargan y se quitan: los de PanelVideo, que avisan a la
+  // pantalla.
   videos = {},
   cargarVideo = async () => {},
   quitarVideo = async () => {},
+  pistas = {},
+  cargarPista = async () => {},
+  quitarPista = async () => {},
   // Al quitar una sorpresa: su vídeo fuera de este ordenador y, si es la que
   // se ve, las pantallas al Logo (PanelVideo).
   alQuitarSorpresa = async () => {},
-  // Tras cargar o quitar una pista: que la pantalla la lea (PanelVideo).
-  alCambiarPistas = null,
   desplazable = null,
 }) {
   const lista = botonesVideo(evento);
@@ -174,16 +175,6 @@ export function ProgramacionMultimedia({
     setPantallaVista(null);
   };
   const alternar = (id) => abrir(abierta === id ? null : id);
-
-  // Los audios sueltos («Pista») guardados en ESTE ordenador.
-  const [mezclas, setMezclas] = useState({});
-  const leerMezclas = () =>
-    leerTodasLasPistas()
-      .then((t) => setMezclas(Object.fromEntries(Object.entries(t).map(([c, v]) => [c, v.nombre]))))
-      .catch(() => setMezclas({}));
-  useEffect(() => {
-    if (!esTactil) leerMezclas();
-  }, [esTactil]);
 
   const guardarTiempo = (indice, cambios) => {
     const r = cambiarTiempo(bloques, indice, cambios, principal);
@@ -230,27 +221,6 @@ export function ProgramacionMultimedia({
     setOrdenArrastre(null);
     guardarLista(ordenarSorpresas(lista, ordenArrastre));
   });
-
-  const cargarMezcla = async (clave, archivo) => {
-    if (!archivo) return;
-    try {
-      await guardarPista(clave, archivo);
-      await leerMezclas();
-      // La pantalla de este ordenador la lee ya (v125.5: la principal suena).
-      alCambiarPistas?.();
-    } catch (error) {
-      preguntar({ titulo: "No se pudo guardar el audio", texto: "Puede que el navegador no tenga sitio para un archivo tan grande.", detalle: error?.message, soloAviso: true });
-    }
-  };
-  const quitarMezcla = async (clave) => {
-    try {
-      await borrarPista(clave);
-      await leerMezclas();
-      alCambiarPistas?.();
-    } catch (error) {
-      preguntar({ titulo: "No se pudo eliminar el audio", texto: "Vuelve a probar.", detalle: error?.message, soloAviso: true });
-    }
-  };
 
   // ---------- Las piezas de cada línea ----------
 
@@ -354,10 +324,10 @@ export function ProgramacionMultimedia({
     archivo({
       tipo: "audio",
       pieza,
-      nombre: mezclas[pieza.clave],
+      nombre: pistas[pieza.clave],
       accept: "audio/*",
-      onElegir: (a) => cargarMezcla(pieza.clave, a),
-      onQuitar: () => quitarMezcla(pieza.clave),
+      onElegir: (a) => cargarPista(pieza.clave, a),
+      onQuitar: () => quitarPista(pieza.clave),
       pal,
     });
   const notaArchivos = (pide, pal = NORMAL) =>

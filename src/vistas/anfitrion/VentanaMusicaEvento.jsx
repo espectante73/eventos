@@ -71,7 +71,7 @@ const NOMBRES_PANEL = {
   pantalla: "En pantalla",
   botones: "Botones",
   sonido: "Sonido del vídeo",
-  videos: "Vídeos de este ordenador",
+  videos: "Archivos de este ordenador",
 };
 
 // Ancho mínimo de cada panel al colocarlos en horizontal. Debajo de
