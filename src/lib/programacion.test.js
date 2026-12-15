@@ -37,7 +37,7 @@ describe("la pantalla principal (él: una para toda la noche, la que suena)", ()
     expect(faltaSqlPrincipal({ pantallaPrincipal: null })).toBe(false);
   });
 
-  it("solo suena la principal, y no con «Nada»", () => {
+  it("solo suena la principal, y no con «DJ»", () => {
     const [t] = tiemposDe({ cronogramaBloques: BLOQUES, pantallaPrincipal: 2 });
     expect([1, 2, 3, 4].map((n) => suenaEn(t, n))).toEqual([false, true, false, false]);
     const callado = tiemposDe({ cronogramaBloques: cambiarTiempo(BLOQUES, 0, { audio: "ninguno" }).bloques })[0];
@@ -49,7 +49,7 @@ describe("la pantalla principal (él: una para toda la noche, la que suena)", ()
     const evento = { cronogramaBloques: conVideo, botonesVideo: [{ clave: "fotos1", titulo: "Fotos 1", imagenes: imagenes("video", "sigue", "sigue", "sigue") }], pantallaPrincipal: 1 };
     const r = cambiarPrincipal(evento, 2);
     expect(r.cambios).toEqual({ pantallaPrincipal: 2 });
-    expect(r.aviso).toBe("En «2 · Cóctel» y «Fotos 1» suena la pista: la pantalla 2 no enseña el vídeo.");
+    expect(r.aviso).toBe("En «2 · Cóctel» y «Fotos 1» deja de sonar el vídeo: la pantalla 2 no lo enseña.");
     expect(tiemposDe({ ...evento, pantallaPrincipal: 2 })[1].audio).toBe("mezcla");
     // Si vuelve a la 1, vuelve «Del vídeo».
     expect(tiemposDe(evento)[1].audio).toBe("video");
@@ -161,15 +161,16 @@ describe("las sorpresas y el Piloto automático", () => {
     expect(botonesVideo({ botonesVideo: lista })[3]).toEqual(karaoke);
   });
 
-  it("sin el vídeo en ninguna pantalla, no se cambia y dice por qué; sin él en la principal, suena la pista", () => {
+  it("sin el vídeo en ninguna pantalla, no se cambia y dice por qué; sin él en la principal, sigue la música del tiempo (v125.9)", () => {
     let lista = LISTA;
     for (const n of [2, 3, 4]) lista = cambiarBoton(lista, "fotos1", { pantalla: n, imagen: "sigue" }).lista;
     const r = cambiarBoton(lista, "fotos1", { pantalla: 1, imagen: "sigue" });
     expect(r.lista).toBe(lista);
     expect(r.aviso).toBe("Al menos una pantalla tiene que enseñar el vídeo: si no, la sorpresa no se vería en ningún sitio.");
     const sinLa1 = cambiarBoton(LISTA, "fotos1", { pantalla: 1, imagen: "sigue" });
-    expect(sinLa1.aviso).toBe("El audio pasa a «Pista»: la pantalla principal (la 1) ya no enseña un vídeo.");
-    expect(sorpresasDe({ botonesVideo: sinLa1.lista })[0].audio).toBe("mezcla");
+    expect(sinLa1.aviso).toBe("El audio pasa a «Sigue igual»: la pantalla principal (la 1) ya no enseña un vídeo.");
+    expect(sorpresasDe({ botonesVideo: sinLa1.lista })[0].audio).toBe("sigue");
+    expect(cambiarBoton(LISTA, "fotos1", { audio: "sigue" }).lista.find((b) => b.clave === "fotos1").audio).toBe("sigue");
   });
 
   it("el Piloto: su audio sí (pista o nada); lo que se ve no se elige", () => {
@@ -216,13 +217,15 @@ describe("la fila plegada y los archivos", () => {
     const karaoke = sorpresasDe({ botonesVideo: [{ clave: "k", titulo: "K", imagenes: imagenes("sigue", "video", "sigue", "sigue") }] })[0];
     expect(textoImagen(karaoke, 1)).toBe("Sigue igual");
     expect(pideVideo(karaoke)).toBe(true);
-    expect(pideMezcla(karaoke)).toBe(true);
+    // Sin el vídeo en la principal, sigue la música del tiempo: ni pista propia.
+    expect(karaoke.audio).toBe("sigue");
+    expect(pideMezcla(karaoke)).toBe(false);
   });
 });
 
 // v125.8 (él): los mismos archivos en todos los ordenadores.
 describe("los archivos de la noche", () => {
-  it("vídeos y pistas de los tiempos, las sorpresas y el Piloto, en el orden del mando; sin mirar en qué pantalla salen", () => {
+  it("vídeos y pistas de los tiempos, las sorpresas, el Piloto y la cortinilla, en el orden del mando; sin mirar en qué pantalla salen", () => {
     const b1 = cambiarTiempo(BLOQUES, 1, { pantalla: 3, imagen: "video" }).bloques;
     const bloques = cambiarTiempo(b1, 0, { audio: "ninguno" }).bloques;
     const lista = archivosDe({ cronogramaBloques: bloques });
@@ -232,7 +235,7 @@ describe("los archivos de la noche", () => {
       { tipo: "pista", clave: "2", nombre: "3 · Acomodación" },
       { tipo: "pista", clave: "3", nombre: "4 · Postre" },
     ]);
-    expect(lista.slice(4).map((a) => [a.tipo, a.nombre])).toEqual([["video", "Fotos 1"], ["video", "Fotos 2"], ["video", "Logo"], ["pista", "Logo"]]);
+    expect(lista.slice(4).map((a) => [a.tipo, a.nombre])).toEqual([["video", "Fotos 1"], ["video", "Fotos 2"], ["video", "Logo"], ["pista", "Logo"], ["pista", "Cortinilla"]]);
     // Cambiar la principal no cambia lo que hay que cargar.
     expect(archivosDe({ cronogramaBloques: bloques, pantallaPrincipal: 2 })).toEqual(lista);
   });

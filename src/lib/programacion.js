@@ -48,7 +48,8 @@ export const IMAGENES_SORPRESA = [
 ];
 
 // Qué suena, solo en la principal. «Pista» (él, boceto 3): un audio
-// suelto, en bucle mientras dura el tiempo. «Nada»: la app calla (el DJ,
+// suelto, en bucle mientras dura el tiempo. «DJ» (v125.9; antes «Nada», que
+// se entendía como un tiempo sin nada, y siempre hay imagen): la app calla (el DJ,
 // por su canal de la mesa).
 export const AUDIO_MEZCLA = "mezcla";
 export const AUDIO_VIDEO = "video";
@@ -56,8 +57,12 @@ export const AUDIO_NINGUNO = "ninguno";
 export const AUDIOS = [
   { clave: AUDIO_MEZCLA, texto: "Pista" },
   { clave: AUDIO_VIDEO, texto: "Del vídeo", corto: "Vídeo" },
-  { clave: AUDIO_NINGUNO, texto: "Nada" },
+  { clave: AUDIO_NINGUNO, texto: "DJ" },
 ];
+// Una sorpresa puede además dejar sonando la música del tiempo (v125.9):
+// unas fotos sin sonido no la cortan. Como «Sigue igual» en «Se ve».
+export const AUDIO_SIGUE = "sigue";
+export const AUDIOS_SORPRESA = [...AUDIOS.slice(0, 2), { clave: AUDIO_SIGUE, texto: "Sigue igual", corto: "Igual" }, AUDIOS[2]];
 // El Piloto automático no tiene «Del vídeo»: el Logo nunca suena (v113).
 export const AUDIOS_PILOTO = AUDIOS.filter((a) => a.clave !== AUDIO_VIDEO);
 
@@ -94,11 +99,15 @@ function imagenesDe(p, posibles, defecto, resto) {
   return defecto;
 }
 
+// Lo que suena cuando no puede sonar el vídeo: en un tiempo, su pista; en
+// una sorpresa, la música que ya sonaba.
+const sinSuVideo = (tipo) => (tipo === "sorpresa" ? AUDIO_SIGUE : AUDIO_MEZCLA);
+
 // «Del vídeo» solo si la principal enseña un vídeo; si no (se cambió la
-// principal), suena la pista. Lo guardado no se toca: si la principal
-// vuelve, vuelve «Del vídeo».
-const audioQueVale = (audio, imagenes, principal, posibles) =>
-  !esDe(posibles, audio) ? null : audio === AUDIO_VIDEO && imagenes[principal] !== IMAGEN_VIDEO ? AUDIO_MEZCLA : audio;
+// principal), `resto`. Lo guardado no se toca: si la principal vuelve,
+// vuelve «Del vídeo».
+const audioQueVale = (audio, imagenes, principal, posibles, resto) =>
+  !esDe(posibles, audio) ? null : audio === AUDIO_VIDEO && imagenes[principal] !== IMAGEN_VIDEO ? resto : audio;
 
 // ---------- Tiempos ----------
 
@@ -147,7 +156,7 @@ export function tiemposDe(evento) {
       rotulo: `${i + 1} · ${titulo}`,
       principal,
       imagenes,
-      audio: audioQueVale(p.audio, imagenes, principal, AUDIOS) || AUDIO_MEZCLA,
+      audio: audioQueVale(p.audio, imagenes, principal, AUDIOS, AUDIO_MEZCLA) || AUDIO_MEZCLA,
     };
   });
 }
@@ -172,8 +181,8 @@ function aplicar(actual, cambios, { imagenes = IMAGENES, audios = AUDIOS } = {})
   // el Piloto no traen sonido, y las demás pantallas no suenan.
   if (nuevo.audio === AUDIO_VIDEO && nuevo.imagenes[actual.principal] !== IMAGEN_VIDEO) {
     if ("audio" in cambios) return { programa: null, aviso: avisoDelVideo(actual.principal) };
-    nuevo.audio = AUDIO_MEZCLA;
-    return { programa: nuevo, aviso: `El audio pasa a «${textoDe(AUDIOS, AUDIO_MEZCLA)}»: la pantalla principal (la ${actual.principal}) ya no enseña un vídeo.` };
+    nuevo.audio = sinSuVideo(actual.tipo);
+    return { programa: nuevo, aviso: `El audio pasa a «${textoDe(AUDIOS_SORPRESA, nuevo.audio)}»: la pantalla principal (la ${actual.principal}) ya no enseña un vídeo.` };
   }
   return { programa: nuevo, aviso: "" };
 }
@@ -215,7 +224,7 @@ export function sorpresasDe(evento) {
         rotulo: b.titulo,
         principal,
         imagenes,
-        audio: audioQueVale(b.audio, imagenes, principal, AUDIOS) || (imagenes[principal] === IMAGEN_VIDEO ? AUDIO_VIDEO : AUDIO_MEZCLA),
+        audio: audioQueVale(b.audio, imagenes, principal, AUDIOS_SORPRESA, AUDIO_SIGUE) || (imagenes[principal] === IMAGEN_VIDEO ? AUDIO_VIDEO : AUDIO_SIGUE),
       };
     });
 }
@@ -241,7 +250,7 @@ export function cambiarBoton(lista, clave, cambios, principal = NUMEROS_PANTALLA
   const esPiloto = clave === VIDEO_REPOSO;
   const actual = esPiloto ? pilotoDe(evento) : sorpresasDe(evento).find((s) => s.clave === clave);
   if (!actual) return { lista, aviso: "" };
-  const { programa, aviso } = aplicar(actual, cambios, esPiloto ? { imagenes: null, audios: AUDIOS_PILOTO } : { imagenes: IMAGENES_SORPRESA });
+  const { programa, aviso } = aplicar(actual, cambios, esPiloto ? { imagenes: null, audios: AUDIOS_PILOTO } : { imagenes: IMAGENES_SORPRESA, audios: AUDIOS_SORPRESA });
   if (!programa) return { lista, aviso };
   return {
     lista: lista.map((b) => {
@@ -255,7 +264,7 @@ export function cambiarBoton(lista, clave, cambios, principal = NUMEROS_PANTALLA
 }
 
 // Cambiar la principal. { cambios, aviso }: el aviso cuenta dónde deja de
-// sonar «Del vídeo» (la nueva no enseña su vídeo; suena la pista).
+// sonar «Del vídeo» (la nueva no lo enseña).
 export function cambiarPrincipal(evento, n) {
   if (!NUMEROS_PANTALLA.includes(n) || n === pantallaPrincipalDe(evento)) return { cambios: null, aviso: "" };
   const con = { ...evento, pantallaPrincipal: n };
@@ -263,7 +272,7 @@ export function cambiarPrincipal(evento, n) {
   const despues = [...tiemposDe(con), ...sorpresasDe(con)];
   const pierden = despues.filter((p, i) => antes[i].audio === AUDIO_VIDEO && p.audio !== AUDIO_VIDEO).map((p) => `«${p.rotulo}»`);
   const aviso = pierden.length
-    ? `En ${pierden.length === 1 ? pierden[0] : `${pierden.slice(0, -1).join(", ")} y ${pierden.at(-1)}`} suena la pista: la pantalla ${n} no enseña el vídeo.`
+    ? `En ${pierden.length === 1 ? pierden[0] : `${pierden.slice(0, -1).join(", ")} y ${pierden.at(-1)}`} deja de sonar el vídeo: la pantalla ${n} no lo enseña.`
     : "";
   return { cambios: { pantallaPrincipal: n }, aviso };
 }
@@ -306,8 +315,11 @@ export function ordenarSorpresas(lista, claves) {
 // Lo que pone cada opción de «Se ve», según la pieza.
 export const imagenesPosibles = (pieza) => (pieza.tipo === "sorpresa" ? IMAGENES_SORPRESA : IMAGENES);
 export const textoImagen = (pieza, n) => textoDe(imagenesPosibles(pieza), pieza.imagenes[n]);
-// Suena en esa pantalla: solo la principal, y si no se eligió «Nada».
+// Suena en esa pantalla: solo la principal, y si no se eligió «DJ».
 export const suenaEn = (pieza, n) => n === pieza.principal && pieza.audio !== AUDIO_NINGUNO;
+
+// Lo que se puede elegir en «Se oye», según la pieza.
+export const audiosPosibles = (pieza) => (pieza.tipo === "sorpresa" ? AUDIOS_SORPRESA : pieza.tipo === "piloto" ? AUDIOS_PILOTO : AUDIOS);
 
 // Qué archivos pide en un ordenador: el vídeo (si alguna pantalla lo
 // enseña) y la pista (si suena una). El Piloto y las sorpresas cargan su
@@ -321,11 +333,16 @@ export const pideMezcla = (pieza) => pieza.audio === AUDIO_MEZCLA;
 // disponibles, se muestren o no»): así cualquiera puede hacer de otro
 // (lib/relevoPantallas.js) sin cargar nada con prisas.
 export function archivosDe(evento) {
-  return [...tiemposDe(evento), ...sorpresasDe(evento), pilotoDe(evento)].flatMap((pieza) => {
+  const dePiezas = [...tiemposDe(evento), ...sorpresasDe(evento), pilotoDe(evento)].flatMap((pieza) => {
     const nombre = pieza.tipo === "tiempo" ? pieza.rotulo : pieza.titulo;
     return [pideVideo(pieza) && { tipo: "video", clave: pieza.clave, nombre }, pideMezcla(pieza) && { tipo: "pista", clave: pieza.clave, nombre }].filter(Boolean);
   });
+  return [...dePiezas, { tipo: "pista", clave: CLAVE_CORTINILLA, nombre: "Cortinilla" }];
 }
+
+// La cortinilla (recuperada en la v125.9): una para todos los cambios de
+// tiempo, en el cajón de las pistas, con el nombre que ya tenía en «Audio».
+export const CLAVE_CORTINILLA = "cortinilla";
 
 // «la 1», «las 1 y 2», «las 1, 2 y 3».
 const cuales = (ns) => (ns.length === 1 ? `la ${ns[0]}` : `las ${ns.slice(0, -1).join(", ")} y ${ns.at(-1)}`);
@@ -334,7 +351,7 @@ const cuales = (ns) => (ns.length === 1 ? `la ${ns[0]}` : `las ${ns.slice(0, -1)
 // «Piloto en todas · Pista». Lo que se da por hecho (el Piloto, «Sigue
 // igual») no se nombra si hay algo más.
 export function resumen(pieza) {
-  const sonido = textoDe(AUDIOS, pieza.audio);
+  const sonido = textoDe(AUDIOS_SORPRESA, pieza.audio);
   if (pieza.tipo === "piloto") return `En todas · ${sonido}`;
   const posibles = imagenesPosibles(pieza);
   const callado = pieza.tipo === "sorpresa" ? IMAGEN_SIGUE : IMAGEN_PILOTO;

@@ -335,7 +335,7 @@ describe("la página de Música", () => {
     const boton = (texto) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
     // Plegada (v117, él): solo el título y la cuenta, hasta abrirla; «Abrir
     // la pantalla», fuera de lo plegado (v117.1, él).
-    expect(document.body.textContent).toContain("Archivos de este ordenador1/7");
+    expect(document.body.textContent).toContain("Archivos de este ordenador1/8");
     expect(document.body.textContent).not.toContain("logo.mp4");
     expect(document.body.querySelector("[data-abrir-pantalla]")).not.toBeNull();
     await act(async () => document.body.querySelector("[data-plegar-videos]").dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -731,10 +731,10 @@ describe("la página de Música", () => {
       { texto: "Cóctel", duracionMin: 30 },
     ];
     const vista = await mandoPorTiempos({ cronogramaBloques: bloques });
-    expect(de("[data-cuenta-archivos]").textContent).toBe("2/6");
+    expect(de("[data-cuenta-archivos]").textContent).toBe("2/7");
     await pulsar(de("[data-plegar-videos]"));
     // El vídeo de la Recepción solo lo enseña la 3; aquí, también.
-    expect([...document.body.querySelectorAll("[data-fila-archivo]")].map((f) => f.dataset.filaArchivo)).toEqual(["video-0", "pista-1", "video-fotos1", "video-fotos2", "video-logo", "pista-logo"]);
+    expect([...document.body.querySelectorAll("[data-fila-archivo]")].map((f) => f.dataset.filaArchivo)).toEqual(["video-0", "pista-1", "video-fotos1", "video-fotos2", "video-logo", "pista-logo", "pista-cortinilla"]);
     expect(de('[data-fila-archivo="pista-1"]').textContent).toContain("2 · Cóctel");
     expect(de('[data-fila-archivo="pista-1"]').textContent).toContain("mezcla-dj.mp3");
     expect(de('[data-fila-archivo="pista-1"] input').accept).toBe("audio/*");
@@ -744,7 +744,7 @@ describe("la página de Música", () => {
     await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Sí, eliminar"));
     expect(almacen.borrados).toEqual([["pista", "1"]]);
     expect(video.ordenes).toContainEqual(["recargar"]);
-    expect(de("[data-cuenta-archivos]").textContent).toBe("1/6");
+    expect(de("[data-cuenta-archivos]").textContent).toBe("1/7");
     vista.desmontar();
   });
 
@@ -755,10 +755,10 @@ describe("la página de Música", () => {
     const vista = await mandoPorTiempos();
     // Al aparecer una pantalla, el mando le pide además que cuente.
     const ordenes = () => video.ordenes.filter(([accion]) => accion !== "pedirEstado");
-    const pantalla = (aparato, numero, extra = {}) => ({ aparato, version: VERSION_APP, numero, propio: null, puestoDesde: 0, callada: false, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, hayPista: { 0: true, 1: true, 2: true, logo: true }, puedeSonar: true, sonido: false, muestra: "piloto", ...extra });
+    const pantalla = (aparato, numero, extra = {}) => ({ aparato, version: VERSION_APP, numero, propio: null, puestoDesde: 0, callada: false, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, hayPista: { 0: true, 1: true, 2: true, logo: true, cortinilla: true }, puedeSonar: true, sonido: false, muestra: "piloto", ...extra });
     await act(async () => {
       video.estado(pantalla("dos", 2));
-      video.estado(pantalla("tres", 3, { puedeSonar: false, hayPista: { logo: true } }));
+      video.estado(pantalla("tres", 3, { puedeSonar: false, hayPista: { logo: true, cortinilla: true } }));
     });
     // La de reserva sin su toque, avisada antes de que haga falta.
     expect(de("[data-avisos-pantallas]").textContent).toContain("La 3 no podría sonar si hiciera de la 1: tócala una vez");
@@ -790,6 +790,58 @@ describe("la página de Música", () => {
     expect(document.body.textContent).not.toContain("Dos pantallas son la 1");
     await pulsar(de('[data-devolver="1"]'));
     expect(ordenes()).toEqual([["devolver", { numero: 1, desde: expect.any(Number) }]]);
+    vista.desmontar();
+  });
+
+  // v125.9: las reglas del sonido, desde el mando y la Programación.
+  it("una sorpresa con «Sigue igual» manda la música que sigue; y con el DJ, el Piloto callado", async () => {
+    conCerrojos(true);
+    const bloques = [
+      { texto: "Cóctel", duracionMin: 30 },
+      { texto: "Baile", duracionMin: 140, programa: { clave: "1", imagenes: { 1: "piloto", 2: "piloto", 3: "piloto", 4: "piloto" }, audio: "ninguno" } },
+    ];
+    const botonesVideo = [{ clave: "logo", titulo: "Logo" }, { clave: "fotos1", titulo: "Fotos", audio: "sigue" }, { clave: "fotos2", titulo: "Karaoke" }];
+    const vista = await mandoPorTiempos({ cronogramaBloques: bloques, botonesVideo });
+    await act(async () => video.estado({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true, fotos1: true, fotos2: true }, hayPista: { 0: true, logo: true }, puedeSonar: true, sonido: true, muestra: "piloto" }));
+    const ultima = () => video.ordenes.filter(([accion]) => accion === "momento").at(-1)[1];
+    await pulsar(de('[data-pieza="tiempo:0"]'));
+    await pulsar(de('[data-pieza="sorpresa:fotos1"]'));
+    expect(ultima()).toMatchObject({ clave: "fotos1", audio: "mezcla", pistaDe: "0", alAcabar: { pistaDe: "0" } });
+    await pulsar(de('[data-pieza="tiempo:1"]'));
+    await pulsar(de('[data-pieza="sorpresa:fotos2"]'));
+    expect(ultima()).toMatchObject({ clave: "fotos2", audio: "video", alAcabar: { tipo: "piloto", audio: "ninguno" } });
+    await pulsar(de('[data-pieza="piloto:logo"]'));
+    expect(ultima()).toMatchObject({ tipo: "piloto", audio: "ninguno" });
+    vista.desmontar();
+  });
+
+  it("Programación → Cortinilla: cuánto destaca se guarda y suena; «Probar» dice por qué no si no puede", async () => {
+    conCerrojos(true);
+    const guardados = [];
+    let vista;
+    const Pagina = () => {
+      const [evento, setEvento] = useState({ ...data.evento, pantallaPrincipal: 1, botonesVideo: null, cortinillaRealce: 35 });
+      return <PaginaMusica data={{ ...data, evento, persistEvento: (e) => { guardados.push(e); setEvento(e); } }} />;
+    };
+    await act(async () => {
+      vista = montar(<Pagina />);
+    });
+    await soloMando();
+    await pulsar(de("[data-abrir-apariencia]") || de("[data-papel-cabecera]").nextElementSibling);
+    await pulsar(de("[data-ordenar-botones]"));
+    const grupo = de('[data-grupo-programacion="cortinilla"]');
+    expect(grupo.querySelector("[data-realce-puesto]").textContent).toBe("+35");
+    video.ordenes = [];
+    await pulsar(de("[data-probar-cortinilla]"));
+    expect(document.body.textContent).toContain("Ábrela en el ordenador de la tele");
+    await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Entendido"));
+    await act(async () => video.estado({ aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true }, hayPista: { cortinilla: true }, puedeSonar: true, sonido: true, muestra: "piloto" }));
+    await pulsar(de('[data-realce="1"]'));
+    expect(guardados.at(-1).cortinillaRealce).toBe(40);
+    expect(video.ordenes).toContainEqual(["cortinilla", 40]);
+    expect(de('[data-realce="1"]').disabled).toBe(true);
+    await pulsar(de("[data-probar-cortinilla]"));
+    expect(video.ordenes.filter(([a]) => a === "cortinilla")).toHaveLength(2);
     vista.desmontar();
   });
 

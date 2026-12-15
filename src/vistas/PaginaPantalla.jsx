@@ -49,13 +49,19 @@
 // momento, pone lo de ese puesto: su imagen y, si es la principal, la pista
 // por donde iba. La que pierde el puesto se calla, también si vuelve más
 // tarde, hasta que se le devuelve («devolver»).
+//
+// La cortinilla (v125.9, recuperada de «Audio»): en la principal, al pasar
+// al tiempo siguiente (conCortinilla, lib/mandoTiempos.js), mientras la
+// pista que sale baja y la que entra sube (volumenesDeCruce). Destaca sobre
+// la música lo que diga el evento; «Probar», en la Programación, la hace
+// sonar sola («cortinilla»).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos, leerTodasLasPistas } from "../lib/almacenPistas";
-import { planDePantalla } from "../lib/mandoTiempos";
+import { planDePantalla, conCortinilla } from "../lib/mandoTiempos";
 import { leerPuesto, guardarPuesto, puestoNormal, alRelevar, alDevolver, alOir, puntoDePista } from "../lib/relevoPantallas";
-import { pantallaPrincipalDe } from "../lib/programacion";
-import { porcentajeAVolumen } from "../lib/volumen";
+import { pantallaPrincipalDe, CLAVE_CORTINILLA } from "../lib/programacion";
+import { porcentajeAVolumen, porcentajeCortinilla, realceDe, volumenesDeCruce, duracionCruce } from "../lib/volumen";
 import { useMicroReceptor } from "../lib/useMicrofonoEvento";
 import { leerAjustesMicro, guardarAjustesMicro, normalizarAjustesMicro, factorBajada } from "../lib/ajustesMicro";
 import { VERSION_APP } from "../constants";
@@ -216,6 +222,10 @@ function Reproductor({ data }) {
   const pistaUrlsRef = useRef({});
   const pistaNombresRef = useRef({});
   const [pistasLeidas, setPistasLeidas] = useState({});
+  // La cortinilla (v125.9): su <audio>, cuándo arranca y cuánto destaca.
+  const cortinillaRef = useRef(null);
+  const esperaCortinillaRef = useRef(null);
+  const realceRef = useRef(null);
   // La voz del micrófono (v125.7): su <audio> y el sonido del navegador
   // que la sube nacen en el primer toque, con los demás.
   const microAudioRef = useRef(null);
@@ -278,6 +288,8 @@ function Reproductor({ data }) {
     if (ahora.callada) return false;
     if (momentoRef.current) {
       const p = miPlan(momentoRef.current);
+      // Con «Sigue igual», el vídeo que ya se veía sigue sonando (v125.9).
+      if (p?.sigue) return Boolean(ahora.puedeSonar) && p.sonido === "video" && clave === p.suenaDe;
       return Boolean(ahora.puedeSonar) && p?.sonido === "video" && clave === p.video;
     }
     return suenaEsta({ ...ahora, clave });
@@ -286,17 +298,19 @@ function Reproductor({ data }) {
   // ---------- Las pistas (v125.5, solo en la principal) ----------
   // El que entra sube mientras el que sale baja; al final, el que sale se
   // para. Lee el volumen en cada paso: si se toca a medio fundido, se nota.
-  const fundirPistas = useCallback((sale, entra) => {
+  // Con la cortinilla, las dos se apartan del centro y duran lo que ella
+  // (v125.9, lib/volumen.js: él lo dio por bueno de oído en «Audio»).
+  const fundirPistas = useCallback((sale, entra, cortinilla = false) => {
     clearInterval(fundidoPistaRef.current);
-    const pasos = Math.max(1, Math.round(FUNDIDO / PASO_FUNDIDO));
+    const pasos = Math.max(1, Math.round((cortinilla ? duracionCruce(cortinillaRef.current?.duration) : FUNDIDO) / PASO_FUNDIDO));
     const desde = sale ? sale.volume : 0;
     let paso = 0;
     fundidoPistaRef.current = setInterval(() => {
       paso += 1;
       const t = Math.min(1, paso / pasos);
       const objetivo = volumenPista(sonidoRef.current);
-      if (sale) sale.volume = Math.max(0, desde * (1 - t));
-      if (entra) entra.volume = objetivo * t;
+      if (sale) sale.volume = t >= 1 ? 0 : volumenesDeCruce(desde, t, cortinilla).saliente;
+      if (entra) entra.volume = t >= 1 ? objetivo : volumenesDeCruce(objetivo, t, cortinilla).entrante;
       if (t >= 1) {
         clearInterval(fundidoPistaRef.current);
         fundidoPistaRef.current = null;
@@ -307,12 +321,47 @@ function Reproductor({ data }) {
   useEffect(() => () => {
     clearInterval(fundidoPistaRef.current);
     clearTimeout(arranquePistaRef.current);
+    clearTimeout(esperaCortinillaRef.current);
   }, []);
+
+  // ---------- La cortinilla (v125.9) ----------
+  const realce = realceDe(evento);
+  useEffect(() => {
+    realceRef.current = realce;
+  }, [realce]);
+  const volumenCortinilla = () => {
+    const { silenciado: calla, volumen: v, bajada = 1 } = sonidoRef.current;
+    return calla ? 0 : porcentajeAVolumen(porcentajeCortinilla(v, realceRef.current)) * bajada;
+  };
+  // Puede sonar aquí: cargada, con su toque, y en la principal.
+  const hayCortinilla = () => {
+    const { numero: n, callada: calla, puedeSonar: puede } = sonidoRef.current;
+    const laPrincipal = momentoRef.current?.principal ?? pantallaPrincipalDe(evento);
+    return Boolean(cortinillaRef.current && pistaUrlsRef.current[CLAVE_CORTINILLA] && puede && !calla && n === laPrincipal);
+  };
+  const callarCortinilla = () => {
+    clearTimeout(esperaCortinillaRef.current);
+    cortinillaRef.current?.pause();
+  };
+  const sonarCortinilla = (a) => {
+    callarCortinilla();
+    const sonar = () => {
+      const el = cortinillaRef.current;
+      if (!el) return;
+      el.muted = false;
+      el.volume = volumenCortinilla();
+      el.currentTime = 0;
+      el.play()?.catch?.(() => {});
+    };
+    const espera = esperaHasta(a);
+    if (espera > 0) esperaCortinillaRef.current = setTimeout(sonar, espera);
+    else sonar();
+  };
 
   // Pone la pista `clave` (null: ninguna) a la hora `a`. La misma que ya
   // suena no se toca. `enMarcha`: si arranca o se queda en pausa.
   const ponerPista = useCallback(
-    (clave, a, { enMarcha = true } = {}) => {
+    (clave, a, { enMarcha = true, cortinilla = false } = {}) => {
       if (clave === pistaRef.current) return;
       clearTimeout(arranquePistaRef.current);
       const indiceSale = audioActivoRef.current;
@@ -333,7 +382,7 @@ function Reproductor({ data }) {
           audioActivoRef.current = 1 - indiceSale;
         }
         // La que sale baja y se para; si estaba en pausa, se queda así.
-        fundirPistas(sale && !sale.paused ? sale : null, entra && enMarcha ? entra : null);
+        fundirPistas(sale && !sale.paused ? sale : null, entra && enMarcha ? entra : null, cortinilla);
       };
       const espera = esperaHasta(a);
       if (espera > 0) arranquePistaRef.current = setTimeout(arrancar, espera);
@@ -370,6 +419,11 @@ function Reproductor({ data }) {
     urlsRef.current = nuevas;
     pistaUrlsRef.current = pistas;
     pistaNombresRef.current = nombres;
+    // La cortinilla, ya puesta: así se sabe cuánto dura al cruzar.
+    if (cortinillaRef.current) {
+      if (pistas[CLAVE_CORTINILLA]) cortinillaRef.current.src = pistas[CLAVE_CORTINILLA];
+      else cortinillaRef.current.removeAttribute("src");
+    }
     setPistasLeidas(Object.fromEntries(Object.keys(pistas).map((clave) => [clave, true])));
     setUrls(nuevas);
   }, []);
@@ -425,6 +479,7 @@ function Reproductor({ data }) {
     clearTimeout(arranqueRef.current);
     videos.current[visibleRef.current]?.pause();
     pistaActiva()?.pause();
+    callarCortinilla();
     setPausado(true);
   }, []);
   // Todas desde el mismo punto (`desde`, el de la pantalla que manda) y a
@@ -477,6 +532,7 @@ function Reproductor({ data }) {
     ajustarSonido(videos.current[visibleRef.current], suenaVideo(poniendoRef.current), { volumen, silenciado, bajada: bajadaMicro });
     const pista = pistaActiva();
     if (pista && !fundidoPistaRef.current) pista.volume = volumenPista({ volumen, silenciado, bajada: bajadaMicro });
+    if (cortinillaRef.current) cortinillaRef.current.volume = volumenCortinilla();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [numero, callada, elegida, puedeSonar, volumen, silenciado, momento, bajadaMicro]);
 
@@ -538,6 +594,16 @@ function Reproductor({ data }) {
             el.muted = false;
           });
       });
+      // La cortinilla (v125.9), igual: arranca callada y se para.
+      const corta = cortinillaRef.current;
+      if (corta?.getAttribute("src")) {
+        corta.muted = true;
+        corta
+          .play()
+          ?.then?.(() => corta.pause())
+          ?.catch?.(() => {})
+          ?.then?.(() => (corta.muted = false));
+      }
       // La voz del micrófono (v125.7): su <audio> y el sonido del
       // navegador que la sube, con el permiso de este toque.
       const voz = microAudioRef.current;
@@ -586,10 +652,13 @@ function Reproductor({ data }) {
   // el punto de su vídeo, si es el mismo que enseña la otra.
   // `seguir`: no es una orden nueva, sino otro puesto (v125.8): el vídeo que
   // ya se ve no vuelve a empezar.
-  const aplicarMomento = (m, a, { quieto = false, desde = null, seguir = false } = {}) => {
+  const aplicarMomento = (m, a, { quieto = false, desde = null, seguir = false, cortinilla = false } = {}) => {
     if (!m) return;
     const plan = miPlan(m);
     momentoRef.current = m;
+    const suenaCortinilla = cortinilla && hayCortinilla();
+    if (suenaCortinilla) sonarCortinilla(a);
+    else callarCortinilla();
     setMomento(m);
     if (m.tipo === "tiempo") {
       const t = { clave: m.clave, rotulo: m.rotulo, indice: m.indice ?? null, desde: m.desde ?? null };
@@ -619,7 +688,7 @@ function Reproductor({ data }) {
       const indice = plan.mesas && mesasRef.current.diapositivas ? limitarIndice(vuelta ? mesaDelTiempoRef.current.indice : 0, mesasRef.current.diapositivas.length) : null;
       aSuHora(a, () => setIndiceMesa(indice));
     }
-    ponerPista(plan.sonido === "pista" ? plan.pista : null, a, { enMarcha: !quieto });
+    ponerPista(plan.sonido === "pista" ? plan.pista : null, a, { enMarcha: !quieto, cortinilla: suenaCortinilla });
   };
   // ---------- El relevo (v125.8, lib/relevoPantallas.js) ----------
   // Otro número, o se calla, o vuelve a sonar: se hace ya lo de ese puesto,
@@ -650,6 +719,13 @@ function Reproductor({ data }) {
     if (nuevo.numero !== antes.numero || nuevo.callada !== antes.callada) tomarPuesto();
   };
   cambiarPuestoRef.current = cambiarPuesto;
+
+  // «Probar» en la Programación: sola, con lo que se acaba de elegir, sin
+  // esperar a que llegue guardado.
+  const probarCortinilla = (valor) => {
+    if (Number.isFinite(valor)) realceRef.current = valor;
+    if (hayCortinilla()) sonarCortinilla(null);
+  };
 
   // Una sorpresa que acaba: el Piloto automático aquí y, en las demás, lo
   // mismo (las que la enseñaban acaban a la vez; las de «Sigue igual», no).
@@ -791,7 +867,8 @@ function Reproductor({ data }) {
     rol: "pantalla",
     onOrden: ({ accion, valor, a, desde, estilo, clave } = {}) => {
       if (cuentaLaOrden(accion)) apuntarOrden(a);
-      if (accion === "momento") aplicarMomento(valor, a);
+      if (accion === "momento") aplicarMomento(valor, a, { cortinilla: conCortinilla(tiempoRef.current, valor) });
+      else if (accion === "cortinilla") probarCortinilla(valor);
       else if (accion === "finSorpresa") acabarSorpresa(valor, false);
       else if (accion === "relevo") cambiarPuesto(alRelevar(puestoRef.current, valor, aparato));
       else if (accion === "devolver") cambiarPuesto(alDevolver(puestoRef.current, valor || {}));
@@ -936,6 +1013,7 @@ function Reproductor({ data }) {
       {[0, 1].map((i) => (
         <audio key={`pista-${i}`} ref={(nodo) => (audios.current[i] = nodo)} preload="auto" data-pista-pantalla={i} />
       ))}
+      <audio ref={cortinillaRef} preload="auto" data-cortinilla-pantalla />
       {/* El micrófono de emergencia (v125.7): en la principal, ya con su
           toque (sin él, la voz no podría sonar y el mando lo creería). */}
       <audio ref={microAudioRef} data-micro-evento />

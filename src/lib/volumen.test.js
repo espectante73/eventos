@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { porcentajeAVolumen, volumenAPorcentaje, ajustarPorcentaje, PASO_VOLUMEN, duracionCruce, CRUCE_POR_DEFECTO, CRUCE_MINIMO, CRUCE_MAXIMO, volumenesDeCruce, porcentajeCortinilla, REALCE_CORTINILLA_POR_DEFECTO } from "./volumen";
+import { porcentajeAVolumen, volumenAPorcentaje, ajustarPorcentaje, PASO_VOLUMEN, duracionCruce, CRUCE_POR_DEFECTO, CRUCE_MINIMO, CRUCE_MAXIMO, volumenesDeCruce, porcentajeCortinilla, REALCE_CORTINILLA_POR_DEFECTO, realceDe, cambiarRealce } from "./volumen";
 
 describe("porcentajeAVolumen", () => {
   it("los extremos son exactos", () => {
@@ -166,5 +166,17 @@ describe("porcentajeCortinilla", () => {
   it("acota realces absurdos", () => {
     expect(porcentajeCortinilla(50, 999)).toBe(90);
     expect(porcentajeCortinilla(50, -999)).toBe(20);
+  });
+});
+
+describe("el realce guardado en el evento", () => {
+  it("el suyo, o el de fábrica; dentro de los topes", () => {
+    expect(realceDe({ cortinillaRealce: 35 })).toBe(35);
+    expect(realceDe({ cortinillaRealce: 0 })).toBe(0);
+    expect(realceDe({ cortinillaRealce: null })).toBe(REALCE_CORTINILLA_POR_DEFECTO);
+    expect(realceDe(null)).toBe(REALCE_CORTINILLA_POR_DEFECTO);
+    expect(cambiarRealce(35, 1)).toBe(40);
+    expect(cambiarRealce(40, 1)).toBe(40);
+    expect(cambiarRealce(-30, -1)).toBe(-30);
   });
 });

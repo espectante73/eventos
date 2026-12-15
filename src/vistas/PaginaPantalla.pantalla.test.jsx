@@ -894,3 +894,109 @@ describe("el relevo: que otra haga de la que falla", () => {
     vista.desmontar();
   });
 });
+
+// v125.9: las reglas del sonido (paso 3 de la reforma).
+describe("la cortinilla y la música que sigue", () => {
+  const piloto = { 1: "piloto", 2: "piloto", 3: "piloto", 4: "piloto" };
+  const evento = {
+    pantallaPrincipal: 1,
+    cortinillaRealce: 10,
+    cronogramaBloques: [
+      { texto: "Cóctel", duracionMin: 30, programa: { clave: "0", imagenes: piloto, audio: "mezcla" } },
+      { texto: "Cena", duracionMin: 60, programa: { clave: "1", imagenes: piloto, audio: "mezcla" } },
+      { texto: "Baile", duracionMin: 90, programa: { clave: "2", imagenes: piloto, audio: "ninguno" } },
+    ],
+    botonesVideo: [{ clave: "logo", titulo: "Logo" }, { clave: "fotos1", titulo: "Fotos", audio: "sigue" }, { clave: "fotos2", titulo: "Karaoke" }],
+  };
+  const { tiempos, sorpresas } = piezasDelMando(evento);
+  const [coctel, cena, baile] = tiempos.map((t) => momentoDe(t, evento));
+  const cortinilla = () => document.body.querySelector("[data-cortinilla-pantalla]");
+  const pistaDe = (datos) => [...document.body.querySelectorAll("[data-pista-pantalla]")].find((a) => a.getAttribute("src") === `blob:${datos}`);
+  const mandar = (valor) => act(async () => ordenes({ accion: "momento", valor }));
+  const esperar = (ms) => act(async () => new Promise((r) => setTimeout(r, ms)));
+  let sonadas;
+  beforeEach(() => {
+    sonadas = [];
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function () {
+      if (!this.muted) sonadas.push(this.getAttribute("src"));
+      return Promise.resolve();
+    });
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+  const suenaCortinilla = () => sonadas.filter((x) => x === "blob:C").length;
+
+  async function abrirCon(numero = 1) {
+    guardados = { ...conFotos, fotos2: { nombre: "k.mp4", datos: "K" } };
+    pistasGuardadas = { 0: { nombre: "a.mp3", datos: "P0" }, 1: { nombre: "b.mp3", datos: "P1" }, logo: { nombre: "l.mp3", datos: "PL" }, cortinilla: { nombre: "c.mp3", datos: "C" } };
+    localStorage.setItem("pantalla-evento-numero", String(numero));
+    const vista = await abrir({ evento });
+    await pulsar(document.body); // su toque
+    await act(async () => {});
+    return vista;
+  }
+
+  it("al pasar al tiempo siguiente, en la principal y por encima de la música; no al empezar, ni atrás, ni con el DJ", async () => {
+    const vista = await abrirCon();
+    await mandar(coctel);
+    expect(suenaCortinilla()).toBe(0);
+    await mandar(cena);
+    expect(suenaCortinilla()).toBe(1);
+    // La música, al 80; ella, al 90 (su realce: +10).
+    expect(cortinilla().volume).toBeCloseTo(0.9 ** 3, 2);
+    expect(cortinilla().volume).toBeGreaterThan(0.8 ** 3);
+    await mandar(coctel);
+    await mandar(baile);
+    expect(suenaCortinilla()).toBe(1);
+    expect(estados.at(-1)).toMatchObject({ suena: null, pista: null });
+    vista.desmontar();
+  });
+
+  it("las demás pantallas, ni al pasar de tiempo ni con «Probar»", async () => {
+    const vista = await abrirCon(2);
+    await mandar(coctel);
+    await mandar(cena);
+    await act(async () => ordenes({ accion: "cortinilla", valor: 10 }));
+    expect(suenaCortinilla()).toBe(0);
+    vista.desmontar();
+  });
+
+  it("«Probar»: suena sola, con lo que se acaba de elegir", async () => {
+    const vista = await abrirCon();
+    await act(async () => ordenes({ accion: "cortinilla", valor: -30 }));
+    expect(suenaCortinilla()).toBe(1);
+    expect(cortinilla().volume).toBeCloseTo(0.5 ** 3, 2);
+    vista.desmontar();
+  });
+
+  it("unas fotos con «Sigue igual»: la pista del tiempo no se corta, ni al acabar", async () => {
+    const vista = await abrirCon();
+    await mandar(coctel);
+    await esperar(1700);
+    const pista = pistaDe("P0");
+    const antes = pista.volume;
+    expect(antes).toBeGreaterThan(0);
+    await mandar(momentoDe(sorpresas[0], evento, { visto: coctel, tiempo: tiempos[0] }));
+    expect(visible().getAttribute("src")).toBe("blob:F1");
+    expect(estados.at(-1)).toMatchObject({ suena: "pista", pista: { clave: "0" } });
+    await act(async () => visible().dispatchEvent(new Event("ended")));
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    await esperar(1700);
+    expect(estados.at(-1)).toMatchObject({ suena: "pista", pista: { clave: "0" } });
+    expect(pista.volume).toBeCloseTo(antes);
+    vista.desmontar();
+  });
+
+  it("el karaoke con el DJ: se oye y, al acabar, el Logo vuelve sin su pista", async () => {
+    const vista = await abrirCon();
+    await mandar(baile);
+    await mandar(momentoDe(sorpresas[1], evento, { visto: baile, tiempo: tiempos[2] }));
+    expect(visible().getAttribute("src")).toBe("blob:K");
+    expect(estados.at(-1).suena).toBe("video");
+    await act(async () => visible().dispatchEvent(new Event("ended")));
+    expect(visible().getAttribute("src")).toBe("blob:LOGO");
+    expect(estados.at(-1)).toMatchObject({ suena: null, pista: null });
+    expect(pistaDe("PL")).toBeUndefined();
+    vista.desmontar();
+  });
+});

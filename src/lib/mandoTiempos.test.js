@@ -1,7 +1,7 @@
 // El mando por tiempos (v125.5): lo que hace cada pantalla, cómo se apunta
 // en Tiempo real y lo que enseña el mando.
 import { describe, it, expect } from "vitest";
-import { momentoDe, piezasDelMando, planDePantalla, marcasParaIr, horaDeTiempo, ordenAlMarcar, ordenAlDesmarcar, desdeDeTiempo, resumenMando, textoSuena, faltasDePieza, textoFaltaEn } from "./mandoTiempos";
+import { momentoDe, piezasDelMando, planDePantalla, marcasParaIr, horaDeTiempo, ordenAlMarcar, ordenAlDesmarcar, desdeDeTiempo, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, conCortinilla } from "./mandoTiempos";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
 import { MARGEN_ARRANQUE } from "./pantallas";
 
@@ -37,6 +37,57 @@ describe("la orden de cada pieza", () => {
   });
 });
 
+// v125.9 (hablado con él): una sorpresa sin sonido deja seguir la música, y
+// con el DJ la app calla también al acabar la sorpresa.
+describe("las reglas del sonido", () => {
+  const [acreditacion, coctel, , baile] = piezas.tiempos;
+  const fotos = { ...piezas.sorpresas[0], clave: "fotos", titulo: "Fotos", rotulo: "Fotos", audio: "sigue" };
+  const karaoke = piezas.sorpresas[0];
+
+  it("«Sigue igual»: la orden dice qué música sigue, también al acabar; la pantalla no la corta", () => {
+    const m = momentoDe(fotos, evento, { visto: momentoDe(acreditacion, evento), tiempo: acreditacion });
+    expect(m).toMatchObject({ audio: "mezcla", pistaDe: "0", alAcabar: { tipo: "piloto", audio: "mezcla", pistaDe: "0" } });
+    expect(planDePantalla(m, 1)).toMatchObject({ video: "fotos", bucle: false, sonido: "pista", pista: "0" });
+    expect(planDePantalla(m, 2)).toMatchObject({ video: "fotos", sonido: null, pista: null });
+    expect(planDePantalla(m.alAcabar, 1)).toMatchObject({ video: "logo", pista: "0" });
+  });
+
+  it("encima del Piloto, sigue la del Piloto; tras otra sorpresa con su sonido, la del tiempo; encadenadas, la misma", () => {
+    const piloto = momentoDe(piezas.piloto, evento, { tiempo: acreditacion });
+    expect(momentoDe(fotos, evento, { visto: piloto, tiempo: acreditacion }).pistaDe).toBe("logo");
+    expect(momentoDe(fotos, evento, { visto: momentoDe(karaoke, evento), tiempo: acreditacion }).pistaDe).toBe("0");
+    const primera = momentoDe(fotos, evento, { visto: piloto, tiempo: acreditacion });
+    expect(momentoDe({ ...fotos, clave: "mas" }, evento, { visto: primera, tiempo: acreditacion }).pistaDe).toBe("logo");
+    expect(momentoDe(fotos, evento)).toMatchObject({ audio: "ninguno", alAcabar: { audio: "mezcla" } });
+  });
+
+  it("sobre un tiempo que suena por su vídeo: sigue solo si la principal lo sigue viendo", () => {
+    const visto = momentoDe(coctel, evento);
+    const tapado = momentoDe(fotos, evento, { visto, tiempo: coctel });
+    expect(planDePantalla(tapado, 1)).toMatchObject({ video: "fotos", sonido: null });
+    const aLaVista = momentoDe({ ...fotos, imagenes: { 1: "sigue", 2: "video", 3: "video", 4: "video" } }, evento, { visto, tiempo: coctel });
+    expect(planDePantalla(aLaVista, 1)).toMatchObject({ sigue: true, sonido: "video", suenaDe: "1" });
+  });
+
+  it("con el DJ, el Piloto no suena: ni al acabar el karaoke ni si se toca; el karaoke, sí", () => {
+    const m = momentoDe(karaoke, evento, { visto: momentoDe(baile, evento), tiempo: baile });
+    expect(planDePantalla(m, 1).sonido).toBe("video");
+    expect(m.alAcabar.audio).toBe("ninguno");
+    expect(planDePantalla(momentoDe(piezas.piloto, evento, { tiempo: baile }), 1)).toMatchObject({ video: "logo", sonido: null });
+    expect(planDePantalla(momentoDe(fotos, evento, { visto: momentoDe(baile, evento), tiempo: baile }), 1).sonido).toBeNull();
+  });
+
+  it("la cortinilla: solo al pasar a un tiempo de después, y no si es del DJ", () => {
+    const en = (t) => ({ clave: t.clave, indice: t.indice });
+    expect(conCortinilla(en(acreditacion), momentoDe(coctel, evento))).toBe(true);
+    expect(conCortinilla(null, momentoDe(acreditacion, evento))).toBe(false);
+    expect(conCortinilla(en(coctel), momentoDe(acreditacion, evento))).toBe(false);
+    expect(conCortinilla(en(coctel), momentoDe(coctel, evento))).toBe(false);
+    expect(conCortinilla(en(coctel), momentoDe(baile, evento))).toBe(false);
+    expect(conCortinilla(en(coctel), momentoDe(karaoke, evento))).toBe(false);
+  });
+});
+
 describe("lo que hace cada pantalla", () => {
   const coctel = momentoDe(piezas.tiempos[1], evento);
   it("un tiempo: su vídeo en bucle donde toca; debajo de las mesas y del marcador, el Piloto", () => {
@@ -48,7 +99,7 @@ describe("lo que hace cada pantalla", () => {
     expect(planDePantalla(acreditacion, 1)).toMatchObject({ video: "logo", marcador: true, sonido: "pista", pista: "0" });
   });
 
-  it("solo suena la principal; «Nada» no suena", () => {
+  it("solo suena la principal; «DJ» no suena", () => {
     expect(planDePantalla(momentoDe({ ...piezas.tiempos[0], principal: 2 }), 1).sonido).toBeNull();
     expect(planDePantalla(momentoDe(piezas.tiempos[3]), 1).sonido).toBeNull();
   });
@@ -163,6 +214,11 @@ describe("lo que enseña el mando", () => {
     expect(textoSuena(conPista, piezas, 1)).toBe("Suena la 1: la pista de «1 · Acreditación», en bucle.");
     const sinPista = resumenMando({ a: { ...pantallas.a, momento: { tipo: "tiempo", clave: "0" }, suena: "pista" } }, piezas, 1);
     expect(textoSuena(sinPista, piezas, 1)).toBe("A la 1 le falta la pista de «1 · Acreditación»: no suena nada.");
+    // Con «Sigue igual», de quién es la música; con el DJ, que la app calla.
+    const sigue = resumenMando({ a: { ...pantallas.a, momento: { tipo: "sorpresa", clave: "karaoke", pistaDe: "0" }, suena: "pista", hayPista: { 0: true } } }, piezas, 1);
+    expect(textoSuena(sigue, piezas, 1)).toBe("Suena la 1: la pista de «1 · Acreditación», en bucle.");
+    const dj = resumenMando({ a: { ...pantallas.a, tiempo: { clave: "3", rotulo: "4 · Baile", indice: 3 }, momento: { tipo: "piloto", clave: "logo" }, suena: null } }, piezas, 1);
+    expect(textoSuena(dj, piezas, 1)).toBe("Suena el DJ: la app calla.");
     expect(textoSuena(resumenMando({ a: { ...pantallas.a, puedeSonar: false } }, piezas, 1), piezas, 1)).toContain("aún no puede sonar");
     expect(textoSuena(resumenMando({}, piezas, 2), piezas, 2)).toBe("La pantalla principal (la 2) no está abierta: no suena nada.");
   });

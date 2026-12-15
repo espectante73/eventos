@@ -154,10 +154,18 @@ export function volumenesDeCruce(amplitudObjetivo, avance, hayCortinilla = false
 export const REALCE_CORTINILLA_POR_DEFECTO = 15;
 export const REALCE_CORTINILLA_MINIMO = -30;
 export const REALCE_CORTINILLA_MAXIMO = 40;
+export const PASO_REALCE = 5;
+
+// El guardado en el evento, o el de fábrica. Y cambiarlo, sin pasarse.
+const acotarRealce = (r) => Math.min(REALCE_CORTINILLA_MAXIMO, Math.max(REALCE_CORTINILLA_MINIMO, r));
+export function realceDe(evento) {
+  const r = evento?.cortinillaRealce;
+  return r != null && Number.isFinite(Number(r)) ? acotarRealce(Number(r)) : REALCE_CORTINILLA_POR_DEFECTO;
+}
+export const cambiarRealce = (actual, pasos) => acotarRealce(actual + pasos * PASO_REALCE);
 
 export function porcentajeCortinilla(volumenMusica, realce) {
   const base = Math.min(100, Math.max(0, Number(volumenMusica) || 0));
   const r = Number.isFinite(Number(realce)) ? Number(realce) : REALCE_CORTINILLA_POR_DEFECTO;
-  const acotado = Math.min(REALCE_CORTINILLA_MAXIMO, Math.max(REALCE_CORTINILLA_MINIMO, r));
-  return Math.min(100, Math.max(0, base + acotado));
+  return Math.min(100, Math.max(0, base + acotarRealce(r)));
 }

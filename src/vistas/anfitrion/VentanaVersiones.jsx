@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "125.9",
+    cambios: [
+      "Las reglas del sonido (paso 3). Vuelve la cortinilla: suena en la pantalla principal al pasar al tiempo siguiente, mientras la música de antes baja y la nueva sube. No suena con las sorpresas, ni al volver atrás, ni si el tiempo que empieza es del DJ. Su archivo se carga con los demás, en «Archivos de este ordenador».",
+      "En Programación, «Cortinilla»: cuánto destaca sobre la música (se conserva tu +35), con − y +, y «Probar» para oírla. Si no puede sonar, dice por qué.",
+      "En «Se oye», «Nada» pasa a llamarse «DJ» (tú: «no hay un tiempo de nada»): la imagen sigue en pantalla y la app no suena. Y si en ese tiempo se pone una sorpresa, al acabar vuelve el Logo sin música: antes habría sonado encima del DJ.",
+      "Las sorpresas tienen además «Sigue igual»: unas fotos sin sonido salen en pantalla y la música que había sigue, sin cortarse ni empezar de nuevo. Es también lo que queda puesto si la principal deja de enseñar el vídeo de la sorpresa.",
+      "No hay botón «DJ» en el mando (tú): si toca, él baja en su mesa el canal de los vídeos y sube el suyo.",
+    ],
+  },
+  {
     version: "125.8",
     cambios: [
       "Los mismos archivos en todos los ordenadores (tú: «lo sensato es que estén todos los archivos en todos los lugares disponibles, se muestren o no»), paso 2.3. «Vídeos de este ordenador» pasa a «Archivos de este ordenador»: la lista entera, con los vídeos y las pistas de cada tiempo, las sorpresas y el Piloto, y su cuenta («12/14»). Es la misma sea cual sea su número.",

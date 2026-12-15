@@ -79,7 +79,7 @@ import { guardarVideo, borrarVideo, leerTodosLosVideos, guardarPista, borrarPist
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
 import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro } from "../../lib/temasMusica";
 import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, marcasParaIr, horaDeTiempo, desdeDeTiempo } from "../../lib/mandoTiempos";
-import { pantallaPrincipalDe, archivosDe } from "../../lib/programacion";
+import { pantallaPrincipalDe, archivosDe, CLAVE_CORTINILLA } from "../../lib/programacion";
 import { relevosDe, suplentesDe, sinToque, textoSinToque, notasSuplente, textoRelevo } from "../../lib/relevoPantallas";
 import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
 import { BOTON_MESAS, BOTON_MARCADOR, botonesVideo, videosDe, tituloBoton } from "../../lib/botonesVideo";
@@ -446,13 +446,34 @@ export function PanelVideo({
     // Un tiempo ya marcado (volver atrás, o a él tras una sorpresa), desde
     // su hora real: la misma que dice Tiempo real.
     const desde = pieza.tipo === "tiempo" ? desdeDeTiempo(evento, pieza.indice) : new Date().toISOString();
-    const momento = { ...momentoDe(pieza, evento), desde };
+    // Con lo que se ve y el tiempo de ahora: «Sigue igual» y el DJ (v125.9).
+    const tiempoDeAhora = piezas.tiempos.find((t) => t.clave === tiempoVisto?.clave) || null;
+    const momento = { ...momentoDe(pieza, evento, { visto: momentoVisto, tiempo: tiempoDeAhora }), desde };
     const tiempo = pieza.tipo === "tiempo" ? { clave: pieza.clave, rotulo: pieza.rotulo, indice: pieza.indice, desde } : null;
-    ajusteMomentoRef.current = { momento, tiempo, hasta: Date.now() + AJUSTE_MESA };
+    // Con una sorpresa, se sigue en el tiempo de antes, aunque las pantallas
+    // aún no lo hayan contado (tres toques seguidos).
+    ajusteMomentoRef.current = { momento, tiempo: tiempo || tiempoVisto, hasta: Date.now() + AJUSTE_MESA };
     ajusteMesaRef.current = null;
     repintar();
     enviarOrden("momento", momento, { a: horaDeArranque() });
     if (tiempo) apuntarTiempo(pieza.indice);
+  };
+
+  // La cortinilla, sola, por la principal (v125.9): para ajustarla de oído.
+  // `avisar`: con «Probar» dice por qué no suena; al tocar − o +, no.
+  const probarCortinilla = (realce, { avisar = true } = {}) => {
+    const p = rm.principal;
+    const motivo = !hayPantalla
+      ? ["La pantalla no está abierta", TEXTO_SIN_PANTALLA]
+      : !p || p.callada
+        ? ["No está la pantalla principal", `La cortinilla suena en la ${principal}: ábrela en su ordenador.`]
+        : !p.puedeSonar
+          ? [`La ${principal} aún no puede sonar`, "Toca esa pantalla una vez (por ejemplo, «Pantalla completa») y vuelve a probar."]
+          : p.hayPista && !p.hayPista[CLAVE_CORTINILLA]
+            ? ["Falta la cortinilla", `Cárgala en el ordenador de la pantalla ${principal}, en «Archivos de este ordenador».`]
+            : null;
+    if (!motivo) enviarOrden("cortinilla", realce);
+    else if (avisar) aviso(...motivo);
   };
 
   const avisos = [
@@ -538,6 +559,7 @@ export function PanelVideo({
       pistas={pistas}
       cargarPista={cargarPista}
       quitarPista={quitarPista}
+      probarCortinilla={probarCortinilla}
       desplazable={desplazable}
     />
   );

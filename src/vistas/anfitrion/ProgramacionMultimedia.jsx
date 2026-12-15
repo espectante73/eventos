@@ -9,6 +9,8 @@
 //   allí, no aquí: una sola lista (norma 1.2.7).
 // - Sorpresas: los vídeos sueltos; se añaden, renombran, ordenan y quitan.
 // - Piloto automático: el Logo, uno para todas las pantallas.
+// - Cortinilla (v125.9): la que suena al pasar de un tiempo al siguiente, y
+//   cuánto destaca sobre la música.
 // Cada fila, plegada, dice en una línea qué se ve, dónde y qué suena.
 // Abierta (una sola a la vez), PRIMERO LA PANTALLA (v125.2, él; boceto 3):
 // sus números en fila y, pegado debajo del elegido, su recuadro en color
@@ -20,7 +22,7 @@
 //
 // Este paso solo programa: el mando sigue como estaba hasta el siguiente.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Upload, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus, Check, X, Volume1, VolumeX } from "lucide-react";
+import { Upload, ChevronDown, ArrowUp, ArrowDown, GripVertical, Pencil, Plus, Check, X, Volume1, VolumeX, Play } from "lucide-react";
 import { BotonQuitar, TAMANO_BOTON_QUITAR } from "../../components/PreguntaSeguridad";
 import { MAX_TITULO_BOTON, botonesVideo, faltaSqlBotonesVideo, renombrarBoton, quitarBoton } from "../../lib/botonesVideo";
 import { NUMEROS_PANTALLA } from "../../lib/pantallas";
@@ -28,8 +30,8 @@ import { invertido, CON_SONIDO, SIN_SONIDO, SIN_SONIDO_VIVO, ALTAVOZ_VIVO, LETRA
 import {
   IMAGEN_VIDEO,
   AUDIO_VIDEO,
-  AUDIOS,
-  AUDIOS_PILOTO,
+  audiosPosibles,
+  CLAVE_CORTINILLA,
   tiemposDe,
   sorpresasDe,
   pilotoDe,
@@ -48,6 +50,7 @@ import {
   resumen,
 } from "../../lib/programacion";
 import { useOrdenArrastrable } from "../../lib/useOrdenArrastrable";
+import { realceDe, cambiarRealce } from "../../lib/volumen";
 import { useGuardarAlCerrar } from "../../lib/useGuardarAlCerrar";
 
 export const TEXTO_SIN_SQL_BOTONES = "Falta subir el SQL de la versión 120: hasta entonces, los cambios de las sorpresas no se guardan.";
@@ -150,6 +153,8 @@ export function ProgramacionMultimedia({
   pistas = {},
   cargarPista = async () => {},
   quitarPista = async () => {},
+  // Hacer sonar la cortinilla en la principal (PanelVideo, v125.9).
+  probarCortinilla = () => {},
   // Al quitar una sorpresa: su vídeo fuera de este ordenador y, si es la que
   // se ve, las pantallas al Logo (PanelVideo).
   alQuitarSorpresa = async () => {},
@@ -207,6 +212,16 @@ export function ProgramacionMultimedia({
     const r = cambiarPrincipal(evento, n);
     setAviso(r.aviso);
     if (r.cambios) persistEvento({ ...evento, ...r.cambios });
+  };
+
+  // Cuánto destaca la cortinilla: se guarda en el evento y suena al momento,
+  // que esto se ajusta de oído.
+  const realce = realceDe(evento);
+  const moverRealce = (pasos) => {
+    const nuevo = cambiarRealce(realce, pasos);
+    if (nuevo === realce) return;
+    persistEvento({ ...evento, cortinillaRealce: nuevo });
+    probarCortinilla(nuevo, { avisar: false });
   };
 
   // El arrastre de las sorpresas (lib/useOrdenArrastrable.js, el de «Mover
@@ -318,9 +333,8 @@ export function ProgramacionMultimedia({
       onQuitar: () => quitarVideo(pieza.clave),
       pal,
     });
-  const archivoAudio = (pieza, pal = NORMAL) =>
-    !esTactil &&
-    pideMezcla(pieza) &&
+  const archivoAudio = (pieza, pal = NORMAL) => !esTactil && pideMezcla(pieza) && archivoPista(pieza, pal);
+  const archivoPista = (pieza, pal = NORMAL) =>
     archivo({
       tipo: "audio",
       pieza,
@@ -365,10 +379,10 @@ export function ProgramacionMultimedia({
                 : { height: 58, borderRadius: 10, ...tecla(false), color: P.texto, transition: SUAVE }
             }
           >
-            <span className="flex items-baseline gap-1 whitespace-nowrap" style={{ lineHeight: 1 }}>
+            <span className="flex items-baseline gap-[3px] whitespace-nowrap" style={{ lineHeight: 1 }}>
               <span style={{ fontSize: M.etiqueta + 0.5, fontWeight: 600 }}>Pantalla</span>{" "}
               <span style={{ fontSize: M.texto + 3, fontWeight: 700 }}>{n}</span>
-              {suena && <Volume1 size={13} strokeWidth={2.6} aria-hidden style={{ alignSelf: "center", color: elegida ? (P.claro ? ALTAVOZ_VIVO : CON_SONIDO) : altavoz }} />}
+              {suena && <Volume1 size={11} strokeWidth={2.8} aria-hidden style={{ alignSelf: "center", color: elegida ? (P.claro ? ALTAVOZ_VIVO : CON_SONIDO) : altavoz }} />}
             </span>
             <span aria-hidden className="block" style={{ width: "78%", height: 1, margin: "5px 0 4px", background: elegida ? inv.oro : P.linea || P.tenue, opacity: elegida ? 0.55 : 1 }} />
             <span data-se-ve-pantalla className="truncate max-w-full" style={{ fontSize: M.etiqueta, fontWeight: 600, color: elegida ? inv.oro : NORMAL.letraTecla(false) }}>
@@ -416,7 +430,7 @@ export function ProgramacionMultimedia({
           <>
             {linea(
               "Se oye",
-              opciones(`audio-${pieza.clave}`, AUDIOS, pieza.audio, (v) => guardar({ audio: v }), INVERTIDA, (c) => c === AUDIO_VIDEO && pieza.imagenes[n] !== IMAGEN_VIDEO),
+              opciones(`audio-${pieza.clave}`, audiosPosibles(pieza), pieza.audio, (v) => guardar({ audio: v }), INVERTIDA, (c) => c === AUDIO_VIDEO && pieza.imagenes[n] !== IMAGEN_VIDEO),
               INVERTIDA
             )}
             {archivoAudio(pieza, INVERTIDA)}
@@ -566,8 +580,52 @@ export function ProgramacionMultimedia({
             El Cronograma aún no tiene pasos: cada uno será un tiempo.
           </p>
         ) : (
-          tiempos.map((t) => fila(t, porPantalla(t, (c) => guardarTiempo(t.indice, c))))
+          <>
+            {tiempos.map((t) => fila(t, porPantalla(t, (c) => guardarTiempo(t.indice, c))))}
+            <p className="px-1 pt-1" style={{ fontSize: M.texto - 1, color: P.tenue }}>
+              «DJ»: la imagen sigue y la app no suena; la música la pone él.
+            </p>
+          </>
         )
+      )}
+      {grupo(
+        "cortinilla",
+        "Cortinilla",
+        <>
+          {!esTactil && archivoPista({ clave: CLAVE_CORTINILLA, rotulo: "Cortinilla" })}
+          {linea(
+            "Destaca",
+            <div className="flex items-center gap-1.5">
+              {[-1, 1].map((paso) => (
+                <button
+                  key={paso}
+                  data-realce={paso}
+                  onClick={() => moverRealce(paso)}
+                  disabled={cambiarRealce(realce, paso) === realce}
+                  aria-label={paso < 0 ? "Que destaque menos" : "Que destaque más"}
+                  className="flex items-center justify-center"
+                  style={{ width: 44, height: 38, borderRadius: 10, ...tecla(false), color: P.texto, fontSize: M.texto + 5, fontWeight: 600, lineHeight: 1, order: paso < 0 ? 0 : 2, opacity: cambiarRealce(realce, paso) === realce ? 0.35 : 1 }}
+                >
+                  {paso < 0 ? "−" : "+"}
+                </button>
+              ))}
+              <span data-realce-puesto className="flex items-center justify-center" style={{ ...hueco, width: 52, height: 38, borderRadius: 10, color: P.texto, fontSize: M.texto, fontWeight: 600, order: 1 }}>
+                {realce > 0 ? `+${realce}` : realce}
+              </span>
+              <button
+                data-probar-cortinilla
+                onClick={() => probarCortinilla(realce)}
+                className="flex items-center justify-center gap-1.5 px-3"
+                style={{ height: 38, borderRadius: 10, ...tecla(false), color: P.texto, fontSize: M.texto, fontWeight: 600, order: 3 }}
+              >
+                <Play size={13} fill="currentColor" aria-hidden /> Probar
+              </button>
+            </div>
+          )}
+          <p className="px-1 pt-1" style={{ fontSize: M.texto - 1, color: P.tenue }}>
+            Suena en la principal al pasar al tiempo siguiente. Si el tiempo es del DJ, no.{esTactil ? " El archivo se carga en el ordenador." : ""}
+          </p>
+        </>
       )}
       {grupo(
         "sorpresas",
@@ -625,7 +683,7 @@ export function ProgramacionMultimedia({
             <>
               {linea("Nombre", <CampoNombre key={piloto.titulo} pieza={piloto} onRenombrar={(titulo) => guardarLista(renombrarBoton(lista, piloto.clave, titulo))} P={P} hueco={hueco} M={M} />)}
               {archivoVideo(piloto)}
-              {linea("Se oye", opciones("audio-piloto", AUDIOS_PILOTO, piloto.audio, (v) => guardarBoton(piloto.clave, { audio: v })))}
+              {linea("Se oye", opciones("audio-piloto", audiosPosibles(piloto), piloto.audio, (v) => guardarBoton(piloto.clave, { audio: v })))}
               {archivoAudio(piloto)}
               {notaArchivos(true)}
             </>

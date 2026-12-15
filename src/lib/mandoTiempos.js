@@ -16,7 +16,7 @@
 //   corrija si yo corrijo»).
 import { NUMEROS_PANTALLA, horaDeArranque } from "./pantallas";
 import { VIDEO_REPOSO } from "./ventanaMusica";
-import { IMAGEN_VIDEO, IMAGEN_MESAS, IMAGEN_MARCADOR, IMAGEN_SIGUE, AUDIO_MEZCLA, AUDIO_VIDEO, tiemposDe, pilotoDe, sorpresasDe } from "./programacion";
+import { IMAGEN_VIDEO, IMAGEN_MESAS, IMAGEN_MARCADOR, IMAGEN_SIGUE, AUDIO_MEZCLA, AUDIO_VIDEO, AUDIO_NINGUNO, AUDIO_SIGUE, tiemposDe, pilotoDe, sorpresasDe } from "./programacion";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
 import { turnoDeMarcas, horaDeReal, marcasAbiertas } from "./tiemposReales";
 import { laDelPuesto } from "./relevoPantallas";
@@ -34,14 +34,53 @@ const copiaDe = (pieza) => ({
   principal: pieza.principal,
 });
 
+// Con el DJ en un tiempo, el Piloto automático tampoco suena (v125.9): tras
+// el karaoke volvía el Logo con su pista, encima del DJ.
+const pilotoEn = (evento, tiempo) => {
+  const piloto = copiaDe(pilotoDe(evento));
+  return tiempo?.audio === AUDIO_NINGUNO ? { ...piloto, audio: AUDIO_NINGUNO } : piloto;
+};
+
+// Lo que está sonando debajo de una sorpresa: lo de la pieza que se ve (un
+// tiempo o el Piloto) o, si se ve otra sorpresa, lo que esa dejaba sonar; si
+// traía su propio sonido, lo del tiempo.
+function fondoDe(visto, tiempo) {
+  if (visto?.audio && (visto.tipo !== "sorpresa" || visto.pistaDe)) return { audio: visto.audio, de: visto.pistaDe ?? visto.clave };
+  return tiempo ? { audio: tiempo.audio, de: tiempo.clave } : null;
+}
+
 // Lo que se manda a las pantallas al tocar una pieza. La sorpresa lleva lo
-// que viene al acabar: el Piloto automático.
-export function momentoDe(pieza, evento = null) {
+// que viene al acabar: el Piloto automático. `visto`: el momento que se ve
+// al tocarla; `tiempo`: la pieza del tiempo en que se está. Con ellos se
+// resuelve aquí «Sigue igual» (v125.9): la orden dice ya QUÉ suena
+// (`pistaDe`: la pista o el vídeo de otra pieza), y así obedece igual la
+// pantalla que se abre después o la que releva a otra.
+export function momentoDe(pieza, evento = null, { visto = null, tiempo = null } = {}) {
   if (!pieza) return null;
+  if (pieza.tipo === "piloto") return pilotoEn(evento, tiempo);
   const momento = copiaDe(pieza);
-  if (pieza.tipo === "sorpresa") momento.alAcabar = copiaDe(pilotoDe(evento));
+  if (pieza.tipo !== "sorpresa") return momento;
+  momento.alAcabar = pilotoEn(evento, tiempo);
+  if (pieza.audio !== AUDIO_SIGUE) return momento;
+  const fondo = fondoDe(visto, tiempo);
+  momento.audio = AUDIO_NINGUNO;
+  if (fondo?.audio === AUDIO_MEZCLA) {
+    Object.assign(momento, { audio: AUDIO_MEZCLA, pistaDe: fondo.de });
+    // Y al acabar, la misma música: el Piloto no la cambia.
+    Object.assign(momento.alAcabar, { audio: AUDIO_MEZCLA, pistaDe: fondo.de });
+  } else if (fondo?.audio === AUDIO_VIDEO && pieza.imagenes[pieza.principal] === IMAGEN_SIGUE) {
+    // El sonido del vídeo del tiempo solo sigue si la principal lo sigue viendo.
+    Object.assign(momento, { audio: AUDIO_VIDEO, pistaDe: fondo.de });
+  }
   return momento;
 }
+
+// ¿Suena la cortinilla al recibir este momento? Al pasar a un tiempo de
+// después (v125.9, hablado con él): ni al empezar la noche, ni al volver
+// atrás (se está corrigiendo), ni al volver de una sorpresa al mismo tiempo,
+// ni si el nuevo es del DJ. `antes`: el tiempo en que se estaba.
+export const conCortinilla = (antes, momento) =>
+  momento?.tipo === "tiempo" && momento.audio !== AUDIO_NINGUNO && antes?.indice != null && momento.indice != null && momento.indice > antes.indice;
 
 // Las piezas del mando, en su orden: los tiempos, las sorpresas y el Piloto.
 export const piezasDelMando = (evento) => ({ tiempos: tiemposDe(evento), sorpresas: sorpresasDe(evento), piloto: pilotoDe(evento) });
@@ -53,8 +92,9 @@ export const piezasDelMando = (evento) => ({ tiempos: tiemposDe(evento), sorpres
 // - sigue: una sorpresa con «Sigue igual» aquí: no cambia lo que se ve.
 // - video: la clave del vídeo (el de la pieza o, debajo de las mesas, del
 //   marcador y del Piloto, el Piloto automático).
-// - sonido: solo en la principal: "pista" (la de la pieza, en bucle),
-//   "video" (el del vídeo que enseña) o null.
+// - sonido: solo en la principal: "pista" (la de la pieza o la de
+//   `pistaDe`, en bucle), "video" (el del vídeo que enseña) o null.
+// - suenaDe: de qué pieza es el sonido.
 // `callada`: otra hace de ella (lib/relevoPantallas.js): lo suyo, sin sonido.
 export function planDePantalla(momento, numero, { callada = false } = {}) {
   if (!momento) return null;
@@ -70,10 +110,11 @@ export function planDePantalla(momento, numero, { callada = false } = {}) {
     ? null
     : momento.audio === AUDIO_MEZCLA
       ? "pista"
-      : momento.audio === AUDIO_VIDEO && completo.video === momento.clave
+      : momento.audio === AUDIO_VIDEO && (completo.sigue ? Boolean(momento.pistaDe) : completo.video === momento.clave)
         ? "video"
         : null;
-  return { ...completo, sonido, pista: sonido === "pista" ? momento.clave : null };
+  const suenaDe = momento.pistaDe ?? momento.clave;
+  return { ...completo, sonido, suenaDe, pista: sonido === "pista" ? suenaDe : null };
 }
 
 // ---------- Tiempo real ----------
@@ -195,11 +236,15 @@ export function textoSuena(resumen, piezas, principal) {
   if (!p.puedeSonar) return `La ${principal} aún no puede sonar: toca esa pantalla una vez (por ejemplo, «Pantalla completa»).`;
   const m = resumen.momento;
   if (!m) return "Nada todavía: toca un tiempo.";
-  const pieza = [...piezas.tiempos, ...piezas.sorpresas, piezas.piloto].find((x) => x && x.tipo === m.tipo && x.clave === m.clave);
+  const todas = [...piezas.tiempos, ...piezas.sorpresas, piezas.piloto].filter(Boolean);
+  // De quién es el sonido: lo suyo o, si «Sigue igual», lo que ya sonaba.
+  const de = m.pistaDe ?? m.clave;
+  const pieza = m.pistaDe ? todas.find((x) => x.clave === de) : todas.find((x) => x.tipo === m.tipo && x.clave === de);
   const nombre = pieza ? pieza.rotulo : m.rotulo || "";
-  if (p.suena === "pista") return p.hayPista?.[m.clave] ? `Suena la ${principal}: la pista de «${nombre}», en bucle.` : `A la ${principal} le falta la pista de «${nombre}»: no suena nada.`;
+  if (p.suena === "pista") return p.hayPista?.[de] ? `Suena la ${principal}: la pista de «${nombre}», en bucle.` : `A la ${principal} le falta la pista de «${nombre}»: no suena nada.`;
   if (p.suena === "video") return `Suena la ${principal}: el sonido de «${pieza?.titulo || nombre}».`;
-  return `No suena nada: en «${nombre}» se eligió «Nada».`;
+  const delDj = pieza?.audio === AUDIO_NINGUNO || piezas.tiempos.find((t) => t.clave === resumen.tiempo?.clave)?.audio === AUDIO_NINGUNO;
+  return delDj ? "Suena el DJ: la app calla." : `No suena nada con «${nombre}».`;
 }
 
 // En qué pantallas abiertas falta lo que pide una pieza: el vídeo donde se

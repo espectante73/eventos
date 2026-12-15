@@ -429,11 +429,13 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    noche**: el ordenador más potente, el ÚNICO que suena. **Todos llevan
    los mismos archivos** (él): si uno falla, otro hace de él desde el mando
    (`lib/relevoPantallas.js`). El **Piloto automático**, uno para todas,
-   manda solo si lo programado falla o nadie ordena. El mando nunca finge: sin conexión, lo dice.
+   manda solo si lo programado falla o nadie ordena. «DJ» calla la app,
+   también el Piloto; sin botón en el mando: el DJ baja ese canal en su
+   mesa. El mando nunca finge: sin conexión, lo dice.
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo
 
-No se mueve porque no toca: no ofrecerlo como pendiente.
+No ofrecerlo como pendiente.
 
 - ✅ **Licencia**: privada, todos los derechos reservados (README). Cerrado.
 - **El mapa de la app sigue público** hasta que él lo retome: antes, él
@@ -453,7 +455,7 @@ abrir, que fallaría en silencio y parecería un fallo de la app.
 ⚠️ **WhatsApp guarda la miniatura de un enlace** la primera vez que
 alguien lo pega. Si se cambia la foto después, los enlaces ya
 compartidos siguen con la vieja un tiempo, y desde el código no se
-puede forzar. La ventana de Configuración ya lo avisa.
+puede forzar.
 
 ### 2.2 Ventanas de verdad del sistema (Novedades, Cronograma, Música, Lista)
 
@@ -529,4 +531,4 @@ volver al truco de pulsarlo desde el código: iOS 26.5 lo cerró.
 ### 2.10 "El tabulador no pasa por los botones"
 
 ⚠️ Es **Safari**, que de fábrica solo tabula campos de texto (Ajustes →
-Avanzado, u Opción+Tab). No es un fallo de la app.
+Avanzado, u Opción+Tab).
