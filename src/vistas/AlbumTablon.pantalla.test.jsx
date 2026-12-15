@@ -51,6 +51,14 @@ it("tocar una la abre en grande: «N de 5», flechas que paran en los extremos y
   vista.desmontar();
 });
 
+it("un invitado no puede quitar ni mover nada", () => {
+  const vista = montar(<VentanaAlbum album={ALBUM} evento={{}} onCerrar={() => {}} />);
+  vista.pulsar(document.body.querySelector('[data-foto-album="f1"]'));
+  expect(document.body.querySelector("[data-mover-foto]")).toBeNull();
+  expect(document.body.querySelector(".boton-quitar")).toBeNull();
+  vista.desmontar();
+});
+
 it("las flechas del teclado también pasan de foto", async () => {
   const vista = montar(<VentanaAlbum album={ALBUM} evento={{}} onCerrar={() => {}} />);
   vista.pulsar(document.body.querySelector('[data-foto-album="f1"]'));

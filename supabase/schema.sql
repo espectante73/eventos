@@ -607,7 +607,11 @@ CREATE TABLE public.fotos_fiesta (
     -- Solo las que añade el anfitrión al álbum (v127): el nombre y el peso
     -- del archivo en su ordenador, para no añadirla dos veces. Vacío, la
     -- subió un invitado.
-    "archivo" text
+    "archivo" text,
+    -- En qué apartado del álbum sale (v127.3): vacío, el de "deFamilia"; si
+    -- el anfitrión la cambió al revisarlo, el suyo. Aparte de "deFamilia",
+    -- que da nombre a la foto en el ZIP y sale en el tablón de su familia.
+    "albumFamilia" boolean
 );
 
 -- Confirmar que es quien dice para subir fotos (él, v68.1: «está claro
@@ -4683,8 +4687,9 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.anfitrion_anadir_foto_album(uuid, uuid, text, boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.anfitrion_anadir_foto_album(uuid, uuid, text, boolean) TO authenticated;
 
--- Y quitarla para siempre (v127): solo las suyas, nunca la de un invitado.
--- El archivo lo borra la app, después.
+-- Y quitar una del álbum (v127): la suya, para siempre; la de un invitado
+-- (v127.3) NUNCA se borra: solo deja de estar elegida. Los archivos los borra
+-- la app, después.
 CREATE FUNCTION public.anfitrion_quitar_foto_album(p_token uuid, p_id uuid) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
@@ -4694,12 +4699,34 @@ begin
     return false;
   end if;
   delete from fotos_fiesta f where f.id = p_id and f."archivo" is not null;
+  if found then
+    return true;
+  end if;
+  update fotos_fiesta f set "elegida" = false, "albumFamilia" = null where f.id = p_id and f."elegida";
   return found;
 end;
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.anfitrion_quitar_foto_album(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.anfitrion_quitar_foto_album(uuid, uuid) TO authenticated;
+
+-- Cambiarla de apartado al revisar el álbum (v127.3): con las de familia o
+-- en «Momentos».
+CREATE FUNCTION public.anfitrion_mover_foto_album(p_token uuid, p_id uuid, p_de_familia boolean) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    return false;
+  end if;
+  update fotos_fiesta f set "albumFamilia" = coalesce(p_de_familia, false) where f.id = p_id and f."elegida";
+  return found;
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.anfitrion_mover_foto_album(uuid, uuid, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_mover_foto_album(uuid, uuid, boolean) TO authenticated;
 
 -- El álbum en el tablón (v111, él: «solo los que tienen email pueden ver el
 -- álbum»): SOLO con su enlace personal (la clave de su ficha, como
@@ -4732,8 +4759,8 @@ begin
   return jsonb_build_object(
     'pase', v_pase,
     'fotos', coalesce((
-      select jsonb_agg(jsonb_build_object('id', f.id, 'ruta', f."ruta", 'deFamilia', coalesce(f."deFamilia", false))
-        order by coalesce(f."deFamilia", false) desc, f."creadaEn")
+      select jsonb_agg(jsonb_build_object('id', f.id, 'ruta', f."ruta", 'deFamilia', coalesce(f."albumFamilia", f."deFamilia", false))
+        order by coalesce(f."albumFamilia", f."deFamilia", false) desc, f."creadaEn")
       from fotos_fiesta f
       where f."elegida" and f."subida" and not f."quitada"
     ), '[]'::jsonb)

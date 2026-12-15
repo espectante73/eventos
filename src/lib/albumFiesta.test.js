@@ -15,7 +15,10 @@ import {
   fotosTuyas,
   fotosDeInvitados,
   anadirTuyas,
-  quitarTuya,
+  quitarDelAlbum,
+  preguntaQuitar,
+  vaConLasDeFamilia,
+  albumDeRevision,
   destinatariosAlbum,
   pendientesAlbum,
   cupoDeHoy,
@@ -167,13 +170,36 @@ describe("las tuyas: las que añade el anfitrión", () => {
     expect(m.hecho.subidas).toEqual([]);
   });
 
-  it("eliminar: primero la base; si falla, los archivos no se tocan", async () => {
+  it("quitar: primero la base; si falla, los archivos no se tocan", async () => {
     const borradas = [];
     const borrar = async (r) => borradas.push(...r);
-    expect((await quitarTuya({ foto: suya, quitar: async () => false, borrar })).aviso).toMatch(/No se pudo eliminar/);
+    expect((await quitarDelAlbum({ foto: suya, quitar: async () => false, borrar })).aviso).toMatch(/No se pudo quitar/);
     expect(borradas).toEqual([]);
-    expect(await quitarTuya({ foto: suya, quitar: async (id) => id === "t", borrar })).toEqual({ aviso: "" });
+    expect(await quitarDelAlbum({ foto: suya, quitar: async (id) => id === "t", borrar })).toEqual({ aviso: "" });
     expect(borradas).toEqual([rutaOriginal("t"), rutaMedio("t"), rutaMini("t")]);
+  });
+
+  it("quitar la de un invitado: solo sus dos copias pequeñas, nunca la suya, y la pregunta lo dice", async () => {
+    const borradas = [];
+    await quitarDelAlbum({ foto: FOTOS[2], quitar: async () => true, borrar: async (r) => borradas.push(...r) });
+    expect(borradas).toEqual([rutaMedio("c"), rutaMini("c")]);
+    expect(borradas).not.toContain(FOTOS[2].ruta);
+    expect(preguntaQuitar(FOTOS[2]).texto).toContain("no se borra");
+    expect(preguntaQuitar(FOTOS[2]).rotulo).toBeUndefined();
+    expect(preguntaQuitar(suya).rotulo).toBe("Sí, eliminar");
+  });
+
+  // v127.3: el apartado, aparte de la marca del invitado. Con ella cambiaría
+  // el nombre de la foto en el ZIP, y el ya descargado no se reconocería.
+  it("revisar: manda el apartado del anfitrión, y el nombre del ZIP no cambia", () => {
+    expect([{ deFamilia: true }, { deFamilia: true, albumFamilia: false }, { albumFamilia: true }, { deFamilia: false, albumFamilia: null }].map(vaConLasDeFamilia)).toEqual([true, false, true, false]);
+    expect(nombresDescargaFotosFiesta([{ ...FOTOS[2], albumFamilia: false }])).toEqual(nombresDescargaFotosFiesta([FOTOS[2]]));
+  });
+
+  it("revisar: las elegidas, por su hora, con sus enlaces; la que no los tiene no sale", () => {
+    const enlaces = Object.fromEntries(["c", "t"].flatMap((id) => [rutaMini(id), rutaMedio(id)]).map((r) => [r, `URL:${r}`]));
+    const album = albumDeRevision([suya, ...FOTOS, { ...FOTOS[0], id: "z", elegida: true }], { ...enlaces, "fiesta/c.jpg": "URL:original" });
+    expect(album.fotos.map((f) => [f.id, f.deFamilia, f.original])).toEqual([["c", true, "URL:original"], ["t", false, undefined]]);
   });
 });
 

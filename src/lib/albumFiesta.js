@@ -162,13 +162,26 @@ export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, 
   return { anadidas, fallidas, ilegibles };
 }
 
-// Quita una tuya para siempre: primero de la base (deja de verse) y después
-// sus archivos. Devuelve { aviso }.
-export async function quitarTuya({ foto, quitar, borrar }) {
-  if (!(await quitar(foto.id))) return { aviso: "No se pudo eliminar la foto. Vuelve a intentarlo." };
-  await borrar([rutaOriginal(foto.id), rutaMedio(foto.id), rutaMini(foto.id)]);
+// Quita una foto del álbum: primero en la base (deja de verse) y después sus
+// archivos. Una tuya se borra para siempre; la de un invitado solo sale (sus
+// dos copias pequeñas) y se puede volver a elegir: la suya no se toca.
+// Devuelve { aviso }.
+export async function quitarDelAlbum({ foto, quitar, borrar }) {
+  if (!(await quitar(foto.id))) return { aviso: "No se pudo quitar la foto. Vuelve a intentarlo." };
+  await borrar([...(esTuya(foto) ? [rutaOriginal(foto.id)] : []), rutaMedio(foto.id), rutaMini(foto.id)]);
   return { aviso: "" };
 }
+
+// La pregunta antes de quitarla, la misma en «Tuyas» y al revisar el álbum.
+export const preguntaQuitar = (foto) =>
+  esTuya(foto)
+    ? { titulo: "¿Eliminar esta foto?", texto: "Sale del álbum y se borra para siempre de la app. La que tienes en tu móvil o en tu ordenador no se toca.", rotulo: "Sí, eliminar" }
+    : { titulo: "¿Quitar esta foto del álbum?", texto: "Es de un invitado: no se borra, y puedes volver a elegirla con su nombre del ZIP." };
+
+// En qué apartado sale (v127.3): donde la puso el anfitrión al revisarlo o,
+// si no la movió, donde la marcó quien la subió. Va aparte de `deFamilia`
+// porque esa marca da nombre a la foto en el ZIP y sale en su tablón.
+export const vaConLasDeFamilia = (foto) => Boolean(foto?.albumFamilia ?? foto?.deFamilia);
 
 // Escribe el álbum: las copias pequeñas de las que entran, la marca en la
 // base y, al final, borra las copias de las que salen. `quitarOtras`: las de
@@ -234,6 +247,18 @@ export async function firmarRutasAlbum(pase, rutas, { url = import.meta.env.VITE
   }
 }
 
+// Cada foto con sus enlaces; la que no los tiene, no sale.
+const conEnlaces = (fotos, enlaces) =>
+  fotos
+    .map((f) => ({ id: f.id, deFamilia: vaConLasDeFamilia(f), mini: enlaces[rutaMini(f.id)], medio: enlaces[rutaMedio(f.id)], original: enlaces[f.ruta] }))
+    .filter((f) => f.mini && f.medio);
+
+// El mismo álbum para revisarlo antes de abrirlo (v127.3, él: «editar el
+// álbum antes de mostrarlo»): las elegidas, en el orden en que las da
+// tablon_album, con los enlaces que pide el anfitrión.
+export const elegidasEnOrden = (fotos) => (fotos || []).filter((f) => f.elegida).sort((a, b) => new Date(a.creadaEn) - new Date(b.creadaEn));
+export const albumDeRevision = (fotos, enlaces) => ({ fotos: conEnlaces(elegidasEnOrden(fotos), enlaces) });
+
 // El álbum para el tablón: null si no lo puede ver (sin enlace personal,
 // sin email, cerrado o vacío). Cada foto: { id, deFamilia, mini, medio, original }.
 export async function leerAlbum(supabase, { token, clave, respuesta }, firmar = firmarRutasAlbum) {
@@ -241,9 +266,7 @@ export async function leerAlbum(supabase, { token, clave, respuesta }, firmar = 
   const { data, error } = await supabase.rpc("tablon_album", { p_token: token, p_clave: clave, p_respuesta: respuesta });
   if (error || !data?.pase || !data.fotos?.length) return null;
   const enlaces = await firmar(data.pase, data.fotos.flatMap((f) => [rutaMini(f.id), rutaMedio(f.id), f.ruta]));
-  const fotos = data.fotos
-    .map((f) => ({ id: f.id, deFamilia: Boolean(f.deFamilia), mini: enlaces[rutaMini(f.id)], medio: enlaces[rutaMedio(f.id)], original: enlaces[f.ruta] }))
-    .filter((f) => f.mini && f.medio);
+  const fotos = conEnlaces(data.fotos, enlaces);
   return fotos.length ? { fotos, leidoEn: Date.now() } : null;
 }
 

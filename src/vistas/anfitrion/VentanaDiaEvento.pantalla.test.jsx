@@ -310,6 +310,38 @@ it("las tuyas: cuentan en «Elegidas», no en las de los invitados, y su papeler
   cajon.mockRestore();
 });
 
+it("«Ver» el álbum: sin elegidas no se puede; sin el SQL de la v127.3, mover lo dice", async () => {
+  const cajon = vi.spyOn(supabase.storage, "from").mockReturnValue({ createSignedUrls: async (rutas) => ({ data: rutas.map((path) => ({ path, signedUrl: `u:${path}` })) }), remove: async () => ({}) });
+  const ver = () => document.body.querySelector("[data-revisar-album]");
+  const vacio = montar(<VentanaDiaEvento data={{ evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: async () => [{ ...DE_INVITADO, elegida: false }] }} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(ver().disabled).toBe(true);
+  vacio.desmontar();
+
+  const movidas = [];
+  let lista = [DE_INVITADO];
+  const data = { evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: async () => lista, moverFotoAlbum: async (id, f) => Boolean(movidas.push([id, f])) };
+  for (const conSql of [false, true]) {
+    lista = [conSql ? { ...DE_INVITADO, albumFamilia: null } : DE_INVITADO];
+    const vista = montar(<VentanaDiaEvento data={{ ...data }} onCerrar={() => {}} />);
+    await act(async () => {});
+    vista.pulsar(ver());
+    await act(async () => {});
+    vista.pulsar(document.body.querySelector("[data-foto-album]"));
+    vista.pulsar(boton("A Familia"));
+    await act(async () => {});
+    if (conSql) {
+      expect(movidas).toEqual([["1", true]]);
+      expect(boton("A Momentos")).toBeTruthy();
+    } else {
+      expect(movidas).toEqual([]);
+      expect(document.body.textContent).toContain("Falta subir el SQL de la versión 127.3.");
+    }
+    vista.desmontar();
+  }
+  cajon.mockRestore();
+});
+
 // v111.1: el email del álbum, uno a cada persona con email y su enlace.
 // Desde la v124 hay dos «Enviar» (el de opinión y fotos, arriba).
 const enviarAlbum = () => document.body.querySelector('[data-enviar="album"]');

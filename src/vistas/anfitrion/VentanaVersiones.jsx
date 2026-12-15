@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "127.3",
+    cambios: [
+      "Revisar el álbum antes de abrirlo. En «Día del evento», «Revisar el álbum» → «Ver» lo enseña tal como lo verán los invitados. Toca una foto para quitarla o cambiarla de sitio («A Familia» / «A Momentos»): al quitarla se pasa a la siguiente (con el SQL de esta versión).",
+      "Quitar una foto de un invitado no la borra: sale del álbum y sigue en el ZIP. Una tuya sí se borra, y la pregunta lo avisa.",
+    ],
+  },
+  {
     version: "127.2",
     cambios: [
       "Arreglado: en «Tuyas», con muchas fotos las miniaturas salían aplastadas unas sobre otras. Ahora se ven enteras, la lista se desliza y, si ensanchas la ventana, caben más por fila.",

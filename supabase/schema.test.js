@@ -278,7 +278,13 @@ describe("las fotos de la fiesta", () => {
     for (const f of ["anfitrion_anadir_foto_album", "anfitrion_quitar_foto_album"])
       expect(cuerpoDe(f)).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
     expect(cuerpoDe("anfitrion_anadir_foto_album")).toContain("from storage.objects o where o.bucket_id = 'fotos-fiesta' and o.name = v_ruta");
-    expect(cuerpoDe("anfitrion_quitar_foto_album")).toContain('where f.id = p_id and f."archivo" is not null;');
+    expect(cuerpoDe("anfitrion_quitar_foto_album")).toContain('delete from fotos_fiesta f where f.id = p_id and f."archivo" is not null;');
+    expect(cuerpoDe("anfitrion_quitar_foto_album").match(/delete from/g)).toHaveLength(1);
+    // El apartado que elige el anfitrión (v127.3) no toca la marca del invitado.
+    expect(a).toContain(`'deFamilia', coalesce(f."albumFamilia", f."deFamilia", false)`);
+    expect(cuerpoDe("anfitrion_mover_foto_album")).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
+    expect(cuerpoDe("anfitrion_mover_foto_album")).not.toContain('"deFamilia"');
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_mover_foto_album(uuid, uuid, boolean) FROM PUBLIC, anon;");
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_anadir_foto_album(uuid, uuid, text, boolean) FROM PUBLIC, anon;");
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_quitar_foto_album(uuid, uuid) FROM PUBLIC, anon;");
   });

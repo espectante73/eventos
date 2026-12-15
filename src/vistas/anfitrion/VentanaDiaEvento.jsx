@@ -26,7 +26,8 @@
 // día y sin partir familias; la primera tanda sale al pulsar y las demás,
 // solas, una por día a las 10:00 (la lista de espera, en la base).
 // v127 (él): las que arrastra y no son del ZIP son suyas: se preguntan y se
-// añaden sin quitar ninguna; debajo, «Tuyas», para eliminar alguna.
+// añaden sin quitar ninguna; debajo, «Tuyas», para eliminar alguna. v127.3
+// (él): «Ver» lo abre como lo verán los invitados, para revisarlo antes.
 //
 // «Email de opinión y fotos» (v124, él: «la encuesta y las fotos entren por
 // un email»): la misma fila que el del álbum (FilaEmailEnTandas), con las
@@ -36,7 +37,7 @@
 // ventana. Y lo de imprimir (tarjetas QR, de acomodación y sobres) se
 // fue a Acomodación (ImprimirAcomodacion.jsx): se prepara antes del día.
 import { useEffect, useRef, useState } from "react";
-import { DoorOpen, DoorClosed, Camera, CameraOff, Download, MessageSquareText, Timer, Images, ImagePlus, Mail } from "lucide-react";
+import { DoorOpen, DoorClosed, Camera, CameraOff, Download, MessageSquareText, Timer, Images, ImagePlus, Mail, Eye } from "lucide-react";
 import { C, OP, T, conAlfa, inputStyle } from "../../theme";
 import { VentanaFlotante, ModalFlotante } from "../../components/VentanaFlotante";
 import { Boton, EnlaceTexto } from "../../components/Boton";
@@ -53,7 +54,7 @@ import {
   prepararAlbum,
   textoAlbumPreparado,
   anadirTuyas,
-  quitarTuya,
+  quitarDelAlbum,
   fotosTuyas,
   fotosDeInvitados,
   CAMPO_PLANTILLA_ALBUM,
@@ -79,6 +80,7 @@ import { TIPO_EMAIL_OPINION, CAMPO_PLANTILLA_OPINION, asuntoOpinion, htmlOpinion
 import { enlaceDeMuestra } from "../../lib/emailsEnTandas";
 import { VentanaOpiniones } from "./VentanaOpiniones";
 import { FotosTuyas } from "./FotosTuyas";
+import { VentanaRevisarAlbum } from "./VentanaRevisarAlbum";
 import { useSeccion } from "../../lib/useSeccion";
 import { contarTablon } from "../../lib/entradasTablon";
 import { cuentaMarcas } from "../../lib/tiemposReales";
@@ -316,7 +318,7 @@ function FilaEmailEnTandas({ fila, data, cfg, modoPruebas, preguntar, activo = t
 // Multimedia → Vídeo, donde está el «Marcador» de la tele (v115.2).
 // `abrirTiempoReal`: abre la ventana «Tiempo real» (también de la barra).
 export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoReal }) {
-  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum, anotarFotoAlbum, quitarFotoAlbum } = data;
+  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum, anotarFotoAlbum, quitarFotoAlbum, moverFotoAlbum } = data;
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
 
   // La acreditación (él, v70.8): las llegadas y el marcador grande, que
@@ -491,11 +493,29 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
         }),
     });
   };
-  const eliminarTuya = async (foto) => {
-    const { aviso } = await quitarTuya({ foto, quitar: quitarFotoAlbum, borrar: borrarDelCajon });
-    if (aviso) preguntar({ titulo: "No se pudo", texto: aviso, soloAviso: true });
-    else setFotos((antes) => (antes || []).filter((f) => f.id !== foto.id));
+  // Quitar una (en «Tuyas» o al revisar el álbum): la tuya desaparece; la de
+  // un invitado deja de estar elegida. Y cambiarla de apartado. Las dos
+  // últimas necesitan el SQL de la v127.3.
+  const [revisando, setRevisando] = useState(false);
+  const FALTA_SQL_REVISAR = { aviso: "Falta subir el SQL de la versión 127.3." };
+  const quitar = async (foto) => {
+    if (!foto.archivo && !("albumFamilia" in foto)) return FALTA_SQL_REVISAR;
+    const r = await quitarDelAlbum({ foto, quitar: quitarFotoAlbum, borrar: borrarDelCajon });
+    if (!r.aviso) setFotos((antes) => (antes || []).flatMap((f) => (f.id !== foto.id ? [f] : f.archivo ? [] : [{ ...f, elegida: false, albumFamilia: null }])));
+    return r;
   };
+  const mover = async (foto, deFamilia) => {
+    if (!("albumFamilia" in foto)) return FALTA_SQL_REVISAR;
+    if (!(await moverFotoAlbum(foto.id, deFamilia))) return { aviso: "No se pudo cambiar de sitio. Vuelve a intentarlo." };
+    setFotos((antes) => (antes || []).map((f) => (f.id === foto.id ? { ...f, albumFamilia: deFamilia } : f)));
+    return { aviso: "" };
+  };
+  const eliminarTuya = async (foto) => {
+    const { aviso } = await quitar(foto);
+    if (aviso) preguntar({ titulo: "No se pudo", texto: aviso, soloAviso: true });
+  };
+  // Las filas de debajo de «Elegidas»: una más abajo si está «Tuyas».
+  const filaVer = tuyas.length ? 15 : 14;
   const soltarEnAlbum = (e) => {
     e.preventDefault();
     setEncima(false);
@@ -678,13 +698,23 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
               </div>
             )}
             {!sinSqlAlbum && (
-              <FilaAbrirCerrar fila={tuyas.length ? 15 : 14} abierta={albumAbierto} Icono={Images} IconoCerrada={Images} rotulo="Álbum" estados={["abierto", "cerrado"]} onAlternar={alternarAlbum}>
+              <>
+                <CeldaTexto fila={filaVer} Icono={Eye} titulo={<b>Revisar el álbum</b>}>
+                  {elegidas ? "Como lo verán los invitados: quita fotos o cámbialas de sitio." : "Elige antes alguna foto."}
+                </CeldaTexto>
+                <Boton onClick={() => setRevisando(true)} disabled={!elegidas || Boolean(avance)} className={CELDA_BOTON} style={{ gridRow: filaVer }} data-revisar-album>
+                  Ver
+                </Boton>
+              </>
+            )}
+            {!sinSqlAlbum && (
+              <FilaAbrirCerrar fila={filaVer + 1} abierta={albumAbierto} Icono={Images} IconoCerrada={Images} rotulo="Álbum" estados={["abierto", "cerrado"]} onAlternar={alternarAlbum}>
                 {albumAbierto ? "Dejar de permitir verlo en el tablón." : "Permitir verlo en el tablón a quien tiene email."}
               </FilaAbrirCerrar>
             )}
             {!sinSqlAlbum && (
               <FilaEmailEnTandas
-                fila={tuyas.length ? 16 : 15}
+                fila={filaVer + 2}
                 data={data}
                 modoPruebas={modoPruebas}
                 preguntar={preguntar}
@@ -716,6 +746,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
           onCerrar={() => setVerOpiniones(false)}
         />
       )}
+      {revisando && fotos && <VentanaRevisarAlbum fotos={fotos} evento={evento} onQuitar={quitar} onMover={mover} onCerrar={() => setRevisando(false)} />}
       {ventanaPregunta}
     </VentanaFlotante>
   );

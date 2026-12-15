@@ -10,7 +10,7 @@ import { SeccionPlegable } from "../../components/SeccionPlegable";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { supabase } from "../../supabaseClient";
 import { CUBO_FOTOS_FIESTA } from "../../lib/fotosFiesta";
-import { rutaMini } from "../../lib/albumFiesta";
+import { rutaMini, preguntaQuitar } from "../../lib/albumFiesta";
 
 const SEGUNDOS_ENLACE = 3600;
 // Cuatro por fila en el móvil; más, si la ventana se ensancha.
@@ -50,7 +50,7 @@ function Cuadricula({ fotos, onQuitar }) {
               <BotonQuitar
                 borrar
                 titulo={`Eliminar la foto tuya ${i + 1}`}
-                pregunta={{ titulo: "¿Eliminar esta foto?", texto: "Sale del álbum y se borra para siempre de la app. La de tu ordenador no se toca.", rotulo: "Sí, eliminar" }}
+                pregunta={preguntaQuitar(f)}
                 onClick={() => onQuitar(f)}
               />
             </div>

@@ -1076,8 +1076,10 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     },
     [rol]
   );
-  // Las tuyas (v127): apunta una ya subida, o quita una para siempre (el
-  // archivo lo borra quien llama, lib/albumFiesta.js). Devuelven si se hizo.
+  // Las tuyas (v127): apunta una ya subida. Y de cualquiera del álbum
+  // (v127.3): quitarla (la tuya, para siempre; la de un invitado solo sale;
+  // los archivos los borra quien llama, lib/albumFiesta.js) o cambiarla de
+  // apartado. Devuelven si se hizo.
   const anotarFotoAlbum = useCallback(
     async ({ id, archivo, deFamilia }) => {
       const { data, error } = await supabase.rpc("anfitrion_anadir_foto_album", { p_token: rol, p_id: id, p_archivo: archivo, p_de_familia: deFamilia });
@@ -1088,6 +1090,14 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
   const quitarFotoAlbum = useCallback(
     async (id) => {
       const { data, error } = await supabase.rpc("anfitrion_quitar_foto_album", { p_token: rol, p_id: id });
+      return !error && data === true;
+    },
+    [rol]
+  );
+
+  const moverFotoAlbum = useCallback(
+    async (id, deFamilia) => {
+      const { data, error } = await supabase.rpc("anfitrion_mover_foto_album", { p_token: rol, p_id: id, p_de_familia: deFamilia });
       return !error && data === true;
     },
     [rol]
@@ -1900,6 +1910,7 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     elegirAlbum,
     anotarFotoAlbum,
     quitarFotoAlbum,
+    moverFotoAlbum,
     enviarEmailTanda,
     recargarAvisosEnviados,
     programarEmails,
