@@ -3,13 +3,12 @@
 // «Abrir la pantalla»), se arrastra allí y se pulsa «Pantalla completa».
 //
 // El logo, en bucle, es el reposo: lo que se ve mientras no se pone otra
-// cosa. «Fotos 1» y «Fotos 2» se ven una vez y, al terminar, vuelve solo
-// al logo. Cada cambio, con un fundido.
+// cosa. Cada cambio, con un fundido.
 //
 // Varias pantallas con un solo mando (v113, lib/pantallas.js): cada una
 // con su número, elegido aquí y guardado en este ordenador; todas arrancan
-// a la vez. En silencio, salvo la que el mando elige para el sonido, y
-// solo si esta ha tenido un toque (sin él, el navegador no deja sonar).
+// a la vez. En silencio, salvo la principal, y solo si ha tenido un toque
+// (sin él, el navegador no deja sonar).
 // Pausa, reanudar y volumen (v113.2), también desde el mando.
 //
 // La llamada a las mesas (v114, lib/llamadaMesas.js): una diapositiva por
@@ -17,11 +16,9 @@
 // Las pasa el mando y todas cambian a la vez. Solo con la cuenta del
 // anfitrión (los nombres y las mesas son suyos); debajo, el Logo en bucle.
 //
-// El marcador de la entrada (v115, lib/marcadorPantalla.js, él: «si tengo
-// 3 pantallas que solo en una se pueda ver el marcador, las demás el
-// logo»): en la pantalla que elige el mando; las demás, el Logo. Se quita
-// solo al marcar «Cóctel» en Tiempo real. La que se abre después aprende
-// de las demás en cuál va. También solo con la cuenta del anfitrión.
+// El marcador de la entrada (v115, lib/marcadorPantalla.js): donde lo pone
+// la Programación. La que se abre después aprende de las demás su estilo.
+// También solo con la cuenta del anfitrión.
 //
 // Ponerse al día (v122.4, lib/pantallas.js, hayQueCopiar): una orden que
 // se pierde no se repite; la pantalla que oye a otra que ha visto más
@@ -37,8 +34,7 @@
 // suena: el sonido del vídeo o la pista de la pieza, en bucle, con su
 // propio par de <audio> que se funden. Cada pista sigue donde se dejó. Una
 // sorpresa, al acabar, pasa al Piloto automático y lo cuenta a las demás
-// («finSorpresa»). Las órdenes de antes (poner, mesas, marcador, sonido)
-// siguen valiendo: las usan los mandos de solo «Mesas» o «Marcador».
+// («finSorpresa»).
 //
 // La principal es también la del micrófono de emergencia (v125.7, antes
 // en «Audio»): mientras se habla, baja todo lo suyo, vídeo y pista. Y la
@@ -73,18 +69,16 @@ import { useMicroReceptor } from "../lib/useMicrofonoEvento";
 import { leerAjustesMicro, guardarAjustesMicro, normalizarAjustesMicro, factorBajada } from "../lib/ajustesMicro";
 import { VERSION_APP } from "../constants";
 import { anunciarVersionTele } from "../lib/versionTele";
-import { cogerCerrojoPantalla, VIDEO_REPOSO, despuesDe } from "../lib/ventanaMusica";
+import { cogerCerrojoPantalla, VIDEO_REPOSO } from "../lib/ventanaMusica";
 import {
   NUMEROS_PANTALLA,
   siguienteLibre,
   apuntarEstado,
   vigentes,
   esperaHasta,
-  suenaEsta,
   VOLUMEN_PANTALLA,
   cuentaLaOrden,
   hayQueCopiar,
-  puntoAlQueIr,
   posicionAhora,
   APUNTAR_TRAS,
   alCambiarNumeroPantalla,
@@ -93,7 +87,7 @@ import {
 import { diapositivasMesas, tituloDiapositiva, limitarIndice } from "../lib/llamadaMesas";
 import { DiapositivaMesa } from "./DiapositivaMesa";
 import { MarcadorEntrada } from "./MarcadorEntrada";
-import { estiloValido, marcadorTerminado } from "../lib/marcadorPantalla";
+import { estiloValido } from "../lib/marcadorPantalla";
 import { PantallaCargando } from "../components/PantallaCargando";
 import { useSesionSiempreViva } from "../lib/sesionViva";
 import { Boton } from "../components/Boton";
@@ -198,9 +192,7 @@ function Reproductor({ data }) {
   const [otras, setOtras] = useState({});
   const otrasRef = useRef({});
   otrasRef.current = otras;
-  // El sonido: qué pantalla eligió el mando (por defecto, ninguna) y si
-  // esta ya ha tenido su toque.
-  const [elegida, setElegida] = useState(null);
+  // ¿Ha tenido ya su toque? Sin él, el navegador no la deja sonar.
   const [puedeSonar, setPuedeSonar] = useState(false);
   // Lo que el mando maneja como en Audio (v113.2).
   const [volumen, setVolumen] = useState(VOLUMEN_PANTALLA);
@@ -209,7 +201,7 @@ function Reproductor({ data }) {
   // Mientras suena el micrófono, todo baja a esta parte (1: nada).
   const [bajadaMicro, setBajadaMicro] = useState(1);
   const sonidoRef = useRef({});
-  sonidoRef.current = { numero, callada, elegida, puedeSonar, volumen, silenciado, pausado, conMarcador: false, bajada: bajadaMicro };
+  sonidoRef.current = { numero, callada, puedeSonar, volumen, silenciado, pausado, conMarcador: false, bajada: bajadaMicro };
   const arranqueRef = useRef(null);
   // Cuántas órdenes ha visto y cuántas están a punto de verse (v122.4,
   // lib/pantallas.js, hayQueCopiar).
@@ -217,7 +209,7 @@ function Reproductor({ data }) {
   const pendientesRef = useRef(0);
   // El mando por tiempos (v125.5): lo que se ve ahora (un tiempo, una
   // sorpresa o el Piloto) y el tiempo en que se está, aunque haya una
-  // sorpresa encima. null: aún nada (o una orden de las de antes).
+  // sorpresa encima. null: aún nada, el Logo quieto.
   const [momento, setMomento] = useState(null);
   const momentoRef = useRef(null);
   const [tiempo, setTiempo] = useState(null);
@@ -279,24 +271,27 @@ function Reproductor({ data }) {
   }, []);
   useEffect(() => () => clearTimeout(mesaRef.current), []);
 
-  // El marcador: en qué pantalla (null: ninguna) y con qué estilo. Lo dice
-  // el mando o, en una recién abierta, lo que cuentan las demás.
-  const [marcador, setMarcador] = useState({ en: null, estilo: estiloValido() });
-  const marcadorConocidoRef = useRef(false);
-  const terminado = marcadorTerminado(evento);
+  // El estilo del marcador: lo dice el mando o, en una recién abierta, lo
+  // que cuentan las demás. En qué pantalla sale, la Programación.
+  const [estiloMarcador, setEstiloMarcador] = useState(estiloValido());
+  const estiloConocidoRef = useRef(false);
+  const ponerEstilo = (estilo) => {
+    estiloConocidoRef.current = true;
+    setEstiloMarcador(estiloValido(estilo));
+  };
   // La principal: la que dice el momento o, sin él, la Programación.
   const esPrincipal = numero != null && !callada && numero === (momento?.principal ?? pantallaPrincipalDe(evento));
   const cortada = cortadaYa({ sinRed, esPrincipal, enSorpresa: momento?.tipo === "sorpresa" && poniendo === momento.clave, pausado });
   sonidoRef.current.cortada = cortada;
   // Lo de esta pantalla en el momento de ahora (lib/mandoTiempos.js).
   const plan = planDePantalla(momento, numero, { callada, sinRed: cortada });
-  const conMarcador = Boolean(esAnfitrion) && (Boolean(plan?.marcador) || (!cortada && !terminado && marcador.en != null && marcador.en === numero));
+  const conMarcador = Boolean(esAnfitrion && plan?.marcador);
   sonidoRef.current.conMarcador = conMarcador;
   // Una vez visto, se queda montado para fundirse al quitarlo.
   const marcadorVistoRef = useRef(false);
   if (conMarcador) marcadorVistoRef.current = true;
-  const marcadorRef = useRef(marcador);
-  marcadorRef.current = marcador;
+  const estiloMarcadorRef = useRef(estiloMarcador);
+  estiloMarcadorRef.current = estiloMarcador;
 
   // Lo de esta pantalla en un momento, con su puesto de ahora mismo.
   const miPlan = (m) =>
@@ -306,18 +301,11 @@ function Reproductor({ data }) {
       falta: (clave) => !urlsRef.current[clave] || rotosRef.current.includes(clave),
       piloto: pilotoDe(evento),
     });
-  // ¿Suena el vídeo `clave` aquí? Con el mando por tiempos, lo dice el plan
-  // de esta pantalla; con las órdenes de antes, la elegida (suenaEsta).
+  // ¿Suena el vídeo `clave` aquí? Lo dice el plan de esta pantalla. Con
+  // «Sigue igual», el vídeo que ya se veía sigue sonando (v125.9).
   const suenaVideo = (clave) => {
-    const ahora = sonidoRef.current;
-    if (ahora.callada) return false;
-    if (momentoRef.current) {
-      const p = miPlan(momentoRef.current);
-      // Con «Sigue igual», el vídeo que ya se veía sigue sonando (v125.9).
-      if (p?.sigue) return Boolean(ahora.puedeSonar) && p.sonido === "video" && clave === p.suenaDe;
-      return Boolean(ahora.puedeSonar) && p?.sonido === "video" && clave === p.video;
-    }
-    return suenaEsta({ ...ahora, clave });
+    const p = miPlan(momentoRef.current);
+    return Boolean(sonidoRef.current.puedeSonar) && p?.sonido === "video" && clave === (p.sigue ? p.suenaDe : p.video);
   };
 
   // ---------- Las pistas (v125.5, solo en la principal) ----------
@@ -422,15 +410,18 @@ function Reproductor({ data }) {
     setRotos(claves);
   };
 
-  // Lee los vídeos guardados. No se liberan las URL viejas al recargar:
-  // la que se está viendo dejaría de verse. Se liberan al cerrar.
+  // Lee los vídeos guardados, y dice si los ha podido leer. No se liberan
+  // las URL viejas al recargar: la que se está viendo dejaría de verse. Se
+  // liberan al cerrar.
   const cargar = useCallback(async () => {
     let nuevas = {};
+    let leidos = true;
     try {
       const guardados = await leerTodosLosVideos();
       for (const [clave, v] of Object.entries(guardados)) nuevas[clave] = URL.createObjectURL(v.datos);
     } catch {
       nuevas = {};
+      leidos = false;
     }
     // Las pistas de cada pieza (v125.5): solo suenan en la principal, pero
     // cada una cuenta cuáles tiene, para que el mando diga lo que falta.
@@ -457,6 +448,7 @@ function Reproductor({ data }) {
     }
     setPistasLeidas(Object.fromEntries(Object.keys(pistas).map((clave) => [clave, true])));
     setUrls(nuevas);
+    return leidos;
   }, []);
   useEffect(() => {
     cargar();
@@ -566,7 +558,7 @@ function Reproductor({ data }) {
     if (pista && !fundidoPistaRef.current) pista.volume = volumenPista({ volumen, silenciado, bajada: bajadaMicro });
     if (cortinillaRef.current) cortinillaRef.current.volume = volumenCortinilla();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [numero, callada, elegida, puedeSonar, volumen, silenciado, momento, bajadaMicro]);
+  }, [numero, callada, puedeSonar, volumen, silenciado, momento, bajadaMicro]);
 
   // Adelantar o atrasar la pista que suena (v125.7). Solo la principal
   // tiene pista: en las demás no hace nada.
@@ -697,8 +689,6 @@ function Reproductor({ data }) {
       tiempoRef.current = t;
       setTiempo(t);
     }
-    // El marcador de las órdenes de antes, fuera: ahora lo dice el plan.
-    setMarcador((mk) => (mk.en == null ? mk : { ...mk, en: null }));
     if (!plan.sigue) {
       const clave = plan.video;
       // Un tiempo con el vídeo que ya se ve (el Piloto, casi siempre) sigue
@@ -770,18 +760,33 @@ function Reproductor({ data }) {
     if (avisar) enviarOrdenRef.current?.("finSorpresa", clave);
   };
   // ---------- El Piloto automático, de reserva (v126.1) ----------
-  // Un vídeo dañado o congelado: en su lugar, el Piloto (miPlan ya lo sabe,
-  // por `rotos`). Una sorpresa que falla en la principal acaba en todas: es
-  // la que suena. El del propio Piloto no tiene reserva.
+  // Un vídeo dañado o congelado: en su lugar, el Piloto. El del propio
+  // Piloto no tiene reserva.
   const fallaVideo = (clave) => {
     if (!clave || clave === VIDEO_REPOSO || rotosRef.current.includes(clave)) return;
     apuntarRotos([...rotosRef.current, clave]);
+    seguirSin(clave);
+  };
+  // Sin el vídeo que se ve: el Piloto aquí, y las demás, igual (miPlan ya
+  // sabe que falta). Una sorpresa, en la principal, acaba en todas: es la
+  // que suena.
+  const seguirSin = (clave) => {
     const m = momentoRef.current;
-    const laQueSuena = sonidoRef.current.numero === m?.principal && !sonidoRef.current.callada;
+    if (!m) return;
+    const laQueSuena = sonidoRef.current.numero === m.principal && !sonidoRef.current.callada;
     if (laQueSuena && m.alAcabar && m.clave === clave) acabarSorpresa(clave, true);
-    // Con «Sigue igual», el de debajo; o uno suelto, de los mandos de antes.
-    else if (!m || miPlan(m).sigue) poner(VIDEO_REPOSO, null);
+    // Con «Sigue igual», el de debajo.
+    else if (miPlan(m).sigue) poner(VIDEO_REPOSO, null);
     else aplicarMomento(m, null, { seguir: true });
+  };
+  // Los archivos de este ordenador han cambiado. Si se ha quitado el vídeo
+  // que se está viendo, el Piloto en su lugar (v126.3: antes se iban todas
+  // las pantallas al Logo y se perdía el tiempo en que se estaba). Si no se
+  // han podido leer, nada: no es que falte.
+  const recargar = async () => {
+    const leidos = await cargar();
+    const clave = poniendoRef.current;
+    if (leidos && clave && clave !== VIDEO_REPOSO && !urlsRef.current[clave]) seguirSin(clave);
   };
   const fallaVideoRef = useRef(fallaVideo);
   fallaVideoRef.current = fallaVideo;
@@ -798,20 +803,14 @@ function Reproductor({ data }) {
   // de vídeo ni de música: solo se le va el marcador, al dibujar.
   const cambiaLaRed = () => {
     const m = momentoRef.current;
-    if (esPrincipal) return;
+    if (esPrincipal || !m) return;
     if (cortada) {
-      if (m) aplicarMomento(m, null, { seguir: true });
-      else {
-        aSuHora(null, () => setIndiceMesa(null));
-        if (poniendoRef.current && poniendoRef.current !== VIDEO_REPOSO) poner(VIDEO_REPOSO, null);
-      }
+      aplicarMomento(m, null, { seguir: true });
       return;
     }
-    // Lo que ve la principal ya se copió al oírla (hayQueCopiar). Con las
-    // órdenes de antes no queda nada guardado: se copia a la primera que hable.
-    if (!m) turnoRef.current = -1;
-    const suyo = m && miPlan(m);
-    const igual = suyo && Object.values(vigentes(otrasRef.current)).find((o) => o.momento?.clave === m.clave && o.poniendo === suyo.video);
+    // Lo que ve la principal ya se copió al oírla (hayQueCopiar).
+    const suyo = miPlan(m);
+    const igual = Object.values(vigentes(otrasRef.current)).find((o) => o.momento?.clave === m.clave && o.poniendo === suyo.video);
     seguirA(igual || null, Boolean(igual?.pausado));
   };
   const cortadaRef = useRef(false);
@@ -821,14 +820,6 @@ function Reproductor({ data }) {
     cambiaLaRed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cortada]);
-
-  // Una orden de las de antes (un vídeo suelto): fuera el momento.
-  const olvidarMomento = () => {
-    if (!momentoRef.current) return;
-    momentoRef.current = null;
-    setMomento(null);
-    ponerPista(null, null);
-  };
 
   // Para el mando: quién es, qué se ve y por dónde va, qué hay cargado y
   // el sonido.
@@ -852,9 +843,8 @@ function Reproductor({ data }) {
       // Los que tiene cargados (v120): el mando da por que falta el que
       // no está, también uno añadido después.
       hay: Object.fromEntries(Object.keys(urlsRef.current).map((clave) => [clave, true])),
-      // La que suena: con el mando por tiempos, la principal; con el de
-      // antes, la elegida.
-      sonido: ahora.numero != null && !ahora.callada && (m ? ahora.numero === principal : ahora.elegida === ahora.numero),
+      // La que suena: la principal, desde el primer tiempo.
+      sonido: Boolean(m) && !ahora.callada && ahora.numero === principal,
       puedeSonar: ahora.puedeSonar,
       pausado: ahora.pausado,
       posicion: numeroFinito(el?.currentTime),
@@ -866,12 +856,11 @@ function Reproductor({ data }) {
       mesas: mesasRef.current.diapositivas
         ? { titulos: mesasRef.current.diapositivas.map(tituloDiapositiva), indice: mesasRef.current.indice }
         : null,
-      // El marcador: en cuál y con qué estilo (null: sin los nombres).
-      marcador: mesasRef.current.diapositivas ? { en: marcadorRef.current.en, estilo: marcadorRef.current.estilo } : null,
+      // Con qué estilo enseña el marcador (null: sin los nombres).
+      marcador: mesasRef.current.diapositivas ? { estilo: estiloMarcadorRef.current } : null,
       // Para ponerse al día entre ellas (v122.4): cuántas órdenes lleva
-      // vistas y cuál suena.
+      // vistas.
       turno: turnoRef.current,
-      elegida: ahora.elegida,
       // El mando por tiempos (v125.5): lo que se ve (entero, para que otra
       // lo copie), el tiempo en que se está, qué enseña esta, qué suena y
       // qué pistas tiene.
@@ -908,53 +897,32 @@ function Reproductor({ data }) {
   // de abrir). Se copia lo que ve esa, ya, en vez de esperar a la próxima.
   const copiar = (otra) => {
     turnoRef.current = otra.turno;
-    if (otra.elegida !== undefined) setElegida(otra.elegida ?? null);
     if (otra.volumen != null) setVolumen(limitar(otra.volumen));
     setSilenciado(Boolean(otra.silenciado));
-    // Con el mando por tiempos (v125.5), lo que se copia es el MOMENTO, no
-    // el vídeo de la otra: cada una enseña lo suyo. El punto, solo si las
-    // dos enseñan el mismo vídeo.
-    if (otra.momento) {
-      if (otra.marcador?.estilo) setMarcador((mk) => ({ ...mk, estilo: estiloValido(otra.marcador.estilo) }));
-      if (otra.tiempo) {
-        tiempoRef.current = otra.tiempo;
-        setTiempo(otra.tiempo);
-      }
-      const suyo = miPlan(otra.momento);
-      const mismo = suyo && !suyo.sigue && suyo.video === otra.poniendo && otra.poniendo !== VIDEO_REPOSO;
-      aplicarMomento(otra.momento, null, { quieto: Boolean(otra.pausado), desde: mismo ? () => posicionAhora(otra) : null });
-      const { diapositivas: todas } = mesasRef.current;
-      if (suyo?.mesas && todas && otra.mesas?.indice != null) aSuHora(null, () => setIndiceMesa(limitarIndice(otra.mesas.indice, todas.length)));
+    if (otra.marcador?.estilo) ponerEstilo(otra.marcador.estilo);
+    if (!otra.momento) {
+      // Aún no ha empezado la noche: el Logo, en marcha o quieto como allí.
+      if (momentoRef.current) return;
+      if (otra.pausado && !sonidoRef.current.pausado) pausar();
+      else if (!otra.pausado && sonidoRef.current.pausado) reanudar(null);
       return;
     }
-    olvidarMomento();
-    if (otra.marcador) {
-      marcadorConocidoRef.current = true;
-      setMarcador({ en: otra.marcador.en ?? null, estilo: estiloValido(otra.marcador.estilo) });
+    // Se copia el MOMENTO, no el vídeo de la otra: cada una enseña lo suyo.
+    // El punto, solo si las dos enseñan el mismo vídeo.
+    if (otra.tiempo) {
+      tiempoRef.current = otra.tiempo;
+      setTiempo(otra.tiempo);
     }
+    const suyo = miPlan(otra.momento);
+    const mismo = !suyo.sigue && suyo.video === otra.poniendo && otra.poniendo !== VIDEO_REPOSO;
+    aplicarMomento(otra.momento, null, { quieto: Boolean(otra.pausado), desde: mismo ? () => posicionAhora(otra) : null });
     const { diapositivas: todas } = mesasRef.current;
-    if (otra.mesas && todas) {
-      const indice = limitarIndice(otra.mesas.indice, todas.length);
-      aSuHora(null, () => setIndiceMesa(indice));
-    }
-    if (!otra.poniendo) return;
-    // El Logo es un bucle: da igual por dónde vaya.
-    const conPunto = otra.poniendo !== VIDEO_REPOSO;
-    const punto = () => posicionAhora(otra);
-    if (otra.poniendo !== poniendoRef.current) {
-      poner(otra.poniendo, null, { quieto: Boolean(otra.pausado), desde: conPunto ? punto : null });
-      return;
-    }
-    if (otra.pausado && !sonidoRef.current.pausado) pausar();
-    else if (!otra.pausado && sonidoRef.current.pausado) reanudar(null);
-    const el = videos.current[visibleRef.current];
-    const ir = conPunto && el ? puntoAlQueIr(el.currentTime, punto()) : null;
-    if (ir != null) el.currentTime = ir;
+    if (suyo.mesas && todas && otra.mesas?.indice != null) aSuHora(null, () => setIndiceMesa(limitarIndice(otra.mesas.indice, todas.length)));
   };
   const { enviarEstado, enviarOrden, aparato, ultimaRed, latir } = useMandoMusica({
     canal: CANAL_VIDEO,
     rol: "pantalla",
-    onOrden: ({ accion, valor, a, desde, estilo, clave } = {}, { local = false } = {}) => {
+    onOrden: ({ accion, valor, a, desde, clave } = {}, { local = false } = {}) => {
       // Sin internet solo se lleva la principal, desde su ordenador: en otra,
       // la orden contaría y, al volver la red, las demás la copiarían.
       if (local && sonidoRef.current.cortada && !esPrincipal && cuentaLaOrden(accion)) return;
@@ -966,44 +934,13 @@ function Reproductor({ data }) {
       else if (accion === "finSorpresa") acabarSorpresa(valor, false);
       else if (accion === "relevo") cambiarPuesto(alRelevar(puestoRef.current, valor, aparato));
       else if (accion === "devolver") cambiarPuesto(alDevolver(puestoRef.current, valor || {}));
-      else if (accion === "estiloMarcador") setMarcador((mk) => ({ ...mk, estilo: estiloValido(valor) }));
-      else if (accion === "poner") {
-        // Un vídeo suelto (las órdenes de antes): fuera el momento. Quita la
-        // llamada a las mesas, cuando él arranca.
-        olvidarMomento();
-        poner(valor, a);
-        aSuHora(a, () => setIndiceMesa(null));
-      } else if (accion === "mesas") {
-        const { diapositivas: todas } = mesasRef.current;
-        const indice = limitarIndice(valor, todas?.length);
-        if (indice == null) return;
-        // Con el mando por tiempos, pasar de mesa solo mueve las pantallas
-        // que las enseñan (v125.5).
-        if (momentoRef.current) {
-          if (miPlan(momentoRef.current)?.mesas) aSuHora(a, () => setIndiceMesa(indice));
-          return;
-        }
-        // Debajo, el Logo: si sonaba un vídeo, se calla.
-        if (poniendoRef.current !== VIDEO_REPOSO) poner(VIDEO_REPOSO, a);
-        // La llamada a las mesas, en todas: el marcador, fuera.
-        setMarcador((m) => ({ ...m, en: null }));
-        aSuHora(a, () => setIndiceMesa(indice));
-      } else if (accion === "marcador") {
-        marcadorConocidoRef.current = true;
-        const en = valor == null || !Number.isFinite(Number(valor)) ? null : Number(valor);
-        // Encendido desde el mando de solo «Marcador»: manda él, fuera el
-        // momento. Al encenderlo, las demás, el Logo: fuera las mesas y el
-        // vídeo.
-        if (en != null) olvidarMomento();
-        if (en != null && marcadorRef.current.en == null) {
-          if (poniendoRef.current !== VIDEO_REPOSO) poner(VIDEO_REPOSO, a);
-          aSuHora(a, () => setIndiceMesa(null));
-        }
-        setMarcador({ en, estilo: estiloValido(estilo) });
-      } else if (accion === "terminarMesas") aSuHora(a, () => setIndiceMesa(null));
-      else if (accion === "recargar") cargar();
+      else if (accion === "estiloMarcador") ponerEstilo(valor);
+      else if (accion === "mesas") {
+        // Pasar de mesa solo mueve las pantallas que las enseñan.
+        const indice = limitarIndice(valor, mesasRef.current.diapositivas?.length);
+        if (indice != null && miPlan(momentoRef.current)?.mesas) aSuHora(a, () => setIndiceMesa(indice));
+      } else if (accion === "recargar") recargar();
       else if (accion === "pedirEstado") enviarEstado(estado());
-      else if (accion === "sonido") setElegida(valor ?? null);
       else if (accion === "pausa") pausar();
       else if (accion === "reanudar") reanudar(a, desde, clave);
       else if (accion === "saltarPista") {
@@ -1020,7 +957,7 @@ function Reproductor({ data }) {
       } else if (accion === "silencio") setSilenciado(Boolean(valor));
     },
     // Las demás pantallas también se anuncian: su número y, a la recién
-    // abierta, en cuál va el marcador.
+    // abierta, el estilo del marcador.
     onEstado: (e) => {
       if (!e?.aparato) return;
       setOtras((o) => apuntarEstado(o, e));
@@ -1029,10 +966,7 @@ function Reproductor({ data }) {
       // calla. Y lo que cuenta la que tiene cada puesto, para seguirla.
       if (e.numero != null && !e.callada) ultimasRef.current[e.numero] = { ...e, visto: Date.now() };
       cambiarPuesto(alOir(puestoRef.current, e));
-      if (!marcadorConocidoRef.current && e.marcador) {
-        marcadorConocidoRef.current = true;
-        setMarcador({ en: e.marcador.en ?? null, estilo: estiloValido(e.marcador.estilo) });
-      }
+      if (!estiloConocidoRef.current && e.marcador?.estilo) ponerEstilo(e.marcador.estilo);
       // Con los vídeos ya leídos: si no, no habría qué poner.
       if (urls && hayQueCopiar(e, { turno: turnoRef.current, pendientes: pendientesRef.current })) copiar({ ...e, visto: Date.now() });
     },
@@ -1047,7 +981,7 @@ function Reproductor({ data }) {
     }, LATIDO_ESTADO);
     return () => clearInterval(latido);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poniendo, urls, puesto, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, marcador, momento, tiempo, pistasLeidas, conMarcador, rotos, enviarEstado]);
+  }, [poniendo, urls, puesto, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, estiloMarcador, momento, tiempo, pistasLeidas, conMarcador, rotos, enviarEstado]);
 
   // Al cerrarla, se despide (v126): así el mando distingue «Sin abrir» de
   // «No contesta» (se colgó, se apagó o se quedó sin internet).
@@ -1097,18 +1031,9 @@ function Reproductor({ data }) {
           preload="auto"
           // Dañado (v126.1): el que se ve o el que iba a entrar.
           onError={() => fallaVideo(clavesRef.current[i])}
-          onEnded={() => {
-            if (visibleRef.current !== i) return;
-            // Con el mando por tiempos, solo acaba una sorpresa (lo demás va
-            // en bucle): entra el Piloto automático, y se lo cuenta a las
-            // demás (v125.5).
-            if (momentoRef.current) {
-              acabarSorpresa(poniendoRef.current, true);
-              return;
-            }
-            const siguiente = despuesDe(poniendoRef.current);
-            if (siguiente) poner(siguiente);
-          }}
+          // Solo acaba una sorpresa (lo demás va en bucle): entra el Piloto
+          // automático, y se lo cuenta a las demás (v125.5).
+          onEnded={() => visibleRef.current === i && acabarSorpresa(poniendoRef.current, true)}
           className="absolute inset-0 w-full h-full"
           style={{ objectFit: "contain", opacity: visible === i && poniendo ? 1 : 0, transition: `opacity ${FUNDIDO}ms ease` }}
         />
@@ -1128,10 +1053,10 @@ function Reproductor({ data }) {
           <DiapositivaMesa d={ultimaMesaRef.current} />
         </div>
       )}
-      {/* El marcador, en la elegida; al quitarlo, se funde. */}
+      {/* El marcador, donde dice la Programación; al quitarlo, se funde. */}
       {marcadorVistoRef.current && (
         <div className="absolute inset-0" style={{ opacity: conMarcador ? 1 : 0, transition: `opacity ${FUNDIDO}ms ease`, pointerEvents: "none" }} data-velo-marcador>
-          <MarcadorEntrada invitados={invitados} evento={evento} estilo={marcador.estilo} />
+          <MarcadorEntrada invitados={invitados} evento={evento} estilo={estiloMarcador} />
         </div>
       )}
       {urls && !urls[VIDEO_REPOSO] && (!poniendo || poniendo === VIDEO_REPOSO) && indiceMesa == null && !conMarcador && (

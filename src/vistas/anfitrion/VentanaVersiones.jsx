@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "126.3",
+    cambios: [
+      "Limpieza de Multimedia (paso 6, el último de la reforma). Fuera lo que quedaba de antes y ya no usaba nadie: la pestaña «Audio», con sus paneles, su apariencia y su luz de «sonando»; los tres permisos que se juntaron en uno; y las órdenes que el mando antiguo daba a las pantallas. Tus vídeos, tus pistas, la programación y el acabado que elegiste siguen igual.",
+      "Arreglado: si quitabas en Multimedia un vídeo que se estaba viendo, todas las pantallas saltaban al Logo y olvidaban por qué tiempo iban. Ahora el Piloto automático entra solo en la pantalla de ese ordenador; el tiempo, su música y las demás pantallas siguen.",
+      "Si lo que quitas es una sorpresa que se está viendo y el ordenador es el de la principal, se acaba en todas, como si hubiera terminado: es la que suena.",
+    ],
+  },
+  {
     version: "126.2",
     cambios: [
       "Un solo permiso para Multimedia (paso 5). Antes eran cuatro que se pisaban: Multimedia, Marcar tiempos reales, Llamar a las mesas y Poner el marcador. Se podía marcar un tiempo y que las pantallas no se movieran. Ahora se da en Permisos → Música, de dos maneras: todo el mando, o solo los tiempos y las sorpresas que marques.",

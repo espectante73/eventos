@@ -12,21 +12,18 @@
 //   con el borde verde y «1/4».
 // - Sin ninguna referencia a los pagos (él: «no debe de verse ninguna
 //   referencia de pagados») ni iconos.
-// - En la tele, en UNA pantalla elegida desde el mando; las demás, el logo
-//   (él: «si tengo 3 pantallas que solo en una se pueda ver el
-//   marcador»). Se apaga solo al marcar «Cóctel» en Tiempo real (él: «se
-//   apaga con Cóctel»).
+// - En qué pantalla sale, en la Programación de Multimedia: de fábrica, en
+//   la 1 durante la Acreditación (él: «que solo en una se pueda ver el
+//   marcador»; «se apaga con Cóctel»).
 import { seEsperaEnLaEntrada } from "./invitados";
 import { claveFamiliaQr } from "./acreditar";
 import { quienNombra } from "./repartoMesas";
 import { nombreCompleto } from "./formato";
-import { pasoQueSeLlama } from "./horasCronograma";
 
 // Con relleno (boceto D4) o solo el borde (D5): él quiere poder elegir.
 export const ESTILOS_MARCADOR = { RELLENO: "relleno", BORDE: "borde" };
 export const estiloValido = (e) => (Object.values(ESTILOS_MARCADOR).includes(e) ? e : ESTILOS_MARCADOR.RELLENO);
 export const TEXTO_ESTILO = { [ESTILOS_MARCADOR.RELLENO]: "Con relleno", [ESTILOS_MARCADOR.BORDE]: "Sin relleno" };
-export const otroEstilo = (e) => (estiloValido(e) === ESTILOS_MARCADOR.RELLENO ? ESTILOS_MARCADOR.BORDE : ESTILOS_MARCADOR.RELLENO);
 
 // Las familias de la entrada: { clave, nombre, cuantos, llegados }.
 export function familiasEnLaEntrada(invitados = [], evento = {}) {
@@ -55,12 +52,3 @@ export function llegadaFamilia(f) {
 
 // La cifra de la pastilla: cuántos son o, a medias, «1/4».
 export const cifraLlegada = (f) => (llegadaFamilia(f) === "aMedias" ? `${f.llegados}/${f.cuantos}` : String(f.cuantos));
-
-// El paso que apaga el marcador de la pantalla.
-export const pasoCoctel = (bloques) => pasoQueSeLlama(bloques, "coctel");
-
-// ¿Ya se marcó «Cóctel» en Tiempo real? Entonces el marcador sobra.
-export function marcadorTerminado(evento) {
-  const paso = pasoCoctel(evento?.cronogramaBloques);
-  return Boolean(paso && evento?.cronogramaReales?.[paso]);
-}

@@ -7,7 +7,7 @@ import { VentanaMusicaEvento } from "./anfitrion/VentanaMusicaEvento";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { PantallaCargando } from "../components/PantallaCargando";
 import { Boton } from "../components/Boton";
-import { guardarAspecto, ASPECTO_VIDEO_POR_DEFECTO } from "../lib/temasMusica";
+import { guardarAspecto, ASPECTO_POR_DEFECTO } from "../lib/temasMusica";
 import { cogerCerrojoMusica } from "../lib/ventanaMusica";
 import { useSesionSiempreViva } from "../lib/sesionViva";
 import { multimediaDe } from "../lib/permisoMultimedia";
@@ -53,7 +53,7 @@ export function PaginaMusica({ data, comoPagina = true, multimedia = multimediaD
 
   return (
     <div style={{ height: "100%" }}>
-      <ErrorBoundary alReiniciar={() => guardarAspecto(ASPECTO_VIDEO_POR_DEFECTO, "video")}>
+      <ErrorBoundary alReiniciar={() => guardarAspecto(ASPECTO_POR_DEFECTO)}>
         <VentanaMusicaEvento data={data} ventana={window} multimedia={multimedia} />
       </ErrorBoundary>
     </div>

@@ -23,13 +23,6 @@ export function porcentajeAVolumen(porcentaje) {
   return Math.pow(p / 100, EXPONENTE);
 }
 
-// La inversa: solo hace falta si algún día hay que partir de un
-// `audio.volume` ya puesto y mostrar el porcentaje correspondiente.
-export function volumenAPorcentaje(volumen) {
-  const v = Math.min(1, Math.max(0, Number(volumen) || 0));
-  return Math.round(Math.pow(v, 1 / EXPONENTE) * 100);
-}
-
 // Sube o baja un paso, sin salirse de 0-100.
 export function ajustarPorcentaje(porcentaje, pasos) {
   const siguiente = (Number(porcentaje) || 0) + pasos * PASO_VOLUMEN;

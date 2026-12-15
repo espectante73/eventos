@@ -38,11 +38,29 @@ vi.mock("../lib/useMicrofonoEvento", () => ({
     return { escuchando: false, alSenal: () => {} };
   },
 }));
-vi.mock("../lib/almacenPistas", () => ({ leerTodosLosVideos: async () => guardados, leerTodasLasPistas: async () => pistasGuardadas }));
+let almacenRoto = false;
+vi.mock("../lib/almacenPistas", () => ({
+  leerTodosLosVideos: async () => {
+    if (almacenRoto) throw new Error("roto");
+    return guardados;
+  },
+  leerTodasLasPistas: async () => pistasGuardadas,
+}));
 
 const { PaginaPantalla } = await import("./PaginaPantalla");
 const { VERSION_APP } = await import("../constants");
 const { piezasDelMando, momentoDe } = await import("../lib/mandoTiempos");
+
+// Lo que manda el mando: tocar un tiempo, una sorpresa o el Piloto. Sin
+// evento, las dos sorpresas de fábrica («Fotos 1» y «Fotos 2»).
+const tocar = (valor, extra = {}) => act(async () => ordenes({ accion: "momento", valor, ...extra }));
+const sorpresaDe = (clave) => {
+  const evento = { botonesVideo: [{ clave: "logo", titulo: "Logo" }, { clave, titulo: clave }] };
+  return momentoDe(piezasDelMando(evento).sorpresas[0], evento);
+};
+const FOTOS = sorpresaDe("fotos1");
+const KARAOKE = sorpresaDe("karaoke");
+const PILOTO = momentoDe(piezasDelMando({}).piloto, {});
 
 beforeEach(() => {
   Object.defineProperty(navigator, "locks", { configurable: true, value: { request: async (_n, _o, alObtener) => alObtener({}) } });
@@ -55,6 +73,7 @@ beforeEach(() => {
   enviadas.length = 0;
   red.ultima = null;
   pistasGuardadas = {};
+  almacenRoto = false;
   localStorage.clear();
 });
 // Una prueba que falla no llega a desmontar: sin esto, su pantalla seguiría
@@ -146,7 +165,7 @@ describe("la pantalla de la tele", () => {
   it("«Fotos 1» entra con un fundido, una sola vez, y al terminar vuelve solo al logo", async () => {
     guardados = { logo: { nombre: "logo.mp4", datos: "LOGO" }, fotos1: { nombre: "f1.mp4", datos: "F1" } };
     const vista = await abrir();
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    await tocar(FOTOS);
     const fotos = visible();
     expect(fotos.getAttribute("src")).toBe("blob:F1");
     expect(fotos.loop).toBe(false);
@@ -179,7 +198,6 @@ describe("la pantalla de la tele", () => {
       mesas: null,
       marcador: null,
       turno: 0,
-      elegida: null,
       // El mando por tiempos (v125.5): aún nada; la principal, la 1.
       momento: null,
       tiempo: null,
@@ -239,13 +257,12 @@ describe("varias pantallas", () => {
     vista.desmontar();
   });
 
-  it("en silencio por defecto; suena solo si el mando la elige y ha tenido su toque, y nunca el Logo", async () => {
+  it("suena solo la principal y con su toque, y nunca el Logo; las demás, en silencio", async () => {
     guardados = conFotos;
-    localStorage.setItem("pantalla-evento-numero", "2");
+    localStorage.setItem("pantalla-evento-numero", "1");
     const vista = await abrir();
-    // Elegida, pero sin toque: el navegador no dejaría.
-    await act(async () => ordenes({ accion: "sonido", valor: 2 }));
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    // La principal, pero sin toque: el navegador no dejaría.
+    await tocar(FOTOS);
     expect(visible().muted).toBe(true);
     expect(estados.at(-1)).toMatchObject({ sonido: true, puedeSonar: false });
     // El toque («Pantalla completa»): suena ya, sin volver a ponerlo.
@@ -256,20 +273,23 @@ describe("varias pantallas", () => {
     await act(async () => visible().dispatchEvent(new Event("ended")));
     expect(visible().getAttribute("src")).toBe("blob:LOGO");
     expect(visible().muted).toBe(true);
-    // Otra pantalla elegida, o «Ninguna»: esta, en silencio.
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
-    expect(visible().muted).toBe(false);
-    await act(async () => ordenes({ accion: "sonido", valor: 1 }));
+    vista.desmontar();
+    // La 2, con el mismo vídeo y su toque: en silencio.
+    localStorage.setItem("pantalla-evento-numero", "2");
+    const otra = await abrir();
+    await pulsar(document.body);
+    await tocar(FOTOS);
+    expect(visible().getAttribute("src")).toBe("blob:F1");
     expect(visible().muted).toBe(true);
     expect(estados.at(-1).sonido).toBe(false);
-    vista.desmontar();
+    otra.desmontar();
   });
 
   it("todas a la vez: se prepara y arranca a la hora que dice el mando", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
     guardados = conFotos;
     const vista = await abrir();
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1", a: Date.now() + 800 }));
+    await tocar(FOTOS, { a: Date.now() + 800 });
     expect(visible().getAttribute("src")).toBe("blob:LOGO");
     await act(async () => vi.advanceTimersByTime(800));
     expect(visible().getAttribute("src")).toBe("blob:F1");
@@ -290,7 +310,7 @@ describe("pausa y volumen desde el mando", () => {
     expect(estados.at(-1).pausado).toBe(false);
     await act(async () => ordenes({ accion: "pausa" }));
     expect(estados.at(-1).pausado).toBe(true);
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    await tocar(FOTOS);
     expect(estados.at(-1).pausado).toBe(false);
     await act(async () => ordenes({ accion: "pausa" }));
     expect(estados.at(-1).pausado).toBe(true);
@@ -300,7 +320,7 @@ describe("pausa y volumen desde el mando", () => {
     expect(estados.at(-1).pausado).toBe(false);
     // Poner otro vídeo lo quita de la pausa.
     await act(async () => ordenes({ accion: "pausa" }));
-    await act(async () => ordenes({ accion: "poner", valor: "logo" }));
+    await tocar(PILOTO);
     expect(estados.at(-1)).toMatchObject({ poniendo: "logo", pausado: false });
     vista.desmontar();
   });
@@ -310,7 +330,7 @@ describe("pausa y volumen desde el mando", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
     guardados = conFotos;
     const vista = await abrir();
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    await tocar(FOTOS);
     const fotos = visible();
     fotos.currentTime = 40;
     await act(async () => ordenes({ accion: "principio", a: Date.now() + 800 }));
@@ -328,13 +348,12 @@ describe("pausa y volumen desde el mando", () => {
     vista.desmontar();
   });
 
-  it("el volumen, con la curva de la música; silenciar calla aunque sea la elegida", async () => {
+  it("el volumen, con la curva de la música; silenciar calla también a la principal", async () => {
     guardados = conFotos;
     localStorage.setItem("pantalla-evento-numero", "1");
     const vista = await abrir();
     await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent === "Pantalla completa"));
-    await act(async () => ordenes({ accion: "sonido", valor: 1 }));
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    await tocar(FOTOS);
     await act(async () => ordenes({ accion: "volumen", valor: 40 }));
     expect(visible().volume).toBeCloseTo(0.064);
     expect(visible().muted).toBe(false);
@@ -370,6 +389,10 @@ const delAnfitrion = {
     { numero: 9, capacidad: 9, turnoSentar: 1 },
   ],
 };
+// La noche de fábrica: el marcador, en la 1 durante la Acreditación; las
+// mesas, en todas durante la Acomodación; lo demás, el Piloto.
+const noche = { cronogramaBloques: [{ texto: "Acreditación" }, { texto: "Cóctel" }, { texto: "Acomodación" }] };
+const [ACREDITACION, COCTEL, ACOMODACION] = piezasDelMando(noche).tiempos.map((t) => momentoDe(t, noche));
 const diapositiva = () => document.body.querySelector("[data-diapositiva]");
 const velo = () => diapositiva()?.parentElement;
 
@@ -384,18 +407,20 @@ describe("la llamada a las mesas", () => {
 
   it("sin la cuenta del anfitrión no tiene los nombres: lo dice y no enseña nada", async () => {
     guardados = conFotos;
-    const vista = await abrir({ ...delAnfitrion, esAnfitrion: false });
+    const vista = await abrir({ ...delAnfitrion, evento: noche, esAnfitrion: false });
     expect(estados.at(-1).mesas).toBeNull();
+    await tocar(ACOMODACION);
     await act(async () => ordenes({ accion: "mesas", valor: 0 }));
     expect(diapositiva()).toBeNull();
     vista.desmontar();
   });
 
-  it("pone la mesa pedida, con el Logo debajo (calla el vídeo), y pasa a la siguiente", async () => {
+  it("en la Acomodación, la primera mesa, con el Logo debajo; y pasa a la siguiente", async () => {
     guardados = conFotos;
-    const vista = await abrir(delAnfitrion);
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
-    await act(async () => ordenes({ accion: "mesas", valor: 0 }));
+    localStorage.setItem("pantalla-evento-numero", "2");
+    const vista = await abrir({ ...delAnfitrion, evento: noche });
+    await tocar(FOTOS);
+    await tocar(ACOMODACION);
     expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-9");
     expect(document.body.querySelector("[data-numero-mesa]").textContent).toBe("9");
     expect(document.body.querySelector("[data-mesa-sillas]").getAttribute("data-mesa-sillas")).toBe("2/9");
@@ -411,16 +436,21 @@ describe("la llamada a las mesas", () => {
     vista.desmontar();
   });
 
-  it("«Terminar» la funde y deja el Logo; un vídeo también la quita", async () => {
+  it("otro tiempo o una sorpresa las funde; fuera de su tiempo, pasar de mesa no hace nada", async () => {
     guardados = conFotos;
-    const vista = await abrir(delAnfitrion);
+    localStorage.setItem("pantalla-evento-numero", "2");
+    const vista = await abrir({ ...delAnfitrion, evento: noche });
     await act(async () => ordenes({ accion: "mesas", valor: 0 }));
+    expect(diapositiva()).toBeNull();
+    await tocar(ACOMODACION);
     expect(velo().style.opacity).toBe("1");
-    await act(async () => ordenes({ accion: "terminarMesas" }));
+    await tocar(COCTEL);
     expect(velo().style.opacity).toBe("0");
     expect(estados.at(-1).mesas.indice).toBeNull();
     await act(async () => ordenes({ accion: "mesas", valor: 1 }));
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
+    expect(velo().style.opacity).toBe("0");
+    await tocar(ACOMODACION);
+    await tocar(FOTOS);
     expect(velo().style.opacity).toBe("0");
     expect(visible().getAttribute("src")).toBe("blob:F1");
     vista.desmontar();
@@ -428,12 +458,17 @@ describe("la llamada a las mesas", () => {
 
   it("todas a la vez: cambia a la hora que dice el mando", async () => {
     guardados = conFotos;
-    const vista = await abrir(delAnfitrion);
+    localStorage.setItem("pantalla-evento-numero", "2");
+    const vista = await abrir({ ...delAnfitrion, evento: noche });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    await act(async () => ordenes({ accion: "mesas", valor: 0, a: Date.now() + 800 }));
+    await tocar(ACOMODACION, { a: Date.now() + 800 });
     expect(diapositiva()).toBeNull();
     await act(async () => vi.advanceTimersByTime(800));
     expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-9");
+    await act(async () => ordenes({ accion: "mesas", valor: 1, a: Date.now() + 800 }));
+    expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-9");
+    await act(async () => vi.advanceTimersByTime(800));
+    expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-4");
     vista.desmontar();
   });
 });
@@ -441,78 +476,65 @@ describe("la llamada a las mesas", () => {
 // v115 (él): «si tengo 3 pantallas que solo en una se pueda ver el
 // marcador, las demás el logo… se apaga con Cóctel».
 describe("el marcador de la entrada", () => {
-  const bloques = [{ texto: "Recepción" }, { texto: "Cóctel" }, { texto: "Acomodación" }];
-  const conEvento = (reales = {}) => ({
+  const conLlegada = {
     ...delAnfitrion,
     invitados: [...delAnfitrion.invitados.slice(0, 1).map((g) => ({ ...g, presente: true })), ...delAnfitrion.invitados.slice(1)],
-    evento: { cronogramaBloques: bloques, cronogramaReales: reales },
-  });
+    evento: noche,
+  };
   const marcador = () => document.body.querySelector("[data-velo-marcador]");
 
-  it("solo en la pantalla elegida, con las demás en el Logo (calla el vídeo y quita las mesas)", async () => {
+  it("en la 1 durante la Acreditación, encima del Logo; en las demás, el Logo", async () => {
     guardados = conFotos;
     localStorage.setItem("pantalla-evento-numero", "1");
-    const vista = await abrir(conEvento());
-    expect(estados.at(-1).marcador).toEqual({ en: null, estilo: "relleno" });
+    const vista = await abrir(conLlegada);
     expect(marcador()).toBeNull();
-    // Elegida otra pantalla: esta, nada (sigue con lo suyo), pero lo sabe.
-    await act(async () => ordenes({ accion: "marcador", valor: 2, estilo: "borde" }));
-    expect(marcador()).toBeNull();
-    expect(estados.at(-1).marcador).toEqual({ en: 2, estilo: "borde" });
-    vista.desmontar();
-  });
-
-  it("en la elegida: el marcador encima; el vídeo y las mesas, fuera", async () => {
-    guardados = conFotos;
-    localStorage.setItem("pantalla-evento-numero", "1");
-    const vista = await abrir(conEvento());
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
-    await act(async () => ordenes({ accion: "mesas", valor: 0 }));
-    await act(async () => ordenes({ accion: "marcador", valor: 1, estilo: "relleno" }));
+    await tocar(FOTOS);
+    await tocar(ACREDITACION);
     expect(marcador().style.opacity).toBe("1");
     expect(document.body.querySelector('[data-marcador="Ya están"]').textContent).toBe("1");
     expect(visible().getAttribute("src")).toBe("blob:LOGO");
-    expect(estados.at(-1).mesas.indice).toBeNull();
-    // Cambia el estilo desde el mando.
-    await act(async () => ordenes({ accion: "marcador", valor: 1, estilo: "borde" }));
-    expect(document.body.querySelector("[data-marcador-entrada]").dataset.marcadorEntrada).toBe("borde");
-    // «Ninguna»: se funde.
-    await act(async () => ordenes({ accion: "marcador", valor: null, estilo: "borde" }));
-    expect(marcador().style.opacity).toBe("0");
+    expect(estados.at(-1)).toMatchObject({ muestra: "marcador", mesas: { indice: null } });
     vista.desmontar();
+    localStorage.setItem("pantalla-evento-numero", "2");
+    const otra = await abrir(conLlegada);
+    await tocar(ACREDITACION);
+    expect(marcador()).toBeNull();
+    expect(estados.at(-1).muestra).toBe("piloto");
+    otra.desmontar();
   });
 
-  it("al marcar «Cóctel» en Tiempo real se quita solo", async () => {
+  it("el estilo, desde el mando; y «Cóctel» lo funde", async () => {
     guardados = conFotos;
     localStorage.setItem("pantalla-evento-numero", "1");
-    const vista = await abrir(conEvento());
-    await act(async () => ordenes({ accion: "marcador", valor: 1 }));
-    expect(marcador().style.opacity).toBe("1");
-    await act(async () => vista.pintar(<PaginaPantalla data={conEvento({ "paso:coctel": "2026-12-11T18:20:00Z" })} />));
+    const vista = await abrir(conLlegada);
+    expect(estados.at(-1).marcador).toEqual({ estilo: "relleno" });
+    await tocar(ACREDITACION);
+    await act(async () => ordenes({ accion: "estiloMarcador", valor: "borde" }));
+    expect(document.body.querySelector("[data-marcador-entrada]").dataset.marcadorEntrada).toBe("borde");
+    expect(estados.at(-1).marcador).toEqual({ estilo: "borde" });
+    await tocar(COCTEL);
     expect(marcador().style.opacity).toBe("0");
     vista.desmontar();
   });
 
-  it("la que se abre después aprende de las demás en cuál va", async () => {
+  it("la que se abre después aprende el estilo de las demás; luego manda el mando", async () => {
     guardados = conFotos;
-    localStorage.setItem("pantalla-evento-numero", "3");
-    const vista = await abrir(conEvento());
-    await act(async () => otraPantalla({ aparato: "otra", numero: 1, marcador: { en: 3, estilo: "borde" } }));
-    expect(marcador().style.opacity).toBe("1");
-    expect(document.body.querySelector("[data-marcador-entrada]").dataset.marcadorEntrada).toBe("borde");
-    // Lo que diga el mando después manda; lo de otra pantalla, ya no.
-    await act(async () => ordenes({ accion: "marcador", valor: null }));
-    await act(async () => otraPantalla({ aparato: "otra", numero: 1, marcador: { en: 3, estilo: "borde" } }));
-    expect(marcador().style.opacity).toBe("0");
+    localStorage.setItem("pantalla-evento-numero", "1");
+    const vista = await abrir(conLlegada);
+    await act(async () => otraPantalla({ aparato: "otra", numero: 2, marcador: { estilo: "borde" } }));
+    expect(estados.at(-1).marcador.estilo).toBe("borde");
+    await act(async () => ordenes({ accion: "estiloMarcador", valor: "relleno" }));
+    await act(async () => otraPantalla({ aparato: "otra", numero: 2, marcador: { estilo: "borde" } }));
+    expect(estados.at(-1).marcador.estilo).toBe("relleno");
     vista.desmontar();
   });
 
   it("sin la cuenta del anfitrión no tiene los nombres: lo dice y no lo enseña", async () => {
     guardados = conFotos;
     localStorage.setItem("pantalla-evento-numero", "1");
-    const vista = await abrir({ ...conEvento(), esAnfitrion: false });
+    const vista = await abrir({ ...conLlegada, esAnfitrion: false });
     expect(estados.at(-1).marcador).toBeNull();
-    await act(async () => ordenes({ accion: "marcador", valor: 1 }));
+    await tocar(ACREDITACION);
     expect(marcador()).toBeNull();
     vista.desmontar();
   });
@@ -523,7 +545,7 @@ describe("el marcador de la entrada", () => {
 // perdida no se repite: cada pantalla cuenta las que ha visto y la que va
 // por detrás copia a la que va por delante.
 const conKaraoke = { ...conFotos, karaoke: { nombre: "k.mp4", datos: "K" } };
-const deOtra = (extra) => ({ aparato: "otra", numero: 2, poniendo: "logo", pausado: false, posicion: 0, duracion: null, volumen: 80, silenciado: false, mesas: null, marcador: null, elegida: null, ...extra });
+const deOtra = (extra) => ({ aparato: "otra", numero: 2, poniendo: "logo", pausado: false, posicion: 0, duracion: null, volumen: 80, silenciado: false, mesas: null, marcador: null, momento: null, tiempo: null, ...extra });
 const relojFalso = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
 
 describe("ponerse al día con las demás pantallas (v122.4)", () => {
@@ -531,7 +553,7 @@ describe("ponerse al día con las demás pantallas (v122.4)", () => {
     relojFalso();
     guardados = conKaraoke;
     const vista = await abrir();
-    await act(async () => ordenes({ accion: "poner", valor: "karaoke", a: Date.now() + 800 }));
+    await tocar(KARAOKE, { a: Date.now() + 800 });
     await act(async () => vi.advanceTimersByTime(3000));
     expect(estados.at(-1)).toMatchObject({ poniendo: "karaoke", turno: 1 });
     // Pedir el estado no es una orden que cambie nada: no cuenta.
@@ -541,13 +563,13 @@ describe("ponerse al día con las demás pantallas (v122.4)", () => {
     vista.desmontar();
   });
 
-  it("la que se perdió órdenes copia a la que va por delante: el mismo vídeo, en su punto, y el sonido", async () => {
+  it("la que se perdió órdenes copia a la que va por delante: el mismo vídeo, en su punto, y el volumen", async () => {
     relojFalso();
     guardados = conKaraoke;
     localStorage.setItem("pantalla-evento-numero", "1");
     const vista = await abrir();
     expect(visible().getAttribute("src")).toBe("blob:LOGO");
-    await act(async () => otraPantalla(deOtra({ turno: 3, poniendo: "karaoke", posicion: 42, duracion: 193, elegida: 1, volumen: 60 })));
+    await act(async () => otraPantalla(deOtra({ turno: 3, momento: KARAOKE, poniendo: "karaoke", posicion: 42, duracion: 193, volumen: 60 })));
     const karaoke = visible();
     expect(karaoke.getAttribute("src")).toBe("blob:K");
     // Lo que tarda en cargar también corre en la otra.
@@ -555,14 +577,14 @@ describe("ponerse al día con las demás pantallas (v122.4)", () => {
     await act(async () => karaoke.dispatchEvent(new Event("loadedmetadata")));
     expect(karaoke.currentTime).toBeCloseTo(42.5, 1);
     await act(async () => vi.advanceTimersByTime(3000));
-    expect(estados.at(-1)).toMatchObject({ poniendo: "karaoke", turno: 3, elegida: 1, volumen: 60 });
+    expect(estados.at(-1)).toMatchObject({ poniendo: "karaoke", momento: { clave: "karaoke" }, turno: 3, volumen: 60 });
     vista.desmontar();
   });
 
   it("no copia a la que va igual o por detrás", async () => {
     guardados = conKaraoke;
     const vista = await abrir();
-    await act(async () => otraPantalla(deOtra({ turno: 0, poniendo: "karaoke" })));
+    await act(async () => otraPantalla(deOtra({ turno: 0, momento: KARAOKE, poniendo: "karaoke" })));
     expect(visible().getAttribute("src")).toBe("blob:LOGO");
     vista.desmontar();
   });
@@ -571,41 +593,40 @@ describe("ponerse al día con las demás pantallas (v122.4)", () => {
     relojFalso();
     guardados = conKaraoke;
     const vista = await abrir();
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1", a: Date.now() + 800 }));
+    await tocar(FOTOS, { a: Date.now() + 800 });
     // Otra con el reloj adelantado ya la cuenta: esta no salta dos veces.
-    await act(async () => otraPantalla(deOtra({ turno: 1, poniendo: "fotos1", posicion: 0.5 })));
+    await act(async () => otraPantalla(deOtra({ turno: 1, momento: FOTOS, poniendo: "fotos1", posicion: 0.5 })));
     await act(async () => vi.advanceTimersByTime(3000));
     expect(visible().getAttribute("src")).toBe("blob:F1");
     expect(estados.at(-1).turno).toBe(1);
     vista.desmontar();
   });
 
-  it("con el mismo vídeo, se iguala si va desviado o si la otra está en pausa", async () => {
+  it("antes del primer tiempo, el Logo en marcha o quieto como en la otra; y quien ya va por un tiempo no lo pierde", async () => {
     relojFalso();
     guardados = conKaraoke;
     const vista = await abrir();
-    await act(async () => ordenes({ accion: "poner", valor: "karaoke" }));
-    await act(async () => vi.advanceTimersByTime(3000));
-    const karaoke = visible();
-    karaoke.currentTime = 10;
-    // Poco desvío: se deja estar.
-    await act(async () => otraPantalla(deOtra({ turno: 2, poniendo: "karaoke", posicion: 11 })));
-    expect(karaoke.currentTime).toBe(10);
-    await act(async () => otraPantalla(deOtra({ turno: 3, poniendo: "karaoke", posicion: 60, pausado: true })));
-    expect(karaoke.currentTime).toBe(60);
-    await act(async () => vi.advanceTimersByTime(3000));
-    expect(estados.at(-1)).toMatchObject({ pausado: true, turno: 3 });
+    expect(estados.at(-1).pausado).toBe(true);
+    await act(async () => otraPantalla(deOtra({ turno: 1 })));
+    expect(estados.at(-1)).toMatchObject({ poniendo: "logo", pausado: false });
+    await act(async () => otraPantalla(deOtra({ turno: 2, pausado: true })));
+    expect(estados.at(-1).pausado).toBe(true);
+    await tocar(KARAOKE);
+    await act(async () => vi.advanceTimersByTime(500));
+    await act(async () => otraPantalla(deOtra({ turno: 9, volumen: 30, pausado: true })));
+    expect(estados.at(-1)).toMatchObject({ poniendo: "karaoke", momento: { clave: "karaoke" }, volumen: 30, pausado: false });
     vista.desmontar();
   });
 
-  it("copia también las mesas y el marcador", async () => {
+  it("copia también la mesa por la que se va y el estilo del marcador", async () => {
     guardados = conFotos;
     localStorage.setItem("pantalla-evento-numero", "1");
-    const vista = await abrir(delAnfitrion);
-    await act(async () => otraPantalla(deOtra({ turno: 2, mesas: { titulos: ["Mesa 9", "Mesa 4", "Equipo"], indice: 1 }, marcador: { en: null, estilo: "borde" } })));
+    const vista = await abrir({ ...delAnfitrion, evento: noche });
+    await act(async () => otraPantalla(deOtra({ turno: 2, momento: ACOMODACION, mesas: { titulos: ["Mesa 9", "Mesa 4", "Equipo"], indice: 1 }, marcador: { estilo: "borde" } })));
     expect(diapositiva().getAttribute("data-diapositiva")).toBe("mesa-4");
-    await act(async () => otraPantalla(deOtra({ turno: 3, mesas: { titulos: [], indice: null }, marcador: { en: 1, estilo: "borde" } })));
+    await act(async () => otraPantalla(deOtra({ turno: 3, momento: ACREDITACION, mesas: { titulos: [], indice: null }, marcador: { estilo: "borde" } })));
     expect(document.body.querySelector("[data-velo-marcador]").style.opacity).toBe("1");
+    expect(document.body.querySelector("[data-marcador-entrada]").dataset.marcadorEntrada).toBe("borde");
     vista.desmontar();
   });
 });
@@ -696,26 +717,19 @@ describe("el mando por tiempos", () => {
     otra.desmontar();
   });
 
-  it("una orden de las de antes (un vídeo suelto) deja el mando por tiempos", async () => {
+  it("una orden que ya no existe (las de antes de los tiempos) no toca nada ni cuenta", async () => {
     guardados = conTodo;
     pistasGuardadas = { 1: { nombre: "jazz.mp3", datos: "P1" } };
     localStorage.setItem("pantalla-evento-numero", "1");
-    const vista = await abrir({ evento });
+    const vista = await abrir({ ...delAnfitrion, evento });
     await act(async () => ordenes({ accion: "momento", valor: coctel }));
-    await act(async () => ordenes({ accion: "poner", valor: "fotos1" }));
-    expect(visible().getAttribute("src")).toBe("blob:F1");
-    expect(estados.at(-1)).toMatchObject({ momento: null, suena: null });
+    const antes = estados.at(-1);
+    for (const [accion, valor] of [["poner", "fotos1"], ["marcador", 1], ["terminarMesas", null], ["sonido", 2]]) await act(async () => ordenes({ accion, valor }));
+    await act(async () => ordenes({ accion: "pedirEstado" }));
+    expect(estados.at(-1)).toEqual(antes);
     vista.desmontar();
   });
 
-  it("el estilo del marcador, desde el mando", async () => {
-    guardados = conFotos;
-    localStorage.setItem("pantalla-evento-numero", "1");
-    const vista = await abrir({ ...delAnfitrion, evento });
-    await act(async () => ordenes({ accion: "estiloMarcador", valor: "borde" }));
-    expect(estados.at(-1).marcador.estilo).toBe("borde");
-    vista.desmontar();
-  });
 });
 
 // v125.7: ya no hay «Audio»; el micrófono y el salto de la pista, en la principal.
@@ -1144,20 +1158,15 @@ describe("sin internet, y los vídeos que fallan", () => {
     vista.desmontar();
   });
 
-  it("con las órdenes de antes (el marcador a mano): el Piloto y, al volver, copia a la primera que hable", async () => {
+  it("abierta sin red y sin ningún tiempo: se queda con el Logo y, al volver, se pone con las demás", async () => {
     const vista = await abrirLa(2);
-    await act(async () => ordenes({ accion: "marcador", valor: 2 }));
-    const marcador = () => document.body.querySelector("[data-velo-marcador]").style.opacity === "1";
-    expect(marcador()).toBe(true);
     seCorta();
     await segundos(34);
-    expect(marcador()).toBe(false);
+    expect(seVe()).toBe("blob:LOGO");
     red.ultima = null;
     await segundos(7);
-    expect(marcador()).toBe(true);
-    await act(async () => otraPantalla(deOtra({ aparato: "uno", numero: 1, turno: 0, poniendo: "karaoke", marcador: { en: null } })));
-    expect(seVe()).toBe("blob:K");
-    expect(marcador()).toBe(false);
+    await act(async () => otraPantalla(deOtra({ aparato: "uno", numero: 1, turno: 1, momento: coctel, tiempo: { clave: "1", rotulo: "2 · Cóctel", indice: 1 }, poniendo: "1", posicion: 5, duracion: 90 })));
+    expect(seVe()).toBe("blob:V1");
     vista.desmontar();
   });
 
@@ -1219,3 +1228,67 @@ describe("sin internet, y los vídeos que fallan", () => {
   });
 });
 
+// v126.3: quitar en Multimedia el vídeo que se ve. Antes, todas las
+// pantallas se iban al Logo y olvidaban por qué tiempo iban.
+describe("quitar de este ordenador el vídeo que se ve", () => {
+  const evento = {
+    pantallaPrincipal: 1,
+    cronogramaBloques: [{ texto: "Cóctel", programa: { clave: "1", imagenes: { 1: "video", 2: "video", 3: "video", 4: "video" }, audio: "mezcla" } }],
+  };
+  const coctel = momentoDe(piezasDelMando(evento).tiempos[0], evento);
+  const pista = () => [...document.body.querySelectorAll("[data-pista-pantalla]")].find((a) => a.getAttribute("src") && a.loop)?.getAttribute("src");
+  const seVe = () => visible().getAttribute("src");
+  async function abrirCon(numero, momento) {
+    guardados = { ...conKaraoke, 1: { nombre: "c.mp4", datos: "V1" } };
+    pistasGuardadas = { 1: { nombre: "jazz.mp3", datos: "P1" } };
+    localStorage.setItem("pantalla-evento-numero", String(numero));
+    const vista = await abrir({ evento });
+    await tocar(momento);
+    enviadas.length = 0;
+    return vista;
+  }
+  const quitar = async (clave) => {
+    guardados = Object.fromEntries(Object.entries(guardados).filter(([c]) => c !== clave));
+    await act(async () => ordenes({ accion: "recargar" }));
+  };
+
+  it("el de un tiempo: aquí, el Piloto; el tiempo y su música siguen, y a las demás no se les dice nada", async () => {
+    const vista = await abrirCon(1, coctel);
+    expect(seVe()).toBe("blob:V1");
+    await quitar("1");
+    expect(seVe()).toBe("blob:LOGO");
+    expect(visible().loop).toBe(true);
+    expect(pista()).toBe("blob:P1");
+    expect(estados.at(-1)).toMatchObject({ momento: { tipo: "tiempo", clave: "1" }, tiempo: { clave: "1" }, muestra: "piloto", suena: "pista" });
+    expect(enviadas).toEqual([]);
+    vista.desmontar();
+  });
+
+  it("el de una sorpresa: en la principal acaba en todas, que es la que suena; en otra, solo allí", async () => {
+    const uno = await abrirCon(1, KARAOKE);
+    await quitar("karaoke");
+    expect(seVe()).toBe("blob:LOGO");
+    expect(enviadas).toEqual([["finSorpresa", "karaoke"]]);
+    uno.desmontar();
+    const dos = await abrirCon(2, KARAOKE);
+    await quitar("karaoke");
+    expect(seVe()).toBe("blob:LOGO");
+    expect(enviadas).toEqual([]);
+    expect(estados.at(-1).momento).toMatchObject({ tipo: "sorpresa", clave: "karaoke" });
+    dos.desmontar();
+  });
+
+  it("otro que no se ve, o si los archivos no se pueden leer: nada cambia", async () => {
+    const vista = await abrirCon(1, coctel);
+    await quitar("karaoke");
+    expect(seVe()).toBe("blob:V1");
+    vista.desmontar();
+    // La principal con una sorpresa: un fallo al leer no la acaba en todas.
+    const otra = await abrirCon(1, KARAOKE);
+    almacenRoto = true;
+    await act(async () => ordenes({ accion: "recargar" }));
+    expect(seVe()).toBe("blob:K");
+    expect(enviadas).toEqual([]);
+    otra.desmontar();
+  });
+});

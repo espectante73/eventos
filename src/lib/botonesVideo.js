@@ -80,25 +80,6 @@ export function renombrarBoton(lista, clave, titulo) {
   return { lista: lista.map((b) => (b.clave === clave ? { ...b, titulo: limpiar(titulo) } : b)), aviso: "" };
 }
 
-// Las flechas: un puesto antes (-1) o después (1).
-export function moverBoton(lista, clave, direccion) {
-  const desde = lista.findIndex((b) => b.clave === clave);
-  const hasta = desde + direccion;
-  if (desde < 0 || hasta < 0 || hasta >= lista.length) return { lista, aviso: "" };
-  const nueva = [...lista];
-  nueva.splice(hasta, 0, nueva.splice(desde, 1)[0]);
-  return { lista: nueva, aviso: "" };
-}
-
-// El arrastre: las claves en su orden nuevo. Las que no vienen, al final,
-// en el orden que tenían.
-export function ordenarBotones(lista, claves) {
-  const porClave = new Map(lista.map((b) => [b.clave, b]));
-  const puestos = claves.filter((c) => porClave.has(c));
-  const resto = lista.filter((b) => !puestos.includes(b.clave));
-  return { lista: [...puestos.map((c) => porClave.get(c)), ...resto], aviso: "" };
-}
-
 const claveNueva = () => `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 // Un vídeo nuevo, al final, con el primer «Vídeo N» libre: se renombra

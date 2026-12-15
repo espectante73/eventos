@@ -28,8 +28,8 @@ describe("los dos tipos de permiso", () => {
     expect(esDeLaApp(PERMISOS.INVITACIONES_ENVIAR)).toBe(true);
     // Manejar la música en plena boda es responsabilidad.
     expect(esDeLaApp(PERMISOS.MULTIMEDIA)).toBe(true);
-    // También con solo algunos botones (v126.2), y los tres de antes.
-    for (const p of ["multimedia:tiempo:2", "multimedia:sorpresa:fotos1", "tiempos_reales", "llamar_mesas", "marcador_pantalla"]) expect(esDeLaApp(p), p).toBe(true);
+    // También con solo algunos botones (v126.2).
+    for (const p of ["multimedia:tiempo:2", "multimedia:sorpresa:fotos1"]) expect(esDeLaApp(p), p).toBe(true);
     expect(esDeLaApp(PERMISOS.ACREDITAR_ENTRADA)).toBe(true);
     // v95.1 (él: «no aparece el banner de permisos que tienen los demás»):
     // repasar la contabilidad solo mira, pero es una responsabilidad.

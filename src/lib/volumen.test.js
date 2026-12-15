@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { porcentajeAVolumen, volumenAPorcentaje, ajustarPorcentaje, PASO_VOLUMEN, duracionCruce, CRUCE_POR_DEFECTO, CRUCE_MINIMO, CRUCE_MAXIMO, volumenesDeCruce, porcentajeCortinilla, REALCE_CORTINILLA_POR_DEFECTO, realceDe, cambiarRealce } from "./volumen";
+import { porcentajeAVolumen, ajustarPorcentaje, PASO_VOLUMEN, duracionCruce, CRUCE_POR_DEFECTO, CRUCE_MINIMO, CRUCE_MAXIMO, volumenesDeCruce, porcentajeCortinilla, REALCE_CORTINILLA_POR_DEFECTO, realceDe, cambiarRealce } from "./volumen";
 
 describe("porcentajeAVolumen", () => {
   it("los extremos son exactos", () => {
@@ -22,14 +22,6 @@ describe("porcentajeAVolumen", () => {
   it("siempre sube al subir el porcentaje", () => {
     for (let p = 0; p < 100; p += PASO_VOLUMEN) {
       expect(porcentajeAVolumen(p + PASO_VOLUMEN)).toBeGreaterThan(porcentajeAVolumen(p));
-    }
-  });
-});
-
-describe("volumenAPorcentaje", () => {
-  it("deshace porcentajeAVolumen", () => {
-    for (const p of [0, 20, 50, 80, 100]) {
-      expect(volumenAPorcentaje(porcentajeAVolumen(p))).toBe(p);
     }
   });
 });

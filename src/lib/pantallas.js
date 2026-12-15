@@ -5,10 +5,8 @@
 // - Cada pantalla lleva un NÚMERO, elegido en su ordenador y guardado en
 //   él: así se reconoce desde el mando. La primera vez se propone el
 //   primero libre.
-// - El mando las cuenta, dice lo que le falta a cada una y elige cuál
-//   suena. Por defecto, NINGUNA (él: «sonido desactivado y la que quiera
-//   con sonido, que haya que elegirla expresamente»). El Logo, nunca: es
-//   el bucle de toda la noche.
+// - El mando las cuenta y dice lo que le falta a cada una. Suena solo la
+//   principal, la de la Programación (CLAUDE.md 1.11.8).
 // - Todas arrancan A LA VEZ: el mando dice cuándo (su reloj + un segundo)
 //   y cada pantalla espera hasta ese momento.
 // - Pausa, volumen y avance (v113.2, él: «no tiene para subir volumen y no
@@ -17,10 +15,8 @@
 // - La llamada a las mesas (v114, lib/llamadaMesas.js): cada pantalla
 //   cuenta sus diapositivas y la que se ve; la que no tiene los nombres
 //   (abierta sin la cuenta del anfitrión) lo dice, y el mando avisa.
-// - El marcador de la entrada (v115, lib/marcadorPantalla.js): en UNA
-//   pantalla, la que elige el mando; cada una cuenta cuál es y con qué
-//   estilo, y la que se abre después lo aprende de las demás.
-import { VIDEO_REPOSO } from "./ventanaMusica";
+// - El marcador de la entrada (v115, lib/marcadorPantalla.js): cada una
+//   cuenta con qué estilo, y la que se abre después lo aprende de las demás.
 
 export const NUMEROS_PANTALLA = [1, 2, 3, 4];
 // El volumen al abrir una pantalla: con margen para subir (el tope es el
@@ -89,15 +85,6 @@ export function apuntarEstado(pantallas, estado, ahora = Date.now()) {
   return { ...vigentes(pantallas, ahora), [estado.aparato || "?"]: { ...estado, visto: ahora } };
 }
 
-// Lo que más se repite (lo que ven casi todas, si alguna se quedó atrás).
-function masRepetido(valores) {
-  const cuenta = new Map();
-  for (const v of valores) cuenta.set(v, (cuenta.get(v) || 0) + 1);
-  let mejor = null;
-  for (const [v, n] of cuenta) if (mejor === null || n > cuenta.get(mejor)) mejor = v;
-  return mejor;
-}
-
 // ¿Esta pantalla lleva una versión anterior a la del mando? La página de
 // la pantalla no enseña el aviso de versión nueva: abierta antes de
 // publicar, sigue con la vieja sin decir nada (v113.3, él: «se ve el botón
@@ -105,12 +92,9 @@ function masRepetido(valores) {
 // pausa). Una de antes de la v113.3 no dice su versión: es anterior.
 export const esAnterior = (p, version) => !(Number(p?.version) >= Number(version));
 
-// El resumen para el mando. `videos`: los botones de vídeo
-// (lib/botonesVideo.js); `version`: la del mando.
-// Le falta un vídeo a una pantalla si no dice tenerlo (v120: cuenta los
-// que tiene; así vale también para los que se añadan después).
-const leFalta = (p, clave) => Boolean(p.hay) && p.hay[clave] !== true;
-export function resumenPantallas(pantallas = {}, videos = [], version = null) {
+// El resumen para el mando. `version`: la del mando. Lo que enseña cada una
+// y qué le falta, en lib/mandoTiempos.js (resumenMando, faltasDePieza).
+export function resumenPantallas(pantallas = {}, version = null) {
   const lista = Object.values(pantallas).sort((a, b) => (a.numero ?? 99) - (b.numero ?? 99));
   // La callada no cuenta como repetida: otra hace de ella (v125.8,
   // lib/relevoPantallas.js).
@@ -120,26 +104,18 @@ export function resumenPantallas(pantallas = {}, videos = [], version = null) {
     // La que manda en el transporte y el volumen: la que suena; si no, la
     // de número más bajo.
     referencia: lista.find((p) => p.sonido) || lista.find((p) => !p.callada) || lista[0] || null,
-    poniendo: masRepetido(lista.map((p) => p.poniendo).filter(Boolean)),
-    // Las que se pueden elegir para el sonido: con número, una vez cada uno.
-    numeradas: [...new Set(numeros)].map((n) => ({ numero: n, puedeSonar: lista.some((p) => p.numero === n && p.puedeSonar) })),
     repetidos: [...new Set(numeros.filter((n, i) => numeros.indexOf(n) !== i))],
-    sinNumero: lista.filter((p) => p.numero == null).length,
     suena: lista.filter((p) => p.sonido).map((p) => p.numero),
-    faltas: videos
-      .map(({ clave, titulo }) => ({ clave, titulo, en: lista.filter((p) => leFalta(p, clave)).map((p) => p.numero) }))
-      .filter((f) => f.en.length > 0),
-    faltaEnTodas: (clave) => lista.length > 0 && lista.every((p) => leFalta(p, clave)),
     anteriores: version == null ? [] : lista.filter((p) => esAnterior(p, version)).map((p) => p.numero ?? null),
     // La llamada a las mesas: la de la que suena o, si no, la primera que
     // tiene los nombres. Y las que no los tienen (las de antes no lo dicen:
     // ya avisa la versión).
-    // Con el mando por tiempos no todas enseñan las mesas (v125.5): primero,
-    // una que las está enseñando.
+    // No todas enseñan las mesas (v125.5): primero, una que las está
+    // enseñando.
     mesas: (lista.find((p) => p.mesas?.indice != null) || lista.find((p) => p.sonido && p.mesas) || lista.find((p) => p.mesas))?.mesas || null,
     sinNombres: lista.filter((p) => p.mesas === null).map((p) => p.numero ?? null),
-    // El marcador: en qué pantalla y con qué estilo, según la que suena o
-    // la primera que lo cuenta (null: ninguna tiene los nombres).
+    // El marcador: con qué estilo, según la que suena o la primera que lo
+    // cuenta (null: ninguna tiene los nombres).
     marcador: (lista.find((p) => p.sonido && p.marcador) || lista.find((p) => p.marcador))?.marcador || null,
   };
 }
@@ -166,13 +142,6 @@ export function textoSinNombres(numeros) {
   return `Las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)} no tienen los nombres para las mesas y el marcador: ábrelas ${que}`;
 }
 
-// «Falta «Fotos 1» en la pantalla 3» / «en las pantallas 2 y 3».
-export function textoFalta({ titulo, en }) {
-  const nombres = en.map((n) => (n == null ? "sin número" : String(n)));
-  if (nombres.length === 1) return `Falta «${titulo}» en la pantalla ${nombres[0]}.`;
-  return `Falta «${titulo}» en las pantallas ${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}.`;
-}
-
 // Por dónde va el vídeo de una pantalla: lo último que contó más lo que
 // ha corrido desde entonces (cuenta cada 3 segundos).
 export function posicionAhora(p, ahora = Date.now()) {
@@ -181,8 +150,6 @@ export function posicionAhora(p, ahora = Date.now()) {
   const posicion = p.posicion + corrido;
   return p.duracion ? Math.min(p.duracion, posicion) : posicion;
 }
-
-export const textoPantallas = (n) => (n === 1 ? "1 pantalla" : `${n} pantallas`);
 
 // Todas a la vez. Los relojes de los ordenadores van en hora por
 // internet; si el de alguno va muy desfasado, esa empieza ya en vez de
@@ -199,33 +166,18 @@ export function esperaHasta(a, ahora = Date.now()) {
 // karaoke… al quitarlo las demás respondieron y la principal no»). Una
 // orden perdida no se repite: cada pantalla CUENTA las que ha visto
 // (`turno`) y la que oye a otra que va por delante copia lo que ve esa
-// (vídeo en su punto, pausa, mesas, marcador y sonido). Se cuentan, no se
+// (el tiempo, en su punto, pausa, mesas y volumen). Se cuentan, no se
 // miran relojes: los de los ordenadores no tienen por qué coincidir. La
 // recién abierta (turno 0) también se pone con las demás.
-// «momento» y «estiloMarcador», las del mando por tiempos (v125.5).
-const ORDENES_QUE_CUENTAN = ["poner", "mesas", "terminarMesas", "marcador", "sonido", "pausa", "reanudar", "principio", "volumen", "silencio", "momento", "estiloMarcador"];
+const ORDENES_QUE_CUENTAN = ["momento", "mesas", "estiloMarcador", "pausa", "reanudar", "principio", "volumen", "silencio"];
 export const cuentaLaOrden = (accion) => ORDENES_QUE_CUENTAN.includes(accion);
 // Cuánto después de verse una orden se apunta: así, quien la cuenta ya la
 // enseña, y la que la copie no copia lo de antes.
 export const APUNTAR_TRAS = 100;
-// Lo que se tolera entre dos pantallas con el mismo vídeo (segundos).
-export const DESFASE_MAXIMO = 2;
 
 // ¿Copiar a esta otra? Solo si va por delante y esta no tiene una orden a
 // punto de verse: con ella se pondría igual sola, y copiar antes la haría
 // saltar dos veces.
 export function hayQueCopiar(otra, { turno = 0, pendientes = 0 } = {}) {
   return pendientes === 0 && Number.isFinite(otra?.turno) && otra.turno > turno;
-}
-
-// ¿Por dónde tiene que ir el mismo vídeo, si se ha desviado? null: va bien.
-export function puntoAlQueIr(actual, objetivo) {
-  if (!Number.isFinite(actual) || !Number.isFinite(objetivo)) return null;
-  return Math.abs(actual - objetivo) > DESFASE_MAXIMO ? objetivo : null;
-}
-
-// ¿Suena este vídeo en esta pantalla? Solo en la elegida desde el mando,
-// si ha tenido su toque (sin él, el navegador no deja), y nunca el Logo.
-export function suenaEsta({ elegida, numero, puedeSonar, clave }) {
-  return Boolean(puedeSonar) && numero != null && elegida === numero && clave !== VIDEO_REPOSO;
 }

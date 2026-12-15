@@ -76,12 +76,7 @@ export const PERMISOS = {
 
 // Las claves de los botones sueltos de Multimedia empiezan así.
 export const PREFIJO_MULTIMEDIA = `${PERMISOS.MULTIMEDIA}:`;
-// Los tres que se juntaron en «Multimedia» (v126.2): ya no se dan. Quien los
-// tenga guardados los sigue teniendo, con su equivalente de ahora
-// (lib/permisoMultimedia.js), hasta que el SQL de la v126.2 los cambie.
-export const PERMISOS_MULTIMEDIA_DE_ANTES = { TIEMPOS_REALES: "tiempos_reales", LLAMAR_MESAS: "llamar_mesas", MARCADOR_PANTALLA: "marcador_pantalla" };
-const DE_ANTES = Object.values(PERMISOS_MULTIMEDIA_DE_ANTES);
-export const esDeMultimedia = (clave) => clave === PERMISOS.MULTIMEDIA || String(clave).startsWith(PREFIJO_MULTIMEDIA) || DE_ANTES.includes(clave);
+export const esDeMultimedia = (clave) => clave === PERMISOS.MULTIMEDIA || String(clave).startsWith(PREFIJO_MULTIMEDIA);
 
 // Etiquetas legibles, para VentanaPermisos.jsx -- un objeto en vez de un
 // switch, así añadir una clave nueva es una línea aquí y otra en

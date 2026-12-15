@@ -17,30 +17,14 @@
 // con la `clave` de cada pieza (lib/programacion.js), que no cambia al
 // renombrarla ni al moverla. La base mira lo mismo: puede_usar_canal y
 // marcar_tiempo_real.
-import { PERMISOS, ETIQUETAS_PERMISOS, PREFIJO_MULTIMEDIA, PERMISOS_MULTIMEDIA_DE_ANTES as DE_ANTES, esDeMultimedia, ordenarPermisos } from "./permisos";
+import { PERMISOS, ETIQUETAS_PERMISOS, PREFIJO_MULTIMEDIA, esDeMultimedia, ordenarPermisos } from "./permisos";
 import { tiemposDe, sorpresasDe } from "./programacion";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
-import { pasoAcomodacion } from "./llamadaMesas";
-import { pasoAcreditacion } from "./tiempoRealEnPantalla";
 import { listaConY } from "./formato";
 
 export const clavePieza = (pieza) => `${PREFIJO_MULTIMEDIA}${pieza.tipo}:${pieza.clave}`;
 
 const listaDe = (permisos) => (Array.isArray(permisos) ? permisos : []);
-
-// Los tres permisos de antes, dichos con los de ahora: «Marcar tiempos
-// reales», todos los tiempos; «Llamar a las mesas», la Acomodación; «Poner
-// el marcador», la Acreditación. Lo mismo que hace el SQL de la v126.2 con
-// quien ya los tenía: aquí, para que nadie se quede fuera hasta que se suba.
-function piezasDeAntes(permisos, evento, tiempos) {
-  const ids = idsDePasos(evento?.cronogramaBloques || []);
-  const enElPaso = (id) => tiempos.filter((t) => id && ids[t.indice] === id);
-  return [
-    ...(permisos.includes(DE_ANTES.TIEMPOS_REALES) ? tiempos : []),
-    ...(permisos.includes(DE_ANTES.LLAMAR_MESAS) ? enElPaso(pasoAcomodacion(evento?.cronogramaBloques)) : []),
-    ...(permisos.includes(DE_ANTES.MARCADOR_PANTALLA) ? enElPaso(pasoAcreditacion(evento?.cronogramaBloques)) : []),
-  ];
-}
 
 // Lo que lleva alguien en Multimedia:
 // - todo: el mando entero.
@@ -52,8 +36,7 @@ export function multimediaDe({ esAnfitrion = false, colaborador = null, evento =
   const permisos = listaDe(colaborador?.permisos);
   const todo = Boolean(esAnfitrion) || permisos.includes(PERMISOS.MULTIMEDIA);
   const todosLosTiempos = tiemposDe(evento);
-  const suyas = new Set([...permisos, ...piezasDeAntes(permisos, evento, todosLosTiempos).map(clavePieza)]);
-  const lleva = (pieza) => Boolean(pieza) && (todo || suyas.has(clavePieza(pieza)));
+  const lleva = (pieza) => Boolean(pieza) && (todo || permisos.includes(clavePieza(pieza)));
   const tiempos = todosLosTiempos.filter(lleva);
   const sorpresas = sorpresasDe(evento).filter(lleva);
   const ids = idsDePasos(evento?.cronogramaBloques || []);
@@ -76,8 +59,7 @@ export function ponerTodo(permisos, si) {
   return si ? [...resto, PERMISOS.MULTIMEDIA] : resto;
 }
 
-// Da o quita un botón. Lo que hubiera de antes pasa a escribirse con las
-// claves de ahora, y los botones que ya no existen se van.
+// Da o quita un botón. Los que ya no existen se van.
 export function alternarPieza(permisos, evento, pieza) {
   const { todo, tiempos, sorpresas } = multimediaDe({ colaborador: { permisos }, evento });
   const clave = clavePieza(pieza);

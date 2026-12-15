@@ -7,8 +7,6 @@ import {
   sePuedeQuitarBoton,
   faltaSqlBotonesVideo,
   renombrarBoton,
-  moverBoton,
-  ordenarBotones,
   anadirBotonVideo,
   quitarBoton,
 } from "./botonesVideo";
@@ -61,16 +59,6 @@ describe("cambiarlos", () => {
     expect(repetido.aviso).toBe("Ya hay un botón «Acomodación»: ponle otro nombre (dan igual las mayúsculas y las tildes).");
     expect(repetido.lista).toBe(lista);
     expect(renombrarBoton(lista, "fotos1", "fotos 1").aviso).toBe("");
-  });
-
-  it("mueve con las flechas, sin pasarse de los extremos", () => {
-    expect(claves(moverBoton(lista, "mesas", -1).lista)).toEqual(["logo", "fotos1", "mesas", "fotos2", "marcador"]);
-    expect(moverBoton(lista, "logo", -1).lista).toBe(lista);
-    expect(moverBoton(lista, "marcador", 1).lista).toBe(lista);
-  });
-
-  it("ordena con el arrastre; lo que no viene, al final", () => {
-    expect(claves(ordenarBotones(lista, ["marcador", "logo"]).lista)).toEqual(["marcador", "logo", "fotos1", "fotos2", "mesas"]);
   });
 
   it("añade un vídeo al final con el primer «Vídeo N» libre", () => {

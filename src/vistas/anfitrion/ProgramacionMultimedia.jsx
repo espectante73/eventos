@@ -156,7 +156,7 @@ export function ProgramacionMultimedia({
   // Hacer sonar la cortinilla en la principal (PanelVideo, v125.9).
   probarCortinilla = () => {},
   // Al quitar una sorpresa: su vídeo fuera de este ordenador y, si es la que
-  // se ve, las pantallas al Logo (PanelVideo).
+  // se ve, se acaba ya en todas las pantallas (PanelVideo).
   alQuitarSorpresa = async () => {},
   desplazable = null,
 }) {

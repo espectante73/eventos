@@ -4,10 +4,7 @@ import {
   familiasEnLaEntrada,
   llegadaFamilia,
   cifraLlegada,
-  marcadorTerminado,
-  pasoCoctel,
   estiloValido,
-  otroEstilo,
   ESTILOS_MARCADOR,
 } from "./marcadorPantalla";
 import { cuentaLlegadas } from "./invitados";
@@ -57,21 +54,6 @@ describe("una pastilla por familia de la entrada", () => {
 describe("se quita al marcar «Cóctel» en Tiempo real", () => {
   const bloques = [{ texto: "Recepción" }, { texto: "Cóctel" }, { texto: "Acomodación" }];
 
-  it("el paso «Cóctel», con o sin tilde ni mayúsculas", () => {
-    expect(pasoCoctel(bloques)).toBe("paso:coctel");
-    expect(pasoCoctel([{ texto: "COCTEL de bienvenida" }])).toBe("paso:coctel de bienvenida");
-    expect(pasoCoctel([{ texto: "Cena" }])).toBeNull();
-    expect(pasoCoctel()).toBeNull();
-  });
-
-  it("antes de marcarlo sigue; marcado, sobra; sin ese paso, no se quita solo", () => {
-    expect(marcadorTerminado({ cronogramaBloques: bloques, cronogramaReales: {} })).toBe(false);
-    expect(marcadorTerminado({ cronogramaBloques: bloques, cronogramaReales: { "paso:recepcion": "2026-12-11T18:00:00Z" } })).toBe(false);
-    expect(marcadorTerminado({ cronogramaBloques: bloques, cronogramaReales: { "paso:coctel": "2026-12-11T18:20:00Z" } })).toBe(true);
-    expect(marcadorTerminado({ cronogramaBloques: [{ texto: "Cena" }], cronogramaReales: { "paso:cena": "x" } })).toBe(false);
-    expect(marcadorTerminado()).toBe(false);
-  });
-
   it("la misma búsqueda que enciende «Mesas» con «Acomodación»", () => {
     expect(pasoQueSeLlama(bloques, "acomod")).toBe("paso:acomodacion");
     expect(pasoQueSeLlama(bloques, "baile")).toBeNull();
@@ -79,10 +61,8 @@ describe("se quita al marcar «Cóctel» en Tiempo real", () => {
 });
 
 describe("con relleno o sin él", () => {
-  it("lo desconocido, con relleno; y se pasa de uno a otro", () => {
+  it("lo desconocido, con relleno", () => {
     expect(estiloValido("raro")).toBe(ESTILOS_MARCADOR.RELLENO);
     expect(estiloValido(ESTILOS_MARCADOR.BORDE)).toBe(ESTILOS_MARCADOR.BORDE);
-    expect(otroEstilo(ESTILOS_MARCADOR.RELLENO)).toBe(ESTILOS_MARCADOR.BORDE);
-    expect(otroEstilo(ESTILOS_MARCADOR.BORDE)).toBe(ESTILOS_MARCADOR.RELLENO);
   });
 });

@@ -730,6 +730,55 @@ describe("la página de Música", () => {
     vista.desmontar();
   });
 
+  // v126.3: quitar el vídeo que se ve sacaba a TODAS las pantallas del
+  // tiempo. Ahora, quien lo quita no les manda nada: la de este ordenador lo
+  // nota al volver a leer sus archivos (PaginaPantalla).
+  it("quitar el vídeo que se ve en la pantalla de este ordenador: lo avisa, y a las demás no les manda nada", async () => {
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: { request: async (_n, _o, alObtener) => alObtener({}), query: async () => ({ held: [{ name: "pantalla-evento" }] }) },
+    });
+    localStorage.setItem("pantalla-evento-numero", "2");
+    almacen.videos = { logo: { nombre: "logo.mp4" }, fotos1: { nombre: "fotos.mp4" }, fotos2: { nombre: "mas.mp4" } };
+    const vista = await mandoPorTiempos();
+    const ver = (aparato, numero, poniendo) => ({ aparato, version: VERSION_APP, numero, poniendo, hay: {}, hayPista: {}, puedeSonar: true, sonido: false, callada: false });
+    await act(async () => {
+      video.estado(ver("uno", 1, "fotos2"));
+      video.estado(ver("dos", 2, "fotos1"));
+    });
+    await pulsar(de("[data-plegar-videos]"));
+    // El que se ve en OTRA pantalla, no: aquí no cambia nada.
+    await pulsar(de('[data-quitar-video="fotos2"]'));
+    expect(document.body.textContent).not.toContain("Es el que se ve ahora");
+    await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "No"));
+    video.ordenes = [];
+    await pulsar(de('[data-quitar-video="fotos1"]'));
+    expect(document.body.textContent).toContain("Es el que se ve ahora en la pantalla de este ordenador: en su lugar entra el Piloto automático.");
+    await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Sí, eliminar"));
+    expect(almacen.borrados).toEqual([["video", "fotos1"]]);
+    expect(video.ordenes).toEqual([["recargar"]]);
+    vista.desmontar();
+  });
+
+  it("quitar del mando la sorpresa que se ve: acaba en todas; otra, sin tocar las pantallas", async () => {
+    conCerrojos(true);
+    const botonesVideo = [{ clave: "logo", titulo: "Logo" }, { clave: "fotos1", titulo: "Fotos 1" }, { clave: "fotos2", titulo: "Fotos 2" }];
+    const vista = await mandoPorTiempos({ botonesVideo });
+    await act(async () => video.estado({ aparato: "uno", version: VERSION_APP, numero: 1, poniendo: "fotos1", momento: { tipo: "sorpresa", clave: "fotos1" }, hay: {}, hayPista: {}, puedeSonar: true, sonido: true, callada: false }));
+    await pulsar(de('[aria-label="Apariencia"]'));
+    await pulsar(de("[data-menu-panel] [data-ordenar-botones]"));
+    const quitar = async (clave) => {
+      video.ordenes = [];
+      await pulsar(de(`[data-abrir-pieza="sorpresa:${clave}"]`));
+      await pulsar(de(`[data-quitar-sorpresa="${clave}"]`));
+      await pulsar([...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === "Sí, eliminar"));
+      return video.ordenes.filter(([accion]) => accion !== "pedirEstado");
+    };
+    expect(await quitar("fotos2")).toEqual([]);
+    expect(await quitar("fotos1")).toEqual([["finSorpresa", "fotos1"]]);
+    vista.desmontar();
+  });
+
   // v125.8 (él: «que estén todos los archivos en todos los lugares
   // disponibles, se muestren o no»).
   it("«Archivos de este ordenador»: la lista entera, vídeos y pistas, la misma sea cual sea su número; la pista también se quita", async () => {

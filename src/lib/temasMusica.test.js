@@ -1,22 +1,17 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { leerAspecto, guardarAspecto, fusionarOrden, PANELES, PANELES_VIDEO, TEMA_POR_DEFECTO, TEMAS_MUSICA, invertido, teclaDeChasis, letraSobreOro, LETRA_CLARA } from "./temasMusica";
+import { leerAspecto, guardarAspecto, fusionarOrden, PANELES, TEMA_POR_DEFECTO, TEMAS_MUSICA, invertido, teclaDeChasis, letraSobreOro, LETRA_CLARA } from "./temasMusica";
 
 describe("leerAspecto", () => {
   beforeEach(() => localStorage.clear());
 
-  it("devuelve el aspecto de fábrica cuando no hay nada guardado", () => {
-    expect(leerAspecto()).toEqual({ tema: TEMA_POR_DEFECTO, fondoPropioActivo: false, imagenClara: false, disposicion: "horizontal", orden: PANELES });
+  it("de fábrica: en columna y con sus cuatro paneles", () => {
+    expect(leerAspecto()).toEqual({ tema: TEMA_POR_DEFECTO, fondoPropioActivo: false, imagenClara: false, disposicion: "vertical", orden: PANELES });
   });
 
   it("conserva lo guardado", () => {
-    guardarAspecto({ tema: "champan", fondoPropioActivo: true, disposicion: "vertical", orden: ["volumen", "bloques", "reproductor", "pistas"] });
-    expect(leerAspecto()).toEqual({
-      tema: "champan",
-      fondoPropioActivo: true,
-      imagenClara: false,
-      disposicion: "vertical",
-      orden: ["volumen", "bloques", "reproductor", "pistas"],
-    });
+    const mio = { tema: "champan", fondoPropioActivo: true, imagenClara: false, disposicion: "horizontal", orden: ["videos", "pantalla", "botones", "sonido"] };
+    guardarAspecto(mio);
+    expect(leerAspecto()).toEqual(mio);
   });
 
   it("ignora un tema que ya no existe en vez de dejar la ventana sin paleta", () => {
@@ -28,8 +23,8 @@ describe("leerAspecto", () => {
   // lista de paneles: ni se pinta uno que ya no existe, ni se pierde
   // uno nuevo (se añade al final).
   it("descarta paneles desconocidos y completa los que falten", () => {
-    guardarAspecto({ tema: "grafito", disposicion: "horizontal", orden: ["volumen", "fantasma"] });
-    expect(leerAspecto().orden).toEqual(["volumen", ...PANELES.filter((p) => p !== "volumen")]);
+    guardarAspecto({ tema: "grafito", disposicion: "horizontal", orden: ["sonido", "fantasma"] });
+    expect(leerAspecto().orden).toEqual(["sonido", "pantalla", "botones", "videos"]);
   });
 
   it("no da por puesta la imagen de fondo si el guardado no lo dice", () => {
@@ -38,37 +33,26 @@ describe("leerAspecto", () => {
   });
 
   it("aguanta un valor corrupto en el almacén", () => {
-    localStorage.setItem("musica-evento-aspecto", "{no es json");
+    localStorage.setItem("multimedia-aspecto-video", "{no es json");
     expect(leerAspecto().tema).toBe(TEMA_POR_DEFECTO);
   });
-});
 
-// v117 (él: «un botón que diga vídeo y configuro vídeo; audio y configuro
-// audio»): cada parte, su aspecto.
-describe("leerAspecto por parte", () => {
-  beforeEach(() => localStorage.clear());
-
-  it("Vídeo nace en columna, con sus paneles", () => {
-    expect(leerAspecto("video")).toEqual({ tema: TEMA_POR_DEFECTO, fondoPropioActivo: false, imagenClara: false, disposicion: "vertical", orden: PANELES_VIDEO });
-  });
-
-  it("sin nada suyo, Vídeo arranca con el acabado que ya tenía (el de Audio)", () => {
-    guardarAspecto({ tema: "champan", fondoPropioActivo: true, imagenClara: true, disposicion: "vertical", orden: PANELES });
-    expect(leerAspecto("video")).toEqual({ tema: "champan", fondoPropioActivo: true, imagenClara: true, disposicion: "vertical", orden: PANELES_VIDEO });
-  });
-
-  it("cada parte guarda lo suyo sin tocar la otra", () => {
-    guardarAspecto({ tema: "marfil", disposicion: "horizontal", orden: PANELES }, "audio");
-    guardarAspecto({ tema: "grafito", disposicion: "horizontal", orden: ["videos", "pantalla"] }, "video");
-    expect(leerAspecto("audio").tema).toBe("marfil");
-    expect(leerAspecto("video")).toMatchObject({ tema: "grafito", disposicion: "horizontal", orden: ["videos", "pantalla", "botones", "sonido"] });
+  // v126.3: «Audio» ya no existe, pero quien solo eligió acabado entonces
+  // lo conserva; su colocación, no (eran otros paneles). Lo elegido después
+  // manda y no toca lo de antes.
+  it("sin nada guardado de ahora, el acabado que se eligió cuando había «Audio»", () => {
+    const antes = JSON.stringify({ tema: "champan", fondoPropioActivo: true, imagenClara: true, disposicion: "horizontal", orden: ["volumen", "bloques"] });
+    localStorage.setItem("musica-evento-aspecto", antes);
+    expect(leerAspecto()).toEqual({ tema: "champan", fondoPropioActivo: true, imagenClara: true, disposicion: "vertical", orden: PANELES });
+    guardarAspecto({ ...leerAspecto(), tema: "grafito" });
+    expect(leerAspecto()).toMatchObject({ tema: "grafito", fondoPropioActivo: true });
+    expect(localStorage.getItem("musica-evento-aspecto")).toBe(antes);
   });
 });
 
 describe("fusionarOrden", () => {
   it("cambia de sitio los que se ven y deja quietos los que no", () => {
     expect(fusionarOrden(["pantalla", "botones", "sonido", "videos"], ["botones", "pantalla", "videos"])).toEqual(["botones", "pantalla", "sonido", "videos"]);
-    expect(fusionarOrden(["bloques", "reproductor", "volumen", "pistas"], ["volumen", "bloques", "reproductor"])).toEqual(["volumen", "bloques", "reproductor", "pistas"]);
   });
 });
 

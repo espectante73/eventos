@@ -7,25 +7,17 @@ import {
   apuntarEstado,
   vigentes,
   resumenPantallas,
-  textoFalta,
-  textoPantallas,
   esperaHasta,
   horaDeArranque,
-  suenaEsta,
   posicionAhora,
   textoAnteriores,
   textoSinNombres,
   OLVIDAR_PANTALLA,
   cuentaLaOrden,
   hayQueCopiar,
-  puntoAlQueIr,
-  DESFASE_MAXIMO,
   alCambiarNumeroPantalla,
   puntoDeSalto,
 } from "./pantallas";
-import { BOTONES_DE_FABRICA, videosDe } from "./botonesVideo";
-
-const VIDEOS = videosDe(BOTONES_DE_FABRICA);
 
 const almacen = () => {
   const datos = {};
@@ -97,63 +89,30 @@ describe("lo que sabe el mando", () => {
     expect(Object.keys(vigentes(p, OLVIDAR_PANTALLA + 1))).toEqual(["b"]);
   });
 
-  it("cuenta las pantallas, lo que ven casi todas y cuál suena", () => {
+  it("cuenta las pantallas y cuál suena", () => {
     let p = {};
     p = apuntarEstado(p, pantalla("a", 2, { poniendo: "fotos1", sonido: true }), 0);
     p = apuntarEstado(p, pantalla("b", 1, { poniendo: "fotos1" }), 0);
     p = apuntarEstado(p, pantalla("c", 3, { poniendo: "logo", puedeSonar: false }), 0);
-    const r = resumenPantallas(p, VIDEOS);
+    const r = resumenPantallas(p);
     expect(r.cuantas).toBe(3);
-    expect(r.poniendo).toBe("fotos1");
     expect(r.suena).toEqual([2]);
-    expect(r.numeradas).toEqual([
-      { numero: 1, puedeSonar: true },
-      { numero: 2, puedeSonar: true },
-      { numero: 3, puedeSonar: false },
-    ]);
   });
 
-  it("dice qué le falta a cada una, y si falta en todas", () => {
-    let p = {};
-    p = apuntarEstado(p, pantalla("a", 1), 0);
-    p = apuntarEstado(p, pantalla("b", 2, { hay: { logo: true, fotos1: false, fotos2: false } }), 0);
-    p = apuntarEstado(p, pantalla("c", 3, { hay: { logo: true, fotos1: false, fotos2: true } }), 0);
-    const r = resumenPantallas(p, VIDEOS);
-    expect(r.faltas.map(textoFalta)).toEqual(["Falta «Fotos 1» en las pantallas 2 y 3.", "Falta «Fotos 2» en la pantalla 2."]);
-    expect(r.faltaEnTodas("fotos1")).toBe(false);
-    expect(resumenPantallas(apuntarEstado({}, pantalla("b", 2, { hay: { fotos1: false } }), 0), VIDEOS).faltaEnTodas("fotos1")).toBe(true);
-  });
-
-  it("un vídeo añadido después falta en la pantalla que no lo tiene (v120)", () => {
-    let p = {};
-    p = apuntarEstado(p, pantalla("a", 1, { hay: { logo: true, fotos1: true, fotos2: true, vnuevo: true } }), 0);
-    p = apuntarEstado(p, pantalla("b", 2), 0);
-    const r = resumenPantallas(p, [...VIDEOS, { clave: "vnuevo", titulo: "Nuestra historia" }]);
-    expect(r.faltas.map(textoFalta)).toEqual(["Falta «Nuestra historia» en la pantalla 2."]);
-    expect(r.faltaEnTodas("vnuevo")).toBe(false);
-  });
-
-  it("dos con el mismo número, y las que aún no tienen", () => {
+  it("dos con el mismo número", () => {
     let p = {};
     p = apuntarEstado(p, pantalla("a", 2), 0);
     p = apuntarEstado(p, pantalla("b", 2), 0);
     p = apuntarEstado(p, pantalla("c", null, { hay: { logo: true, fotos2: true } }), 0);
-    const r = resumenPantallas(p, VIDEOS);
+    const r = resumenPantallas(p);
     expect(r.repetidos).toEqual([2]);
-    expect(r.sinNumero).toBe(1);
-    expect(r.numeradas.map((n) => n.numero)).toEqual([2]);
-    expect(r.faltas.map(textoFalta)).toEqual(["Falta «Fotos 1» en la pantalla sin número."]);
   });
 
   it("una pantalla de antes (sin aparato) cuenta como una", () => {
     const p = apuntarEstado({}, { poniendo: "logo", hay: {} }, 0);
-    expect(resumenPantallas(p, VIDEOS).cuantas).toBe(1);
+    expect(resumenPantallas(p).cuantas).toBe(1);
   });
 
-  it("«1 pantalla», «3 pantallas»", () => {
-    expect(textoPantallas(1)).toBe("1 pantalla");
-    expect(textoPantallas(3)).toBe("3 pantallas");
-  });
 });
 
 describe("todas a la vez", () => {
@@ -169,27 +128,16 @@ describe("todas a la vez", () => {
   });
 });
 
-describe("el sonido", () => {
-  it("solo la elegida, con su toque, y nunca el Logo", () => {
-    expect(suenaEsta({ elegida: 2, numero: 2, puedeSonar: true, clave: "fotos1" })).toBe(true);
-    expect(suenaEsta({ elegida: 2, numero: 1, puedeSonar: true, clave: "fotos1" })).toBe(false);
-    expect(suenaEsta({ elegida: 2, numero: 2, puedeSonar: false, clave: "fotos1" })).toBe(false);
-    expect(suenaEsta({ elegida: 2, numero: 2, puedeSonar: true, clave: "logo" })).toBe(false);
-    // Por defecto, ninguna.
-    expect(suenaEsta({ elegida: null, numero: null, puedeSonar: true, clave: "fotos1" })).toBe(false);
-  });
-});
-
 // v113.2 (él): «no puedo diferenciar si el vídeo está parado o en marcha».
 describe("el transporte", () => {
   it("manda la que suena; si ninguna, la de número más bajo", () => {
     let p = {};
     p = apuntarEstado(p, pantalla("a", 3), 0);
     p = apuntarEstado(p, pantalla("b", 1), 0);
-    expect(resumenPantallas(p, VIDEOS).referencia.numero).toBe(1);
+    expect(resumenPantallas(p).referencia.numero).toBe(1);
     p = apuntarEstado(p, pantalla("a", 3, { sonido: true }), 0);
-    expect(resumenPantallas(p, VIDEOS).referencia.numero).toBe(3);
-    expect(resumenPantallas({}, VIDEOS).referencia).toBeNull();
+    expect(resumenPantallas(p).referencia.numero).toBe(3);
+    expect(resumenPantallas({}).referencia).toBeNull();
   });
 
   it("por dónde va: lo que contó más lo corrido; en pausa, quieto; nunca pasado el final", () => {
@@ -210,8 +158,8 @@ describe("una pantalla con una versión anterior", () => {
     p = apuntarEstado(p, pantalla("b", 2, { version: "113.2" }), 0);
     p = apuntarEstado(p, pantalla("c", 3), 0);
     p = apuntarEstado(p, pantalla("d", 4, { version: "114" }), 0);
-    expect(resumenPantallas(p, VIDEOS, "113.3").anteriores).toEqual([2, 3]);
-    expect(resumenPantallas(p, VIDEOS).anteriores).toEqual([]);
+    expect(resumenPantallas(p, "113.3").anteriores).toEqual([2, 3]);
+    expect(resumenPantallas(p).anteriores).toEqual([]);
   });
 
   it("lo dice con su número y qué hacer", () => {
@@ -228,13 +176,13 @@ describe("la llamada a las mesas", () => {
     p = apuntarEstado(p, pantalla("a", 1, { mesas: null }), 0);
     p = apuntarEstado(p, pantalla("b", 2, { mesas: { titulos, indice: 1 } }), 0);
     p = apuntarEstado(p, pantalla("c", 3, { mesas: null }), 0);
-    const r = resumenPantallas(p, VIDEOS);
+    const r = resumenPantallas(p);
     expect(r.mesas).toEqual({ titulos, indice: 1 });
     expect(r.sinNombres).toEqual([1, 3]);
   });
 
   it("una de antes (no dice nada de mesas) no cuenta como «sin nombres»: ya avisa la versión", () => {
-    const r = resumenPantallas(apuntarEstado({}, pantalla("a", 1), 0), VIDEOS);
+    const r = resumenPantallas(apuntarEstado({}, pantalla("a", 1), 0));
     expect(r.mesas).toBeNull();
     expect(r.sinNombres).toEqual([]);
   });
@@ -245,21 +193,21 @@ describe("la llamada a las mesas", () => {
   });
 });
 
-// v115 (él): el marcador, en una sola pantalla. Cada una cuenta en cuál va.
+// v115: cada una cuenta con qué estilo enseña el marcador.
 describe("el marcador de la entrada", () => {
-  it("en cuál y con qué estilo, según la primera que lo cuenta; sin los nombres, nada", () => {
+  it("con qué estilo, según la primera que lo cuenta; sin los nombres, nada", () => {
     let p = {};
     p = apuntarEstado(p, pantalla("a", 1, { marcador: null }), 0);
-    p = apuntarEstado(p, pantalla("b", 2, { marcador: { en: 3, estilo: "borde" } }), 0);
-    expect(resumenPantallas(p, VIDEOS).marcador).toEqual({ en: 3, estilo: "borde" });
-    expect(resumenPantallas(apuntarEstado({}, pantalla("a", 1, { marcador: null }), 0), VIDEOS).marcador).toBeNull();
+    p = apuntarEstado(p, pantalla("b", 2, { marcador: { estilo: "borde" } }), 0);
+    expect(resumenPantallas(p).marcador).toEqual({ estilo: "borde" });
+    expect(resumenPantallas(apuntarEstado({}, pantalla("a", 1, { marcador: null }), 0)).marcador).toBeNull();
   });
 });
 
 // v122.4: la que se perdió órdenes copia a la que va por delante.
 describe("ponerse al día", () => {
   it("cuentan las órdenes que cambian lo que se ve o se oye; pedir el estado o recargar, no", () => {
-    for (const a of ["poner", "mesas", "terminarMesas", "marcador", "sonido", "pausa", "reanudar", "principio", "volumen", "silencio"]) expect(cuentaLaOrden(a)).toBe(true);
+    for (const a of ["momento", "mesas", "estiloMarcador", "pausa", "reanudar", "principio", "volumen", "silencio"]) expect(cuentaLaOrden(a)).toBe(true);
     for (const a of ["pedirEstado", "recargar", undefined]) expect(cuentaLaOrden(a)).toBe(false);
   });
 
@@ -272,10 +220,4 @@ describe("ponerse al día", () => {
     expect(hayQueCopiar({ poniendo: "fotos1" }, { turno: 0 })).toBe(false);
   });
 
-  it("con el mismo vídeo, solo se mueve si se ha desviado más de lo tolerado", () => {
-    expect(puntoAlQueIr(10, 10 + DESFASE_MAXIMO)).toBeNull();
-    expect(puntoAlQueIr(10, 60)).toBe(60);
-    expect(puntoAlQueIr(60, 10)).toBe(10);
-    expect(puntoAlQueIr(null, 10)).toBeNull();
-  });
 });

@@ -94,9 +94,9 @@ it("Multimedia: solo algunos botones, plegados con su cuenta; marcarlos guarda s
 });
 
 it("Multimedia: con todo el mando, los botones sueltos sobran; y al quitarlo no queda nada", () => {
-  const { vista, guardados } = dibujar([{ id: "c1", nombre: "Ruiz, Ana", permisos: ["llamar_mesas"] }]);
+  const { vista, guardados } = dibujar([{ id: "c1", nombre: "Ruiz, Ana", permisos: ["multimedia:tiempo:1"] }]);
   abrir(vista, "Música");
-  expect(sueltos().textContent, "lo de antes, ya con lo de ahora").toContain("1 de 3");
+  expect(sueltos().textContent).toContain("1 de 3");
   const todo = () => fila(ETIQUETAS_PERMISOS[PERMISOS.MULTIMEDIA]).querySelector("input");
   vista.pulsar(todo());
   expect(guardados.at(-1)[0].permisos).toEqual(["multimedia"]);

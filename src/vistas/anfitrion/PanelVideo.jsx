@@ -6,8 +6,8 @@
 // tarjeta y medidas) de VentanaMusicaEvento en vez de copiarlos.
 //
 // Varias pantallas (v113, lib/pantallas.js): las cuenta, dice lo que le
-// falta a cada una y elige cuál suena («Sonido del vídeo»: por defecto,
-// ninguna). Al poner un vídeo, todas arrancan a la vez.
+// falta a cada una y dice qué suena (siempre, en la principal). Al tocar un
+// botón, todas arrancan a la vez.
 //
 // Transporte y volumen (v113.2, él: «no tiene para subir volumen y no
 // puedo diferenciar si el vídeo está parado o en marcha»): las piezas de
@@ -51,8 +51,9 @@
 // elige quién lo releva (lib/relevoPantallas.js).
 //
 // La papelera de cada archivo cargado (v117, su boceto 2): a la izquierda del
-// todo; borra la copia guardada en este ordenador, no el archivo. Si el que
-// se quita es el que se ve, las pantallas vuelven al Logo.
+// todo; borra la copia guardada en este ordenador, no el archivo. Si es el
+// que se ve, la pantalla de este ordenador pasa al Piloto automático y las
+// demás siguen (v126.3; PaginaPantalla.jsx, seguirSin).
 //
 // Los botones, de la base (v120, lib/botonesVideo.js): su nombre y su
 // orden, los mismos en todos los dispositivos. Con «Programación» (v125, la
@@ -64,7 +65,7 @@
 // principal suena; un tiempo se apunta también en Tiempo real
 // (`marcarTiempoReal`). Arriba, «Ahora»: el tiempo, lo que enseña cada
 // pantalla y qué suena. El que se ve, partido en ⏮ | ⏸ / ▶; los ya pasados,
-// con su hora real. Sin el panel «Sonido del vídeo»: suena la principal.
+// con su hora real. No se elige cuál suena: siempre, la principal.
 //
 // El mando nunca finge (v126, lib/conexionMando.js): sin conexión lo dice
 // en rojo, con lo último que supo y los botones apagados; lo que se toca
@@ -86,7 +87,7 @@ import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, tex
 import { pantallaPrincipalDe, archivosDe, CLAVE_CORTINILLA } from "../../lib/programacion";
 import { relevosDe, suplentesDe, sinToque, textoSinToque, notasSuplente, textoRelevo } from "../../lib/relevoPantallas";
 import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
-import { botonesVideo, videosDe, tituloBoton } from "../../lib/botonesVideo";
+import { botonesVideo, tituloBoton } from "../../lib/botonesVideo";
 import { ProgramacionMultimedia } from "./ProgramacionMultimedia";
 import {
   resumenPantallas,
@@ -96,6 +97,7 @@ import {
   textoSinNombres,
   VOLUMEN_PANTALLA,
   NUMEROS_PANTALLA,
+  leerNumeroPantalla,
 } from "../../lib/pantallas";
 import { VERSION_APP } from "../../constants";
 import { PASO_VOLUMEN, ajustarPorcentaje } from "../../lib/volumen";
@@ -121,9 +123,6 @@ const ANCHO_LISTA_ARCHIVOS = 600;
 // Cuánto salta la pista con « y », en segundos (v125.7, él: «de 10 en 10,
 // o 30, o 1 minuto»).
 const SALTOS = [10, 30, 60];
-
-// «al Logo» o, renombrado, «a «Portada»».
-const alReposo = (titulo) => (titulo === "Logo" ? "al Logo" : `a «${titulo}»`);
 
 export function PanelVideo({
   P,
@@ -179,10 +178,8 @@ export function PanelVideo({
   const [, repintar] = useReducer((n) => n + 1, 0);
   // Los botones de los vídeos, en su orden (v120).
   const lista = botonesVideo(evento);
-  const listaVideos = videosDe(lista);
   const tituloDe = (clave) => tituloBoton(lista, clave);
-  const tituloReposo = tituloDe(VIDEO_REPOSO);
-  const r = resumenPantallas(pantallas, listaVideos, VERSION_APP);
+  const r = resumenPantallas(pantallas, VERSION_APP);
   const hayPantalla = hayPresente || r.cuantas > 0 || mudas.length > 0;
 
   // El transporte, el de la pantalla que manda (la que suena o la 1).
@@ -447,8 +444,6 @@ export function PanelVideo({
   };
   const quitar = async (clave) => {
     try {
-      // El que se ve, fuera: las pantallas vuelven al Logo (si lo hay).
-      if (r.poniendo === clave && clave !== VIDEO_REPOSO && guardados[VIDEO_REPOSO]) enviarOrden("poner", VIDEO_REPOSO, { a: horaDeArranque() });
       await borrarVideo(clave);
       await leerGuardados();
       enviarOrden("recargar");
@@ -481,11 +476,11 @@ export function PanelVideo({
   // botones», v120): solo el anfitrión. Usa la carga y el borrado de
   // archivos de aquí, que avisan a la pantalla de este ordenador.
   const puedeEditar = Boolean(persistEvento) && editandoBotones;
-  // Quitar una sorpresa: su vídeo, de este ordenador; si es la que se ve,
-  // las pantallas vuelven al Logo.
+  // Quitar una sorpresa: si es la que se ve, acaba ya en todas las
+  // pantallas, como si hubiera terminado; y su vídeo, de este ordenador.
   const alQuitarSorpresa = async (clave) => {
+    if (momentoVisto?.tipo === "sorpresa" && momentoVisto.clave === clave) enviarOrden("finSorpresa", clave);
     if (guardados[clave]) await quitar(clave);
-    else if (r.poniendo === clave) enviarOrden("poner", VIDEO_REPOSO, { a: horaDeArranque() });
   };
   const editor = (
     <ProgramacionMultimedia
@@ -1111,6 +1106,8 @@ export function PanelVideo({
 
   // Los archivos de la noche, los mismos en todos los ordenadores (v125.8).
   const nombreDe = ({ tipo, clave }) => (tipo === "pista" ? pistas : guardados)[clave];
+  // ¿Es el que se ve ahora en la pantalla de este ordenador?
+  const seVeAqui = (clave) => abiertaAqui && clave !== VIDEO_REPOSO && listaPantallas.some((p) => p.numero === leerNumeroPantalla() && p.poniendo === clave);
   const videos = !esTactil && todo && (
         <div className="flex flex-col" style={tarjeta}>
           <button
@@ -1149,8 +1146,8 @@ export function PanelVideo({
                     pregunta={{
                       titulo: `¿Eliminar ${que} de este ordenador?`,
                       texto:
-                        !esPista && r.poniendo === clave && clave !== VIDEO_REPOSO
-                          ? `Es el que se ve ahora: las pantallas vuelven ${alReposo(tituloReposo)}. El archivo de tu Mac no se toca: se puede volver a elegir.`
+                        !esPista && seVeAqui(clave)
+                          ? "Es el que se ve ahora en la pantalla de este ordenador: en su lugar entra el Piloto automático. El archivo de tu Mac no se toca: se puede volver a elegir."
                           : "Se borra la copia guardada en Multimedia. El archivo de tu Mac no se toca: se puede volver a elegir.",
                       rotulo: "Sí, eliminar",
                     }}

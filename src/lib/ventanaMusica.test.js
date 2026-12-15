@@ -4,12 +4,9 @@ import {
   urlPantalla,
   abrirVentanaPantalla,
   NOMBRE_VENTANA_PANTALLA,
-  despuesDe,
   esVistaMusica,
   abrirVentanaMusica,
   cogerCerrojoMusica,
-  PAPEL_VACIO,
-  papelElegido,
   papelRecordado,
   recordarPapel,
   textoPapel,
@@ -90,30 +87,25 @@ describe("una sola Música por aparato", () => {
 // v115.3 (él): el móvil y el iPad, siempre mando; el ordenador elige. v125.7:
 // una pantalla o «Solo mando»; ya no hay «Audio».
 describe("qué hace el ordenador en Multimedia", () => {
+  const SIN_MARCAR = { pantalla: false, mando: false };
   beforeEach(() => localStorage.clear());
 
-  it("sin nada marcado no se puede seguir", () => {
-    expect(papelElegido(PAPEL_VACIO)).toBe(false);
-    expect(papelElegido({ pantalla: true, mando: false })).toBe(true);
-    expect(papelElegido({ pantalla: false, mando: true })).toBe(true);
-  });
-
   it("lo de la última vez sale ya marcado; lo raro o vacío, sin marcar", () => {
-    expect(papelRecordado()).toEqual(PAPEL_VACIO);
+    expect(papelRecordado()).toEqual(SIN_MARCAR);
     recordarPapel({ pantalla: true, mando: false });
     expect(papelRecordado()).toEqual({ pantalla: true, mando: false });
     recordarPapel({ pantalla: false, mando: true });
     expect(papelRecordado()).toEqual({ pantalla: false, mando: true });
     localStorage.setItem("multimedia-papel", "{roto");
-    expect(papelRecordado()).toEqual(PAPEL_VACIO);
-    expect(papelRecordado({ getItem: () => { throw new Error("privado"); } })).toEqual(PAPEL_VACIO);
+    expect(papelRecordado()).toEqual(SIN_MARCAR);
+    expect(papelRecordado({ getItem: () => { throw new Error("privado"); } })).toEqual(SIN_MARCAR);
   });
 
   it("lo guardado antes de v125.7: «Vídeo» es pantalla; «Audio» solo, a preguntar", () => {
     localStorage.setItem("multimedia-papel", JSON.stringify({ audio: true, video: true, mando: false }));
     expect(papelRecordado()).toEqual({ pantalla: true, mando: false });
     localStorage.setItem("multimedia-papel", JSON.stringify({ audio: true, video: false, mando: false }));
-    expect(papelRecordado()).toEqual(PAPEL_VACIO);
+    expect(papelRecordado()).toEqual(SIN_MARCAR);
     localStorage.setItem("multimedia-papel", JSON.stringify({ audio: false, video: false, mando: true }));
     expect(papelRecordado()).toEqual({ pantalla: false, mando: true });
   });
@@ -239,9 +231,4 @@ describe("la pantalla de la tele (?pantalla)", () => {
     });
   });
 
-  it("el logo no termina nunca; las fotos, al terminar, vuelven al logo", () => {
-    expect(despuesDe("logo")).toBe(null);
-    expect(despuesDe("fotos1")).toBe("logo");
-    expect(despuesDe("fotos2")).toBe("logo");
-  });
 });

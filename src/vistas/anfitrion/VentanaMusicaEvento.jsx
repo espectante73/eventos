@@ -53,7 +53,7 @@ import { MenuFlotante } from "../../components/MenuFlotante";
 import { T as TIPO, R } from "../../theme";
 import {
   TEMAS_MUSICA,
-  aspectoDeFabrica,
+  ASPECTO_POR_DEFECTO,
   leerAspecto,
   guardarAspecto,
   fusionarOrden,
@@ -126,7 +126,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
   // Acabado, disposición y orden de los paneles. Se lee UNA vez al
   // montar y se guarda en cada cambio: son preferencias de este
   // dispositivo, no datos del evento, así que no tocan Supabase.
-  const [aspecto, setAspecto] = useState(() => leerAspecto("video"));
+  const [aspecto, setAspecto] = useState(() => leerAspecto());
   // Modo "mover paneles": mientras está activo, cada panel enseña su
   // asa. Fuera de él la pantalla queda limpia.
   const [organizando, setOrganizando] = useState(false);
@@ -142,7 +142,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
   const ordenarPaneles = (visibles) =>
     setAspecto((previo) => {
       const nuevo = { ...previo, orden: fusionarOrden(previo.orden, visibles) };
-      guardarAspecto(nuevo, "video");
+      guardarAspecto(nuevo);
       return nuevo;
     });
   const mover = useOrdenArrastrable({ alCambiar: ordenarPaneles, desplazable: desplazableRef, enFila });
@@ -251,7 +251,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
   const cambiarAspecto = (cambios) => {
     setAspecto((previo) => {
       const nuevo = { ...previo, ...cambios };
-      guardarAspecto(nuevo, "video");
+      guardarAspecto(nuevo);
       return nuevo;
     });
   };
@@ -892,7 +892,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
                     colores: { fondo: P.fondo, borde: P.oro, titulo: P.texto },
                     barra: (
                       <button
-                        onClick={() => cambiarAspecto(aspectoDeFabrica("video"))}
+                        onClick={() => cambiarAspecto(ASPECTO_POR_DEFECTO)}
                         className="boton-3d rounded-full flex items-center gap-1 px-2 py-1.5"
                         style={{ color: P.texto, fontSize: TIPO.pequeno, fontWeight: 600 }}
                         title="Volver al aspecto de fábrica"

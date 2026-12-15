@@ -136,15 +136,9 @@ export function abrirVentanaPantalla({ abrir = (...a) => window.open(...a), url 
   return abrirPaginaPropia({ nombre: NOMBRE_VENTANA_PANTALLA, url, tamano: "width=960,height=540", esLaSuya: esVistaPantalla, abrir });
 }
 
-// El logo manda: los demás vídeos se ven una vez y, al terminar, la
-// pantalla vuelve sola al logo. Los botones, en lib/botonesVideo.js (v120:
-// ya sin el tope de tres).
+// El Logo, el vídeo del Piloto automático: lo que se ve cuando no hay otra
+// cosa. Los demás, en lib/botonesVideo.js.
 export const VIDEO_REPOSO = "logo";
-
-// Qué se pone cuando un vídeo termina: el logo no termina nunca (bucle).
-export function despuesDe(clave) {
-  return clave === VIDEO_REPOSO ? null : VIDEO_REPOSO;
-}
 
 // El botón Música, para el anfitrión y para el colaborador con permiso:
 // en el ordenador, su página propia; en el móvil (o si el navegador
@@ -189,8 +183,7 @@ export function cogerCerrojoMusica(alResultado, cerrojos = globalThis.navigator?
 // (leerNumeroPantalla, lib/pantallas.js), una sola pieza: cambiarlo en un
 // sitio lo cambia en el otro.
 const CLAVE_PAPEL = "multimedia-papel";
-export const PAPEL_VACIO = { pantalla: false, mando: false };
-export const papelElegido = (p) => Boolean(p?.pantalla || p?.mando);
+const PAPEL_VACIO = { pantalla: false, mando: false };
 export function papelRecordado(almacen = globalThis.localStorage) {
   try {
     const p = JSON.parse(almacen?.getItem(CLAVE_PAPEL) || "null");

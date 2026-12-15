@@ -53,25 +53,17 @@ describe("qué lleva cada uno", () => {
   });
 });
 
-// Quien ya tenía uno de los tres de antes sigue con lo suyo, sin volver a dárselo.
-describe("los permisos de antes", () => {
-  it("cada uno, con su equivalente de ahora", () => {
-    expect(rotulos(de("llamar_mesas").tiempos)).toEqual(["3 · Acomodación"]);
-    expect(rotulos(de("marcador_pantalla").tiempos)).toEqual(["1 · Acreditación"]);
-    expect(de("tiempos_reales").pasos).toEqual(["paso:acreditacion", "paso:coctel", "paso:acomodacion", "paso:baile", "fin"]);
-    expect(de("tiempos_reales")).toMatchObject({ todo: false, sorpresas: [] });
-    expect(de("multimedia", "tiempos_reales").todo).toBe(true);
-  });
-
-  it("sin el paso en el Cronograma, nada", () => {
-    expect(multimediaDe({ colaborador: { permisos: ["llamar_mesas"] }, evento: { cronogramaBloques: [{ texto: "Cena" }] } }).alguno).toBe(false);
-  });
+// Los tres que se juntaron en «Multimedia» (v126.2): el SQL pasó a todos al
+// de ahora, y un «Deshacer» a una copia anterior los traería. Ya no abren
+// nada: se vuelven a marcar.
+it("los permisos de antes de la v126.2 ya no dan nada", () => {
+  for (const p of ["llamar_mesas", "marcador_pantalla", "tiempos_reales"]) expect(de(p), p).toMatchObject({ todo: false, alguno: false, pasos: [] });
 });
 
 describe("darlo y quitarlo", () => {
   it("todo el mando: fuera los botones sueltos; al quitarlo, no queda ninguno por debajo", () => {
-    expect(ponerTodo(["canciones_dj", clavePieza(COCTEL), "llamar_mesas"], true)).toEqual(["canciones_dj", "multimedia"]);
-    expect(ponerTodo(["canciones_dj", "multimedia", clavePieza(COCTEL), "tiempos_reales"], false)).toEqual(["canciones_dj"]);
+    expect(ponerTodo(["canciones_dj", clavePieza(COCTEL)], true)).toEqual(["canciones_dj", "multimedia"]);
+    expect(ponerTodo(["canciones_dj", "multimedia", clavePieza(COCTEL)], false)).toEqual(["canciones_dj"]);
     expect(ponerTodo(null, true)).toEqual(["multimedia"]);
   });
 
@@ -82,9 +74,8 @@ describe("darlo y quitarlo", () => {
     expect(alternarPieza(con, evento, ACOMODACION)).toEqual(["canciones_dj"]);
   });
 
-  it("lo de antes se escribe ya con las claves de ahora, y lo que no existe se va", () => {
-    expect(alternarPieza(["llamar_mesas", "multimedia:sorpresa:quitada"], evento, FOTOS)).toEqual(["multimedia:tiempo:sillas", "multimedia:sorpresa:fotos1"]);
-    expect(alternarPieza(["llamar_mesas"], evento, ACOMODACION)).toEqual([]);
+  it("un botón que ya no existe se va al tocar otro", () => {
+    expect(alternarPieza([clavePieza(ACOMODACION), "multimedia:sorpresa:quitada"], evento, FOTOS)).toEqual(["multimedia:tiempo:sillas", "multimedia:sorpresa:fotos1"]);
   });
 });
 
