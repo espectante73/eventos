@@ -17,15 +17,21 @@
 // checkbox va a la DERECHA de su etiqueta -- mismo criterio "pulgar
 // derecho" ya aplicado al resto de la app (botones flotantes, Modo
 // Pruebas).
+//
+// Multimedia (v126.2, lib/permisoMultimedia.js): todo el mando o, en el
+// apartado de debajo, solo los tiempos y las sorpresas que se marquen.
 import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import { C, inputStyle, OP } from "../../theme";
-import { ETIQUETAS_PERMISOS, GRUPOS_PERMISOS, ordenarPermisos } from "../../lib/permisos";
+import { PERMISOS, ETIQUETAS_PERMISOS, GRUPOS_PERMISOS } from "../../lib/permisos";
+import { multimediaDe, ponerTodo, alternarPieza, etiquetasDePermisos } from "../../lib/permisoMultimedia";
+import { piezasDelMando } from "../../lib/mandoTiempos";
+import { fijarClaves } from "../../lib/programacion";
 import { VentanaFlotante } from "../../components/VentanaFlotante";
 import { SeccionPlegable } from "../../components/SeccionPlegable";
 
 export function VentanaPermisos({ data, onCerrar }) {
-  const { colaboradores, persistColaboradores } = data;
+  const { colaboradores, persistColaboradores, evento, persistEvento } = data;
   const [seleccionadoId, setSeleccionadoId] = useState(colaboradores[0]?.id ?? null);
   // La zona de permisos abierta (una a la vez), o null: todas plegadas.
   const [abierto, setAbierto] = useState(null);
@@ -33,18 +39,58 @@ export function VentanaPermisos({ data, onCerrar }) {
   const permisos = Array.isArray(colaborador?.permisos) ? colaborador.permisos : [];
   const colaboradoresConPermisos = colaboradores.filter((c) => Array.isArray(c.permisos) && c.permisos.length > 0);
 
-  const alternarPermiso = (clave) => {
-    persistColaboradores(
-      colaboradores.map((c) => {
-        if (c.id !== seleccionadoId) return c;
-        const actuales = Array.isArray(c.permisos) ? c.permisos : [];
-        const siguiente = actuales.includes(clave)
-          ? actuales.filter((p) => p !== clave)
-          : [...actuales, clave];
-        return { ...c, permisos: siguiente };
-      })
-    );
+  const cambiar = (cambio) =>
+    persistColaboradores(colaboradores.map((c) => (c.id === seleccionadoId ? { ...c, permisos: cambio(Array.isArray(c.permisos) ? c.permisos : []) } : c)));
+  const alternarPermiso = (clave) =>
+    cambiar((actuales) => (clave === PERMISOS.MULTIMEDIA ? ponerTodo(actuales, !multimedia.todo) : actuales.includes(clave) ? actuales.filter((p) => p !== clave) : [...actuales, clave]));
+
+  // Lo que lleva en Multimedia, y los botones que hay para elegir.
+  const multimedia = multimediaDe({ colaborador, evento });
+  const piezas = piezasDelMando(evento);
+  const cuantosLleva = multimedia.tiempos.length + multimedia.sorpresas.length;
+  const tiene = (clave) => (clave === PERMISOS.MULTIMEDIA ? multimedia.alguno : permisos.includes(clave));
+  const alternarBoton = (pieza) => {
+    // El permiso se guarda con la clave del tiempo: que la tengan ya todos.
+    const bloques = fijarClaves(evento?.cronogramaBloques);
+    if (pieza.tipo === "tiempo" && bloques !== evento.cronogramaBloques) persistEvento?.({ ...evento, cronogramaBloques: bloques });
+    cambiar((actuales) => alternarPieza(actuales, evento, pieza));
   };
+  // Una línea: el rótulo y, del lado del pulgar, su casilla.
+  const casilla = (clave, texto, marcada, alternar) => (
+    <label key={clave} className="flex items-center justify-between gap-3 text-sm py-0.5" style={{ color: C.charcoal }}>
+      <span>{texto}</span>
+      <input type="checkbox" checked={marcada} onChange={alternar} className="flex-shrink-0" style={{ width: 18, height: 18 }} />
+    </label>
+  );
+  const botonesSueltos = !multimedia.todo && (
+    <SeccionPlegable key="botones-multimedia" sencilla titulo="O solo algunos botones" resumen={`${cuantosLleva} de ${piezas.tiempos.length + piezas.sorpresas.length}`}>
+      <div data-botones-multimedia className="flex flex-col gap-2">
+        {[
+          ["Tiempos", piezas.tiempos],
+          ["Sorpresas", piezas.sorpresas],
+        ].map(
+          ([titulo, lista]) =>
+            lista.length > 0 && (
+              <div key={titulo} role="group" aria-label={titulo} className="flex flex-col gap-2">
+                <span className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
+                  {titulo}
+                </span>
+                {lista.map((x) => casilla(`${x.tipo}:${x.clave}`, x.rotulo, multimedia.lleva(x), () => alternarBoton(x)))}
+              </div>
+            )
+        )}
+        <details className="text-xs" style={{ color: C.charcoal }}>
+          <summary className="cursor-pointer" style={{ opacity: OP.secundario }}>
+            Qué podrá hacer
+          </summary>
+          <p className="mt-1" style={{ opacity: OP.secundario }}>
+            En su Multimedia verá solo esos botones. Un tiempo cambia todas las pantallas y se apunta en Tiempo real; mientras dura, quien lo lleva
+            pasa las mesas. El volumen, el micro y los archivos, solo con todo el mando. La Programación es siempre del anfitrión.
+          </p>
+        </details>
+      </div>
+    </SeccionPlegable>
+  );
 
   return (
     <VentanaFlotante
@@ -94,23 +140,15 @@ export function VentanaPermisos({ data, onCerrar }) {
                 <SeccionPlegable
                   sencilla
                   titulo={grupo.titulo}
-                  resumen={`${grupo.claves.filter((c) => permisos.includes(c)).length} de ${grupo.claves.length}`}
+                  resumen={`${grupo.claves.filter(tiene).length} de ${grupo.claves.length}`}
                   abierta={abierto === grupo.titulo}
                   onAlternar={() => setAbierto((a) => (a === grupo.titulo ? null : grupo.titulo))}
                 >
                   <div className="flex flex-col gap-2 pb-2">
-                    {grupo.claves.map((clave) => (
-                      <label key={clave} className="flex items-center justify-between gap-3 text-sm py-0.5" style={{ color: C.charcoal }}>
-                        <span>{ETIQUETAS_PERMISOS[clave]}</span>
-                        <input
-                          type="checkbox"
-                          checked={permisos.includes(clave)}
-                          onChange={() => alternarPermiso(clave)}
-                          className="flex-shrink-0"
-                          style={{ width: 18, height: 18 }}
-                        />
-                      </label>
-                    ))}
+                    {grupo.claves.map((clave) => [
+                      casilla(clave, ETIQUETAS_PERMISOS[clave], clave === PERMISOS.MULTIMEDIA ? multimedia.todo : tiene(clave), () => alternarPermiso(clave)),
+                      clave === PERMISOS.MULTIMEDIA && botonesSueltos,
+                    ])}
                   </div>
                 </SeccionPlegable>
               </div>
@@ -129,7 +167,7 @@ export function VentanaPermisos({ data, onCerrar }) {
                 {colaboradoresConPermisos.map((c) => (
                   <div key={c.id} className="text-sm" style={{ color: C.charcoal }}>
                     <span style={{ fontWeight: 600 }}>{c.nombre}:</span>{" "}
-                    {ordenarPermisos(c.permisos).map((p) => ETIQUETAS_PERMISOS[p] || p).join(", ")}
+                    {etiquetasDePermisos(c.permisos, evento).join(", ")}
                   </div>
                 ))}
               </div>

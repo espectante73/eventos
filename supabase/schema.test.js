@@ -637,7 +637,7 @@ describe("marcar a toda la familia: o todos o ninguno (norma 11)", () => {
 // colaborador trabajaría sobre datos que se van a restaurar.
 describe("Modo Pruebas en la base", () => {
   it("toda puerta de escritura de colaborador comprueba modo_pruebas_activo()", () => {
-    for (const f of ["colaborador_puede_actuar", "colaborador_tiene_permiso", "colaborador_puede_editar_novedades", "guardar_fotos_familiares"]) {
+    for (const f of ["colaborador_puede_actuar", "colaborador_tiene_permiso", "colaborador_tiene_permiso_de", "colaborador_puede_editar_novedades", "guardar_fotos_familiares"]) {
       expect(cuerpoDe(f), f).toMatch(/modo_pruebas_activo\(\)/);
     }
   });
@@ -645,7 +645,7 @@ describe("Modo Pruebas en la base", () => {
   // v111.6 (él): los que él elige para probar con él sí pasan; los demás, no.
   it("en pruebas solo pasa el colaborador con «Entrar en Modo Pruebas»", () => {
     const puerta = `(not modo_pruebas_activo() or c."permisos" ? 'entrar_en_pruebas')`;
-    for (const f of ["colaborador_puede_actuar", "colaborador_tiene_permiso", "colaborador_puede_editar_novedades"]) {
+    for (const f of ["colaborador_puede_actuar", "colaborador_tiene_permiso", "colaborador_tiene_permiso_de", "colaborador_puede_editar_novedades"]) {
       expect(cuerpoDe(f), f).toContain(puerta);
       expect(cuerpoDe(f), f).not.toContain("select not modo_pruebas_activo() and");
     }
@@ -798,18 +798,19 @@ describe("los canales en vivo, solo con sesión y permiso", () => {
     expect(cuerpoDe("puede_usar_canal")).toMatch(/when 'musica-evento' then es_anfitrion\(\) or colaborador_tiene_permiso\('multimedia'\)\s*\n/);
   });
 
-  // v114.1 (él): «permiso para el capitán de acomodadores en multimedia
-  // pero solo botón 4». Al del vídeo, también quien solo llama a las mesas;
-  // al de la música, no.
-  it("al del vídeo entra también quien tenga «Llamar a las mesas»", () => {
+  // v126.2: un solo permiso. Al canal del mando, también quien lleva solo
+  // algún tiempo o sorpresa; al del micro, solo todo el mando.
+  it("al del vídeo entra también quien lleve algún botón de Multimedia", () => {
     expect(cuerpoDe("puede_usar_canal")).toMatch(
-      /when 'video-evento' then es_anfitrion\(\) or colaborador_tiene_permiso\('multimedia'\)\s+or colaborador_tiene_permiso\('llamar_mesas'\)/
+      /when 'video-evento' then es_anfitrion\(\) or colaborador_tiene_permiso\('multimedia'\)\s+or colaborador_tiene_permiso_de\('multimedia:'\)\n/
+    );
+    expect(cuerpoDe("marcar_tiempo_real")).toMatch(
+      /if not es_anfitrion\(\) and not colaborador_tiene_permiso\('multimedia'\)\s+and not colaborador_tiene_permiso_de\('multimedia:tiempo:'\) then\s+raise exception 'No autorizado/
     );
   });
 
-  // v115 (él): «solo lo podrá activar el que tenga permiso en permisos».
-  it("y quien tenga «Poner el marcador en la pantalla»", () => {
-    expect(cuerpoDe("puede_usar_canal")).toMatch(/when 'video-evento' then [^\n]*\n\s+or colaborador_tiene_permiso\('llamar_mesas'\) or colaborador_tiene_permiso\('marcador_pantalla'\)\n/);
+  it("los tres permisos de antes ya no se miran en la base", () => {
+    expect(sql).not.toMatch(/'(tiempos_reales|llamar_mesas|marcador_pantalla)'/);
   });
 
   it("las políticas de realtime.messages preguntan a puede_usar_canal, solo con sesión", () => {

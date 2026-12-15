@@ -4,6 +4,7 @@ import { act } from "react";
 import { montar } from "../pruebas/dibujar";
 import { CronogramaVertical, iconoDePaso, PlatoConCubiertos, Silla, ManoAdios, MovilQr } from "./CronogramaVertical";
 import { DoorOpen, Music, Sparkles } from "lucide-react";
+import { idDePaso } from "../lib/horasCronograma";
 
 const bloques = [
   { texto: "Acreditación", duracionMin: 25 },
@@ -172,4 +173,19 @@ it("solo tiempo real: los círculos de entrada, sin el botón para apagarlo", ()
   expect(vista.contenedor.querySelectorAll("[data-marca-real]")).toHaveLength(5);
   expect(vista.contenedor.textContent).toContain("en total");
   vista.desmontar();
+});
+
+// v126.2: quien lleva solo algunos tiempos en Multimedia marca solo esos.
+it("con `soloPasos`, solo se tocan los suyos, y cuando les toca", () => {
+  const ids = bloques.map((b) => idDePaso(b.texto));
+  const tocables = (soloPasos, hechos) => {
+    const vista = montar(<CronogramaVertical horaInicio="19:00" bloques={bloques} reales={hechos} puedeMarcar soloReal soloPasos={soloPasos} onMarcar={async () => ({ aviso: "" })} />);
+    const lista = [...document.body.querySelectorAll("[data-marca-real]")].map((b, i) => (b.disabled ? null : i)).filter((i) => i !== null);
+    vista.desmontar();
+    return lista;
+  };
+  expect(tocables(null, {})).toEqual([0]);
+  expect(tocables([ids[1]], {})).toEqual([]);
+  expect(tocables([ids[1]], { [ids[0]]: "2026-12-11T19:00:00Z" })).toEqual([1]);
+  expect(tocables([ids[1]], { [ids[0]]: "2026-12-11T19:00:00Z", [ids[1]]: "2026-12-11T19:20:00Z" })).toEqual([1]);
 });

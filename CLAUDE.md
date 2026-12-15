@@ -421,17 +421,19 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    `supabase/schema.test.js`.
 8. **Multimedia: el mando y Tiempo real son lo mismo** (él, v125):
    tocar un tiempo es marcarlo, y volver atrás, desmarcar
-   (`lib/mandoTiempos.js`). Un solo mando aunque lo lleven varios; las
-   pantallas obedecen el «dónde estamos», no órdenes sueltas. Cada tiempo
-   y cada sorpresa programa, pantalla a pantalla, qué se ve y qué suena
+   (`lib/mandoTiempos.js`). Un solo mando aunque lo lleven varios: las
+   pantallas obedecen el «dónde estamos». Un solo permiso, «Multimedia»:
+   todo el mando, o los tiempos y sorpresas que él marque
+   (`lib/permisoMultimedia.js`). Cada tiempo y cada sorpresa programa,
+   pantalla a pantalla, qué se ve y qué suena
    (`lib/programacion.js`). **La principal se elige una vez para toda la
    noche**: el ordenador más potente, el ÚNICO que suena. **Todos llevan
-   los mismos archivos** (él): si uno falla, otro hace de él desde el mando
+   los mismos archivos** (él): si uno falla, otro lo releva
    (`lib/relevoPantallas.js`). El **Piloto automático**, uno para todas,
    manda solo si lo programado falla o nadie ordena; y, sin internet 30
-   segundos, en todas menos la principal, que se lleva desde su ordenador
-   (`lib/sinRed.js`). «DJ» calla la app, también el Piloto; sin botón en el mando: el DJ baja ese canal en su
-   mesa. El mando nunca finge: sin conexión, lo dice
+   segundos, en todas menos la principal, llevada desde su ordenador
+   (`lib/sinRed.js`). «DJ» calla la app, también el Piloto; sin
+   botón en el mando. El mando nunca finge: sin conexión, lo dice
    (`lib/conexionMando.js`).
 
 ## 1.12 Lo que está esperando, y por qué no es un fallo

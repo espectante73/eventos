@@ -10,13 +10,13 @@ import { Boton } from "../components/Boton";
 import { guardarAspecto, ASPECTO_VIDEO_POR_DEFECTO } from "../lib/temasMusica";
 import { cogerCerrojoMusica } from "../lib/ventanaMusica";
 import { useSesionSiempreViva } from "../lib/sesionViva";
-import { botonesDelVideo } from "../lib/permisos";
+import { multimediaDe } from "../lib/permisoMultimedia";
 
 // `comoPagina`: abierta como página propia (?musica) cambia el título de la
 // pestaña; dentro de la app (el móvil, con la barra de ventanas), no.
-// `botones`: lo que ve en Vídeo (botonesDelVideo, lib/permisos.js); sin
-// ellos, los del anfitrión o los de nadie, según la cuenta.
-export function PaginaMusica({ data, comoPagina = true, botones = botonesDelVideo({ esAnfitrion: data.esAnfitrion }) }) {
+// `multimedia`: lo que lleva en el mando (multimediaDe); sin ello, todo o
+// nada, según la cuenta.
+export function PaginaMusica({ data, comoPagina = true, multimedia = multimediaDe({ esAnfitrion: data.esAnfitrion, evento: data.evento }) }) {
   // Como página propia suena por detrás de otras ventanas (lib/sesionViva.js).
   useSesionSiempreViva(comoPagina);
   // null mientras se comprueba; false si ya hay otra Música abierta aquí.
@@ -54,7 +54,7 @@ export function PaginaMusica({ data, comoPagina = true, botones = botonesDelVide
   return (
     <div style={{ height: "100%" }}>
       <ErrorBoundary alReiniciar={() => guardarAspecto(ASPECTO_VIDEO_POR_DEFECTO, "video")}>
-        <VentanaMusicaEvento data={data} ventana={window} botones={botones} />
+        <VentanaMusicaEvento data={data} ventana={window} multimedia={multimedia} />
       </ErrorBoundary>
     </div>
   );

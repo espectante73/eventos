@@ -35,10 +35,11 @@ export const PERMISOS = {
   // que proteger en la base
   // (usuario, 2026-09-24: "quiero poder dar permiso de ver").
   DISENO_VER: "diseno_ver",
-  // Manejar la música (y el vídeo, cuando exista) desde el mando, con su
-  // propia cuenta (él, v57.2). UNO para los dos, a propósito: lo más
-  // sencillo y estable; quién lleva qué lo acuerdan entre ellos. Lo
-  // comprueba la base al entrar en el canal (puede_usar_canal).
+  // El mando de Multimedia (v57.2), y desde la v126.2 el ÚNICO permiso de
+  // las pantallas: todo el mando (esta clave) o solo los tiempos y las
+  // sorpresas que se marquen (una clave por botón, «multimedia:…»). Quién
+  // lleva qué, en lib/permisoMultimedia.js; lo comprueba la base al entrar
+  // en el canal (puede_usar_canal) y al marcar (marcar_tiempo_real).
   MULTIMEDIA: "multimedia",
   // Leer el QR de las invitaciones en la entrada (él, v83.2): para los
   // acomodadores que también son colaboradores. Lo comprueba la base.
@@ -58,11 +59,6 @@ export const PERMISOS = {
   // pero solo para quien lo tenga. Solo de pantalla, como el mapa: el
   // cronograma ya llega con el evento, no hay nada que comprobar en la base.
   CRONOGRAMA_VER: "cronograma_ver",
-  // «Tiempo real» del Cronograma (v109, él: «que sea una opción para
-  // asignar»): marcar la hora a la que empieza de verdad cada paso. Enseña
-  // el Cronograma con su botón «Tiempo real»; lo comprueba la base
-  // (marcar_tiempo_real).
-  TIEMPOS_REALES: "tiempos_reales",
   // Entrar mientras el Modo Pruebas está activo (v111.6, él: «no puedo
   // probar con el modo pruebas a otras personas que tengan login»). Sin
   // él, el colaborador ve «Modo pruebas» y no toca nada (v49); con él,
@@ -76,18 +72,16 @@ export const PERMISOS = {
   // teléfonos son privados: la base los da solo a quien lo tiene
   // (colaborador_telefonos_acomodadores).
   LLAMAR_ACOMODADORES: "llamar_acomodadores",
-  // Llamar a las mesas en la pantalla (v114.1, él: «permiso para el capitán
-  // de acomodadores en multimedia pero solo botón 4»): Multimedia con solo
-  // «Mesas», que se enciende al marcar «Acomodación» en Tiempo real. Lo
-  // comprueba la base al entrar en el canal del vídeo (puede_usar_canal).
-  LLAMAR_MESAS: "llamar_mesas",
-  // Poner el marcador de la entrada en una pantalla (v115, él: «solo lo
-  // podrá activar el que tenga permiso en permisos»): «Marcador» en
-  // Multimedia → Vídeo. Ni Multimedia entera lo da: solo este permiso (y el
-  // anfitrión). Lo comprueba la base al entrar en el canal del vídeo
-  // (puede_usar_canal).
-  MARCADOR_PANTALLA: "marcador_pantalla",
 };
+
+// Las claves de los botones sueltos de Multimedia empiezan así.
+export const PREFIJO_MULTIMEDIA = `${PERMISOS.MULTIMEDIA}:`;
+// Los tres que se juntaron en «Multimedia» (v126.2): ya no se dan. Quien los
+// tenga guardados los sigue teniendo, con su equivalente de ahora
+// (lib/permisoMultimedia.js), hasta que el SQL de la v126.2 los cambie.
+export const PERMISOS_MULTIMEDIA_DE_ANTES = { TIEMPOS_REALES: "tiempos_reales", LLAMAR_MESAS: "llamar_mesas", MARCADOR_PANTALLA: "marcador_pantalla" };
+const DE_ANTES = Object.values(PERMISOS_MULTIMEDIA_DE_ANTES);
+export const esDeMultimedia = (clave) => clave === PERMISOS.MULTIMEDIA || String(clave).startsWith(PREFIJO_MULTIMEDIA) || DE_ANTES.includes(clave);
 
 // Etiquetas legibles, para VentanaPermisos.jsx -- un objeto en vez de un
 // switch, así añadir una clave nueva es una línea aquí y otra en
@@ -99,16 +93,13 @@ export const ETIQUETAS_PERMISOS = {
   [PERMISOS.MAPA_SITIO_VER]: "Ver el mapa del sitio (dónde está cada cosa en la app)",
   [PERMISOS.REPOSITORIO_VER]: "Ver el proyecto en GitHub",
   [PERMISOS.DISENO_VER]: "Ver el diseño de la app (cómo se construye)",
-  [PERMISOS.MULTIMEDIA]: "Multimedia (manejar la música y el vídeo con el mando)",
+  [PERMISOS.MULTIMEDIA]: "Multimedia (todo el mando)",
   [PERMISOS.ACREDITAR_ENTRADA]: "Acreditar en la entrada (leer el QR de las invitaciones)",
   [PERMISOS.CANCIONES_DJ]: "Canciones para bailar (ver la lista del DJ)",
   [PERMISOS.CONTABILIDAD_VER]: "Ver la contabilidad (solo cifras, para repasarla)",
   [PERMISOS.CRONOGRAMA_VER]: "Ver el cronograma (el horario del día)",
-  [PERMISOS.TIEMPOS_REALES]: "Marcar tiempos reales (cuándo empieza de verdad cada paso)",
   [PERMISOS.ENTRAR_EN_PRUEBAS]: "Entrar en Modo Pruebas (lo que haga se deshace al restaurar)",
   [PERMISOS.LLAMAR_ACOMODADORES]: "Llamar a los acomodadores (su teléfono en el Equipo)",
-  [PERMISOS.LLAMAR_MESAS]: "Llamar a las mesas en la pantalla (solo «Acomodación» de Multimedia)",
-  [PERMISOS.MARCADOR_PANTALLA]: "Poner el marcador de la entrada en la pantalla («Marcador» de Multimedia)",
 };
 
 // Cómo se ENSEÑAN en Permisos: por zona de la app, con su título (él,
@@ -122,7 +113,7 @@ export const GRUPOS_PERMISOS = [
   { titulo: "Invitaciones y entrada", claves: [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.ACREDITAR_ENTRADA] },
   { titulo: "Música", claves: [PERMISOS.MULTIMEDIA, PERMISOS.CANCIONES_DJ] },
   { titulo: "Contabilidad", claves: [PERMISOS.CONTABILIDAD_VER] },
-  { titulo: "El día del evento", claves: [PERMISOS.CRONOGRAMA_VER, PERMISOS.TIEMPOS_REALES, PERMISOS.LLAMAR_ACOMODADORES, PERMISOS.LLAMAR_MESAS, PERMISOS.MARCADOR_PANTALLA] },
+  { titulo: "El día del evento", claves: [PERMISOS.CRONOGRAMA_VER, PERMISOS.LLAMAR_ACOMODADORES] },
   { titulo: "Cómo está hecha la app", claves: [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER] },
   { titulo: "Modo Pruebas", claves: [PERMISOS.ENTRAR_EN_PRUEBAS] },
 ];
@@ -157,25 +148,12 @@ export function ordenarPermisos(claves = []) {
 // cada uno con su frase. Al añadir un permiso nuevo hay que meterlo en una
 // de las tres; si no, el test permisos.test.js se pone en rojo.
 export const PERMISOS_DE_EDICION = [PERMISOS.NOVEDADES_EDITAR, PERMISOS.DATOS_EVENTO_EDITAR];
-export const PERMISOS_EN_LA_APP = [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.MULTIMEDIA, PERMISOS.ACREDITAR_ENTRADA, PERMISOS.CONTABILIDAD_VER, PERMISOS.TIEMPOS_REALES, PERMISOS.LLAMAR_ACOMODADORES, PERMISOS.LLAMAR_MESAS, PERMISOS.MARCADOR_PANTALLA];
+export const PERMISOS_EN_LA_APP = [PERMISOS.INVITACIONES_ENVIAR, PERMISOS.MULTIMEDIA, PERMISOS.ACREDITAR_ENTRADA, PERMISOS.CONTABILIDAD_VER, PERMISOS.LLAMAR_ACOMODADORES];
 export const PERMISOS_DE_VISTA = [PERMISOS.MAPA_SITIO_VER, PERMISOS.REPOSITORIO_VER, PERMISOS.DISENO_VER, PERMISOS.CANCIONES_DJ, PERMISOS.CRONOGRAMA_VER, PERMISOS.ENTRAR_EN_PRUEBAS];
 
 export const esDeEdicion = (clave) => PERMISOS_DE_EDICION.includes(clave);
-export const esDeLaApp = (clave) => PERMISOS_EN_LA_APP.includes(clave);
+export const esDeLaApp = (clave) => PERMISOS_EN_LA_APP.includes(clave) || esDeMultimedia(clave);
 
 export function tienePermiso(colaborador, clave) {
   return Array.isArray(colaborador?.permisos) && colaborador.permisos.includes(clave);
-}
-
-// Lo que ve cada uno en Multimedia → Vídeo (v115): `todo`, el anfitrión y
-// quien tiene Multimedia; «Mesas», también quien llama a las mesas (v114.1);
-// «Marcador», solo el anfitrión y quien tiene su permiso. Sin `todo`, el
-// mando enseña solo esos botones, sin Audio ni los vídeos.
-export function botonesDelVideo({ esAnfitrion = false, colaborador = null } = {}) {
-  const todo = Boolean(esAnfitrion) || tienePermiso(colaborador, PERMISOS.MULTIMEDIA);
-  return {
-    todo,
-    mesas: todo || tienePermiso(colaborador, PERMISOS.LLAMAR_MESAS),
-    marcador: Boolean(esAnfitrion) || tienePermiso(colaborador, PERMISOS.MARCADOR_PANTALLA),
-  };
 }

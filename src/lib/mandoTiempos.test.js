@@ -1,7 +1,7 @@
 // El mando por tiempos (v125.5): lo que hace cada pantalla, cómo se apunta
 // en Tiempo real y lo que enseña el mando.
 import { describe, it, expect } from "vitest";
-import { momentoDe, piezasDelMando, planDePantalla, marcasParaIr, horaDeTiempo, ordenAlMarcar, ordenAlDesmarcar, desdeDeTiempo, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, conCortinilla, marcasDeToques, textosRotos } from "./mandoTiempos";
+import { momentoDe, piezasDelMando, planDePantalla, marcasParaIr, horaDeTiempo, ordenAlMarcar, ordenAlDesmarcar, desdeDeTiempo, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, conCortinilla, marcasDeToques, textosRotos, preguntaAlTocar, indiceDeAhora } from "./mandoTiempos";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
 import { MARGEN_ARRANQUE } from "./pantallas";
 
@@ -291,5 +291,30 @@ describe("lo que enseña el mando", () => {
     expect(faltasDePieza(piezas.piloto, abiertas)).toEqual([1, 4]);
     expect(textoFaltaEn([1])).toBe("Falta en la 1");
     expect(textoFaltaEn([1, 3, 4])).toBe("Falta en la 1, 3 y 4");
+  });
+});
+
+// v126.2: quien lleva solo algunos botones no mueve la noche sin querer.
+describe("preguntar antes de mover la noche más de un paso", () => {
+  const [T0, T1, T2, T3] = piezas.tiempos;
+  const pregunta = (pieza, va) => preguntaAlTocar(pieza, piezas.tiempos, va);
+
+  it("en el que se está, el siguiente o una sorpresa: nada que preguntar", () => {
+    expect([pregunta(T0, -1), pregunta(T1, 0), pregunta(T1, 1), pregunta(piezas.sorpresas[0], 3)]).toEqual([null, null, null, null]);
+  });
+
+  it("volver atrás, o saltarse alguno: dice qué pasa", () => {
+    expect(pregunta(T2, 3)).toEqual({ titulo: "¿Volver a «3 · Acomodación»?", texto: "Ahora va «4 · Baile». Todas las pantallas vuelven atrás, y se quitan las horas reales de después." });
+    expect(pregunta(T2, 0)).toEqual({ titulo: "¿Pasar ya a «3 · Acomodación»?", texto: "Ahora va «1 · Acreditación». Se salta «2 · Cóctel»." });
+    expect(pregunta(T3, -1).texto).toBe("Todavía no ha empezado ninguno. Se saltan «1 · Acreditación», «2 · Cóctel» y «3 · Acomodación».");
+  });
+
+  it("dónde va la noche: lo que dicen las pantallas o, si callan, lo marcado en Tiempo real", () => {
+    const marcado = { ...evento, modoPruebasActivo: true, cronogramaReales: { [ACREDITACION]: "2026-12-11T19:00:00Z", [COCTEL]: "2026-12-11T19:20:00Z" } };
+    expect(indiceDeAhora(marcado, { indice: 3 })).toBe(3);
+    expect(indiceDeAhora(marcado, { indice: 0 })).toBe(0);
+    expect(indiceDeAhora(marcado, null)).toBe(1);
+    expect(indiceDeAhora({ ...marcado, modoPruebasActivo: false }, null)).toBe(-1);
+    expect(indiceDeAhora(null, null)).toBe(-1);
   });
 });

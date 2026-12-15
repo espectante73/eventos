@@ -12,8 +12,8 @@
 // ven los colaboradores y el DJ.
 //
 // «Tiempo real» (v109, boceto aprobado por él): quien puede marcar
-// (`puedeMarcar`: el permiso «Marcar tiempos reales") tiene el botón en la
-// cabecera. El anfitrión marca SOLO en Día del evento → Tiempo real
+// (`puedeMarcar`: el que lleva algún tiempo en Multimedia,
+// lib/permisoMultimedia.js) tiene el botón en la cabecera. El anfitrión marca SOLO en Día del evento → Tiempo real
 // (`soloReal`, v121.1, él: «solo en un lugar»), no en Configuración. Con él puesto, el círculo de cada paso se toca
 // cuando ese paso empieza de verdad y apunta la hora del móvil
 // (lib/tiemposReales.js); a la derecha, la hora real y cuánto se desvía; bajo
@@ -186,7 +186,9 @@ function HoraReal({ iso, estimada }) {
 // puede marcar (marcasAbiertas: el día del evento o en Modo Pruebas).
 // `soloReal` (v109.2, la ventana «Tiempo real» de «Día del evento»): ya
 // marcando, sin el botón para apagarlo.
-export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = false, abierto = true, soloReal = false, onMarcar }) {
+// `soloPasos` (v126.2): los ids que puede marcar quien no lleva todo el
+// mando; los demás, quietos. Sin él, todos.
+export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = false, soloPasos = null, abierto = true, soloReal = false, onMarcar }) {
   const [activo, setActivo] = useState(false);
   const [aviso, setAviso] = useState("");
   const [guardando, setGuardando] = useState(null);
@@ -203,7 +205,7 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
   const enReal = puedeMarcar && (activo || soloReal);
   const todos = [...ids, ID_FIN];
   const { ultimo, siguiente } = turnoDeMarcas(todos, marcas);
-  const tocable = (k) => abierto && (marcas[todos[k]] ? k === ultimo : k === siguiente);
+  const tocable = (k) => abierto && (!soloPasos || soloPasos.includes(todos[k])) && (marcas[todos[k]] ? k === ultimo : k === siguiente);
 
   const marcar = async (id, hora) => {
     setGuardando(id);

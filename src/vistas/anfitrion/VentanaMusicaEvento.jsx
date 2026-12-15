@@ -45,8 +45,6 @@ import { NUMEROS_PANTALLA, leerNumeroPantalla, guardarNumeroPantalla, alCambiarN
 import { pantallaPrincipalDe } from "../../lib/programacion";
 import { CONECTADO, CONECTANDO, SIN_CONEXION, SOLO_AQUI, tituloConexion } from "../../lib/conexionMando";
 import { PanelVideo } from "./PanelVideo";
-import { mesasApagadas } from "../../lib/llamadaMesas";
-import { marcadorTerminado, pasoCoctel } from "../../lib/marcadorPantalla";
 import { leerFondo, subirFondo, borrarFondo, nombreParaMostrar, PESO_EXCESIVO } from "../../lib/fondoMusica";
 import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
 import { useOrdenArrastrable } from "../../lib/useOrdenArrastrable";
@@ -86,18 +84,11 @@ const ANCHO_MINIMO_PANEL = { pantalla: 280, botones: 440, sonido: 300, videos: 3
 // ordenador, solo el aire de siempre (py-3).
 const HUECO_ABAJO = "calc(12px + var(--hueco-barra-ventanas, 0px))";
 
-// `botones` (botonesDelVideo, lib/permisos.js): sin `todo`, quien solo
-// llama a las mesas (v114.1, el capitán de acomodadores) o solo pone el
-// marcador (v115) ve el mando con solo esos botones: sin los vídeos, sin
-// el sonido y sin el micro.
-export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mesas: true, marcador: false } }) {
+// `multimedia` (multimediaDe, lib/permisoMultimedia.js): quien lleva solo
+// algunos tiempos o sorpresas ve el mando con esos botones, sin el micro, la
+// Apariencia ni los archivos (PanelVideo.jsx).
+export function VentanaMusicaEvento({ data, ventana, multimedia }) {
   const { evento, persistEvento } = data;
-  const soloPantalla = !botones.todo;
-  // «Mesas», para un colaborador, se enciende al marcar «Acomodación» en
-  // Tiempo real (lib/llamadaMesas.js); el anfitrión, siempre.
-  const apagadoMesas = data.esAnfitrion ? null : mesasApagadas(evento);
-  // El marcador de la entrada se quita solo al marcar «Cóctel» (v115).
-  const estadoMarcador = { terminado: marcadorTerminado(evento), sinPaso: !pasoCoctel(evento.cronogramaBloques) };
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
   const principal = pantallaPrincipalDe(evento);
 
@@ -107,7 +98,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // siempre, porque el clic de «Listo» es el que abre su pantalla.
   const esTactil = Boolean(ventana?.matchMedia?.("(pointer: coarse) and (hover: none)")?.matches);
   const [rol, setRol] = useState(() => (esTactil ? "mando" : "sin-definir"));
-  const eligiendoPapel = rol === "sin-definir" && !soloPantalla;
+  const eligiendoPapel = rol === "sin-definir" && multimedia.todo;
   // Lo marcado en la pregunta (sale lo de la última vez): el número de su
   // pantalla, "mando" o nada. Y lo confirmado.
   const [eleccion, setEleccion] = useState(() => {
@@ -220,7 +211,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
     onEstado: alRecibirEstado,
     onSenal: (senal) => microEmisor.alSenal(senal),
     rol,
-    apagado: soloPantalla,
+    apagado: !multimedia.todo,
   });
   enviarSenalRef.current = enviarSenal;
   // Si el mando oye a las pantallas (v126): lo sabe PanelVideo. Hasta que
@@ -868,7 +859,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
         <h3 style={{ fontFamily: "'Fraunces', serif", color: P.texto, fontWeight: 600, fontSize: M.titulo, letterSpacing: "-0.01em", flexShrink: 0 }}>
           Multimedia
         </h3>
-        {!soloPantalla && (
+        {multimedia.todo && (
           <span className="flex items-center gap-2" style={{ flexShrink: 0 }}>
             {/* Con conexión o sin ella: lo mismo que dice «Ahora» (v126; el
                 mando nunca finge, CLAUDE.md 1.11.8). */}
@@ -934,7 +925,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
       {/* El micrófono de emergencia y su ruedita (v119.1-119.2), en su
           recuadro de teclas. Encendido, en rojo. En la principal, sin
           «Micro»: se oiría a sí misma. */}
-      {!soloPantalla && !eligiendoPapel && (
+      {multimedia.todo && !eligiendoPapel && (
         <div className="px-4 pt-3" style={{ flexShrink: 0 }}>
           <div data-fila-micro className="flex gap-1.5" style={{ ...hueco, borderRadius: 14, padding: 4 }}>
             {esLaPrincipal ? (
@@ -1027,9 +1018,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             SUAVE={SUAVE}
             esTactil={esTactil}
             preguntar={preguntar}
-            botones={botones}
-            apagadoMesas={apagadoMesas}
-            estadoMarcador={estadoMarcador}
+            multimedia={multimedia}
             colocar={(partes) => colocarPaneles(partes, { arriba: avisoVisible })}
             evento={evento}
             persistEvento={data.esAnfitrion ? persistEvento : null}

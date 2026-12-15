@@ -752,6 +752,8 @@ describe("el «Abrir sección…» del colaborador", () => {
     };
     expect(nombresCon([])).not.toContain("Multimedia");
     expect(nombresCon(["multimedia"])).toContain("Multimedia");
+    expect(nombresCon(["multimedia:sorpresa:fotos1"])).toContain("Multimedia");
+    expect(nombresCon(["multimedia:sorpresa:quitada"])).not.toContain("Multimedia");
   });
 });
 
@@ -970,10 +972,13 @@ it("con el permiso «Ver el cronograma», el cronograma del día en su inicio; s
   };
   expect(ver(["cronograma_ver"])).toBe(true);
   expect(ver([])).toBe(false);
-  // v109: con «Marcar tiempos reales» también lo ve, con su botón «Tiempo real».
-  expect(ver(["tiempos_reales"])).toBe(true);
+  // v126.2: quien lleva un tiempo en Multimedia también lo ve, con su botón
+  // «Tiempo real»; quien solo lleva una sorpresa, no.
+  expect(ver(["multimedia"])).toBe(true);
+  expect(ver(["multimedia:sorpresa:fotos1"])).toBe(false);
+  expect(ver(["multimedia:tiempo:0"])).toBe(true);
   const conBoton = montar(
-    <VistaColaborador data={{ ...data, evento: conCronograma, colaboradores: [{ ...colaboradores[0], permisos: ["tiempos_reales"] }] }} colaboradorId="c1" esAnfitrionOriginal={false} setRol={() => {}} anfitrionToken={null} onCerrarSesion={() => {}} />
+    <VistaColaborador data={{ ...data, evento: conCronograma, colaboradores: [{ ...colaboradores[0], permisos: ["multimedia:tiempo:0"] }] }} colaboradorId="c1" esAnfitrionOriginal={false} setRol={() => {}} anfitrionToken={null} onCerrarSesion={() => {}} />
   );
   expect([...document.body.querySelectorAll("[data-cronograma-vertical] button")].some((b) => b.textContent.trim() === "Tiempo real")).toBe(true);
   conBoton.desmontar();
@@ -1014,7 +1019,7 @@ it("el aviso rojo: «de edición» solo para texto; Multimedia, «en la app»", 
   let vista = montar(
     <VistaColaborador data={{ ...data, colaboradores: [{ ...colaboradores[0], permisos: ["multimedia"] }] }} colaboradorId="c1" esAnfitrionOriginal={false} setRol={() => {}} anfitrionToken={null} onCerrarSesion={() => {}} />
   );
-  expect(vista.contenedor.textContent).toContain("Tienes permiso en la app: Multimedia (manejar la música y el vídeo con el mando).");
+  expect(vista.contenedor.textContent).toContain("Tienes permiso en la app: Multimedia (todo el mando).");
   expect(vista.contenedor.textContent).not.toContain("edición");
   vista.desmontar();
   vista = montar(
@@ -1022,5 +1027,11 @@ it("el aviso rojo: «de edición» solo para texto; Multimedia, «en la app»", 
   );
   expect(vista.contenedor.textContent).toContain("Tienes permiso de edición: Editar el texto de Novedades.");
   expect(vista.contenedor.textContent).toContain("Tienes permiso en la app: Multimedia");
+  vista.desmontar();
+  // v126.2: dos botones sueltos son UN permiso.
+  vista = montar(
+    <VistaColaborador data={{ ...data, colaboradores: [{ ...colaboradores[0], permisos: ["multimedia:sorpresa:fotos2", "multimedia:sorpresa:fotos1"] }] }} colaboradorId="c1" esAnfitrionOriginal={false} setRol={() => {}} anfitrionToken={null} onCerrarSesion={() => {}} />
+  );
+  expect(vista.contenedor.textContent).toContain("Tienes permiso en la app: Multimedia (solo «Fotos 1» y «Fotos 2»).");
   vista.desmontar();
 });

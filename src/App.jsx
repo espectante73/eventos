@@ -5,7 +5,8 @@ import { supabase, supabaseConfigurado } from "./supabaseClient";
 import { getRolFromUrl, getEmailCrearCuentaFromUrl, getTokenTablonFromUrl, getTokenDjFromUrl, getCodigoAcreditarFromUrl } from "./lib/url";
 import { esVistaMusica, esVistaPantalla } from "./lib/ventanaMusica";
 import { vigilarVersionTele, teleAtrasada, COMO_PONERLA_AL_DIA } from "./lib/versionTele";
-import { PERMISOS, tienePermiso, botonesDelVideo } from "./lib/permisos";
+import { PERMISOS, tienePermiso } from "./lib/permisos";
+import { multimediaDe } from "./lib/permisoMultimedia";
 import { fueraPorPruebas } from "./lib/modoPruebas";
 import { C, OP, S, conAlfa } from "./theme";
 import { VistaLogin } from "./vistas/VistaLogin";
@@ -487,17 +488,14 @@ export default function App() {
   const llamaAcomodadores =
     (data.esAnfitrion && !vistaPrevia) || tienePermiso(data.colaboradores.find((c) => c.id === yoEnElEquipo), PERMISOS.LLAMAR_ACOMODADORES);
 
-  // Música: el anfitrión y el colaborador con permiso Multimedia (v57.2;
-  // la base lo comprueba también al entrar en el canal, puede_usar_canal).
-  const botonesVideo = botonesDelVideo({ esAnfitrion: data.esAnfitrion, colaborador: data.colaboradores.find((c) => c.id === rol) });
-  const puedeMultimedia = botonesVideo.todo;
-  // Solo parte del Vídeo, sin el resto de Multimedia: «Mesas» (v114.1, el
-  // capitán de acomodadores) y/o «Marcador» (v115).
-  const soloPantalla = !puedeMultimedia && (botonesVideo.mesas || botonesVideo.marcador);
+  // Multimedia (v57.2; uno solo desde la v126.2, lib/permisoMultimedia.js):
+  // todo el mando, o solo algunos tiempos y sorpresas. La base lo comprueba
+  // también al entrar en el canal (puede_usar_canal).
+  const multimedia = multimediaDe({ esAnfitrion: data.esAnfitrion, colaborador: data.colaboradores.find((c) => c.id === rol), evento: data.evento });
 
   // ?pantalla: solo el vídeo de la tele, a pantalla completa (v58). Con
   // los datos: la llamada a las mesas (v114) los necesita.
-  if (vistaPantalla && puedeMultimedia) {
+  if (vistaPantalla && multimedia.todo) {
     return (
       <Suspense fallback={<PantallaCargando />}>
         <PaginaPantalla data={data} />
@@ -507,10 +505,10 @@ export default function App() {
 
   // ?musica: solo Música, a pantalla entera, sin cabecera ni banners.
   // Cualquier otro ve su vista de siempre.
-  if (vistaMusica && (puedeMultimedia || soloPantalla)) {
+  if (vistaMusica && multimedia.alguno) {
     return (
       <Suspense fallback={<PantallaCargando />}>
-        <PaginaMusica data={data} botones={botonesVideo} />
+        <PaginaMusica data={data} multimedia={multimedia} />
       </Suspense>
     );
   }
@@ -660,10 +658,10 @@ export default function App() {
       {/* Música dentro de la app (móvil): la misma página que en el Mac,
           a pantalla entera. Cerrada la vista no se desmonta: el mando
           sigue conectado mientras esté en la barra. */}
-      {ventanasMovil.includes("musica") && (puedeMultimedia || soloPantalla) && (
+      {ventanasMovil.includes("musica") && multimedia.alguno && (
         <CapaBarra activa hastaAbajo delante={delante === "musica"} arriba={alturaBanners}>
           <Suspense fallback={<PantallaCargando />}>
-            <PaginaMusica data={data} comoPagina={false} botones={botonesVideo} />
+            <PaginaMusica data={data} comoPagina={false} multimedia={multimedia} />
           </Suspense>
         </CapaBarra>
       )}

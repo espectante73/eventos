@@ -125,6 +125,16 @@ function clavesDeTiempos(bloques) {
   });
 }
 
+// Los pasos, cada uno con su clave ya guardada: si no, uno nuevo podría
+// llevarse la posición de otro y, con ella, su pista o su permiso
+// (lib/permisoMultimedia.js). Si ya la tienen todos, la misma lista.
+export function fijarClaves(bloques) {
+  const lista = Array.isArray(bloques) ? bloques : [];
+  if (lista.every((b) => b?.programa?.clave)) return lista;
+  const claves = clavesDeTiempos(lista);
+  return lista.map((b, i) => (b?.programa?.clave ? b : { ...b, programa: { ...(b?.programa || {}), clave: claves[i] } }));
+}
+
 // Lo que se ve si aún no se ha elegido: el marcador en la Acreditación (en
 // la 1, como en el evento), las mesas en la Acomodación y, en los demás, el
 // Piloto automático.
@@ -188,9 +198,8 @@ function aplicar(actual, cambios, { imagenes = IMAGENES, audios = AUDIOS } = {})
 }
 
 // Cambia la programación de un tiempo. Devuelve { bloques, aviso }. Al
-// guardar, todos los pasos se quedan con su clave (si no, uno nuevo podría
-// llevarse la posición de otro y, con ella, su pista); lo demás de cada
-// uno, como estaba.
+// guardar, todos los pasos se quedan con su clave (fijarClaves); lo demás de
+// cada uno, como estaba.
 export function cambiarTiempo(bloques, indice, cambios, principal = NUMEROS_PANTALLA[0]) {
   const lista = Array.isArray(bloques) ? bloques : [];
   const tiempos = tiemposDe({ cronogramaBloques: lista, pantallaPrincipal: principal });
@@ -199,10 +208,7 @@ export function cambiarTiempo(bloques, indice, cambios, principal = NUMEROS_PANT
   const { programa, aviso } = aplicar(tiempo, cambios);
   if (!programa) return { bloques: lista, aviso };
   return {
-    bloques: lista.map((b, i) => {
-      if (i === indice) return { ...b, programa: { clave: programa.clave, imagenes: programa.imagenes, audio: programa.audio } };
-      return b?.programa?.clave ? b : { ...b, programa: { ...(b?.programa || {}), clave: tiempos[i].clave } };
-    }),
+    bloques: fijarClaves(lista).map((b, i) => (i === indice ? { ...b, programa: { clave: programa.clave, imagenes: programa.imagenes, audio: programa.audio } } : b)),
     aviso,
   };
 }

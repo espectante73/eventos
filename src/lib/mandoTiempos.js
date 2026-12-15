@@ -20,6 +20,7 @@ import { IMAGEN_VIDEO, IMAGEN_MESAS, IMAGEN_MARCADOR, IMAGEN_SIGUE, AUDIO_MEZCLA
 import { idsDePasos, ID_FIN } from "./horasCronograma";
 import { turnoDeMarcas, horaDeReal, marcasAbiertas } from "./tiemposReales";
 import { laDelPuesto } from "./relevoPantallas";
+import { listaConY } from "./formato";
 
 // ---------- La orden ----------
 
@@ -185,6 +186,27 @@ export function desdeDeTiempo(evento, indice, ahora = Date.now()) {
   const id = idsDePasos(evento?.cronogramaBloques || [])[indice];
   const real = id && marcasAbiertas(evento, ahora) ? evento?.cronogramaReales?.[id] : null;
   return real || new Date(ahora).toISOString();
+}
+
+// En qué tiempo va la noche: el que dicen las pantallas o, si ninguna lo
+// dice (recién abiertas), el último marcado en Tiempo real. -1: ninguno.
+export function indiceDeAhora(evento, tiempo, ahora = Date.now()) {
+  if (Number.isInteger(tiempo?.indice)) return tiempo.indice;
+  return marcasAbiertas(evento, ahora) ? turnoDeMarcas(idsDePasos(evento?.cronogramaBloques || []), evento?.cronogramaReales).ultimo : -1;
+}
+
+// Quien lleva solo algunos botones (v126.2, lib/permisoMultimedia.js), antes
+// de mover la noche más de un paso: un toque sin querer del capitán a media
+// cena pondría las mesas en todas las pantallas y borraría las horas de
+// después, y no tiene los botones para arreglarlo. `va`: indiceDeAhora. Lo
+// que hay que preguntar { titulo, texto }, o null si es en el que se está,
+// el siguiente o una sorpresa.
+export function preguntaAlTocar(pieza, tiempos, va) {
+  if (pieza?.tipo !== "tiempo" || pieza.indice === va || pieza.indice === va + 1) return null;
+  const ahora = tiempos[va] ? `Ahora va «${tiempos[va].rotulo}».` : "Todavía no ha empezado ninguno.";
+  if (pieza.indice < va) return { titulo: `¿Volver a «${pieza.rotulo}»?`, texto: `${ahora} Todas las pantallas vuelven atrás, y se quitan las horas reales de después.` };
+  const saltados = tiempos.slice(va + 1, pieza.indice).map((t) => `«${t.rotulo}»`);
+  return { titulo: `¿Pasar ya a «${pieza.rotulo}»?`, texto: `${ahora} Se ${saltados.length === 1 ? "salta" : "saltan"} ${listaConY(saltados)}.` };
 }
 
 // El mando y Tiempo real son lo mismo (CLAUDE.md 1.11.8): marcar un paso en

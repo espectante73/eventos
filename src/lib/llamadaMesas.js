@@ -11,10 +11,8 @@
 //   en el documento, y dice en qué otra mesa está.
 // - Las familias sin mesa no salen: no hay mesa a la que llamarlas.
 // - Solo con la cuenta del anfitrión: los nombres y las mesas son suyos.
-// - El mando (v114.1, él: «tendrá que sincronizarse con tiempos del evento
-//   "tiempo real" cuando se active "Acomodación"»): para un colaborador,
-//   «Mesas» se enciende cuando se marca en Tiempo real el paso del
-//   Cronograma que se llama «Acomodación»; el anfitrión, siempre.
+// - En el mando las pasa quien lleva el tiempo que las tiene programadas
+//   (lib/permisoMultimedia.js).
 import { filasAcomodadores } from "./familiasInvitacion";
 import { ordenarPorMesas, cuentaDeMesa } from "./ordenSentar";
 import { listaConY } from "./formato";
@@ -57,17 +55,3 @@ export function limitarIndice(indice, total) {
 // El paso «Acomodación» del Cronograma: su id (el de Tiempo real), o null
 // si no hay ninguno que se llame así.
 export const pasoAcomodacion = (bloques) => pasoQueSeLlama(bloques, "acomod");
-
-// Por qué está apagado «Mesas» para un colaborador: { titulo, texto }, o
-// null si ya se puede (marcado «Acomodación» en Tiempo real).
-export function mesasApagadas(evento) {
-  const paso = pasoAcomodacion(evento?.cronogramaBloques);
-  if (!paso) {
-    return {
-      titulo: "Falta el paso «Acomodación»",
-      texto: "El botón «Acomodación» de Multimedia se enciende cuando se marca ese paso en Tiempo real, y en el Cronograma no hay ningún paso con ese nombre. Díselo al anfitrión.",
-    };
-  }
-  if (evento?.cronogramaReales?.[paso]) return null;
-  return { titulo: "Aún no es la hora", texto: "Se enciende cuando se marque «Acomodación» en Tiempo real." };
-}

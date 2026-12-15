@@ -17,6 +17,7 @@ import {
   pideVideo,
   pideMezcla,
   archivosDe,
+  fijarClaves,
 } from "./programacion";
 import { botonesVideo } from "./botonesVideo";
 
@@ -238,5 +239,18 @@ describe("los archivos de la noche", () => {
     expect(lista.slice(4).map((a) => [a.tipo, a.nombre])).toEqual([["video", "Fotos 1"], ["video", "Fotos 2"], ["video", "Logo"], ["pista", "Logo"], ["pista", "Cortinilla"]]);
     // Cambiar la principal no cambia lo que hay que cargar.
     expect(archivosDe({ cronogramaBloques: bloques, pantallaPrincipal: 2 })).toEqual(lista);
+  });
+});
+
+// v126.2: los permisos por tiempo se guardan con su clave.
+describe("fijarClaves", () => {
+  it("cada paso con su clave, la misma que enseña el mando; si ya la tienen, la misma lista", () => {
+    const bloques = [{ texto: "Cena" }, { texto: "Baile", programa: { clave: "0", audio: "ninguno" } }];
+    const fijos = fijarClaves(bloques);
+    expect(fijos.map((b) => b.programa.clave)).toEqual(tiemposDe({ cronogramaBloques: bloques }).map((t) => t.clave));
+    expect(fijos[0]).toMatchObject({ texto: "Cena" });
+    expect(fijos[1]).toBe(bloques[1]);
+    expect(fijarClaves(fijos)).toBe(fijos);
+    expect(fijarClaves(null)).toEqual([]);
   });
 });

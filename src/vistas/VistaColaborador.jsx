@@ -26,7 +26,8 @@ import { enlaceNovedades, enlacePersonalDeFicha } from "../lib/url";
 import { subirFotoMatrimonio, useEnlaceFoto, CARPETA } from "../lib/fotosAlmacen";
 import { usePopupWindow } from "../lib/usePopupWindow";
 import { useMotorInvitaciones } from "../lib/useMotorInvitaciones";
-import { PERMISOS, ETIQUETAS_PERMISOS, tienePermiso, esDeEdicion, esDeLaApp, botonesDelVideo } from "../lib/permisos";
+import { PERMISOS, tienePermiso, esDeEdicion, esDeLaApp } from "../lib/permisos";
+import { multimediaDe, etiquetasDePermisos } from "../lib/permisoMultimedia";
 import { CronogramaConPantalla } from "../components/CronogramaConPantalla";
 import { marcasAbiertas } from "../lib/tiemposReales";
 import { C, R, T, OP, DORADO, conAlfa } from "../theme";
@@ -1263,9 +1264,11 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
   // antes de cada envío.
   const puedeEditarDatosEvento = tienePermiso(colaborador, PERMISOS.DATOS_EVENTO_EDITAR);
   const puedeEnviarInvitaciones = tienePermiso(colaborador, PERMISOS.INVITACIONES_ENVIAR);
-  // Multimedia entera, o solo «Mesas» (v114.1, el capitán de acomodadores)
-  // y/o «Marcador» (v115).
-  const puedeMultimedia = [PERMISOS.MULTIMEDIA, PERMISOS.LLAMAR_MESAS, PERMISOS.MARCADOR_PANTALLA].some((p) => tienePermiso(colaborador, p));
+  // Multimedia (v126.2, lib/permisoMultimedia.js): todo el mando, o solo
+  // algunos tiempos y sorpresas. Quien lleva un tiempo lo marca también en
+  // el Cronograma, que por eso ve.
+  const multimedia = multimediaDe({ colaborador, evento: data.evento });
+  const puedeMarcarTiempos = multimedia.pasos.length > 0;
   const puedeVerMapaSitio = tienePermiso(colaborador, PERMISOS.MAPA_SITIO_VER);
   const puedeVerRepositorio = tienePermiso(colaborador, PERMISOS.REPOSITORIO_VER);
   const [ventanaDatosEventoAbierta, setVentanaDatosEventoAbierta] = useState(false);
@@ -1277,9 +1280,6 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
   const puedeVerContabilidad = tienePermiso(colaborador, PERMISOS.CONTABILIDAD_VER);
   // El cronograma, solo para quien tenga el permiso (v102.1: el DJ).
   const puedeVerCronograma = tienePermiso(colaborador, PERMISOS.CRONOGRAMA_VER);
-  // Marcar los tiempos reales en el cronograma (v109): con él, también lo ve.
-  const puedeMarcarTiempos = tienePermiso(colaborador, PERMISOS.TIEMPOS_REALES);
-  const puedeHablarConPantalla = Object.values(botonesDelVideo({ colaborador })).some(Boolean);
   const [contabilidadAbierta, setContabilidadAbierta] = useState(false);
   // La lista y lo nuevo en ella (v92): lo usan el aviso rojo del inicio y la
   // ventana. Mirarla es tenerla abierta; ver el aviso no cuenta.
@@ -1531,9 +1531,9 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
   // Solo los que dejan CAMBIAR algo. Los de vista (el mapa, el código)
   // no son responsabilidad de nadie y no pintan nada en un aviso rojo
   // -- ver la nota de los dos tipos en lib/permisos.js.
-  const permisosDeEdicion = permisosActivos.filter(esDeEdicion);
-  const permisosDeLaApp = permisosActivos.filter(esDeLaApp);
-  const etiquetas = (lista) => lista.map((p) => ETIQUETAS_PERMISOS[p] || p).join(", ");
+  // Ya dichos como se leen: los botones sueltos de Multimedia, en uno.
+  const permisosDeEdicion = etiquetasDePermisos(permisosActivos.filter(esDeEdicion), evento);
+  const permisosDeLaApp = etiquetasDePermisos(permisosActivos.filter(esDeLaApp), evento);
 
   return (
     <div className="space-y-8">
@@ -1569,12 +1569,12 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
               hacer algo, «en la app» (él, v91.4; lib/permisos.js). */}
           {permisosDeEdicion.length > 0 && (
             <p style={{ fontWeight: 600 }}>
-              🔑 {permisosDeEdicion.length === 1 ? "Tienes permiso de edición" : "Tienes permisos de edición"}: {etiquetas(permisosDeEdicion)}.
+              🔑 {permisosDeEdicion.length === 1 ? "Tienes permiso de edición" : "Tienes permisos de edición"}: {permisosDeEdicion.join(", ")}.
             </p>
           )}
           {permisosDeLaApp.length > 0 && (
             <p style={{ fontWeight: 600 }}>
-              🔑 {permisosDeLaApp.length === 1 ? "Tienes permiso en la app" : "Tienes permisos en la app"}: {etiquetas(permisosDeLaApp)}.
+              🔑 {permisosDeLaApp.length === 1 ? "Tienes permiso en la app" : "Tienes permisos en la app"}: {permisosDeLaApp.join(", ")}.
             </p>
           )}
           {puedeVerRepositorio && (
@@ -1657,7 +1657,7 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
                 !soyDj && { id: "formulario", etiqueta: "Formulario", icono: ICONOS_VENTANAS.formulario, onClick: abrirFormulario, sello: pendientes.length },
                 puedeEnviarInvitaciones && { id: "invitaciones", etiqueta: "Invitaciones", icono: Send, onClick: () => setVentanaInvitacionesAbierta(true) },
                 onCerrarSesion && { id: "mi-cuenta", etiqueta: "Mi cuenta", icono: UserCog, onClick: () => setMiCuentaAbierta(true), ...ESTILO_MI_CUENTA },
-                puedeMultimedia && { id: "musica", etiqueta: "Multimedia", icono: ICONOS_VENTANAS.musicaEvento, onClick: () => abrirMusica(abrirMusicaDentro) },
+                multimedia.alguno && { id: "musica", etiqueta: "Multimedia", icono: ICONOS_VENTANAS.musicaEvento, onClick: () => abrirMusica(abrirMusicaDentro) },
                 puedeEditarNovedades && { id: "novedades", etiqueta: "Novedades", icono: Megaphone, onClick: abrirNovedades },
               ].filter(Boolean)}
             />
@@ -1669,21 +1669,20 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
           evento.cronogramaBloques (CronogramaVertical; sin bloques, nada). Oculto por
           defecto, solo aparece aquí si el anfitrión ha marcado "Visible
           para colaboradores" en Configuración → Cronograma, o si este
-          colaborador tiene el permiso «Ver el cronograma» (v102.1) o el de
-          «Marcar tiempos reales» (v109, con su botón «Tiempo real»). */}
+          colaborador tiene el permiso «Ver el cronograma» (v102.1) o lleva
+          algún tiempo en Multimedia (v126.2, con su botón «Tiempo real»). */}
       {(evento.cronogramaVisibleColaboradores || puedeVerCronograma || puedeMarcarTiempos) && (
         <CronogramaConPantalla
-          // Al marcar, la pantalla de la tele cambia sola (v122), si su
-          // permiso le deja hablar con ella; si no, marca igual.
-          conPantalla={puedeMarcarTiempos && marcasAbiertas({ fecha: evento.fecha }) && puedeHablarConPantalla}
+          // Al marcar, las pantallas cambian solas (v122): es lo mismo que
+          // tocarlo en su mando.
+          conPantalla={puedeMarcarTiempos && marcasAbiertas(evento)}
           evento={evento}
           horaInicio={evento.cronogramaHoraInicio || "18:00"}
           bloques={evento.cronogramaBloques}
           reales={evento.cronogramaReales}
           puedeMarcar={puedeMarcarTiempos}
-          // El colaborador, solo el día del evento: en Modo Pruebas la base
-          // no le deja (colaborador_tiene_permiso).
-          abierto={marcasAbiertas({ fecha: evento.fecha })}
+          soloPasos={multimedia.pasos}
+          abierto={marcasAbiertas(evento)}
           onMarcar={data.marcarTiempoReal}
         />
       )}

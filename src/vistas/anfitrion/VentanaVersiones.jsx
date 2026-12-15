@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "126.2",
+    cambios: [
+      "Un solo permiso para Multimedia (paso 5). Antes eran cuatro que se pisaban: Multimedia, Marcar tiempos reales, Llamar a las mesas y Poner el marcador. Se podía marcar un tiempo y que las pantallas no se movieran. Ahora se da en Permisos → Música, de dos maneras: todo el mando, o solo los tiempos y las sorpresas que marques.",
+      "Quien lleva solo algunos ve en su Multimedia esos botones, por dónde va la noche y nada más. El capitán de acomodadores, por ejemplo, «3 · Acomodación»: la pone él en todas las pantallas, sin esperar a que otro la marque, y va pasando las mesas.",
+      "Tocar un tiempo lo apunta siempre en Tiempo real, lo toque quien lo toque, y marcarlo en el Cronograma mueve siempre las pantallas.",
+      "Para que un toque sin querer no mueva la noche: a quien lleva solo algunos botones, la app le pregunta antes de volver atrás o de saltarse un tiempo.",
+      "Quien ya tenía alguno de los permisos de antes pasa solo al nuevo al subir el SQL. La Programación sigue siendo solo del anfitrión.",
+    ],
+  },
+  {
     version: "126.1",
     cambios: [
       "Si falla la conexión, las pantallas se defienden solas (paso 4, segunda entrega; tú: «la salvaguarda es que cuando no haya conexión se ponga el piloto automático… me refiero al resto de pantallas»). A los 30 segundos sin internet, todas menos la principal pasan al Piloto automático, hicieran lo que hicieran. Solo si están a mitad de una sorpresa, la terminan antes. Al volver la wifi se ponen solas en el tiempo en que esté la principal. Un corte más corto no cambia nada.",

@@ -24,21 +24,17 @@
 // marcha, ⏸; en pausa, ▶) y, en marcha, esa mitad rellena del dorado de la
 // apariencia elegida.
 //
-// La llamada a las mesas (v114, lib/llamadaMesas.js): el cuarto botón,
-// «Acomodación» (se llamaba «Mesas»), pone en todas las pantallas la primera mesa del orden de la
-// lista para acomodadores; luego, Anterior / Siguiente y Terminar (vuelve
-// al Logo). Las diapositivas las cuenta cada pantalla: el mando no
-// necesita los nombres.
+// La llamada a las mesas (v114, lib/llamadaMesas.js): en el tiempo que las
+// tiene programadas, Anterior / Siguiente. Las diapositivas las cuenta cada
+// pantalla: el mando no necesita los nombres. Y el marcador de la entrada
+// (v115, lib/marcadorPantalla.js), con relleno o sin él.
 //
-// `botones` (botonesDelVideo, lib/permisos.js): sin `todo`, solo «Mesas»
-// (v114.1, el capitán de acomodadores) y/o «Marcador» (v115).
-// `apagadoMesas` ({ titulo, texto } o null): por qué aún no se puede
-// (para un colaborador, hasta que se marca «Acomodación» en Tiempo real).
-//
-// El marcador de la entrada (v115, lib/marcadorPantalla.js): «Marcador» lo
-// pone en la pantalla que se elija (las demás, el Logo), con relleno o sin
-// él. Se quita con «Ninguna» o, solo, al marcar «Cóctel» en Tiempo real
-// (`estadoMarcador`: { terminado, sinPaso }).
+// `multimedia` (multimediaDe, lib/permisoMultimedia.js): lo que lleva quien
+// lo usa. Todo el mando o, desde la v126.2, solo sus tiempos y sus
+// sorpresas: sus botones, dónde va la noche y, en su tiempo, pasar las mesas
+// o el estilo del marcador. Nada más (ni pistas, ni volumen, ni relevos, ni
+// archivos); y antes de mover la noche más de un paso, se le pregunta
+// (preguntaAlTocar, lib/mandoTiempos.js).
 //
 // Paneles que se colocan (v117, él: «si estoy configurando vídeo, que yo
 // pueda mover los paneles, ponerlo en vertical, ponerlo en horizontal»):
@@ -63,14 +59,12 @@
 // Apariencia, solo el anfitrión: `editandoBotones`), la rejilla pasa a la
 // programación de cada tiempo y cada sorpresa (ProgramacionMultimedia.jsx).
 //
-// El mando por tiempos (v125.5, su boceto; lib/mandoTiempos.js): con
-// Multimedia entero, un botón por tiempo del Cronograma, uno por sorpresa
-// y el Piloto automático. Tocar uno = cada pantalla hace lo programado y la
+// El mando por tiempos (v125.5, su boceto; lib/mandoTiempos.js): un botón
+// por tiempo del Cronograma, uno por sorpresa y el Piloto automático. Tocar uno = cada pantalla hace lo programado y la
 // principal suena; un tiempo se apunta también en Tiempo real
 // (`marcarTiempoReal`). Arriba, «Ahora»: el tiempo, lo que enseña cada
 // pantalla y qué suena. El que se ve, partido en ⏮ | ⏸ / ▶; los ya pasados,
 // con su hora real. Sin el panel «Sonido del vídeo»: suena la principal.
-// Los de solo «Mesas» o «Marcador» siguen con sus botones de antes.
 //
 // El mando nunca finge (v126, lib/conexionMando.js): sin conexión lo dice
 // en rojo, con lo último que supo y los botones apagados; lo que se toca
@@ -81,23 +75,21 @@
 // pantalla (v126.1, SOLO_AQUI): el mando va como siempre, con su aviso, y lo
 // que no se pudo apuntar en Tiempo real se apunta al volver, con su hora.
 import { useEffect, useReducer, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music, Film, X, Wifi, WifiOff } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music, Film, X, Wifi, WifiOff } from "lucide-react";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { usePantallasDelMando } from "../../lib/usePantallasDelMando";
 import { CONECTADO, CONECTANDO, SIN_CONEXION, SOLO_AQUI, seManda, textoSoloAqui, tituloConexion, textoUltimo, textoMudas, tituloMudas, TEXTO_TODAS_MUDAS } from "../../lib/conexionMando";
 import { guardarVideo, borrarVideo, leerTodosLosVideos, guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
 import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro, rojoConexion } from "../../lib/temasMusica";
-import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, textosRotos, marcasParaIr, marcasDeToques, horaDeTiempo, desdeDeTiempo } from "../../lib/mandoTiempos";
+import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, textosRotos, marcasParaIr, marcasDeToques, horaDeTiempo, desdeDeTiempo, indiceDeAhora, preguntaAlTocar } from "../../lib/mandoTiempos";
 import { pantallaPrincipalDe, archivosDe, CLAVE_CORTINILLA } from "../../lib/programacion";
 import { relevosDe, suplentesDe, sinToque, textoSinToque, notasSuplente, textoRelevo } from "../../lib/relevoPantallas";
 import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
-import { BOTON_MESAS, BOTON_MARCADOR, botonesVideo, videosDe, tituloBoton } from "../../lib/botonesVideo";
+import { botonesVideo, videosDe, tituloBoton } from "../../lib/botonesVideo";
 import { ProgramacionMultimedia } from "./ProgramacionMultimedia";
 import {
   resumenPantallas,
-  textoFalta,
-  textoPantallas,
   horaDeArranque,
   posicionAhora,
   textoAnteriores,
@@ -145,9 +137,7 @@ export function PanelVideo({
   SUAVE,
   esTactil,
   preguntar,
-  botones = { todo: true, mesas: true, marcador: false },
-  apagadoMesas = null,
-  estadoMarcador = { terminado: false, sinPaso: false },
+  multimedia = { todo: true, lleva: () => true },
   // Los botones (v120): su nombre y su orden salen de `evento`; los cambia
   // solo quien tiene `persistEvento` (el anfitrión), con `editandoBotones`.
   // `desplazable`: la caja que se desplaza sola al arrastrar cerca del borde.
@@ -167,7 +157,7 @@ export function PanelVideo({
     </div>
   ),
 }) {
-  const soloPantalla = !botones.todo;
+  const { todo, lleva } = multimedia;
   // Lo que cuenta cada pantalla, por aparato, y si se las oye de verdad
   // (v126). Sin conexión, `pantallas` es lo último que se supo.
   const principal = pantallaPrincipalDe(evento);
@@ -187,25 +177,18 @@ export function PanelVideo({
   // en el mismo milisegundo no repintaban (el mando se quedaba en la mesa de
   // antes).
   const [, repintar] = useReducer((n) => n + 1, 0);
-  // Los botones, en su orden (v120), y los que ve este: sin `todo`, solo
-  // «Acomodación» y/o «Marcador».
+  // Los botones de los vídeos, en su orden (v120).
   const lista = botonesVideo(evento);
   const listaVideos = videosDe(lista);
   const tituloDe = (clave) => tituloBoton(lista, clave);
   const tituloReposo = tituloDe(VIDEO_REPOSO);
-  const visibles = lista.filter((b) => (b.clave === BOTON_MESAS ? botones.mesas : b.clave === BOTON_MARCADOR ? botones.marcador : !soloPantalla));
   const r = resumenPantallas(pantallas, listaVideos, VERSION_APP);
-  const cuantosBotones = visibles.length;
-  const filasBotones = Math.ceil(cuantosBotones / (esTactil ? POR_FILA.tactil : POR_FILA.ordenador));
-  const columnasBotones = filasBotones > 0 ? Math.ceil(cuantosBotones / filasBotones) : 1;
   const hayPantalla = hayPresente || r.cuantas > 0 || mudas.length > 0;
 
   // El transporte, el de la pantalla que manda (la que suena o la 1).
   const ref = r.referencia;
 
-  // El mando por tiempos (v125.5, lib/mandoTiempos.js): con Multimedia
-  // entero; los de solo «Mesas» o «Marcador», con sus botones de antes.
-  const porTiempos = !soloPantalla;
+  // El mando por tiempos (v125.5, lib/mandoTiempos.js).
   const piezas = piezasDelMando(evento);
   const rm = resumenMando(pantallas, piezas, principal, mudas);
   // Lo que se acaba de tocar, mientras las pantallas lo cuentan.
@@ -223,9 +206,9 @@ export function PanelVideo({
     momentoVisto?.tipo === "sorpresa"
       ? listaPantallas.find((p) => p.poniendo === momentoVisto.clave && p.sonido) || listaPantallas.find((p) => p.poniendo === momentoVisto.clave) || null
       : null;
-  // El transporte: con el mando por tiempos, solo el de una sorpresa (los
-  // tiempos y el Piloto van en bucle); con el de antes, el de la que suena.
-  const refTransporte = porTiempos ? refSorpresa : ref;
+  // El transporte: solo el de una sorpresa (los tiempos y el Piloto van en
+  // bucle).
+  const refTransporte = refSorpresa;
   const puesto = refTransporte?.poniendo || null;
   const esLogo = !puesto || puesto === VIDEO_REPOSO;
   const tituloPuesto = puesto ? tituloDe(puesto) : "";
@@ -258,25 +241,15 @@ export function PanelVideo({
   const indiceMesa = ajusteMesaRef.current && Date.now() < ajusteMesaRef.current.hasta ? ajusteMesaRef.current.valor : (r.mesas?.indice ?? null);
   const enMesas = indiceMesa != null && indiceMesa < titulosMesas.length;
   const irAMesa = (indice) => {
-    if (apagadoMesas) {
-      preguntar({ ...apagadoMesas, soloAviso: true });
-      return;
-    }
     ajusteMesaRef.current = { valor: indice, hasta: Date.now() + AJUSTE_MESA };
     repintar();
-    enviarOrden(indice == null ? "terminarMesas" : "mesas", indice, { a: horaDeArranque() });
+    enviarOrden("mesas", indice, { a: horaDeArranque() });
   };
 
-  // El marcador: en qué pantalla y con qué estilo, lo que cuentan las
-  // pantallas y, mientras llega, lo que acaba de pedir el mando.
+  // El marcador: con qué estilo, lo que cuentan las pantallas y, mientras
+  // llega, lo que acaba de pedir el mando.
   const ajusteMarcadorRef = useRef(null);
-  const marcador =
-    ajusteMarcadorRef.current && Date.now() < ajusteMarcadorRef.current.hasta
-      ? ajusteMarcadorRef.current.valor
-      : { en: r.marcador?.en ?? null, estilo: estiloValido(r.marcador?.estilo) };
-  const enMarcador = !estadoMarcador.terminado && marcador.en != null;
-  // La tarjeta para elegir la pantalla, abierta al tocar «Marcador».
-  const [eligiendoMarcador, setEligiendoMarcador] = useState(false);
+  const estiloMarcador = ajusteMarcadorRef.current && Date.now() < ajusteMarcadorRef.current.hasta ? ajusteMarcadorRef.current.valor : estiloValido(r.marcador?.estilo);
   // El relevo (v125.8): el número tocado en «Ahora», para elegir quién hace
   // de esa pantalla.
   const [relevando, setRelevando] = useState(null);
@@ -287,15 +260,6 @@ export function PanelVideo({
   const avisarAnterior = (numeros) =>
     aviso(numeros.length === 1 ? "La pantalla tiene una versión anterior" : "Las pantallas tienen una versión anterior", textoAnteriores(numeros));
   const todasAnteriores = r.cuantas > 0 && r.anteriores.length === r.cuantas;
-  const ponerMarcador = (en, estilo = marcador.estilo) => {
-    if (en != null && r.anteriores.includes(en)) {
-      avisarAnterior([en]);
-      return;
-    }
-    ajusteMarcadorRef.current = { valor: { en, estilo }, hasta: Date.now() + AJUSTE_MESA };
-    repintar();
-    enviarOrden("marcador", en, { estilo, a: horaDeArranque() });
-  };
 
   // Los vídeos y las pistas guardados en ESTE ordenador (solo sus nombres).
   const [guardados, setGuardados] = useState({});
@@ -351,13 +315,8 @@ export function PanelVideo({
   };
   // ¿Se puede mandar? Conectado, si hay alguna pantalla que conteste. Sin
   // conexión, siempre se intenta: no saber de ellas no es que no estén.
-  // `conNombres`: hace falta haber sabido antes qué mesas tienen.
-  const puedeMandar = ({ conNombres = false } = {}) => {
-    if (!conectado) {
-      if (!conNombres || r.cuantas > 0) return true;
-      aviso(tituloConexion(conexion), `${textoUltimo(null, 0)} Espera unos segundos y vuelve a tocar.`);
-      return false;
-    }
+  const puedeMandar = () => {
+    if (!conectado) return true;
     if (!hayPantalla) {
       aviso("La pantalla no está abierta", TEXTO_SIN_PANTALLA);
       return false;
@@ -373,52 +332,15 @@ export function PanelVideo({
     return true;
   };
 
-  const empezarMesas = () => {
-    if (apagadoMesas) {
-      aviso(apagadoMesas.titulo, apagadoMesas.texto);
-      return;
-    }
-    if (!puedeMandar({ conNombres: true })) return;
-    if (!r.mesas) {
-      aviso("Las pantallas no tienen los nombres", "Ábrelas con la cuenta del anfitrión: los nombres de las mesas solo los ve él.");
-      return;
-    }
-    if (!titulosMesas.length) {
-      aviso("No hay mesas que llamar", "Ninguna familia confirmada tiene mesa todavía (Acomodación).");
-      return;
-    }
-    if (!enMesas) irAMesa(0);
-  };
-
-  const empezarMarcador = () => {
-    if (estadoMarcador.terminado) {
-      aviso("La acreditación ha terminado", "El marcador se quitó al marcar «Cóctel» en Tiempo real. Si se marcó sin querer, desmárcalo allí.");
-      return;
-    }
-    if (!puedeMandar({ conNombres: true })) return;
-    if (!r.marcador) {
-      aviso("Las pantallas no tienen los nombres", "Ábrelas con la cuenta del anfitrión: las familias solo las ve él.");
-      return;
-    }
-    setEligiendoMarcador(true);
-    // Con una sola pantalla, directo a ella.
-    if (!enMarcador && r.numeradas.length === 1) ponerMarcador(r.numeradas[0].numero);
-  };
-  const quitarMarcador = () => {
-    setEligiendoMarcador(false);
-    ponerMarcador(null);
-  };
-
   // Al principio, en todas a la vez; si está en pausa, se queda en pausa
   // (v115.7: retroceder no arranca nada sin querer).
   const alPrincipio = () => enviarOrden("principio", null, { a: horaDeArranque() });
   // Pausar o seguir el que está puesto, también el Logo (v115.4).
-  // Con el mando por tiempos, cada pantalla puede enseñar un vídeo
-  // distinto: el punto vale para las que enseñan el mismo (`clave`).
+  // Cada pantalla puede enseñar un vídeo distinto: el punto vale para las que enseñan el mismo (`clave`).
   const alternar = () => {
     const base = refTransporte || ref;
     if (!base) return;
-    if (base.pausado) enviarOrden("reanudar", null, { a: horaDeArranque(), desde: base.posicion, ...(porTiempos ? { clave: base.poniendo } : {}) });
+    if (base.pausado) enviarOrden("reanudar", null, { a: horaDeArranque(), desde: base.posicion, clave: base.poniendo });
     else enviarOrden("pausa");
   };
 
@@ -448,10 +370,15 @@ export function PanelVideo({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conexion]);
   // Tocar una pieza: cada pantalla, lo suyo, todas a la vez.
-  const tocarPieza = async (pieza) => {
+  const tocarPieza = (pieza) => {
     if (!puedeMandar()) return;
     // Sin conexión, lo último que salió vale más que lo último que se supo.
     const antes = (!conectado && enviadoRef.current) || { momento: momentoVisto, tiempo: tiempoVisto };
+    const pregunta = todo ? null : preguntaAlTocar(pieza, piezas.tiempos, indiceDeAhora(evento, antes.tiempo));
+    if (pregunta) preguntar({ ...pregunta, alConfirmar: () => ponerPieza(pieza, antes) });
+    else ponerPieza(pieza, antes);
+  };
+  const ponerPieza = async (pieza, antes) => {
     // Un tiempo ya marcado (volver atrás, o a él tras una sorpresa), desde
     // su hora real: la misma que dice Tiempo real.
     const desde = pieza.tipo === "tiempo" ? desdeDeTiempo(evento, pieza.indice) : new Date().toISOString();
@@ -496,7 +423,7 @@ export function PanelVideo({
 
   const avisos = [
     // Una que ha dejado de contestar (v126).
-    ...(porTiempos && mudas.length > 0 && !todasMudas && !soloAqui ? [textoMudas(mudas)] : []),
+    ...(mudas.length > 0 && !todasMudas && !soloAqui ? [textoMudas(mudas)] : []),
     // Un vídeo dañado o congelado (v126.1).
     ...textosRotos(pantallas, piezas),
     // Lo primero: con una versión anterior, la pantalla no hace caso.
@@ -504,9 +431,7 @@ export function PanelVideo({
     ...r.repetidos.map((n) => `Dos pantallas son la ${n}: cambia el número en una de ellas.`),
     ...(r.sinNombres.length > 0 ? [textoSinNombres(r.sinNombres)] : []),
     // Las de reserva, listas para relevar a la principal (v125.8).
-    ...(porTiempos && sinToque(pantallas, principal).length > 0 ? [textoSinToque(sinToque(pantallas, principal), principal)] : []),
-    // Con el mando por tiempos, lo que falta lo dice cada botón.
-    ...(porTiempos ? [] : r.faltas.map(textoFalta)),
+    ...(sinToque(pantallas, principal).length > 0 ? [textoSinToque(sinToque(pantallas, principal), principal)] : []),
   ];
 
   const cargar = async (clave, archivo) => {
@@ -641,32 +566,6 @@ export function PanelVideo({
   // vía), pero se ve que no se está mandando como siempre.
   const apagable = (contenido) => contenido && <div style={{ opacity: conexion === SIN_CONEXION || todasMudas ? 0.45 : 1, transition: SUAVE }}>{contenido}</div>;
 
-  const pantallaDeAntes = !oye ? (
-    <div data-en-pantalla className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
-      {avisoConexion(enMesas ? titulosMesas[indiceMesa] : r.poniendo && tituloDe(r.poniendo))}
-      {lineaNota}
-    </div>
-  ) : (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue, fontSize: M.texto }}>
-        {hayPantalla ? <Monitor size={18} /> : <MonitorOff size={18} />}
-        <span data-resumen-pantallas>
-          {hayPantalla
-            ? `En pantalla: ${enMesas ? titulosMesas[indiceMesa] : (r.poniendo && tituloDe(r.poniendo)) || "nada todavía"}${enMarcador ? ` · marcador en la ${marcador.en}` : ""}${r.cuantas > 0 ? ` · ${textoPantallas(r.cuantas)}` : ""}`
-            : "La pantalla no está abierta"}
-        </span>
-      </div>
-      {lineaSoloAqui && <div className="px-4 py-2" style={tarjeta}>{lineaSoloAqui}</div>}
-      {avisos.length > 0 && !soloPantalla && (
-        <div data-avisos-pantallas className="flex flex-col gap-1 px-4 py-2" style={{ ...tarjeta, color: P.oro, fontSize: M.texto }}>
-          {avisos.map((a) => (
-            <span key={a}>{a}</span>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-
   // «Ahora» (v125.5, su boceto): el tiempo en que se está y desde cuándo,
   // lo que enseña cada pantalla (la principal, con su altavoz) y qué suena.
   const verde = P.claro ? CON_SONIDO : ALTAVOZ_VIVO;
@@ -674,7 +573,7 @@ export function PanelVideo({
   // El relevo (v125.8, lib/relevoPantallas.js): se toca la caja de la que
   // falla y se elige cuál hace de ella. Se deshace con «Devolver».
   const archivos = archivosDe(evento);
-  const relevos = porTiempos ? relevosDe(pantallas) : [];
+  const relevos = relevosDe(pantallas);
   const relevar = (aparato, numero) => {
     setRelevando(null);
     enviarOrden("relevo", { aparato, numero, desde: Date.now() });
@@ -731,7 +630,7 @@ export function PanelVideo({
       )}
     </div>
   );
-  const pantallaPorTiempos = (
+  const pantalla = (
     <div className="flex flex-col gap-3">
       <div data-en-pantalla className="flex flex-col gap-2.5 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue }}>
         {!oye ? (
@@ -751,7 +650,7 @@ export function PanelVideo({
         )}
         {lineaSoloAqui}
         {lineaNota}
-        {(conectado ? hayPantalla : r.cuantas > 0) && (
+        {todo && (conectado ? hayPantalla : r.cuantas > 0) && (
           <>
             <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${NUMEROS_PANTALLA.length}, minmax(0, 1fr))`, opacity: conectado ? 1 : 0.45 }}>
               {rm.cajas.map((c) => (
@@ -797,7 +696,7 @@ export function PanelVideo({
           </>
         )}
       </div>
-      {conectado && avisos.length > 0 && (
+      {todo && conectado && avisos.length > 0 && (
         <div data-avisos-pantallas className="flex flex-col gap-1 px-4 py-2" style={{ ...tarjeta, color: P.oro, fontSize: M.texto }}>
           {avisos.map((a) => (
             <span key={a}>{a}</span>
@@ -806,7 +705,6 @@ export function PanelVideo({
       )}
     </div>
   );
-  const pantalla = porTiempos ? pantallaPorTiempos : pantallaDeAntes;
 
   // El que se ve, partido (v115.7, su boceto 3): ⏮ vuelve al principio en
   // todas y ⏸ / ▶ pausa o sigue; resaltado, lo que hace el toque (v115.8)
@@ -894,106 +792,10 @@ export function PanelVideo({
       </button>
     );
   };
-  const teclaMesas = ({ clave, titulo }) => (
-    <button
-      key={clave}
-      data-empezar-mesas
-      onClick={enMesas ? () => irAMesa(null) : empezarMesas}
-      className="relative flex flex-col items-stretch"
-      style={{ ...teclaEntera, ...tecla(enMesas), opacity: apagadoMesas || (hayPantalla && !titulosMesas.length) ? 0.45 : 1 }}
-      aria-pressed={enMesas}
-      aria-disabled={Boolean(apagadoMesas)}
-    >
-      {/* Apagado, dice cuándo se enciende sin tener que tocarlo. */}
-      {contenidoTecla(
-        titulo,
-        enMesas ? Square : Play,
-        enMesas,
-        apagadoMesas && (
-          <span data-mesas-apagadas style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
-            Se enciende en Tiempo real
-          </span>
-        )
-      )}
-    </button>
-  );
-  const teclaMarcador = ({ clave, titulo }) => (
-    <button
-      key={clave}
-      data-empezar-marcador
-      onClick={enMarcador ? quitarMarcador : empezarMarcador}
-      className="relative flex flex-col items-stretch"
-      style={{ ...teclaEntera, ...tecla(enMarcador), opacity: estadoMarcador.terminado ? 0.45 : 1 }}
-      aria-pressed={enMarcador}
-      aria-disabled={estadoMarcador.terminado}
-    >
-      {contenidoTecla(
-        titulo,
-        enMarcador ? Square : Play,
-        enMarcador,
-        estadoMarcador.terminado && (
-          <span data-marcador-terminado style={{ ...etiqueta, color: P.tenue, textAlign: "center" }}>
-            Se quitó con «Cóctel»
-          </span>
-        )
-      )}
-    </button>
-  );
-
-  // El marcador del mando de solo «Marcador»: en qué pantalla (las demás,
-  // el Logo) y con relleno o sin él. «Ninguna» lo quita.
-  const tarjetaMarcadorDeAntes = botones.marcador && !estadoMarcador.terminado && (eligiendoMarcador || enMarcador) && (
-    <div data-tarjeta-marcador className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
-      <span style={etiqueta}>Marcador en la pantalla</span>
-      <div className="flex flex-wrap gap-2">
-        {[{ numero: null }, ...r.numeradas].map(({ numero }) => {
-          const activa = numero == null ? marcador.en == null : marcador.en === numero;
-          // La de una versión anterior no lo sabe enseñar: apagada.
-          const anterior = numero != null && r.anteriores.includes(numero);
-          return (
-            <button
-              key={numero ?? "ninguna"}
-              data-marcador-pantalla={numero ?? "ninguna"}
-              onClick={() => (numero == null ? quitarMarcador() : ponerMarcador(numero))}
-              aria-pressed={activa}
-              className="flex items-center justify-center gap-2"
-              style={{ minHeight: 44, minWidth: 56, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activa), color: activa ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto, opacity: anterior ? 0.45 : 1 }}
-            >
-              {numero == null ? "Ninguna" : numero}
-              {activa && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex gap-2 mt-1">
-        {Object.values(ESTILOS_MARCADOR).map((estilo) => {
-          const activo = marcador.estilo === estilo;
-          return (
-            <button
-              key={estilo}
-              data-estilo-pantalla={estilo}
-              onClick={() => ponerMarcador(marcador.en, estilo)}
-              aria-pressed={activo}
-              className="flex-1 flex items-center justify-center gap-2"
-              style={{ minHeight: 44, padding: "0 14px", borderRadius: 12, transition: SUAVE, ...tecla(activo), color: activo ? P.texto : P.tenue, fontWeight: 600, fontSize: M.texto }}
-            >
-              {TEXTO_ESTILO[estilo]}
-              {activo && <span className="rounded-full" style={{ width: 8, height: 8, background: P.oro }} />}
-            </button>
-          );
-        })}
-      </div>
-      <span data-aviso-marcador style={{ ...etiqueta, color: P.tenue }}>
-        {estadoMarcador.sinPaso
-          ? "En el Cronograma no hay ningún paso «Cóctel»: quítalo con «Ninguna»."
-          : "Se quita solo al marcar «Cóctel» en Tiempo real."}
-      </span>
-    </div>
-  );
-
-  // Llamando a las mesas: cuál se ve, Anterior / Siguiente y, con el mando
-  // de antes, Terminar (con el de tiempos, lo quita el siguiente tiempo).
-  const tarjetaMesas = enMesas && (
+  // Llamando a las mesas: cuál se ve y Anterior / Siguiente; las quita el
+  // siguiente tiempo. Son del tiempo en que se está: las pasa quien lo lleva.
+  const esSuTiempo = todo || lleva(piezas.tiempos.find((t) => t.clave === tiempoVisto?.clave));
+  const tarjetaMesas = enMesas && esSuTiempo && (
     <div data-llamada-mesas className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
       <div className="flex items-baseline justify-between gap-3">
         <span data-mesa-en-pantalla style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
@@ -1033,23 +835,13 @@ export function PanelVideo({
           );
         })}
       </div>
-      {!porTiempos && (
-      <button
-        data-terminar-mesas
-        onClick={() => irAMesa(null)}
-        className="flex items-center justify-center"
-        style={{ minHeight: 44, borderRadius: 12, ...tecla(false), color: P.texto, fontWeight: 600, fontSize: M.texto }}
-      >
-        Terminar · vuelve {alReposo(tituloReposo)}
-      </button>
-      )}
     </div>
   );
 
   // En marcha o en pausa y por dónde va. El ▶ / ⏸, en su botón de arriba
-  // (v115.4: el grande de aquí hacía lo mismo). Con el mando por tiempos,
-  // solo el de una sorpresa (lo demás va en bucle).
-  const tarjetaTransporte = (porTiempos ? Boolean(refSorpresa) : r.cuantas > 0 && !enMesas && !soloPantalla) && (
+  // (v115.4: el grande de aquí hacía lo mismo). Solo el de una sorpresa (lo
+  // demás va en bucle).
+  const tarjetaTransporte = refSorpresa && lleva(piezas.sorpresas.find((x) => x.clave === puesto)) && (
     <div data-transporte-video className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
       <div className="flex items-baseline justify-between gap-3">
         <span data-estado-video className="flex items-center gap-1.5 truncate" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
@@ -1078,20 +870,20 @@ export function PanelVideo({
     </div>
   );
 
-  // El estilo del marcador, con el mando por tiempos: dónde sale lo dice
-  // la Programación; aquí, con relleno o sin él.
+  // El estilo del marcador: dónde sale lo dice la Programación; aquí, con
+  // relleno o sin él.
   const enMarcadorAhora = listaPantallas.some((p) => p.muestra === "marcador");
   const ponerEstilo = (estilo) => {
-    ajusteMarcadorRef.current = { valor: { en: marcador.en, estilo }, hasta: Date.now() + AJUSTE_MESA };
+    ajusteMarcadorRef.current = { valor: estilo, hasta: Date.now() + AJUSTE_MESA };
     repintar();
     enviarOrden("estiloMarcador", estilo);
   };
-  const tarjetaEstiloMarcador = porTiempos && enMarcadorAhora && (
+  const tarjetaEstiloMarcador = enMarcadorAhora && esSuTiempo && (
     <div data-tarjeta-marcador className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
       <span style={etiqueta}>Marcador</span>
       <div className="flex gap-2">
         {Object.values(ESTILOS_MARCADOR).map((estilo) => {
-          const activo = marcador.estilo === estilo;
+          const activo = estiloMarcador === estilo;
           return (
             <button
               key={estilo}
@@ -1114,7 +906,7 @@ export function PanelVideo({
   // Sus pistas eran las mezclas del DJ, de unos 20 minutos, ya grabadas:
   // « y » la adelantan o atrasan en la principal, la única que suena. Al
   // volver a ese tiempo, sigue donde se dejó.
-  const conPista = porTiempos ? listaPantallas.find((p) => p.pista?.clave) : null;
+  const conPista = todo ? listaPantallas.find((p) => p.pista?.clave) : null;
   const pistaAhora = conPista ? { ...conPista.pista, visto: conPista.visto } : null;
   const posicionPista = pistaAhora ? posicionAhora(pistaAhora, ahora) : null;
   const tarjetaPista = pistaAhora && (
@@ -1206,45 +998,44 @@ export function PanelVideo({
     );
   };
 
+  // Los botones de quien lo usa: todos o, sin todo el mando, los suyos.
+  const susTiempos = piezas.tiempos.filter(lleva);
+  const susSorpresas = piezas.sorpresas.filter(lleva);
   const botonesYTarjetas = puedeEditar ? (
     editor
-  ) : porTiempos ? (
+  ) : (
     <div className="flex flex-col gap-3" data-mando-tiempos>
-      {piezas.tiempos.length > 0 ? (
+      {susTiempos.length > 0 && (
         <>
           {rotuloGrupo("Tiempos")}
-          {rejilla(piezas.tiempos.map((t) => teclaPieza(t)))}
+          {rejilla(susTiempos.map((t) => teclaPieza(t)))}
         </>
-      ) : (
+      )}
+      {todo && piezas.tiempos.length === 0 && (
         <p style={{ fontSize: M.texto, color: P.tenue, padding: "0 4px" }}>Todavía no hay tiempos: créalos en Configuración → Cronograma.</p>
       )}
       {tarjetaMesas}
       {tarjetaEstiloMarcador}
       {tarjetaPista}
-      {piezas.sorpresas.length > 0 && (
+      {susSorpresas.length > 0 && (
         <>
           {rotuloGrupo("Sorpresas", "encima; al acabar, el Piloto")}
-          {rejilla(piezas.sorpresas.map((x) => teclaPieza(x, { titulo: x.titulo })))}
+          {rejilla(susSorpresas.map((x) => teclaPieza(x, { titulo: x.titulo })))}
         </>
       )}
       {tarjetaTransporte}
-      {rotuloGrupo("Piloto automático")}
-      {teclaPieza(piezas.piloto, { titulo: piezas.piloto.titulo, notaFija: "en todas las pantallas" })}
-    </div>
-  ) : (
-    <div className="flex flex-col gap-3">
-      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columnasBotones}, minmax(0, 1fr))` }}>
-        {visibles.map((b) => (b.clave === BOTON_MESAS ? teclaMesas(b) : b.clave === BOTON_MARCADOR ? teclaMarcador(b) : null))}
-      </div>
-      {tarjetaMarcadorDeAntes}
-      {tarjetaMesas}
-      {tarjetaTransporte}
+      {todo && (
+        <>
+          {rotuloGrupo("Piloto automático")}
+          {teclaPieza(piezas.piloto, { titulo: piezas.piloto.titulo, notaFija: "en todas las pantallas" })}
+        </>
+      )}
     </div>
   );
 
-  // El volumen de la que suena: con el mando por tiempos, la principal
-  // (v125.5; ya no se elige aquí, lo dice la Programación).
-  const sonido = r.cuantas > 0 && !soloPantalla && (
+  // El volumen de la que suena, la principal (v125.5; ya no se elige aquí,
+  // lo dice la Programación).
+  const sonido = r.cuantas > 0 && todo && (
         <div data-volumen-principal className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
           <span style={etiqueta}>Volumen · suena la pantalla {principal}</span>
           {/* El volumen, como en Audio: silenciar y la barra; debajo, − / +
@@ -1320,7 +1111,7 @@ export function PanelVideo({
 
   // Los archivos de la noche, los mismos en todos los ordenadores (v125.8).
   const nombreDe = ({ tipo, clave }) => (tipo === "pista" ? pistas : guardados)[clave];
-  const videos = !esTactil && !soloPantalla && (
+  const videos = !esTactil && todo && (
         <div className="flex flex-col" style={tarjeta}>
           <button
             data-plegar-videos

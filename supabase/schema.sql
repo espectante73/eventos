@@ -820,14 +820,13 @@ CREATE FUNCTION public.puede_usar_canal(p_canal text) RETURNS boolean
     SET search_path TO 'public', 'pg_temp'
     AS $$
   select case p_canal
-    -- El mando de la música: el anfitrión y el colaborador con el
-    -- permiso Multimedia (v57.2).
+    -- El del micro y la música: el anfitrión y quien tenga Multimedia
+    -- entera (v57.2).
     when 'musica-evento' then es_anfitrion() or colaborador_tiene_permiso('multimedia')
-    -- La pantalla de la tele (v58): los mismos que la música, quien solo
-    -- llama a las mesas (v114.1, el capitán de acomodadores) y quien pone
-    -- el marcador de la entrada (v115).
+    -- El del mando y las pantallas (v58): los mismos y quien lleve alguno
+    -- de sus tiempos o sorpresas (v126.2: el capitán de acomodadores).
     when 'video-evento' then es_anfitrion() or colaborador_tiene_permiso('multimedia')
-      or colaborador_tiene_permiso('llamar_mesas') or colaborador_tiene_permiso('marcador_pantalla')
+      or colaborador_tiene_permiso_de('multimedia:')
     -- Las llegadas del día: el anfitrión y los colaboradores.
     when 'asistencia-evento' then es_anfitrion()
       or exists (select 1 from colaboradores c where c."authUserId" = auth.uid())
@@ -1086,6 +1085,26 @@ CREATE FUNCTION public.colaborador_tiene_permiso(p_clave text) RETURNS boolean
       and (not modo_pruebas_activo() or c."permisos" ? 'entrar_en_pruebas')
   );
 $$;
+
+-- ¿Tiene alguna clave que empiece así? (v126.2) Los botones sueltos de
+-- Multimedia se guardan uno a uno: «multimedia:tiempo:2»,
+-- «multimedia:sorpresa:fotos1» (lib/permisoMultimedia.js).
+CREATE FUNCTION public.colaborador_tiene_permiso_de(p_prefijo text) RETURNS boolean
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select exists (
+    select 1 from colaboradores c
+    cross join lateral jsonb_array_elements_text(
+      case when jsonb_typeof(c."permisos") = 'array' then c."permisos" else '[]'::jsonb end
+    ) as p(clave)
+    where c."authUserId" = auth.uid()
+      and starts_with(p.clave, p_prefijo)
+      and (not modo_pruebas_activo() or c."permisos" ? 'entrar_en_pruebas')
+  );
+$$;
+REVOKE EXECUTE ON FUNCTION public.colaborador_tiene_permiso_de(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.colaborador_tiene_permiso_de(text) TO authenticated;
 
 -- ¿Este colaborador puede tocar datos ahora mismo?
 CREATE FUNCTION public.colaborador_puede_actuar(p_colaborador_id uuid) RETURNS boolean
@@ -1742,8 +1761,9 @@ $_$;
 -- «Tiempo real» del Cronograma (v109, él): marca (o quita, con la hora
 -- vacía) la hora a la que empieza de verdad UN paso, la del móvil de quien
 -- marca. Solo ese paso (norma 12): guardar_evento no la toca si no cambió.
--- Marca el anfitrión o un colaborador con el permiso «Marcar tiempos
--- reales»; en Modo Pruebas, solo el anfitrión, y lo marcado se va al salir
+-- Marca el anfitrión o un colaborador que lleve algún tiempo en Multimedia
+-- (v126.2: tocar un tiempo es marcarlo; cuál le toca lo mira la app, que
+-- marca también los saltados). En Modo Pruebas, lo marcado se va al salir
 -- (se repone `evento`).
 -- Con límites (v109.1, él: «¿no debería de tener límites establecidos para
 -- que el registro sea confiable?»):
@@ -1767,7 +1787,8 @@ declare
   v_ultimo text;
   v_ultima timestamp with time zone;
 begin
-  if not es_anfitrion() and not colaborador_tiene_permiso('tiempos_reales') then
+  if not es_anfitrion() and not colaborador_tiene_permiso('multimedia')
+     and not colaborador_tiene_permiso_de('multimedia:tiempo:') then
     raise exception 'No autorizado para marcar tiempos reales';
   end if;
   if p_paso is null or length(p_paso) > 200 or not (p_paso = 'fin' or left(p_paso, 5) = 'paso:') then
