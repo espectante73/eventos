@@ -19,15 +19,18 @@ export function crearComprobador(realtime, esperar = (fn, ms) => setTimeout(fn, 
   // Cuántos latidos han tenido respuesta: así se sabe si contestó el de la
   // comprobación, sin depender del reloj.
   let respuestas = 0;
+  let ultima = 0;
   let enCurso = false;
   try {
     realtime?.onHeartbeat?.((estado) => {
-      if (estado === "ok") respuestas += 1;
+      if (estado !== "ok") return;
+      respuestas += 1;
+      ultima = Date.now();
     });
   } catch {
     // Sin poder oír los latidos, se comprueba igual si hay conexión.
   }
-  return function comprobar() {
+  function comprobar() {
     // Una sola a la vez para toda la página: la conexión es una, aunque la
     // usen varios canales (música, vídeo, tablón). Dos latidos seguidos sin
     // esperar la darían por muerta sin estarlo.
@@ -51,5 +54,20 @@ export function crearComprobador(realtime, esperar = (fn, ms) => setTimeout(fn, 
     } catch {
       enCurso = false;
     }
+  }
+  // Sin prisa (v126.1, lib/sinRed.js, cada 4 u 8 segundos): un latido a secas.
+  // El siguiente, si este sigue sin respuesta, hace lo mismo que el segundo
+  // de arriba, pero habiendo dado de margen ese rato.
+  comprobar.latir = () => {
+    if (enCurso || !realtime) return;
+    try {
+      if (realtime.isConnected()) realtime.sendHeartbeat();
+      else realtime.connect();
+    } catch {
+      // Queda el reintento de cada canal.
+    }
   };
+  // Cuándo contestó alguien por última vez (0: nunca).
+  comprobar.ultimaRespuesta = () => ultima;
+  return comprobar;
 }

@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "126.1",
+    cambios: [
+      "Si falla la conexión, las pantallas se defienden solas (paso 4, segunda entrega; tú: «la salvaguarda es que cuando no haya conexión se ponga el piloto automático… me refiero al resto de pantallas»). A los 30 segundos sin internet, todas menos la principal pasan al Piloto automático, hicieran lo que hicieran. Solo si están a mitad de una sorpresa, la terminan antes. Al volver la wifi se ponen solas en el tiempo en que esté la principal. Un corte más corto no cambia nada.",
+      "La principal sigue con su imagen y su música. Solo se le va el marcador, porque sus cifras estarían paradas; vuelve con la wifi.",
+      "Y la noche puede seguir desde el ordenador de la principal: su mando y su pantalla se hablan por dentro, sin internet. Los tiempos, las sorpresas, las mesas y el volumen funcionan como siempre, con un aviso en rojo de que solo lleva esa pantalla. Lo que se toque se apunta en Tiempo real al volver la wifi, con la hora a la que se tocó.",
+      "Un vídeo dañado, o que se queda congelado 15 segundos, deja paso al Piloto automático, y el mando dice cuál falla y en qué pantalla. Si era el que sonaba, suena la pista del Piloto, para que la fiesta no se quede muda. Si falla una sorpresa en la principal, se acaba en todas.",
+      "Arreglado de paso: al tocar una sorpresa y enseguida el Piloto, la sorpresa entraba igual un segundo después.",
+    ],
+  },
+  {
     version: "126",
     cambios: [
       "El mando ya no finge (paso 4, primera entrega). Sin conexión lo dice en rojo: «No estoy conectado», con lo último que supo («2 · Cóctel, hace 20 s»). Los botones se quedan como estaban, apagados. Antes, a los 10 segundos ponía «Sin abrir» y todo en ▶, aunque las teles siguieran bien: es lo que pasó la noche del evento.",

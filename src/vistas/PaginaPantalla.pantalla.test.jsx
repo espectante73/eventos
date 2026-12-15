@@ -5,6 +5,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act } from "react";
 import { montar } from "../pruebas/dibujar";
 
+// La red (v126.1): cuándo fue la última prueba de que la hay. null: siempre.
+const red = { ultima: null, latidos: 0 };
 let ordenes = null; // el onOrden que la pantalla le da al canal
 let otraPantalla = null; // su onEstado: lo que cuentan las demás pantallas
 const estados = [];
@@ -22,7 +24,7 @@ vi.mock("../lib/useMandoMusica", () => ({
     }
     ordenes = onOrden;
     otraPantalla = onEstado;
-    return { enviarEstado: (e) => estados.push(e), enviarOrden: (...o) => enviadas.push(o), hayPantalla: false, aparato: "yo" };
+    return { enviarEstado: (e) => estados.push(e), enviarOrden: (...o) => enviadas.push(o), hayPantalla: false, aparato: "yo", ultimaRed: () => red.ultima ?? Date.now(), latir: () => (red.latidos += 1) };
   },
 }));
 let guardados = {};
@@ -51,6 +53,7 @@ beforeEach(() => {
   musica = null;
   receptor = null;
   enviadas.length = 0;
+  red.ultima = null;
   pistasGuardadas = {};
   localStorage.clear();
 });
@@ -183,6 +186,8 @@ describe("la pantalla de la tele", () => {
       muestra: "piloto",
       principal: 1,
       suena: null,
+      // Los vídeos que han fallado (v126.1): ninguno.
+      rotos: [],
       hayPista: {},
       // La pista que suena aquí (v125.7): ninguna.
       pista: null,
@@ -1009,3 +1014,208 @@ it("al cerrarla, se despide; y la que se despide deja de contar", async () => {
   expect(estados.at(-1)).toEqual({ aparato: expect.any(String), cerrada: true });
   vista.desmontar();
 });
+
+// v126.1 (él): sin conexión, «la salvaguarda es que se ponga el piloto
+// automático… me refiero al resto de pantallas»; la principal sigue.
+describe("sin internet, y los vídeos que fallan", () => {
+  const imagenes = (una, resto) => ({ 1: una, 2: resto, 3: resto, 4: resto });
+  const evento = {
+    pantallaPrincipal: 1,
+    cronogramaBloques: [
+      { texto: "Acreditación", duracionMin: 15, programa: { clave: "0", imagenes: imagenes("marcador", "video"), audio: "mezcla" } },
+      { texto: "Cóctel", duracionMin: 30, programa: { clave: "1", imagenes: imagenes("video", "video"), audio: "video" } },
+      { texto: "Acomodación", duracionMin: 30, programa: { clave: "2", imagenes: imagenes("mesas", "mesas"), audio: "mezcla" } },
+    ],
+    botonesVideo: [{ clave: "logo", titulo: "Logo" }, { clave: "karaoke", titulo: "Karaoke" }],
+  };
+  const { tiempos, sorpresas } = piezasDelMando(evento);
+  const [acreditacion, coctel, acomodacion] = tiempos.map((t) => momentoDe(t, evento));
+  const karaoke = momentoDe(sorpresas[0], evento);
+  const mandar = (valor) => act(async () => ordenes({ accion: "momento", valor }));
+  const segundos = async (n) => {
+    for (let i = 0; i < n; i++) {
+      // Los vídeos, en marcha: cada segundo, uno más.
+      for (const v of videos()) if (!v.dataset.congelado) v.currentTime += 1;
+      await act(async () => vi.advanceTimersByTime(1000));
+    }
+  };
+  const seCorta = () => (red.ultima = Date.now());
+  const seVe = () => visible().getAttribute("src");
+  const mesa = () => document.body.querySelector("[data-diapositiva]")?.parentElement.style.opacity === "1";
+  const suena = () => [...document.body.querySelectorAll("[data-pista-pantalla]")].find((a) => a.getAttribute("src") && a.loop)?.getAttribute("src");
+
+  async function abrirLa(numero, momento) {
+    relojFalso();
+    guardados = { ...conKaraoke, 0: { nombre: "a.mp4", datos: "V0" }, 1: { nombre: "c.mp4", datos: "V1" } };
+    pistasGuardadas = { 0: { nombre: "a.mp3", datos: "P0" }, 2: { nombre: "b.mp3", datos: "P2" }, logo: { nombre: "l.mp3", datos: "PL" } };
+    localStorage.setItem("pantalla-evento-numero", String(numero));
+    const vista = await abrir({ ...delAnfitrion, evento });
+    if (momento) await mandar(momento);
+    return vista;
+  }
+
+  it("la 2: a los 30 segundos, el Piloto; al volver, derecha al tiempo en que está la principal", async () => {
+    const vista = await abrirLa(2, coctel);
+    expect(seVe()).toBe("blob:V1");
+    seCorta();
+    await segundos(32);
+    expect(seVe()).toBe("blob:V1");
+    await segundos(2);
+    expect(seVe()).toBe("blob:LOGO");
+    expect(estados.at(-1)).toMatchObject({ muestra: "piloto", momento: { clave: "1" } });
+    // Vuelve: la principal ya va por la Acomodación. Nada de pasar antes por
+    // el Cóctel.
+    const turno = estados.at(-1).turno;
+    red.ultima = null;
+    await act(async () => otraPantalla(deOtra({ aparato: "uno", numero: 1, turno: turno + 1, momento: acomodacion, tiempo: { clave: "2", rotulo: "3 · Acomodación", indice: 2 }, mesas: { titulos: ["a", "b"], indice: 1 } })));
+    expect(seVe()).toBe("blob:LOGO");
+    expect(mesa()).toBe(false);
+    await segundos(7);
+    expect(mesa()).toBe(true);
+    expect(estados.at(-1)).toMatchObject({ muestra: "mesas", momento: { clave: "2" }, mesas: { indice: 1 } });
+    vista.desmontar();
+  });
+
+  it("un corte de menos de 30 segundos no cambia nada; si sigue igual que la principal, vuelve por donde va ella", async () => {
+    const vista = await abrirLa(2, coctel);
+    const entradas = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
+    seCorta();
+    await segundos(25);
+    red.ultima = null;
+    await segundos(20);
+    expect(seVe()).toBe("blob:V1");
+    expect(entradas).not.toHaveBeenCalled();
+    entradas.mockRestore();
+    seCorta();
+    await segundos(34);
+    expect(seVe()).toBe("blob:LOGO");
+    red.ultima = null;
+    await segundos(3);
+    await act(async () => otraPantalla(deOtra({ aparato: "uno", numero: 1, turno: estados.at(-1).turno, momento: coctel, poniendo: "1", posicion: 50, duracion: 90 })));
+    await segundos(4);
+    expect(seVe()).toBe("blob:V1");
+    await act(async () => visible().dispatchEvent(new Event("loadedmetadata")));
+    expect(visible().currentTime).toBeGreaterThan(50);
+    vista.desmontar();
+  });
+
+  it("a mitad de una sorpresa, la termina; luego, el Piloto", async () => {
+    const vista = await abrirLa(2, coctel);
+    await mandar(karaoke);
+    seCorta();
+    await segundos(40);
+    expect(seVe()).toBe("blob:K");
+    await act(async () => visible().dispatchEvent(new Event("ended")));
+    expect(seVe()).toBe("blob:LOGO");
+    vista.desmontar();
+  });
+
+  it("la principal: sigue con su vídeo, su música y las mesas; solo se le va el marcador, y vuelve", async () => {
+    const vista = await abrirLa(1, acreditacion);
+    const marcador = () => document.body.querySelector("[data-velo-marcador]").style.opacity === "1";
+    expect(marcador()).toBe(true);
+    seCorta();
+    await segundos(34);
+    expect(marcador()).toBe(false);
+    expect(suena()).toBe("blob:P0");
+    // Desde su ordenador, por dentro, la noche sigue.
+    await act(async () => ordenes({ accion: "momento", valor: coctel }, { local: true }));
+    expect(seVe()).toBe("blob:V1");
+    await act(async () => ordenes({ accion: "momento", valor: acomodacion }, { local: true }));
+    await act(async () => ordenes({ accion: "mesas", valor: 1 }, { local: true }));
+    expect(mesa()).toBe(true);
+    expect(estados.at(-1).mesas.indice).toBe(1);
+    await act(async () => ordenes({ accion: "momento", valor: acreditacion }, { local: true }));
+    expect(marcador()).toBe(false);
+    red.ultima = null;
+    await segundos(7);
+    expect(marcador()).toBe(true);
+    vista.desmontar();
+  });
+
+  it("en otra que no es la principal, el mando de su ordenador no la saca del Piloto ni cuenta", async () => {
+    const vista = await abrirLa(2, coctel);
+    seCorta();
+    await segundos(34);
+    const { turno } = estados.at(-1);
+    await act(async () => ordenes({ accion: "momento", valor: acomodacion }, { local: true }));
+    await segundos(4);
+    expect(estados.at(-1)).toMatchObject({ turno, momento: { clave: "1" }, muestra: "piloto" });
+    vista.desmontar();
+  });
+
+  it("con las órdenes de antes (el marcador a mano): el Piloto y, al volver, copia a la primera que hable", async () => {
+    const vista = await abrirLa(2);
+    await act(async () => ordenes({ accion: "marcador", valor: 2 }));
+    const marcador = () => document.body.querySelector("[data-velo-marcador]").style.opacity === "1";
+    expect(marcador()).toBe(true);
+    seCorta();
+    await segundos(34);
+    expect(marcador()).toBe(false);
+    red.ultima = null;
+    await segundos(7);
+    expect(marcador()).toBe(true);
+    await act(async () => otraPantalla(deOtra({ aparato: "uno", numero: 1, turno: 0, poniendo: "karaoke", marcador: { en: null } })));
+    expect(seVe()).toBe("blob:K");
+    expect(marcador()).toBe(false);
+    vista.desmontar();
+  });
+
+  it("un vídeo congelado 15 segundos: el Piloto con su pista, y lo cuenta; tocarlo otra vez lo reintenta", async () => {
+    const vista = await abrirLa(1, coctel);
+    expect(estados.at(-1)).toMatchObject({ suena: "video", rotos: [] });
+    visible().dataset.congelado = "1";
+    await segundos(14);
+    expect(seVe()).toBe("blob:V1");
+    await segundos(2);
+    expect(seVe()).toBe("blob:LOGO");
+    expect(visible().loop).toBe(true);
+    expect(suena()).toBe("blob:PL");
+    expect(estados.at(-1)).toMatchObject({ rotos: ["1"], suena: "pista", pista: { clave: "logo" }, momento: { clave: "1" } });
+    videos().forEach((v) => delete v.dataset.congelado);
+    await mandar(coctel);
+    expect(seVe()).toBe("blob:V1");
+    expect(estados.at(-1)).toMatchObject({ rotos: [], suena: "video", pista: null });
+    vista.desmontar();
+  });
+
+  it("en pausa no está congelado", async () => {
+    const vista = await abrirLa(1, coctel);
+    await act(async () => ordenes({ accion: "pausa" }));
+    visible().dataset.congelado = "1";
+    await segundos(40);
+    expect(seVe()).toBe("blob:V1");
+    vista.desmontar();
+  });
+
+  it("una sorpresa dañada: en la principal acaba en todas, aunque aún no hubiera entrado; en otra, solo allí", async () => {
+    const vista = await abrirLa(1, acomodacion);
+    await act(async () => ordenes({ accion: "momento", valor: karaoke, a: Date.now() + 1000 }));
+    const entra = videos().find((v) => v.getAttribute("src") === "blob:K");
+    await act(async () => entra.dispatchEvent(new Event("error")));
+    await segundos(2);
+    expect(seVe()).toBe("blob:LOGO");
+    expect(enviadas).toContainEqual(["finSorpresa", "karaoke"]);
+    expect(estados.at(-1)).toMatchObject({ momento: { tipo: "piloto" }, rotos: ["karaoke"] });
+    vista.desmontar();
+    enviadas.length = 0;
+    const otra = await abrirLa(2, acomodacion);
+    await mandar(karaoke);
+    await act(async () => visible().dispatchEvent(new Event("error")));
+    expect(seVe()).toBe("blob:LOGO");
+    expect(visible().loop).toBe(true);
+    expect(enviadas).toEqual([]);
+    expect(estados.at(-1)).toMatchObject({ momento: { tipo: "sorpresa" }, rotos: ["karaoke"] });
+    otra.desmontar();
+  });
+
+  it("tocar una sorpresa y, antes de que entre, el Piloto: la sorpresa ya no entra", async () => {
+    const vista = await abrirLa(1, acomodacion);
+    await act(async () => ordenes({ accion: "momento", valor: karaoke, a: Date.now() + 1000 }));
+    await act(async () => ordenes({ accion: "momento", valor: momentoDe(piezasDelMando(evento).piloto, evento), a: Date.now() + 1000 }));
+    await segundos(3);
+    expect(seVe()).toBe("blob:LOGO");
+    vista.desmontar();
+  });
+});
+

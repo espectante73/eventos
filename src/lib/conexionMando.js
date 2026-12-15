@@ -12,11 +12,17 @@
 //   si el mensaje ha salido.
 // - Una pantalla callada mientras las demás hablan: es ella, «No contesta».
 //   La que se cierra a propósito se despide, y es «Sin abrir».
+// - SOLO AQUÍ (v126.1): sin conexión, pero en el ordenador de la principal:
+//   se hablan por dentro (lib/enlaceLocal.js) y la noche sigue desde él. Se
+//   manda y se ve como siempre, solo en esa pantalla.
 import { vigentes } from "./pantallas";
 
 export const CONECTADO = "si";
 export const CONECTANDO = "conectando";
 export const SIN_CONEXION = "sin";
+export const SOLO_AQUI = "aqui";
+// ¿Se manda y se ve lo que pasa, sea en todas o solo en la de aquí?
+export const seManda = (conexion) => conexion === CONECTADO || conexion === SOLO_AQUI;
 
 // Dos latidos perdidos y un poco más: todas calladas a la vez.
 export const SILENCIO = 7000;
@@ -42,6 +48,12 @@ export function estadoConexion({ conectado, enLinea = true, oido = 0, desde = 0,
   return conectado ? CONECTADO : SIN_CONEXION;
 }
 
+// La pantalla de este mismo ordenador, si es la principal: lo último que
+// contó por dentro. Solo ella se lleva sin internet; las demás, sin él,
+// están en el Piloto automático (lib/sinRed.js).
+export const llevaLaPrincipal = (local, principal, ahora = Date.now()) =>
+  Boolean(local) && !local.cerrada && !local.callada && local.numero === principal && ahora - local.visto < SILENCIO;
+
 // ---------- Lo que se ha oído ----------
 
 // Apunta lo que cuenta una pantalla, sin olvidar a las demás. La que se
@@ -62,7 +74,7 @@ export const ultimaVez = (oidas) => Math.max(0, ...Object.values(oidas).map((p) 
 // que hablaban en el último momento. `enGracia`: al volver la conexión,
 // las de antes, mientras les toca hablar.
 export function pantallasVistas(oidas, { conexion, oido, enGracia = null, ahora = Date.now() }) {
-  if (conexion !== CONECTADO) return vigentes(oidas, oido);
+  if (!seManda(conexion)) return vigentes(oidas, oido);
   const ahoraMismo = vigentes(oidas, ahora);
   if (!enGracia) return ahoraMismo;
   return Object.fromEntries(Object.entries(oidas).filter(([id]) => ahoraMismo[id] || enGracia.includes(id)));
@@ -98,7 +110,13 @@ export function textoHace(ms) {
   return min < 60 ? `hace ${min} min` : "hace más de una hora";
 }
 
-export const tituloConexion = (conexion) => (conexion === CONECTANDO ? "Conectando…" : "No estoy conectado");
+export const tituloConexion = (conexion) => (conexion === CONECTANDO ? "Conectando…" : conexion === SOLO_AQUI ? "Sin internet" : "No estoy conectado");
+// En el ordenador de la principal, mientras se comprueba (`conectando`) y
+// cuando ya se sabe que no hay internet.
+export const textoSoloAqui = (conectando) =>
+  conectando
+    ? "Conectando con las demás pantallas… La de este ordenador sí obedece."
+    : "Sin internet: este mando lleva solo la pantalla de este ordenador. Las demás pasan al Piloto automático y se ponen al día al volver.";
 
 // `que`: el tiempo en que se estaba (o lo que se veía).
 export const textoUltimo = (que, oido, ahora = Date.now()) =>

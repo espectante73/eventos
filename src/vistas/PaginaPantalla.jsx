@@ -55,12 +55,19 @@
 // pista que sale baja y la que entra sube (volumenesDeCruce). Destaca sobre
 // la música lo que diga el evento; «Probar», en la Programación, la hace
 // sonar sola («cortinilla»).
+//
+// El Piloto automático, de reserva (v126.1): sin internet más de 30
+// segundos, todas menos la principal (lib/sinRed.js); y en lugar de un
+// vídeo que falta, dañado o congelado 15 segundos (lib/videoParado.js). El
+// mando de este mismo ordenador le habla por dentro (lib/enlaceLocal.js).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMandoMusica, CANAL_VIDEO } from "../lib/useMandoMusica";
 import { leerTodosLosVideos, leerTodasLasPistas } from "../lib/almacenPistas";
 import { planDePantalla, conCortinilla } from "../lib/mandoTiempos";
 import { leerPuesto, guardarPuesto, puestoNormal, alRelevar, alDevolver, alOir, puntoDePista } from "../lib/relevoPantallas";
-import { pantallaPrincipalDe, CLAVE_CORTINILLA } from "../lib/programacion";
+import { pantallaPrincipalDe, pilotoDe, CLAVE_CORTINILLA } from "../lib/programacion";
+import { useSinRed, cortadaYa } from "../lib/sinRed";
+import { crearVigiaDeVideo } from "../lib/videoParado";
 import { porcentajeAVolumen, porcentajeCortinilla, realceDe, volumenesDeCruce, duracionCruce } from "../lib/volumen";
 import { useMicroReceptor } from "../lib/useMicrofonoEvento";
 import { leerAjustesMicro, guardarAjustesMicro, normalizarAjustesMicro, factorBajada } from "../lib/ajustesMicro";
@@ -94,6 +101,7 @@ import { C, T, R, OP, conAlfa } from "../theme";
 
 const FUNDIDO = 1500; // ms que tarda un vídeo en fundirse con el siguiente
 const LATIDO_ESTADO = 3000; // cada cuánto le cuenta al mando qué se ve
+const REPASO_VIDEO = 1000; // cada cuánto se mira si el vídeo se ha parado
 // La primera vez, antes de proponer un número, se oye a las demás: cada
 // una se anuncia en cada latido.
 const ESPERA_NUMERO = LATIDO_ESTADO + 500;
@@ -214,6 +222,13 @@ function Reproductor({ data }) {
   const momentoRef = useRef(null);
   const [tiempo, setTiempo] = useState(null);
   const tiempoRef = useRef(null);
+  // Sin internet (v126.1) y los vídeos que han fallado aquí: las claves,
+  // hasta que se vuelven a tocar o se leen otra vez los archivos. Qué vídeo
+  // lleva cada uno de los dos <video>.
+  const [sinRed, setSinRed] = useState(false);
+  const [rotos, setRotos] = useState([]);
+  const rotosRef = useRef([]);
+  const clavesRef = useRef([null, null]);
   // Las pistas: dos <audio> que se turnan y se funden, como los vídeos.
   // `pistaRef`: la que suena (o está en pausa); cada una sigue donde se dejó.
   const audios = useRef([null, null]);
@@ -269,9 +284,13 @@ function Reproductor({ data }) {
   const [marcador, setMarcador] = useState({ en: null, estilo: estiloValido() });
   const marcadorConocidoRef = useRef(false);
   const terminado = marcadorTerminado(evento);
+  // La principal: la que dice el momento o, sin él, la Programación.
+  const esPrincipal = numero != null && !callada && numero === (momento?.principal ?? pantallaPrincipalDe(evento));
+  const cortada = cortadaYa({ sinRed, esPrincipal, enSorpresa: momento?.tipo === "sorpresa" && poniendo === momento.clave, pausado });
+  sonidoRef.current.cortada = cortada;
   // Lo de esta pantalla en el momento de ahora (lib/mandoTiempos.js).
-  const plan = planDePantalla(momento, numero);
-  const conMarcador = Boolean(esAnfitrion) && (Boolean(plan?.marcador) || (!terminado && marcador.en != null && marcador.en === numero));
+  const plan = planDePantalla(momento, numero, { callada, sinRed: cortada });
+  const conMarcador = Boolean(esAnfitrion) && (Boolean(plan?.marcador) || (!cortada && !terminado && marcador.en != null && marcador.en === numero));
   sonidoRef.current.conMarcador = conMarcador;
   // Una vez visto, se queda montado para fundirse al quitarlo.
   const marcadorVistoRef = useRef(false);
@@ -280,7 +299,13 @@ function Reproductor({ data }) {
   marcadorRef.current = marcador;
 
   // Lo de esta pantalla en un momento, con su puesto de ahora mismo.
-  const miPlan = (m) => planDePantalla(m, sonidoRef.current.numero, { callada: sonidoRef.current.callada });
+  const miPlan = (m) =>
+    planDePantalla(m, sonidoRef.current.numero, {
+      callada: sonidoRef.current.callada,
+      sinRed: sonidoRef.current.cortada,
+      falta: (clave) => !urlsRef.current[clave] || rotosRef.current.includes(clave),
+      piloto: pilotoDe(evento),
+    });
   // ¿Suena el vídeo `clave` aquí? Con el mando por tiempos, lo dice el plan
   // de esta pantalla; con las órdenes de antes, la elegida (suenaEsta).
   const suenaVideo = (clave) => {
@@ -392,6 +417,11 @@ function Reproductor({ data }) {
   );
   const pistaActiva = () => (pistaRef.current ? audios.current[audioActivoRef.current] : null);
 
+  const apuntarRotos = (claves) => {
+    rotosRef.current = claves;
+    setRotos(claves);
+  };
+
   // Lee los vídeos guardados. No se liberan las URL viejas al recargar:
   // la que se está viendo dejaría de verse. Se liberan al cerrar.
   const cargar = useCallback(async () => {
@@ -417,6 +447,7 @@ function Reproductor({ data }) {
       pistas = {};
     }
     urlsRef.current = nuevas;
+    apuntarRotos([]);
     pistaUrlsRef.current = pistas;
     pistaNombresRef.current = nombres;
     // La cortinilla, ya puesta: así se sabe cuánto dura al cruzar.
@@ -445,6 +476,7 @@ function Reproductor({ data }) {
     const entra = 1 - sale;
     const el = videos.current[entra];
     if (!el) return;
+    clavesRef.current[entra] = clave;
     el.src = url;
     el.loop = bucle;
     el.muted = true;
@@ -668,13 +700,14 @@ function Reproductor({ data }) {
     // El marcador de las órdenes de antes, fuera: ahora lo dice el plan.
     setMarcador((mk) => (mk.en == null ? mk : { ...mk, en: null }));
     if (!plan.sigue) {
-      // Sin su vídeo en este ordenador, el Piloto automático.
-      const clave = urlsRef.current[plan.video] ? plan.video : VIDEO_REPOSO;
+      const clave = plan.video;
       // Un tiempo con el vídeo que ya se ve (el Piloto, casi siempre) sigue
       // donde iba; una sorpresa empieza siempre.
       const sigueIgual = (plan.bucle || seguir) && clave === poniendoRef.current;
       if (!sigueIgual) poner(clave, a, { bucle: plan.bucle, quieto, desde });
       else {
+        // Otro que estuviera a punto de entrar, ya no entra.
+        clearTimeout(arranqueRef.current);
         const el = videos.current[visibleRef.current];
         if (el) {
           el.loop = plan.bucle;
@@ -693,17 +726,18 @@ function Reproductor({ data }) {
   // ---------- El relevo (v125.8, lib/relevoPantallas.js) ----------
   // Otro número, o se calla, o vuelve a sonar: se hace ya lo de ese puesto,
   // sin esperar a la próxima orden (él: que la 2 «se comporte como la 1»).
-  const tomarPuesto = () => {
+  const tomarPuesto = () => seguirA(ultimasRef.current[puestoRef.current.numero] || null, Boolean(sonidoRef.current.pausado));
+  // Lo de esta pantalla, por donde lo lleva otra (`anterior`, o null).
+  const seguirA = (anterior, quieto) => {
     const m = momentoRef.current;
     if (!m) return;
     const plan = miPlan(m);
-    const anterior = ultimasRef.current[puestoRef.current.numero] || null;
     // La pista, por donde la llevaba la que tenía el puesto.
     const punto = plan.pista ? puntoDePista(anterior, plan.pista) : null;
     if (punto != null) posicionesPistaRef.current[plan.pista] = punto;
     // El vídeo, igual, si era el mismo (el Logo da igual por dónde vaya).
     const mismo = anterior && plan.video && plan.video !== VIDEO_REPOSO && plan.video === anterior.poniendo;
-    aplicarMomento(m, null, { quieto: Boolean(sonidoRef.current.pausado), desde: mismo ? () => posicionAhora(anterior) : null, seguir: true });
+    aplicarMomento(m, null, { quieto, desde: mismo ? () => posicionAhora(anterior) : null, seguir: true });
     // Y las mesas, en la que se está llamando.
     const { diapositivas: todas } = mesasRef.current;
     const enMesas = plan.mesas && todas ? [anterior, ...Object.values(vigentes(otrasRef.current))].find((o) => o?.mesas?.indice != null) : null;
@@ -735,6 +769,59 @@ function Reproductor({ data }) {
     aplicarMomento(m.alAcabar, null);
     if (avisar) enviarOrdenRef.current?.("finSorpresa", clave);
   };
+  // ---------- El Piloto automático, de reserva (v126.1) ----------
+  // Un vídeo dañado o congelado: en su lugar, el Piloto (miPlan ya lo sabe,
+  // por `rotos`). Una sorpresa que falla en la principal acaba en todas: es
+  // la que suena. El del propio Piloto no tiene reserva.
+  const fallaVideo = (clave) => {
+    if (!clave || clave === VIDEO_REPOSO || rotosRef.current.includes(clave)) return;
+    apuntarRotos([...rotosRef.current, clave]);
+    const m = momentoRef.current;
+    const laQueSuena = sonidoRef.current.numero === m?.principal && !sonidoRef.current.callada;
+    if (laQueSuena && m.alAcabar && m.clave === clave) acabarSorpresa(clave, true);
+    // Con «Sigue igual», el de debajo; o uno suelto, de los mandos de antes.
+    else if (!m || miPlan(m).sigue) poner(VIDEO_REPOSO, null);
+    else aplicarMomento(m, null, { seguir: true });
+  };
+  const fallaVideoRef = useRef(fallaVideo);
+  fallaVideoRef.current = fallaVideo;
+  useEffect(() => {
+    const parado = crearVigiaDeVideo();
+    const repaso = setInterval(() => {
+      const quieto = sonidoRef.current.pausado || document.visibilityState === "hidden";
+      if (parado({ el: videos.current[visibleRef.current], quieto })) fallaVideoRef.current(poniendoRef.current);
+    }, REPASO_VIDEO);
+    return () => clearInterval(repaso);
+  }, []);
+
+  // Se queda sin internet, o vuelve (lib/sinRed.js). La principal no cambia
+  // de vídeo ni de música: solo se le va el marcador, al dibujar.
+  const cambiaLaRed = () => {
+    const m = momentoRef.current;
+    if (esPrincipal) return;
+    if (cortada) {
+      if (m) aplicarMomento(m, null, { seguir: true });
+      else {
+        aSuHora(null, () => setIndiceMesa(null));
+        if (poniendoRef.current && poniendoRef.current !== VIDEO_REPOSO) poner(VIDEO_REPOSO, null);
+      }
+      return;
+    }
+    // Lo que ve la principal ya se copió al oírla (hayQueCopiar). Con las
+    // órdenes de antes no queda nada guardado: se copia a la primera que hable.
+    if (!m) turnoRef.current = -1;
+    const suyo = m && miPlan(m);
+    const igual = suyo && Object.values(vigentes(otrasRef.current)).find((o) => o.momento?.clave === m.clave && o.poniendo === suyo.video);
+    seguirA(igual || null, Boolean(igual?.pausado));
+  };
+  const cortadaRef = useRef(false);
+  useEffect(() => {
+    if (cortadaRef.current === cortada) return;
+    cortadaRef.current = cortada;
+    cambiaLaRed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cortada]);
+
   // Una orden de las de antes (un vídeo suelto): fuera el momento.
   const olvidarMomento = () => {
     if (!momentoRef.current) return;
@@ -793,6 +880,8 @@ function Reproductor({ data }) {
       muestra: mesasRef.current.indice != null ? "mesas" : ahora.conMarcador ? "marcador" : poniendoRef.current ? (poniendoRef.current === VIDEO_REPOSO ? "piloto" : "video") : null,
       principal,
       suena: planAhora?.sonido ?? null,
+      // Los vídeos que han fallado aquí (v126.1).
+      rotos: rotosRef.current,
       hayPista: Object.fromEntries(Object.keys(pistaUrlsRef.current).map((clave) => [clave, true])),
       // La pista que suena aquí (solo en la principal), para adelantarla o
       // atrasarla desde el mando (v125.7).
@@ -862,11 +951,16 @@ function Reproductor({ data }) {
     const ir = conPunto && el ? puntoAlQueIr(el.currentTime, punto()) : null;
     if (ir != null) el.currentTime = ir;
   };
-  const { enviarEstado, enviarOrden, aparato } = useMandoMusica({
+  const { enviarEstado, enviarOrden, aparato, ultimaRed, latir } = useMandoMusica({
     canal: CANAL_VIDEO,
     rol: "pantalla",
-    onOrden: ({ accion, valor, a, desde, estilo, clave } = {}) => {
+    onOrden: ({ accion, valor, a, desde, estilo, clave } = {}, { local = false } = {}) => {
+      // Sin internet solo se lleva la principal, desde su ordenador: en otra,
+      // la orden contaría y, al volver la red, las demás la copiarían.
+      if (local && sonidoRef.current.cortada && !esPrincipal && cuentaLaOrden(accion)) return;
       if (cuentaLaOrden(accion)) apuntarOrden(a);
+      // Tocar otra vez un vídeo que falló es probarlo de nuevo.
+      if (accion === "momento" && rotosRef.current.includes(valor?.clave)) apuntarRotos(rotosRef.current.filter((c) => c !== valor.clave));
       if (accion === "momento") aplicarMomento(valor, a, { cortinilla: conCortinilla(tiempoRef.current, valor) });
       else if (accion === "cortinilla") probarCortinilla(valor);
       else if (accion === "finSorpresa") acabarSorpresa(valor, false);
@@ -944,6 +1038,7 @@ function Reproductor({ data }) {
     },
   });
   enviarOrdenRef.current = enviarOrden;
+  useSinRed({ ultima: ultimaRed, latir, alCambiar: setSinRed });
   useEffect(() => {
     enviarEstado(estado());
     const latido = setInterval(() => {
@@ -952,7 +1047,7 @@ function Reproductor({ data }) {
     }, LATIDO_ESTADO);
     return () => clearInterval(latido);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [poniendo, urls, puesto, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, marcador, momento, tiempo, pistasLeidas, conMarcador, enviarEstado]);
+  }, [poniendo, urls, puesto, elegida, puedeSonar, pausado, volumen, silenciado, indiceMesa, diapositivas, marcador, momento, tiempo, pistasLeidas, conMarcador, rotos, enviarEstado]);
 
   // Al cerrarla, se despide (v126): así el mando distingue «Sin abrir» de
   // «No contesta» (se colgó, se apagó o se quedó sin internet).
@@ -984,8 +1079,6 @@ function Reproductor({ data }) {
       cerrojo?.release?.().catch?.(() => {});
     };
   }, []);
-  // La principal: la que dice el momento o, sin él, la Programación.
-  const esPrincipal = numero != null && !callada && numero === (momento?.principal ?? pantallaPrincipalDe(evento));
 
   const ponerCompleta = () => {
     const raiz = document.documentElement;
@@ -1002,6 +1095,8 @@ function Reproductor({ data }) {
           muted
           // Para que el Logo quieto enseñe su primer fotograma, no negro.
           preload="auto"
+          // Dañado (v126.1): el que se ve o el que iba a entrar.
+          onError={() => fallaVideo(clavesRef.current[i])}
           onEnded={() => {
             if (visibleRef.current !== i) return;
             // Con el mando por tiempos, solo acaba una sorpresa (lo demás va

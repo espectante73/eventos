@@ -81,3 +81,30 @@ describe("comprobar la conexión al volver", () => {
     expect(() => comprobar()).not.toThrow();
   });
 });
+
+// v126.1: la pantalla, para saber si se ha quedado sin internet.
+describe("preguntar sin prisa (latir)", () => {
+  it("un latido a secas, y cuándo contestó; sin conexión, la abre", () => {
+    const c = conexionFalsa();
+    const comprobar = crearComprobador(c, esperaAMano().esperar);
+    expect(comprobar.ultimaRespuesta()).toBe(0);
+    comprobar.latir();
+    expect(c.latidos).toBe(1);
+    c.alLatido("sent");
+    expect(comprobar.ultimaRespuesta()).toBe(0);
+    c.alLatido("ok");
+    expect(Date.now() - comprobar.ultimaRespuesta()).toBeLessThan(1000);
+    c.conectada = false;
+    comprobar.latir();
+    expect([c.latidos, c.aperturas]).toEqual([1, 1]);
+  });
+
+  it("no se cruza con la otra comprobación: dos latidos seguidos la darían por muerta", () => {
+    const c = conexionFalsa();
+    const comprobar = crearComprobador(c, esperaAMano().esperar);
+    comprobar();
+    comprobar.latir();
+    expect(c.latidos).toBe(1);
+    expect(() => crearComprobador(undefined).latir()).not.toThrow();
+  });
+});

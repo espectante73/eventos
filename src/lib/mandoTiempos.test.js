@@ -1,7 +1,7 @@
 // El mando por tiempos (v125.5): lo que hace cada pantalla, cómo se apunta
 // en Tiempo real y lo que enseña el mando.
 import { describe, it, expect } from "vitest";
-import { momentoDe, piezasDelMando, planDePantalla, marcasParaIr, horaDeTiempo, ordenAlMarcar, ordenAlDesmarcar, desdeDeTiempo, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, conCortinilla } from "./mandoTiempos";
+import { momentoDe, piezasDelMando, planDePantalla, marcasParaIr, horaDeTiempo, ordenAlMarcar, ordenAlDesmarcar, desdeDeTiempo, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, conCortinilla, marcasDeToques, textosRotos } from "./mandoTiempos";
 import { idsDePasos, ID_FIN } from "./horasCronograma";
 import { MARGEN_ARRANQUE } from "./pantallas";
 
@@ -117,7 +117,59 @@ describe("lo que hace cada pantalla", () => {
   });
 });
 
+// v126.1 (él): sin internet, «la salvaguarda es que se ponga el piloto
+// automático… al resto de pantallas»; y un vídeo que falla, también.
+describe("el Piloto automático, de reserva", () => {
+  const de = (i) => momentoDe(piezas.tiempos[i], evento);
+
+  it("sin internet: las demás, el Piloto, hicieran lo que hicieran; la principal sigue, menos el marcador", () => {
+    const sinRed = true;
+    for (const n of [2, 3, 4]) expect(planDePantalla(de(1), n, { sinRed })).toMatchObject({ video: "logo", bucle: true, mesas: false, marcador: false, sonido: null });
+    expect(planDePantalla(momentoDe(piezas.sorpresas[0], evento), 3, { sinRed })).toMatchObject({ sigue: false, video: "logo" });
+    expect(planDePantalla(de(1), 1, { sinRed })).toEqual(planDePantalla(de(1), 1));
+    expect(planDePantalla(de(0), 1, { sinRed })).toMatchObject({ video: "logo", marcador: false, sonido: "pista", pista: "0" });
+    // Las mesas, en la principal, se siguen llamando.
+    expect(planDePantalla({ ...de(1), principal: 4 }, 4, { sinRed }).mesas).toBe(true);
+    // La que perdió el puesto es una más.
+    expect(planDePantalla(de(1), 1, { sinRed, callada: true })).toMatchObject({ video: "logo", sonido: null });
+  });
+
+  it("un vídeo que falta o falla: el Piloto, en bucle; si sonaba él, la pista del Piloto", () => {
+    const falta = (clave) => clave !== "logo";
+    const piloto = piezas.piloto;
+    expect(planDePantalla(de(1), 1, { falta, piloto })).toMatchObject({ video: "logo", bucle: true, sonido: "pista", pista: "logo" });
+    expect(planDePantalla(de(1), 2, { falta, piloto })).toMatchObject({ video: "logo", sonido: null, pista: null });
+    // El tiempo con su propia pista no la pierde.
+    expect(planDePantalla({ ...de(1), audio: "mezcla" }, 1, { falta, piloto })).toMatchObject({ video: "logo", sonido: "pista", pista: "1" });
+    expect(planDePantalla(momentoDe(piezas.sorpresas[0], evento), 1, { falta, piloto })).toMatchObject({ video: "logo", bucle: true, sonido: "pista", pista: "logo" });
+    // Con el DJ, la app sigue callada.
+    expect(planDePantalla(momentoDe(piezas.sorpresas[0], evento, { tiempo: piezas.tiempos[3] }), 1, { falta, piloto })).toMatchObject({ video: "logo", sonido: null, pista: null });
+  });
+
+  it("el mando lo cuenta: qué vídeo, dónde y qué suena", () => {
+    expect(textosRotos({ a: { numero: 3, rotos: ["1"] }, b: { numero: 1, rotos: ["1", "karaoke"] }, c: { numero: 2 } }, piezas)).toEqual([
+      "El vídeo de «2 · Cóctel» falla en la 1 y la 3: sale el Piloto automático.",
+      "El vídeo de «Karaoke» falla en la 1: sale el Piloto automático.",
+    ]);
+    const la1 = { aparato: "a", numero: 1, puedeSonar: true, momento: de(1), suena: "pista", hayPista: { logo: true }, pista: { clave: "logo" } };
+    expect(textoSuena(resumenMando({ a: la1 }, piezas, 1), piezas, 1)).toBe("Suena la 1: la pista de «Piloto automático», en bucle.");
+  });
+});
+
 describe("Tiempo real desde el mando", () => {
+  it("lo tocado sin internet se apunta al volver, cada cosa con su hora", () => {
+    const a = Date.parse("2026-12-11T19:00:00Z");
+    const reales = { [ACREDITACION]: "2026-12-11T18:00:00.000Z" };
+    const iso = (ms) => new Date(ms).toISOString();
+    expect(marcasDeToques(bloques, reales, [{ indice: 1, hora: a }, { indice: 2, hora: a + 600000 }])).toEqual([
+      { paso: COCTEL, hora: iso(a), anterior: ACREDITACION },
+      { paso: ACOMODACION, hora: iso(a + 600000), anterior: COCTEL },
+    ]);
+    // Adelante y atrás: se deshace igual.
+    expect(marcasDeToques(bloques, reales, [{ indice: 1, hora: a }, { indice: 0, hora: a + 1000 }]).at(-1)).toEqual({ paso: COCTEL, hora: null, anterior: null });
+    expect(marcasDeToques(bloques, reales, [])).toEqual([]);
+  });
+
   const AHORA = Date.parse("2026-12-11T19:00:00.000Z");
   const HORA = "2026-12-11T19:00:00.000Z";
   it("sin marcas: hasta el tocado, a la vez (los saltados duran 0), un milisegundo detrás de otro", () => {

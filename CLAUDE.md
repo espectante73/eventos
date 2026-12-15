@@ -262,8 +262,7 @@ en la propuesta cuáles se han comprobado. Lo fuerza
    DATOS por el canal `tablon-cambios`; el tablón abierto lo oye y vuelve
    a leer (`lib/canalTablon.js`). Lo oye cualquiera (`canal_tablon_oir`);
    avisa solo quien `puede_usar_canal` deja. Un guardado nuevo fuera de
-   `useLedgerData` que cambie algo del tablón, que avise también. Si no
-   llega, queda el refresco de cada minuto.
+   `useLedgerData` que cambie algo del tablón, que avise también.
 
 ## 1.4 El pulgar: la regla y cómo funciona
 
@@ -429,8 +428,9 @@ Sin esto escrito, yo propondría deshacerlas creyendo que mejoro algo.
    noche**: el ordenador más potente, el ÚNICO que suena. **Todos llevan
    los mismos archivos** (él): si uno falla, otro hace de él desde el mando
    (`lib/relevoPantallas.js`). El **Piloto automático**, uno para todas,
-   manda solo si lo programado falla o nadie ordena. «DJ» calla la app,
-   también el Piloto; sin botón en el mando: el DJ baja ese canal en su
+   manda solo si lo programado falla o nadie ordena; y, sin internet 30
+   segundos, en todas menos la principal, que se lleva desde su ordenador
+   (`lib/sinRed.js`). «DJ» calla la app, también el Piloto; sin botón en el mando: el DJ baja ese canal en su
    mesa. El mando nunca finge: sin conexión, lo dice
    (`lib/conexionMando.js`).
 
@@ -440,8 +440,7 @@ No ofrecerlo como pendiente.
 
 - ✅ **Licencia**: privada, todos los derechos reservados (README).
 - **El mapa de la app sigue público** hasta que él lo retome: antes, él
-  pone privado el repositorio (Vercel despliega igual; al desarrollador
-  que lo revisa habría que invitarle).
+  pone privado el repositorio (Vercel despliega igual).
 
 ======================================================================
 

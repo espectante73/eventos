@@ -992,6 +992,67 @@ describe("la página de Música", () => {
       vista.desmontar();
     });
 
+    // v126.1: «que la noche pueda seguir desde el ordenador principal».
+    it("en el ordenador de la principal, sin internet: se sigue llevando esa pantalla, y Tiempo real se apunta al volver", async () => {
+      const marcados = [];
+      const vista = await conTres({ marcarTiempoReal: async (paso, hora) => (marcados.push([paso, hora]), {}) });
+      const local = (n, extra = {}) => act(async () => video.estado({ ...enCoctel(n), ...extra }, { local: true }));
+      presencia.conectado = false;
+      for (let i = 0; i < 3; i++) {
+        await segundos(3);
+        await local(1);
+      }
+      expect(de("[data-solo-aqui]").textContent).toContain("La de este ordenador sí obedece.");
+      for (let i = 0; i < 4; i++) {
+        await segundos(3);
+        await local(1);
+      }
+      expect(de("[data-solo-aqui]").textContent).toContain("Sin internet: este mando lleva solo la pantalla de este ordenador.");
+      expect(de("[data-conexion-mando]").dataset.conexionMando).toBe("aqui");
+      expect(de("[data-conexion]")).toBeNull();
+      expect(de("[data-ahora]").textContent).toBe("Ahora: 2 · Cóctel");
+      expect(opacidad()).toBe("1");
+      expect(cajas().map(([, t]) => t)).toEqual(["Piloto", "No contesta", "No contesta", "Sin abrir"]);
+      // Nada de pedir que otra haga de ellas: no se las oye.
+      expect(de("[data-avisos-pantallas]")?.textContent || "").not.toContain("no contesta");
+      expect(de('[data-caja-pantalla="2"]').disabled).toBe(true);
+      video.ordenes = [];
+      await pulsar(de('[data-pieza="tiempo:2"]'));
+      const tocado = Date.now();
+      expect(video.ordenes).toEqual([["momento", expect.objectContaining({ clave: "2" }), { a: expect.any(Number) }]]);
+      await local(1, { momento: { tipo: "tiempo", clave: "2", rotulo: "3 · Baile" }, tiempo: { clave: "2", rotulo: "3 · Baile", indice: 2 } });
+      await segundos(6);
+      expect(de("[data-nota-orden]")).toBeNull();
+      expect(marcados).toEqual([]);
+      // Vuelve: lo tocado, con su hora.
+      presencia.conectado = true;
+      await hablan(1, 2, 3);
+      expect(de("[data-solo-aqui]")).toBeNull();
+      expect(marcados.length).toBe(3);
+      expect(Math.abs(Date.parse(marcados.at(-1)[1]) - tocado)).toBeLessThan(100);
+      vista.desmontar();
+    });
+
+    it("en el de otra pantalla, sin internet, no: solo se lleva la principal", async () => {
+      const vista = await conTres();
+      presencia.conectado = false;
+      for (let i = 0; i < 6; i++) {
+        await segundos(3);
+        await act(async () => video.estado(enCoctel(2), { local: true }));
+      }
+      expect(de("[data-solo-aqui]")).toBeNull();
+      expect(de("[data-conexion]").textContent).toBe("No estoy conectado");
+      expect(de("[data-ultimo]").textContent).toBe("Lo último que supe: 2 · Cóctel, hace 18 s.");
+      vista.desmontar();
+    });
+
+    it("un vídeo que falla en una pantalla: lo avisa", async () => {
+      const vista = await conTres();
+      await act(async () => video.estado({ ...enCoctel(3), rotos: ["1"] }));
+      expect(de("[data-avisos-pantallas]").textContent).toContain("El vídeo de «2 · Cóctel» falla en la 3: sale el Piloto automático.");
+      vista.desmontar();
+    });
+
     it("al desbloquear el móvil: «Conectando…», nunca todo en ▶", async () => {
       const vista = await conTres();
       vi.setSystemTime(Date.now() + 600000);

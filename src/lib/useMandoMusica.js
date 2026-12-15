@@ -26,6 +26,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { supabase } from "../supabaseClient";
 import { crearComprobador } from "./comprobarConexion";
+import { abrirEnlaceLocal, conId, crearFiltro } from "./enlaceLocal";
 
 const NOMBRE_CANAL = "musica-evento";
 // La pantalla de la tele (v58): misma pieza, su propio canal. Cada canal
@@ -46,10 +47,9 @@ const ID_APARATO = Math.random().toString(36).slice(2);
 // Uno para toda la página (lib/comprobarConexion.js): la conexión es una
 // aunque la usen los dos canales del mando. Se crea al primer uso.
 let comprobador = null;
-const comprobarConexion = () => {
-  comprobador ??= crearComprobador(supabase.realtime);
-  comprobador();
-};
+const elComprobador = () => (comprobador ??= crearComprobador(supabase.realtime));
+const comprobarConexion = () => elComprobador()();
+const latir = () => elComprobador().latir();
 
 // Anunciar el papel de este aparato. Envuelto en try como el resto de
 // llamadas a Realtime: nada de esto puede tumbar la ventana.
@@ -78,6 +78,12 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
   // sólida de que el canal funciona: si algo ha llegado hace tres
   // segundos, está conectado, se diga lo que se diga por otro lado.
   const ultimoMensajeRef = useRef(0);
+  // La última vez que el canal quedó unido: también prueba que hay red
+  // (v126.1, lib/sinRed.js).
+  const unidoRef = useRef(Date.now());
+  // Por dentro de este ordenador (v126.1, lib/enlaceLocal.js): solo el canal
+  // de las pantallas.
+  const enlaceRef = useRef(null);
   // Qué OTROS aparatos hay ahora mismo en el canal, por su papel. Esto
   // es lo que de verdad quiere saber quien mira el icono de wifi: no si
   // mi navegador ha enganchado con Supabase (eso pasa aunque esté yo
@@ -105,6 +111,17 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
   useEffect(() => {
     if (apagadoRef.current) return undefined;
     let vivo = true;
+    // Una orden que llega por los dos caminos se hace una vez.
+    const esNueva = crearFiltro();
+    const alOirOrden = ({ _id, ...orden } = {}, local) => {
+      if (esNueva({ _id })) onOrdenRef.current?.(orden, { local });
+    };
+    if (nombreCanal === CANAL_VIDEO) {
+      enlaceRef.current = abrirEnlaceLocal(nombreCanal, ID_APARATO, (evento, payload) => {
+        if (evento === "orden") alOirOrden(payload, true);
+        else if (evento === "estado") onEstadoRef.current?.(payload, { local: true });
+      });
+    }
 
     // ⚠️ Reconectar es CREAR UN CANAL NUEVO, no volver a suscribir el
     // viejo. Fallo real del 2026-09-01: el Mac se quedaba clavado en
@@ -192,11 +209,11 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
 
         canal.on("broadcast", { event: "orden" }, ({ payload }) => {
           ultimoMensajeRef.current = Date.now();
-          onOrdenRef.current?.(payload);
+          alOirOrden(payload, false);
         });
         canal.on("broadcast", { event: "estado" }, ({ payload }) => {
           ultimoMensajeRef.current = Date.now();
-          onEstadoRef.current?.(payload);
+          onEstadoRef.current?.(payload, { local: false });
         });
         canal.on("broadcast", { event: "senal" }, ({ payload }) => {
           ultimoMensajeRef.current = Date.now();
@@ -208,7 +225,10 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
           setDetalleCanal(error?.message || "");
           // Anunciarse en cuanto el canal está listo. Sin este `track`,
           // el otro aparato no sabe que existo.
-          if (estado === "SUBSCRIBED") anunciarse(canal, rolRef.current);
+          if (estado === "SUBSCRIBED") {
+            unidoRef.current = Date.now();
+            anunciarse(canal, rolRef.current);
+          }
           if (estado === "CHANNEL_ERROR" || estado === "TIMED_OUT" || estado === "CLOSED") programarReintento();
         });
         canalRef.current = canal;
@@ -270,6 +290,8 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
 
     return () => {
       vivo = false;
+      enlaceRef.current?.cerrar();
+      enlaceRef.current = null;
       clearTimeout(reintentoRef.current);
       reintentoRef.current = null;
       clearInterval(vigilante);
@@ -298,7 +320,8 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
   // ignora. `porLaWeb` (v126): por la otra vía de Supabase, la de las
   // páginas web, cuando el canal no oye nada; promete "ok" o "error".
   const enviarOrden = useCallback((accion, valor, extra = {}, { porLaWeb = false } = {}) => {
-    const payload = { ...extra, accion, valor };
+    const payload = conId({ ...extra, accion, valor });
+    enlaceRef.current?.enviar("orden", payload);
     if (porLaWeb) {
       const canal = canalRef.current;
       if (!canal) return Promise.resolve("error");
@@ -315,6 +338,7 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
   }, []);
 
   const enviarEstado = useCallback((estado) => {
+    enlaceRef.current?.enviar("estado", estado);
     try {
       canalRef.current?.send({ type: "broadcast", event: "estado", payload: estado });
     } catch {
@@ -332,6 +356,8 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
       // El micrófono avisa solo si no conecta a tiempo.
     }
   }, []);
+
+  const ultimaRed = useCallback(() => Math.max(ultimoMensajeRef.current, unidoRef.current, elComprobador().ultimaRespuesta()), []);
 
   return {
     conectado,
@@ -351,6 +377,10 @@ export function useMandoMusica({ onOrden, onEstado, onSenal, rol, canal: nombreC
     // Mirar ya si la conexión sigue viva (v126: el mando, con todas las
     // pantallas calladas a la vez).
     comprobar: comprobarConexion,
+    // Para saber si hay red (v126.1, lib/sinRed.js): preguntar, y la última
+    // prueba de que la hay. Lo que llega por dentro del ordenador, no cuenta.
+    latir,
+    ultimaRed,
     enviarOrden,
     enviarEstado,
     enviarSenal,

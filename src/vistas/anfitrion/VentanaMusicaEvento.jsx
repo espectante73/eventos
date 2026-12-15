@@ -43,7 +43,7 @@ import { AJUSTES_MICRO_DE_FABRICA, leerAjustesMicro, normalizarAjustesMicro, pas
 import { abrirVentanaPantalla, papelRecordado, recordarPapel, textoPapel } from "../../lib/ventanaMusica";
 import { NUMEROS_PANTALLA, leerNumeroPantalla, guardarNumeroPantalla, alCambiarNumeroPantalla } from "../../lib/pantallas";
 import { pantallaPrincipalDe } from "../../lib/programacion";
-import { CONECTADO, CONECTANDO, SIN_CONEXION, tituloConexion } from "../../lib/conexionMando";
+import { CONECTADO, CONECTANDO, SIN_CONEXION, SOLO_AQUI, tituloConexion } from "../../lib/conexionMando";
 import { PanelVideo } from "./PanelVideo";
 import { mesasApagadas } from "../../lib/llamadaMesas";
 import { marcadorTerminado, pasoCoctel } from "../../lib/marcadorPantalla";
@@ -227,6 +227,7 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
   // se dibuja (la pregunta del ordenador), lo que diga este canal.
   const [conexionPantallas, setConexionPantallas] = useState(null);
   const conexion = conexionPantallas ?? (conectado ? CONECTADO : CONECTANDO);
+  const sinInternet = conexion === SIN_CONEXION || conexion === SOLO_AQUI;
   // En cuanto están los dos, la principal cuenta sus ajustes, sin esperar
   // a su latido.
   useEffect(() => {
@@ -874,10 +875,10 @@ export function VentanaMusicaEvento({ data, ventana, botones = { todo: true, mes
             <span
               data-conexion-mando={conexion}
               className="flex items-center"
-              style={{ color: conexion === CONECTADO ? P.oro : conexion === SIN_CONEXION ? rojoConexion(P) : P.tenue }}
-              title={conexion === CONECTADO ? "Conectado" : `${tituloConexion(conexion)} Se reintenta solo.`}
+              style={{ color: conexion === CONECTADO ? P.oro : sinInternet ? rojoConexion(P) : P.tenue }}
+              title={conexion === CONECTADO ? "Conectado" : sinInternet ? `${tituloConexion(conexion)}. Se reintenta solo.` : tituloConexion(conexion)}
             >
-              {conexion === SIN_CONEXION ? <WifiOff size={16} /> : <Wifi size={16} />}
+              {sinInternet ? <WifiOff size={16} /> : <Wifi size={16} />}
             </span>
             {rol !== "sin-definir" && (
               <>

@@ -96,16 +96,22 @@ export const piezasDelMando = (evento) => ({ tiempos: tiemposDe(evento), sorpres
 //   `pistaDe`, en bucle), "video" (el del vídeo que enseña) o null.
 // - suenaDe: de qué pieza es el sonido.
 // `callada`: otra hace de ella (lib/relevoPantallas.js): lo suyo, sin sonido.
-export function planDePantalla(momento, numero, { callada = false } = {}) {
+// `sinRed` (v126.1, lib/sinRed.js): sin internet, la principal sigue, menos
+// el marcador; las demás, el Piloto automático.
+// `falta`: ¿falta o falla ese vídeo aquí? El Piloto en su lugar y, si tenía
+// que sonar él, la pista del Piloto (`piloto`: la pieza), para que la fiesta
+// no se quede muda.
+export function planDePantalla(momento, numero, { callada = false, sinRed = false, falta = null, piloto = null } = {}) {
   if (!momento) return null;
   const imagen = momento.imagenes?.[numero];
+  const esPrincipal = numero === momento.principal && !callada;
   let plan;
-  if (momento.tipo === "sorpresa") plan = imagen === IMAGEN_SIGUE ? { sigue: true } : { video: momento.clave, bucle: false };
+  if (sinRed && !esPrincipal) plan = { video: VIDEO_REPOSO };
+  else if (momento.tipo === "sorpresa") plan = imagen === IMAGEN_SIGUE ? { sigue: true } : { video: momento.clave, bucle: false };
   else if (momento.tipo === "piloto") plan = { video: VIDEO_REPOSO };
   else if (imagen === IMAGEN_VIDEO) plan = { video: momento.clave };
-  else plan = { video: VIDEO_REPOSO, mesas: imagen === IMAGEN_MESAS, marcador: imagen === IMAGEN_MARCADOR };
+  else plan = { video: VIDEO_REPOSO, mesas: imagen === IMAGEN_MESAS, marcador: imagen === IMAGEN_MARCADOR && !sinRed };
   const completo = { sigue: false, video: null, bucle: true, mesas: false, marcador: false, ...plan };
-  const esPrincipal = numero === momento.principal && !callada;
   const sonido = !esPrincipal
     ? null
     : momento.audio === AUDIO_MEZCLA
@@ -114,6 +120,14 @@ export function planDePantalla(momento, numero, { callada = false } = {}) {
         ? "video"
         : null;
   const suenaDe = momento.pistaDe ?? momento.clave;
+  if (!completo.sigue && completo.video !== VIDEO_REPOSO && falta?.(completo.video)) {
+    const enSuLugar = { ...completo, video: VIDEO_REPOSO, bucle: true };
+    if (sonido !== "video") return { ...enSuLugar, sonido, suenaDe, pista: sonido === "pista" ? suenaDe : null };
+    // Tras una sorpresa, el Piloto que ella misma trae (con el DJ, callado).
+    const deReserva = momento.alAcabar ?? piloto;
+    const pista = deReserva?.audio === AUDIO_MEZCLA ? (deReserva.pistaDe ?? deReserva.clave) : null;
+    return { ...enSuLugar, sonido: pista == null ? null : "pista", suenaDe: pista ?? suenaDe, pista };
+  }
   return { ...completo, sonido, suenaDe, pista: sonido === "pista" ? suenaDe : null };
 }
 
@@ -140,6 +154,22 @@ export function marcasParaIr(bloques, reales, indice, ahora = Date.now()) {
     for (let j = ultimo; j > indice; j--) if (marcas[todos[j]]) pasos.push({ paso: todos[j], hora: null, anterior: null });
   }
   return pasos;
+}
+
+// Lo tocado sin internet (v126.1), con su hora de verdad, en las marcas que
+// hay que mandar al volver. `toques`: [{ indice, hora }] en milisegundos, en
+// el orden en que se tocaron.
+export function marcasDeToques(bloques, reales, toques) {
+  let van = reales && typeof reales === "object" ? reales : {};
+  return toques.flatMap(({ indice, hora }) => {
+    const marcas = marcasParaIr(bloques, van, indice, hora);
+    van = { ...van };
+    for (const { paso, hora: h } of marcas) {
+      if (h) van[paso] = h;
+      else delete van[paso];
+    }
+    return marcas;
+  });
 }
 
 // «19:58»: la hora real de un tiempo, o "" si no tiene.
@@ -241,14 +271,31 @@ export function textoSuena(resumen, piezas, principal) {
   const m = resumen.momento;
   if (!m) return "Nada todavía: toca un tiempo.";
   const todas = [...piezas.tiempos, ...piezas.sorpresas, piezas.piloto].filter(Boolean);
-  // De quién es el sonido: lo suyo o, si «Sigue igual», lo que ya sonaba.
-  const de = m.pistaDe ?? m.clave;
-  const pieza = m.pistaDe ? todas.find((x) => x.clave === de) : todas.find((x) => x.tipo === m.tipo && x.clave === de);
+  // De quién es el sonido: la pista que dice la pantalla (la del Piloto, si
+  // falló el vídeo que sonaba); si no, lo suyo o, con «Sigue igual», lo que
+  // ya sonaba.
+  const suena = p.suena === "pista" ? p.pista?.clave : null;
+  const de = suena ?? m.pistaDe ?? m.clave;
+  const pieza = (suena ?? m.pistaDe) ? todas.find((x) => x.clave === de) : todas.find((x) => x.tipo === m.tipo && x.clave === de);
   const nombre = pieza ? pieza.rotulo : m.rotulo || "";
   if (p.suena === "pista") return p.hayPista?.[de] ? `Suena la ${principal}: la pista de «${nombre}», en bucle.` : `A la ${principal} le falta la pista de «${nombre}»: no suena nada.`;
   if (p.suena === "video") return `Suena la ${principal}: el sonido de «${pieza?.titulo || nombre}».`;
   const delDj = pieza?.audio === AUDIO_NINGUNO || piezas.tiempos.find((t) => t.clave === resumen.tiempo?.clave)?.audio === AUDIO_NINGUNO;
   return delDj ? "Suena el DJ: la app calla." : `No suena nada con «${nombre}».`;
+}
+
+// Los vídeos que han fallado (v126.1: dañados o congelados), para los avisos
+// del mando: una línea por vídeo.
+export function textosRotos(pantallas = {}, piezas = { tiempos: [], sorpresas: [] }) {
+  const en = new Map();
+  for (const p of Object.values(pantallas)) for (const clave of p.rotos || []) en.set(clave, [...(en.get(clave) || []), p.numero]);
+  const todas = [...piezas.tiempos, ...piezas.sorpresas];
+  return [...en].map(([clave, ns]) => {
+    const pieza = todas.find((x) => x.clave === clave);
+    const donde = [...ns].sort((a, b) => a - b);
+    const lugar = donde.length === 1 ? `la ${donde[0]}` : `la ${donde.slice(0, -1).join(", la ")} y la ${donde.at(-1)}`;
+    return `El vídeo de «${pieza?.rotulo || "antes"}» falla en ${lugar}: sale el Piloto automático.`;
+  });
 }
 
 // En qué pantallas abiertas falta lo que pide una pieza: el vídeo donde se

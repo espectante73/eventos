@@ -76,15 +76,19 @@
 // en rojo, con lo último que supo y los botones apagados; lo que se toca
 // sale por otra vía y dice si ha salido. Una pantalla que deja de contestar
 // mientras las demás hablan es «No contesta», no «Sin abrir».
+//
+// En el ordenador de la principal, sin internet se sigue llevando esa
+// pantalla (v126.1, SOLO_AQUI): el mando va como siempre, con su aviso, y lo
+// que no se pudo apuntar en Tiempo real se apunta al volver, con su hora.
 import { useEffect, useReducer, useRef, useState } from "react";
 import { Monitor, MonitorOff, Upload, Play, Pause, Square, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music, Film, X, Wifi, WifiOff } from "lucide-react";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { usePantallasDelMando } from "../../lib/usePantallasDelMando";
-import { CONECTADO, CONECTANDO, SIN_CONEXION, tituloConexion, textoUltimo, textoMudas, tituloMudas, TEXTO_TODAS_MUDAS } from "../../lib/conexionMando";
+import { CONECTADO, CONECTANDO, SIN_CONEXION, SOLO_AQUI, seManda, textoSoloAqui, tituloConexion, textoUltimo, textoMudas, tituloMudas, TEXTO_TODAS_MUDAS } from "../../lib/conexionMando";
 import { guardarVideo, borrarVideo, leerTodosLosVideos, guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
 import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro, rojoConexion } from "../../lib/temasMusica";
-import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, marcasParaIr, horaDeTiempo, desdeDeTiempo } from "../../lib/mandoTiempos";
+import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, textosRotos, marcasParaIr, marcasDeToques, horaDeTiempo, desdeDeTiempo } from "../../lib/mandoTiempos";
 import { pantallaPrincipalDe, archivosDe, CLAVE_CORTINILLA } from "../../lib/programacion";
 import { relevosDe, suplentesDe, sinToque, textoSinToque, notasSuplente, textoRelevo } from "../../lib/relevoPantallas";
 import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
@@ -166,8 +170,11 @@ export function PanelVideo({
   const soloPantalla = !botones.todo;
   // Lo que cuenta cada pantalla, por aparato, y si se las oye de verdad
   // (v126). Sin conexión, `pantallas` es lo último que se supo.
-  const { pantallas, mudas, todasMudas, conexion, oido, nota, hayPresente, enviarOrden, esperarA, ahora: ahoraMismo } = usePantallasDelMando();
-  const conectado = conexion === CONECTADO;
+  const principal = pantallaPrincipalDe(evento);
+  const { pantallas, mudas, todasMudas, conexion, conectando, oido, nota, hayPresente, enviarOrden, esperarA, ahora: ahoraMismo } = usePantallasDelMando({ principal });
+  // Con internet o, sin él, en el ordenador de la principal (v126.1).
+  const conectado = seManda(conexion);
+  const soloAqui = conexion === SOLO_AQUI;
   // Se oye a alguna. Si no (sin conexión, o ninguna contesta), lo que se
   // enseña es lo último que se supo, con las barras de avance paradas.
   const oye = conectado && !todasMudas;
@@ -200,7 +207,6 @@ export function PanelVideo({
   // entero; los de solo «Mesas» o «Marcador», con sus botones de antes.
   const porTiempos = !soloPantalla;
   const piezas = piezasDelMando(evento);
-  const principal = pantallaPrincipalDe(evento);
   const rm = resumenMando(pantallas, piezas, principal, mudas);
   // Lo que se acaba de tocar, mientras las pantallas lo cuentan.
   const ajusteMomentoRef = useRef(null);
@@ -420,15 +426,27 @@ export function PanelVideo({
   // Tiempo real, como si se marcara en el Cronograma: el día del evento o
   // en Modo Pruebas, y solo quien puede (la base lo decide; sin permiso o
   // fuera del día, en silencio).
-  const apuntarTiempo = async (indice) => {
-    if (!marcarTiempoReal || !marcasAbiertas(evento)) return;
-    for (const { paso, hora, anterior } of marcasParaIr(evento.cronogramaBloques, evento.cronogramaReales, indice, Date.now())) {
+  const apuntarMarcas = async (marcas) => {
+    for (const { paso, hora, anterior } of marcas) {
       const { aviso: motivo } = (await marcarTiempoReal(paso, hora, anterior)) || {};
       if (!motivo) continue;
       if (motivo !== AVISOS_TIEMPO_REAL.sinPermiso && motivo !== AVISOS_TIEMPO_REAL.fueraDeDia) aviso("No se ha apuntado en Tiempo real", motivo);
       return;
     }
   };
+  // Lo tocado sin internet (v126.1): se apunta al volver, con la hora a la
+  // que se tocó.
+  const sinApuntarRef = useRef([]);
+  const apuntarTiempo = (indice) => {
+    if (!marcarTiempoReal || !marcasAbiertas(evento)) return;
+    if (soloAqui) sinApuntarRef.current.push({ indice, hora: Date.now() });
+    else apuntarMarcas(marcasParaIr(evento.cronogramaBloques, evento.cronogramaReales, indice, Date.now()));
+  };
+  useEffect(() => {
+    if (conexion !== CONECTADO || !sinApuntarRef.current.length) return;
+    apuntarMarcas(marcasDeToques(evento.cronogramaBloques, evento.cronogramaReales, sinApuntarRef.current.splice(0)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conexion]);
   // Tocar una pieza: cada pantalla, lo suyo, todas a la vez.
   const tocarPieza = async (pieza) => {
     if (!puedeMandar()) return;
@@ -478,7 +496,9 @@ export function PanelVideo({
 
   const avisos = [
     // Una que ha dejado de contestar (v126).
-    ...(porTiempos && mudas.length > 0 && !todasMudas ? [textoMudas(mudas)] : []),
+    ...(porTiempos && mudas.length > 0 && !todasMudas && !soloAqui ? [textoMudas(mudas)] : []),
+    // Un vídeo dañado o congelado (v126.1).
+    ...textosRotos(pantallas, piezas),
     // Lo primero: con una versión anterior, la pantalla no hace caso.
     ...(r.anteriores.length > 0 ? [textoAnteriores(r.anteriores)] : []),
     ...r.repetidos.map((n) => `Dos pantallas son la ${n}: cambia el número en una de ellas.`),
@@ -610,6 +630,13 @@ export function PanelVideo({
       {nota}
     </span>
   );
+  // En el ordenador de la principal, sin internet (v126.1).
+  const lineaSoloAqui = soloAqui && (
+    <span data-solo-aqui role="status" className="flex items-start gap-2" style={{ fontSize: M.texto, fontWeight: 600, color: conectando ? P.tenue : rojo }}>
+      {conectando ? <Wifi size={16} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} /> : <WifiOff size={16} aria-hidden style={{ flexShrink: 0, marginTop: 2 }} />}
+      <span>{textoSoloAqui(conectando)}</span>
+    </span>
+  );
   // Los botones, apagados sin conexión: se pueden tocar (salen por la otra
   // vía), pero se ve que no se está mandando como siempre.
   const apagable = (contenido) => contenido && <div style={{ opacity: conexion === SIN_CONEXION || todasMudas ? 0.45 : 1, transition: SUAVE }}>{contenido}</div>;
@@ -629,6 +656,7 @@ export function PanelVideo({
             : "La pantalla no está abierta"}
         </span>
       </div>
+      {lineaSoloAqui && <div className="px-4 py-2" style={tarjeta}>{lineaSoloAqui}</div>}
       {avisos.length > 0 && !soloPantalla && (
         <div data-avisos-pantallas className="flex flex-col gap-1 px-4 py-2" style={{ ...tarjeta, color: P.oro, fontSize: M.texto }}>
           {avisos.map((a) => (
@@ -721,6 +749,7 @@ export function PanelVideo({
           )}
         </div>
         )}
+        {lineaSoloAqui}
         {lineaNota}
         {(conectado ? hayPantalla : r.cuantas > 0) && (
           <>
@@ -731,7 +760,7 @@ export function PanelVideo({
                   data-caja-pantalla={c.numero}
                   data-principal={c.principal || undefined}
                   // Con el mando sordo, la que falla puede que no falle.
-                  disabled={!oye}
+                  disabled={!oye || soloAqui}
                   onClick={() => setRelevando((n) => (n === c.numero ? null : c.numero))}
                   aria-expanded={relevando === c.numero}
                   title={`Elegir qué pantalla hace de la ${c.numero}`}
@@ -748,7 +777,7 @@ export function PanelVideo({
                 </button>
               ))}
             </div>
-            {oye && tarjetaRelevo}
+            {oye && !soloAqui && tarjetaRelevo}
             {oye && relevos.map((x) => (
               <div key={x.numero} data-relevo={x.numero} className="flex items-center gap-3">
                 <span className="truncate" style={{ fontSize: M.texto, fontWeight: 600, color: P.oro }}>
