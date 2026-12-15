@@ -603,7 +603,11 @@ CREATE TABLE public.fotos_fiesta (
     -- La foto de familia (v85.5, él): una por familia, la marca quien la
     -- subió (tablon_marcar_foto_familia). Las demás son personales. Sin
     -- "not null".
-    "deFamilia" boolean DEFAULT false
+    "deFamilia" boolean DEFAULT false,
+    -- Solo las que añade el anfitrión al álbum (v127): el nombre y el peso
+    -- del archivo en su ordenador, para no añadirla dos veces. Vacío, la
+    -- subió un invitado.
+    "archivo" text
 );
 
 -- Confirmar que es quien dice para subir fotos (él, v68.1: «está claro
@@ -4628,7 +4632,7 @@ $$;
 -- Las fotos del álbum (v111): él las elige FUERA de la app y arrastra las
 -- del ZIP; la app las reconoce por el nombre (lib/albumFiesta.js) y aquí se
 -- marcan. Las que no vienen dejan de estar (el álbum = las últimas que
--- arrastró). Devuelve cuántas quedan.
+-- arrastró). Las que añadió él (v127) no se tocan. Devuelve cuántas quedan.
 CREATE FUNCTION public.anfitrion_elegir_album(p_token uuid, p_ids uuid[]) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
@@ -4638,13 +4642,58 @@ begin
     return null;
   end if;
   update fotos_fiesta f set "elegida" = (f.id = any(coalesce(p_ids, '{}')))
-  where f."elegida" is distinct from (f.id = any(coalesce(p_ids, '{}')));
+  where f."archivo" is null and f."elegida" is distinct from (f.id = any(coalesce(p_ids, '{}')));
   return (select count(*) from fotos_fiesta f where f."elegida" and f."subida" and not f."quitada");
 end;
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) TO authenticated;
+
+-- Una foto del anfitrión para el álbum (v127): ya subida al cajón, con sus
+-- tres copias en album/ (lib/albumFiesta.js). Entra elegida y sin invitado:
+-- no cuenta como foto de nadie ni como la de ninguna familia.
+CREATE FUNCTION public.anfitrion_anadir_foto_album(p_token uuid, p_id uuid, p_archivo text, p_de_familia boolean) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_ruta text := 'album/' || p_id || '-original.jpg';
+begin
+  if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    return false;
+  end if;
+  if coalesce(trim(p_archivo), '') = '' or not exists (
+    select 1 from storage.objects o where o.bucket_id = 'fotos-fiesta' and o.name = v_ruta
+  ) then
+    return false;
+  end if;
+  insert into fotos_fiesta (id, "familia", "quien", "ruta", "subida", "elegida", "deFamilia", "archivo")
+  values (p_id, '(anfitrión)', 'Anfitrión', v_ruta, true, true, coalesce(p_de_familia, false), p_archivo);
+  return true;
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.anfitrion_anadir_foto_album(uuid, uuid, text, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_anadir_foto_album(uuid, uuid, text, boolean) TO authenticated;
+
+-- Y quitarla para siempre (v127): solo las suyas, nunca la de un invitado.
+-- El archivo lo borra la app, después.
+CREATE FUNCTION public.anfitrion_quitar_foto_album(p_token uuid, p_id uuid) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    return false;
+  end if;
+  delete from fotos_fiesta f where f.id = p_id and f."archivo" is not null;
+  return found;
+end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.anfitrion_quitar_foto_album(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_quitar_foto_album(uuid, uuid) TO authenticated;
 
 -- El álbum en el tablón (v111, él: «solo los que tienen email pueden ver el
 -- álbum»): SOLO con su enlace personal (la clave de su ficha, como

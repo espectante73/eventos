@@ -10,6 +10,12 @@ import {
   guardarFotoAlbum,
   rutaMini,
   rutaMedio,
+  rutaOriginal,
+  claveArchivo,
+  fotosTuyas,
+  fotosDeInvitados,
+  anadirTuyas,
+  quitarTuya,
   destinatariosAlbum,
   pendientesAlbum,
   cupoDeHoy,
@@ -50,15 +56,108 @@ describe("reconocer las fotos arrastradas por el nombre del ZIP", () => {
     expect(reconocidas.map((r) => r.foto.id)).toEqual(["a"]);
   });
 
-  it("una renombrada no se reconoce, y la repetida cuenta una", () => {
-    const { reconocidas, desconocidos } = reconocerArchivosAlbum(FOTOS, [archivo("IMG_0001.jpg"), archivo(nombres[2]), archivo(nombres[2])]);
+  it("la que no es del ZIP es tuya, y la repetida cuenta una", () => {
+    const { reconocidas, tuyas, desconocidos } = reconocerArchivosAlbum(FOTOS, [archivo("IMG_0001.jpg"), archivo(nombres[2]), archivo(nombres[2])]);
     expect(reconocidas.map((r) => r.foto.id)).toEqual(["c"]);
-    expect(desconocidos).toEqual(["IMG_0001.jpg"]);
+    expect(tuyas.map((a) => a.name)).toEqual(["IMG_0001.jpg"]);
+    expect(desconocidos).toEqual([]);
   });
 
   it("las que ya estaban y no vienen", () => {
     expect(fueraDelAlbum(FOTOS, [{ foto: FOTOS[0] }]).map((f) => f.id)).toEqual(["c"]);
     expect(fueraDelAlbum(FOTOS, [{ foto: FOTOS[2] }])).toEqual([]);
+  });
+});
+
+// v127 (él): «fotos que añade el administrador», las que no son del ZIP.
+describe("las tuyas: las que añade el anfitrión", () => {
+  const suya = { id: "t", quien: "Anfitrión", familia: "(anfitrión)", creadaEn: "2026-12-15T10:00:00Z", ruta: rutaOriginal("t"), elegida: true, archivo: "IMG_1.jpg|600" };
+  const todas = [...FOTOS, suya];
+
+  it("ya añadida (mismo nombre y peso) no se repite; con el mismo nombre y otro peso, es otra", () => {
+    const r = reconocerArchivosAlbum(todas, [
+      { name: "IMG_1.jpg", size: 600 },
+      { name: "IMG_1.jpg", size: 900 },
+      { name: "IMG_1.jpg", size: 900 },
+    ]);
+    expect(r.tuyas.map(claveArchivo)).toEqual(["IMG_1.jpg|900"]);
+    expect(r.repetidas).toBe(2);
+  });
+
+  it("un vídeo o una carpeta no son fotos; una HEIC sin tipo, sí", () => {
+    const r = reconocerArchivosAlbum(todas, [{ name: "baile.mov", type: "video/quicktime" }, { name: "Carpeta", type: "", size: 96 }, { name: "IMG_2.HEIC", type: "", size: 5 }]);
+    expect(r.desconocidos).toEqual(["baile.mov", "Carpeta"]);
+    expect(r.tuyas.map((a) => a.name)).toEqual(["IMG_2.HEIC"]);
+  });
+
+  it("las del ZIP se siguen reconociendo aunque haya tuyas, y elegirlas no las saca", async () => {
+    const nombre = nombresDescargaFotosFiesta(FOTOS)[0].nombre;
+    expect(reconocerArchivosAlbum([suya, ...FOTOS], [archivo(nombre)]).reconocidas.map((r) => r.foto.id)).toEqual(["a"]);
+    expect(fueraDelAlbum(todas, []).map((f) => f.id)).toEqual(["c"]);
+    const borradas = [];
+    const elegidas = [];
+    await prepararAlbum({ fotos: todas, reconocidas: [{ foto: FOTOS[0] }], quitarOtras: true, subir: async () => {}, elegir: async (ids) => elegidas.push(ids), borrar: async (r) => borradas.push(...r), reducir: async () => ({}) });
+    expect(elegidas).toEqual([["a"]]);
+    expect(borradas).toEqual([rutaMini("c"), rutaMedio("c")]);
+    expect(fotosTuyas(todas)).toEqual([suya]);
+    expect(fotosDeInvitados(todas)).toEqual(FOTOS);
+  });
+
+  const montar = ({ fallaSubir = "", noAnota = "", noAbre = "" } = {}) => {
+    const hecho = { subidas: [], anotadas: [], borradas: [], avance: [] };
+    let n = 0;
+    return {
+      hecho,
+      nuevoId: () => `n${++n}`,
+      reducir: async (a, lado) => {
+        if (a.name === noAbre) throw new Error("no se lee");
+        return { size: 10, lado };
+      },
+      subir: async (ruta, blob) => {
+        if (fallaSubir && ruta.startsWith(fallaSubir)) throw new Error("no");
+        hecho.subidas.push([ruta, blob.lado]);
+      },
+      anotar: async (f) => {
+        hecho.anotadas.push(f);
+        return f.archivo !== noAnota;
+      },
+      borrar: async (rutas) => hecho.borradas.push(...rutas),
+      alAvanzar: (hechas, de) => hecho.avance.push(`${hechas} de ${de}`),
+    };
+  };
+
+  it("sube las tres copias, la apunta y va por el orden del nombre", async () => {
+    const m = montar();
+    const r = await anadirTuyas({ archivos: [{ name: "IMG_10.jpg", size: 2 }, { name: "IMG_9.jpg", size: 1 }], deFamilia: true, ...m });
+    expect(m.hecho.subidas.slice(0, 3)).toEqual([["album/n1-original.jpg", 2560], ["album/n1-medio.jpg", 1600], ["album/n1-mini.jpg", 640]]);
+    expect(m.hecho.anotadas).toEqual([{ id: "n1", archivo: "IMG_9.jpg|1", deFamilia: true }, { id: "n2", archivo: "IMG_10.jpg|2", deFamilia: true }]);
+    expect(m.hecho.avance).toEqual(["1 de 2", "2 de 2"]);
+    expect(r).toEqual({ anadidas: 2, fallidas: 0, ilegibles: [] });
+  });
+
+  it("si una copia no sube o la base no la apunta, se borra lo suyo y sigue con las demás", async () => {
+    const tres = [{ name: "1.jpg", size: 1 }, { name: "2.jpg", size: 2 }, { name: "3.jpg", size: 3 }];
+    const m = montar({ fallaSubir: "album/n1-medio", noAnota: "2.jpg|2" });
+    const r = await anadirTuyas({ archivos: tres, deFamilia: false, ...m });
+    expect(r).toEqual({ anadidas: 1, fallidas: 2, ilegibles: [] });
+    expect(m.hecho.anotadas.map((a) => a.archivo)).toEqual(["2.jpg|2", "3.jpg|3"]);
+    expect(m.hecho.borradas).toEqual(["n1", "n2"].flatMap((id) => [rutaOriginal(id), rutaMedio(id), rutaMini(id)]));
+  });
+
+  it("la que este navegador no abre se cuenta por su nombre y no sube nada", async () => {
+    const m = montar({ noAbre: "IMG_2.HEIC" });
+    const r = await anadirTuyas({ archivos: [{ name: "IMG_2.HEIC", size: 1 }], deFamilia: false, ...m });
+    expect(r).toEqual({ anadidas: 0, fallidas: 0, ilegibles: ["IMG_2.HEIC"] });
+    expect(m.hecho.subidas).toEqual([]);
+  });
+
+  it("eliminar: primero la base; si falla, los archivos no se tocan", async () => {
+    const borradas = [];
+    const borrar = async (r) => borradas.push(...r);
+    expect((await quitarTuya({ foto: suya, quitar: async () => false, borrar })).aviso).toMatch(/No se pudo eliminar/);
+    expect(borradas).toEqual([]);
+    expect(await quitarTuya({ foto: suya, quitar: async (id) => id === "t", borrar })).toEqual({ aviso: "" });
+    expect(borradas).toEqual([rutaOriginal("t"), rutaMedio("t"), rutaMini("t")]);
   });
 });
 
@@ -113,10 +212,12 @@ describe("preparar el álbum", () => {
 
   it("lo que se le cuenta al terminar", () => {
     expect(textoAlbumPreparado({ total: 52, fallidas: 0, desconocidos: [] })).toBe("El álbum tiene 52 fotos.");
-    const t = textoAlbumPreparado({ total: 1, fallidas: 2, desconocidos: ["x.jpg"] });
+    const t = textoAlbumPreparado({ total: 1, fallidas: 2, desconocidos: ["x.mov"], repetidas: 3, ilegibles: ["a.HEIC", "b.HEIC", "c.HEIC", "d.HEIC"] });
     expect(t).toContain("El álbum tiene 1 foto.");
-    expect(t).toContain("1 no se reconoce: tienen que llevar el nombre que les dio el ZIP");
-    expect(t).toContain("2 no se pudieron subir: vuelve a arrastrarlas.");
+    expect(t).toContain("3 ya estaban: no se repiten.");
+    expect(t).toContain("1 no es una foto y no se ha añadido: x.mov");
+    expect(t).toContain("4 no se pudieron abrir: a.HEIC, b.HEIC, c.HEIC…. Si son del iPhone (HEIC)");
+    expect(t).toContain("2 no se pudieron subir: vuelve a arrastrarlas; las que ya están no se repiten.");
   });
 });
 

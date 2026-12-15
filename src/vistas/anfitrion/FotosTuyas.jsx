@@ -1,0 +1,63 @@
+// «Tuyas · 88» (v127): las fotos que añadió el anfitrión al álbum, plegadas
+// bajo «Elegidas» en «Día del evento». Solo están para poder quitar una: las
+// de los invitados siguen eligiéndose fuera de la app (él, v67.6).
+//
+// Las miniaturas se piden al desplegar, no antes (el plan gratis descarga
+// 5 GB al mes): el cajón está cerrado, así que van con un enlace temporal.
+import { useEffect, useState } from "react";
+import { C } from "../../theme";
+import { SeccionPlegable } from "../../components/SeccionPlegable";
+import { BotonQuitar } from "../../components/PreguntaSeguridad";
+import { supabase } from "../../supabaseClient";
+import { CUBO_FOTOS_FIESTA } from "../../lib/fotosFiesta";
+import { rutaMini } from "../../lib/albumFiesta";
+
+const SEGUNDOS_ENLACE = 3600;
+
+function Cuadricula({ fotos, onQuitar }) {
+  const [enlaces, setEnlaces] = useState({});
+  // Solo las que aún no tienen enlace: al añadir más no se piden todas otra vez.
+  const faltan = fotos.map((f) => rutaMini(f.id)).filter((r) => !(r in enlaces));
+  const clave = faltan.join();
+  useEffect(() => {
+    if (!clave) return undefined;
+    const rutas = clave.split(",");
+    let vigente = true;
+    supabase.storage
+      .from(CUBO_FOTOS_FIESTA)
+      .createSignedUrls(rutas, SEGUNDOS_ENLACE)
+      .then(({ data }) => {
+        if (!vigente) return;
+        const leidos = Object.fromEntries((data || []).map((d) => [d.path, d.signedUrl || ""]));
+        setEnlaces((antes) => ({ ...antes, ...Object.fromEntries(rutas.map((r) => [r, leidos[r] || ""])) }));
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [clave]);
+  return (
+    <div className="grid grid-cols-4 gap-1 overflow-y-auto" style={{ maxHeight: 240 }}>
+      {fotos.map((f, i) => (
+        <div key={f.id} data-foto-tuya={f.id} className="relative overflow-hidden rounded" style={{ aspectRatio: "1", background: C.paperDark }}>
+          {enlaces[rutaMini(f.id)] && <img src={enlaces[rutaMini(f.id)]} alt={`Foto tuya ${i + 1}`} loading="lazy" className="block w-full h-full" style={{ objectFit: "cover" }} />}
+          <div className="absolute top-1 right-1 zurdo:right-auto zurdo:left-1">
+            <BotonQuitar
+              borrar
+              titulo={`Eliminar la foto tuya ${i + 1}`}
+              pregunta={{ titulo: "¿Eliminar esta foto?", texto: "Sale del álbum y se borra para siempre de la app. La de tu ordenador no se toca.", rotulo: "Sí, eliminar" }}
+              onClick={() => onQuitar(f)}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function FotosTuyas({ fotos, onQuitar }) {
+  return (
+    <SeccionPlegable franja clara titulo={`Tuyas · ${fotos.length}`}>
+      <Cuadricula fotos={fotos} onQuitar={onQuitar} />
+    </SeccionPlegable>
+  );
+}

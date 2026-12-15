@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "127",
+    cambios: [
+      "El álbum admite fotos tuyas, además de las de los invitados. En «Día del evento», arrástralas a «Elegidas» (o con «Elegir»): las que no vienen en el ZIP ya no se rechazan; la app pregunta si se añaden y si son de familia (arriba) o van a «Momentos». No quita ninguna de las que ya están y, si arrastras la misma otra vez, no se repite.",
+      "Debajo, «Tuyas», plegado: la miniatura de cada una y su papelera. Elegir otra vez las del ZIP no toca las tuyas, y en el ZIP no salen.",
+      "Las HEIC del iPhone se añaden con la app abierta en Safari. Los vídeos, en el siguiente paso.",
+    ],
+  },
+  {
     version: "126.3",
     cambios: [
       "Limpieza de Multimedia (paso 6, el último de la reforma). Fuera lo que quedaba de antes y ya no usaba nadie: la pestaña «Audio», con sus paneles, su apariencia y su luz de «sonando»; los tres permisos que se juntaron en uno; y las órdenes que el mando antiguo daba a las pantallas. Tus vídeos, tus pistas, la programación y el acabado que elegiste siguen igual.",

@@ -15,7 +15,14 @@
 // él en la cabecera «x-album», el cajón deja pedir los enlaces de las
 // elegidas (album_pase_vale). Ninguna foto dice de quién es (él: «que la
 // foto no identifique a nadie por nombre»).
-import { CUBO_FOTOS_FIESTA, nombresDescargaFotosFiesta, limpiarNombre } from "./fotosFiesta";
+//
+// Las TUYAS (v127, él: «fotos que añade el administrador»): las que arrastra
+// y no son del ZIP. De estas no hay original en el cajón: la app sube las
+// tres copias (album/<id>-original.jpg, reducida a 1,5 MB como las demás) y
+// la base las apunta con `archivo`, el nombre y el peso del archivo de su
+// ordenador, para no añadirlas dos veces. Elegir las del ZIP no las toca, y
+// no salen en el ZIP: ya las tiene.
+import { CUBO_FOTOS_FIESTA, nombresDescargaFotosFiesta, limpiarNombre, prepararFotoFiesta } from "./fotosFiesta";
 import { reducirImagen } from "./fotosAlmacen";
 import { nombreDelEvento } from "./mensajesWhatsapp";
 import { descargarBlob } from "./descargas";
@@ -40,6 +47,8 @@ import {
 
 export const rutaMini = (id) => `album/${id}-mini.jpg`;
 export const rutaMedio = (id) => `album/${id}-medio.jpg`;
+// Solo las tuyas: la de un invitado está donde él la subió.
+export const rutaOriginal = (id) => `album/${id}-original.jpg`;
 
 // Lado largo y calidad de cada copia: la mini, para tres por fila en un
 // móvil con pantalla nítida; la mediana, para verla entera en una pantalla.
@@ -52,32 +61,102 @@ export const RENOVAR_ALBUM_MS = 90 * 60 * 1000;
 
 const normal = (nombre) => String(nombre || "").normalize("NFC");
 
+// Las que añadió el anfitrión (v127) y las que subieron los invitados.
+export const esTuya = (foto) => Boolean(foto?.archivo);
+export const fotosTuyas = (fotos) => (fotos || []).filter(esTuya);
+export const fotosDeInvitados = (fotos) => (fotos || []).filter((f) => !esTuya(f));
+
+// Cuál es en su ordenador: el nombre y el peso. El nombre solo no basta:
+// dos cámaras repiten «IMG_0001.jpg».
+export const claveArchivo = (archivo) => `${normal(archivo?.name)}|${archivo?.size || 0}`;
+
+// Safari y Chrome no siempre dicen el tipo de una HEIC: entonces, por su final.
+const esFoto = (archivo) => (archivo?.type ? archivo.type.startsWith("image/") : /\.(jpe?g|png|heic|heif|webp)$/i.test(archivo?.name || ""));
+
 // Las fotos arrastradas, por el nombre que les dio el ZIP. El Mac puede
 // escribir las tildes de otra forma (NFD): se comparan igualadas. Una que
-// viene dos veces cuenta una.
+// viene dos veces cuenta una. Las demás fotos son `tuyas`, menos las que ya
+// se añadieron (`repetidas`, cuántas); lo que no es una foto, a `desconocidos`.
 export function reconocerArchivosAlbum(fotos, archivos) {
-  const nombres = nombresDescargaFotosFiesta(fotos);
-  const porNombre = new Map(nombres.map((n, i) => [normal(n.nombre), fotos[i]]));
+  const deInvitados = fotosDeInvitados(fotos);
+  const nombres = nombresDescargaFotosFiesta(deInvitados);
+  const porNombre = new Map(nombres.map((n, i) => [normal(n.nombre), deInvitados[i]]));
+  const yaTuyas = new Set(fotosTuyas(fotos).map((f) => f.archivo));
   const reconocidas = [];
+  const tuyas = [];
   const desconocidos = [];
   const vistas = new Set();
+  let repetidas = 0;
   for (const archivo of archivos || []) {
     const foto = porNombre.get(normal(archivo?.name));
-    if (!foto) desconocidos.push(String(archivo?.name || ""));
-    else if (!vistas.has(foto.id)) {
+    if (foto) {
+      if (vistas.has(foto.id)) continue;
       vistas.add(foto.id);
       reconocidas.push({ foto, archivo });
+    } else if (!esFoto(archivo)) desconocidos.push(String(archivo?.name || ""));
+    else if (yaTuyas.has(claveArchivo(archivo))) repetidas++;
+    else {
+      yaTuyas.add(claveArchivo(archivo));
+      tuyas.push(archivo);
     }
   }
-  return { reconocidas, desconocidos };
+  return { reconocidas, tuyas, repetidas, desconocidos };
 }
 
 // Las que ya estaban en el álbum y no vienen ahora: con ellas se pregunta
-// si salen (el álbum = las que arrastró) o se quedan.
+// si salen (el álbum = las que arrastró) o se quedan. Las tuyas, nunca:
+// salen con su papelera.
 export const fueraDelAlbum = (fotos, reconocidas) => {
   const vienen = new Set(reconocidas.map((r) => r.foto.id));
-  return fotos.filter((f) => f.elegida && !vienen.has(f.id));
+  return fotosDeInvitados(fotos).filter((f) => f.elegida && !vienen.has(f.id));
 };
+
+// Añade las tuyas, una a una y por su nombre (es el orden en que saldrán).
+// De cada una, sus tres copias y, si están, su apunte en la base; si algo
+// falla se borra lo subido y se sigue con la siguiente.
+//   subir(ruta, blob) lanza si falla; borrar(rutas);
+//   anotar({ id, archivo, deFamilia }) → si quedó apuntada.
+// Devuelve { anadidas, fallidas, ilegibles }: las ilegibles, por su nombre
+// (un formato que este navegador no abre).
+export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, alAvanzar, reducir = reducirImagen, nuevoId = () => crypto.randomUUID() }) {
+  const enOrden = [...archivos].sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
+  const ilegibles = [];
+  let anadidas = 0;
+  let fallidas = 0;
+  let hechas = 0;
+  for (const archivo of enOrden) {
+    let copias = null;
+    const id = nuevoId();
+    try {
+      copias = [
+        [rutaOriginal(id), await prepararFotoFiesta(archivo, reducir)],
+        [rutaMedio(id), await reducir(archivo, MEDIO[0], MEDIO[0], MEDIO[1])],
+        [rutaMini(id), await reducir(archivo, MINI[0], MINI[0], MINI[1])],
+      ];
+    } catch (_) {
+      ilegibles.push(archivo.name);
+    }
+    if (copias) {
+      const subidas = await Promise.allSettled(copias.map(([ruta, blob]) => subir(ruta, blob)));
+      const bien = subidas.every((s) => s.status === "fulfilled") && (await anotar({ id, archivo: claveArchivo(archivo), deFamilia: Boolean(deFamilia) }));
+      if (bien) anadidas++;
+      else {
+        fallidas++;
+        await borrar(copias.map(([ruta]) => ruta));
+      }
+    }
+    alAvanzar?.(++hechas, enOrden.length);
+  }
+  return { anadidas, fallidas, ilegibles };
+}
+
+// Quita una tuya para siempre: primero de la base (deja de verse) y después
+// sus archivos. Devuelve { aviso }.
+export async function quitarTuya({ foto, quitar, borrar }) {
+  if (!(await quitar(foto.id))) return { aviso: "No se pudo eliminar la foto. Vuelve a intentarlo." };
+  await borrar([rutaOriginal(foto.id), rutaMedio(foto.id), rutaMini(foto.id)]);
+  return { aviso: "" };
+}
 
 // Escribe el álbum: las copias pequeñas de las que entran, la marca en la
 // base y, al final, borra las copias de las que salen. `quitarOtras`: las de
@@ -86,7 +165,7 @@ export const fueraDelAlbum = (fotos, reconocidas) => {
 // (null si no se pudo); borrar(rutas).
 // Devuelve { total, fallidas, aviso }: con `aviso`, no se tocó el álbum.
 export async function prepararAlbum({ fotos, reconocidas, quitarOtras, subir, elegir, borrar, reducir = reducirImagen, alAvanzar }) {
-  const antes = fotos.filter((f) => f.elegida);
+  const antes = fotosDeInvitados(fotos).filter((f) => f.elegida);
   const porSubir = reconocidas.filter((r) => !r.foto.elegida);
   const fallaron = new Set();
   let hechas = 0;
@@ -110,15 +189,19 @@ export async function prepararAlbum({ fotos, reconocidas, quitarOtras, subir, el
 }
 
 // Lo que se le cuenta al terminar (norma 13: en qué se ha podido equivocar).
-export function textoAlbumPreparado({ total, fallidas, desconocidos }) {
+const algunas = (nombres) => `${nombres.slice(0, 3).join(", ")}${nombres.length > 3 ? "…" : ""}`;
+export function textoAlbumPreparado({ total, fallidas = 0, desconocidos = [], repetidas = 0, ilegibles = [] }) {
   const lineas = [`El álbum tiene ${total} ${total === 1 ? "foto" : "fotos"}.`];
+  if (repetidas) lineas.push(repetidas === 1 ? "1 ya estaba: no se repite." : `${repetidas} ya estaban: no se repiten.`);
   if (desconocidos.length) {
     const n = desconocidos.length;
-    lineas.push(
-      `${n} no ${n === 1 ? "se reconoce" : "se reconocen"}: tienen que llevar el nombre que les dio el ZIP (da igual la carpeta). ${desconocidos.slice(0, 3).join(", ")}${n > 3 ? "…" : ""}`
-    );
+    lineas.push(`${n} no ${n === 1 ? "es una foto y no se ha añadido" : "son fotos y no se han añadido"}: ${algunas(desconocidos)}`);
   }
-  if (fallidas) lineas.push(`${fallidas} no se ${fallidas === 1 ? "pudo" : "pudieron"} subir: vuelve a arrastrar${fallidas === 1 ? "la" : "las"}.`);
+  if (ilegibles.length) {
+    const n = ilegibles.length;
+    lineas.push(`${n} no se ${n === 1 ? "pudo" : "pudieron"} abrir: ${algunas(ilegibles)}. Si son del iPhone (HEIC), arrástralas con la app abierta en Safari.`);
+  }
+  if (fallidas) lineas.push(`${fallidas} no se ${fallidas === 1 ? "pudo" : "pudieron"} subir: vuelve a arrastrar${fallidas === 1 ? "la" : "las"}; las que ya están no se repiten.`);
   return lineas.join("\n");
 }
 

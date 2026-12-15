@@ -1,8 +1,9 @@
 // La ventana «Día del evento» (v66-67): el estado en texto y el botón con
 // lo que hace; cerrar pregunta antes. Llegadas y fotos, la misma fila.
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { act } from "react";
 import { montar } from "../../pruebas/dibujar";
+import { supabase } from "../../supabaseClient";
 import { VentanaDiaEvento, cuentaFotosFiesta } from "./VentanaDiaEvento";
 
 const botones = (texto) => [...document.body.querySelectorAll("button")].filter((b) => b.textContent.trim() === texto);
@@ -237,16 +238,22 @@ it("el álbum: cuántas elegidas; «Abrir» pregunta antes y «Cerrar» cierra s
   abierto.desmontar();
 });
 
-it("arrastrar: una renombrada no se reconoce; si dejan fuera alguna de antes, pregunta", async () => {
+it("arrastrar: un vídeo no entra; si dejan fuera alguna de antes, pregunta", async () => {
   const elegidas = [];
   const data = { evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: () => Promise.resolve([FOTO_ZIP, { ...FOTO_ZIP, id: "2", quien: "Abreu, Luis", ruta: "fiesta/2.jpg", elegida: false }]), elegirAlbum: async (ids) => elegidas.push(ids) };
   const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
   await act(async () => {});
   const zona = document.body.querySelector("[data-soltar-album]");
+  await soltar(zona, ["baile.mov"]);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("No hay nada que añadir");
+  expect(document.body.textContent).toContain("1 no es una foto y no se ha añadido: baile.mov");
+  vista.pulsar(boton("Entendido"));
+
+  // Sin el SQL de la v127 (la lista no trae «archivo»), una tuya lo dice.
   await soltar(zona, ["IMG_0001.jpg"]);
   await act(async () => {});
-  expect(document.body.textContent).toContain("No se reconoce ninguna");
-  expect(document.body.textContent).toContain("tienen que llevar el nombre que les dio el ZIP");
+  expect(document.body.textContent).toContain("Falta subir el SQL de la versión 127");
   vista.pulsar(boton("Entendido"));
 
   await soltar(zona, ["Abreu, Luis · 22.47.jpg"]);
@@ -255,6 +262,52 @@ it("arrastrar: una renombrada no se reconoce; si dejan fuera alguna de antes, pr
   expect(boton("No")).toBeTruthy();
   expect(elegidas).toEqual([]);
   vista.desmontar();
+});
+
+// v127 (él): «fotos que añade el administrador».
+const DE_INVITADO = { ...FOTO_ZIP, archivo: null };
+const TUYA = { id: "t1", familia: "(anfitrión)", quien: "Anfitrión", ruta: "album/t1-original.jpg", creadaEn: "2026-12-15T10:00:00", elegida: true, archivo: "IMG_1.jpg|0" };
+
+it("arrastrar las tuyas: pregunta si se añaden y si son de familia; las de antes no salen", async () => {
+  const vista = montar(<VentanaDiaEvento data={{ evento: { albumAbierto: true }, persistEvento: () => {}, obtenerFotosFiesta: async () => [DE_INVITADO, TUYA], elegirAlbum: async () => 1 }} onCerrar={() => {}} />);
+  await act(async () => {});
+  const zona = document.body.querySelector("[data-soltar-album]");
+  await soltar(zona, ["IMG_1.jpg", "IMG_2.jpg", "IMG_3.jpg"]);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("¿Añadir 2 fotos tuyas?");
+  expect(document.body.textContent).toContain("El álbum está abierto: se verán según suban.");
+  vista.pulsar(boton("Sí"));
+  expect(document.body.textContent).toContain("¿Son fotos de familia?");
+  expect(document.body.textContent).not.toContain("¿Quitar");
+  vista.desmontar();
+});
+
+it("las tuyas: cuentan en «Elegidas», no en las de los invitados, y su papelera pregunta y la quita", async () => {
+  const quitadas = [];
+  const borradas = [];
+  const cajon = vi.spyOn(supabase.storage, "from").mockReturnValue({ createSignedUrls: async () => ({ data: [] }), remove: async (rutas) => borradas.push(...rutas) });
+  const data = { evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: async () => [DE_INVITADO, TUYA, { ...TUYA, id: "t2", archivo: "IMG_2.jpg|0" }], quitarFotoAlbum: async (id) => Boolean(quitadas.push(id)) };
+  const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.querySelector("[data-elegidas]").textContent).toBe("Elegidas · 3");
+  expect(document.body.textContent).toContain("1 foto");
+  expect(document.body.textContent).toContain("De 1 familia, en un ZIP.");
+  const franja = document.body.querySelector("[data-franja-plegable]");
+  expect(franja.textContent).toBe("Tuyas · 2Mostrar");
+  expect(document.body.querySelectorAll("[data-foto-tuya]").length).toBe(0);
+  vista.pulsar(franja);
+  expect(document.body.querySelectorAll("[data-foto-tuya]").length).toBe(2);
+  vista.pulsar(document.body.querySelector('[data-foto-tuya="t1"] button'));
+  expect(document.body.textContent).toContain("¿Eliminar esta foto?");
+  expect(quitadas).toEqual([]);
+  vista.pulsar(boton("Sí, eliminar"));
+  await act(async () => {});
+  await act(async () => {});
+  expect(quitadas).toEqual(["t1"]);
+  expect(borradas).toEqual(["album/t1-original.jpg", "album/t1-medio.jpg", "album/t1-mini.jpg"]);
+  expect(franja.textContent).toBe("Tuyas · 1Ocultar");
+  vista.desmontar();
+  cajon.mockRestore();
 });
 
 // v111.1: el email del álbum, uno a cada persona con email y su enlace.

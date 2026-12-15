@@ -25,6 +25,8 @@
 // cada persona con email, con su enlace. v111.2 (él): como mucho 60 al
 // día y sin partir familias; la primera tanda sale al pulsar y las demás,
 // solas, una por día a las 10:00 (la lista de espera, en la base).
+// v127 (él): las que arrastra y no son del ZIP son suyas: se preguntan y se
+// añaden sin quitar ninguna; debajo, «Tuyas», para eliminar alguna.
 //
 // «Email de opinión y fotos» (v124, él: «la encuesta y las fotos entren por
 // un email»): la misma fila que el del álbum (FilaEmailEnTandas), con las
@@ -48,6 +50,10 @@ import {
   fueraDelAlbum,
   prepararAlbum,
   textoAlbumPreparado,
+  anadirTuyas,
+  quitarTuya,
+  fotosTuyas,
+  fotosDeInvitados,
   CAMPO_PLANTILLA_ALBUM,
   TIPO_EMAIL_ALBUM,
   asuntoAlbum,
@@ -70,6 +76,7 @@ import {
 import { TIPO_EMAIL_OPINION, CAMPO_PLANTILLA_OPINION, asuntoOpinion, htmlOpinion } from "../../lib/emailOpinion";
 import { enlaceDeMuestra } from "../../lib/emailsEnTandas";
 import { VentanaOpiniones } from "./VentanaOpiniones";
+import { FotosTuyas } from "./FotosTuyas";
 import { useSeccion } from "../../lib/useSeccion";
 import { contarTablon } from "../../lib/entradasTablon";
 import { cuentaMarcas } from "../../lib/tiemposReales";
@@ -307,7 +314,7 @@ function FilaEmailEnTandas({ fila, data, cfg, modoPruebas, preguntar, activo = t
 // Multimedia → Vídeo, donde está el «Marcador» de la tele (v115.2).
 // `abrirTiempoReal`: abre la ventana «Tiempo real» (también de la barra).
 export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoReal }) {
-  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum } = data;
+  const { evento, invitados, persistEvento, obtenerFotosFiesta, obtenerOpiniones, elegirAlbum, anotarFotoAlbum, quitarFotoAlbum } = data;
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
 
   // La acreditación (él, v70.8): las llegadas y el marcador grande, que
@@ -379,10 +386,11 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
   const [descargando, setDescargando] = useState(false);
   const descargarFotos = async () => {
     setDescargando(true);
-    const lista = await obtenerFotosFiesta();
+    const todas = await obtenerFotosFiesta();
+    const lista = fotosDeInvitados(todas);
     const { archivos, fallidas } = await bajarFotosFiesta(supabase, lista);
     if (archivos.length) descargarBlob(archivoFotosEvento(evento), new Blob([crearZip(archivos)], { type: "application/zip" }));
-    setFotos(lista);
+    setFotos(todas);
     setDescargando(false);
     preguntar({
       titulo: archivos.length ? "Fotos descargadas" : "No se pudo",
@@ -396,50 +404,93 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
       soloAviso: true,
     });
   };
-  // El álbum (v111). Las fotos arrastradas (o elegidas con «Elegir»), por
-  // el nombre del ZIP; si quedan fuera algunas de las que ya estaban, se
-  // pregunta si salen. Al terminar, cuántas tiene y qué no se reconoció.
+  // El álbum (v111). Las fotos arrastradas (o elegidas con «Elegir»): las
+  // del ZIP, por su nombre; las demás son tuyas (v127) y se pregunta antes
+  // si se añaden y dónde van. Si quedan fuera algunas del ZIP que ya
+  // estaban, se pregunta si salen. Al terminar, cuántas tiene y qué no entró.
   const sinSqlAlbum = !("albumAbierto" in evento);
   const albumAbierto = evento.albumAbierto === true;
   const elegidas = (fotos || []).filter((f) => f.elegida).length;
+  const tuyas = fotosTuyas(fotos);
   const [avance, setAvance] = useState(null);
   const [encima, setEncima] = useState(false);
   const campoArchivos = useRef(null);
+  const subirAlCajon = async (ruta, blob) => {
+    const { error } = await supabase.storage.from(CUBO_FOTOS_FIESTA).upload(ruta, blob, { contentType: "image/jpeg", upsert: true });
+    if (error) throw error;
+  };
+  const borrarDelCajon = (rutas) => supabase.storage.from(CUBO_FOTOS_FIESTA).remove(rutas);
   const llenarAlbum = async (archivos) => {
     if (sinSqlAlbum || avance || !archivos?.length) return;
     const lista = await obtenerFotosFiesta();
-    const { reconocidas, desconocidos } = reconocerArchivosAlbum(lista, archivos);
-    if (!reconocidas.length) {
-      preguntar({ titulo: "No se reconoce ninguna", texto: textoAlbumPreparado({ total: lista.filter((f) => f.elegida).length, fallidas: 0, desconocidos }), soloAviso: true });
+    const { reconocidas, tuyas: nuevas, repetidas, desconocidos } = reconocerArchivosAlbum(lista, archivos);
+    const enAlbum = lista.filter((f) => f.elegida).length;
+    const contar = (titulo, r) => preguntar({ titulo, texto: textoAlbumPreparado({ desconocidos, repetidas, ...r }), soloAviso: true });
+    if (!reconocidas.length && !nuevas.length) {
+      contar("No hay nada que añadir", { total: enAlbum });
       return;
     }
-    const hacer = async (quitarOtras) => {
-      setAvance({ hechas: 0, de: reconocidas.filter((r) => !r.foto.elegida).length });
-      const r = await prepararAlbum({
-        fotos: lista,
-        reconocidas,
-        quitarOtras,
-        subir: async (ruta, blob) => {
-          const { error } = await supabase.storage.from(CUBO_FOTOS_FIESTA).upload(ruta, blob, { contentType: "image/jpeg", upsert: true });
-          if (error) throw error;
-        },
-        elegir: elegirAlbum,
-        borrar: (rutas) => supabase.storage.from(CUBO_FOTOS_FIESTA).remove(rutas),
-        alAvanzar: (hechas, de) => setAvance({ hechas, de }),
-      });
+    if (nuevas.length && lista.length && !("archivo" in lista[0])) {
+      preguntar({ titulo: "Todavía no", texto: "Falta subir el SQL de la versión 127 para añadir fotos tuyas.", soloAviso: true });
+      return;
+    }
+    // `deFamilia`: dónde van las tuyas; null, no se añaden. `quitarOtras`:
+    // si salen las del ZIP que no vienen.
+    const hacer = async (deFamilia, quitarOtras) => {
+      let r = { total: enAlbum };
+      if (deFamilia !== null) {
+        setAvance({ hechas: 0, de: nuevas.length });
+        const t = await anadirTuyas({ archivos: nuevas, deFamilia, subir: subirAlCajon, anotar: anotarFotoAlbum, borrar: borrarDelCajon, alAvanzar: (hechas, de) => setAvance({ hechas, de }) });
+        r = { total: enAlbum + t.anadidas, fallidas: t.fallidas, ilegibles: t.ilegibles };
+      }
+      if (reconocidas.length) {
+        setAvance({ hechas: 0, de: reconocidas.filter((x) => !x.foto.elegida).length });
+        const z = await prepararAlbum({ fotos: lista, reconocidas, quitarOtras, subir: subirAlCajon, elegir: elegirAlbum, borrar: borrarDelCajon, alAvanzar: (hechas, de) => setAvance({ hechas, de }) });
+        r = { ...r, aviso: z.aviso, total: z.aviso ? r.total : z.total, fallidas: (r.fallidas || 0) + z.fallidas };
+      }
       setAvance(null);
       setFotos(await obtenerFotosFiesta());
-      preguntar({ titulo: r.aviso ? "No se pudo" : "Álbum preparado", texto: r.aviso || textoAlbumPreparado({ ...r, desconocidos }), soloAviso: true });
+      if (r.aviso) preguntar({ titulo: "No se pudo", texto: r.aviso, soloAviso: true });
+      else contar(r.total === enAlbum && (r.fallidas || r.ilegibles?.length) ? "No se ha añadido ninguna" : "Álbum preparado", r);
     };
-    const fuera = fueraDelAlbum(lista, reconocidas);
-    if (!fuera.length) return hacer(true);
+    const seguir = (deFamilia) => {
+      if (deFamilia === null && !reconocidas.length) return;
+      const fuera = reconocidas.length ? fueraDelAlbum(lista, reconocidas) : [];
+      if (!fuera.length) {
+        hacer(deFamilia, true);
+        return;
+      }
+      preguntar({
+        titulo: `¿Quitar ${fuera.length === 1 ? "la otra" : `las otras ${fuera.length}`}?`,
+        texto: `${fuera.length === 1 ? "Una foto que ya estaba en el álbum no está" : `${fuera.length} fotos que ya estaban en el álbum no están`} entre estas. «Sí» las quita; «No» las deja y añade estas.`,
+        peligro: false,
+        alConfirmar: () => hacer(deFamilia, true),
+        otra: { rotulo: "No", alConfirmar: () => hacer(deFamilia, false) },
+      });
+    };
+    if (!nuevas.length) {
+      seguir(null);
+      return;
+    }
     preguntar({
-      titulo: `¿Quitar ${fuera.length === 1 ? "la otra" : `las otras ${fuera.length}`}?`,
-      texto: `${fuera.length === 1 ? "Una foto que ya estaba en el álbum no está" : `${fuera.length} fotos que ya estaban en el álbum no están`} entre estas. «Sí» las quita; «No» las deja y añade estas.`,
+      titulo: nuevas.length === 1 ? "¿Añadir 1 foto tuya?" : `¿Añadir ${nuevas.length} fotos tuyas?`,
+      texto: `${nuevas.length === 1 ? "No viene" : "No vienen"} en el ZIP de los invitados. Se ${nuevas.length === 1 ? "añade" : "añaden"} al álbum sin quitar ninguna.${albumAbierto ? "\nEl álbum está abierto: se verán según suban." : ""}`,
       peligro: false,
-      alConfirmar: () => hacer(true),
-      otra: { rotulo: "No", alConfirmar: () => hacer(false) },
+      alCancelar: () => seguir(null),
+      alConfirmar: () =>
+        preguntar({
+          titulo: nuevas.length === 1 ? "¿Es una foto de familia?" : "¿Son fotos de familia?",
+          texto: `«Sí»: arriba, con las de familia. «No»: en «Momentos».${nuevas.length === 1 ? "" : "\nSi tienes de las dos, añádelas en dos veces."}`,
+          peligro: false,
+          alConfirmar: () => seguir(true),
+          otra: { rotulo: "No", alConfirmar: () => seguir(false) },
+        }),
     });
+  };
+  const eliminarTuya = async (foto) => {
+    const { aviso } = await quitarTuya({ foto, quitar: quitarFotoAlbum, borrar: borrarDelCajon });
+    if (aviso) preguntar({ titulo: "No se pudo", texto: aviso, soloAviso: true });
+    else setFotos((antes) => (antes || []).filter((f) => f.id !== foto.id));
   };
   const soltarEnAlbum = (e) => {
     e.preventDefault();
@@ -568,8 +619,8 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
         {fotos?.length > 0 && (
           <>
             <Separador fila={10} />
-            <CeldaTexto fila={11} Icono={Download} titulo={<b>{cuentaFotosFiesta(fotos).titulo}</b>}>
-              {cuentaFotosFiesta(fotos).detalle}
+            <CeldaTexto fila={11} Icono={Download} titulo={<b>{cuentaFotosFiesta(fotosDeInvitados(fotos)).titulo}</b>}>
+              {cuentaFotosFiesta(fotosDeInvitados(fotos)).detalle}
             </CeldaTexto>
             <Boton onClick={descargarFotos} disabled={descargando} className={CELDA_BOTON} style={{ gridRow: 11 }}>
               {descargando ? "Preparando…" : "Descargar"}
@@ -590,7 +641,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
               onDragLeave={() => setEncima(false)}
               onDrop={soltarEnAlbum}
             >
-              {sinSqlAlbum ? "Falta subir el SQL de la versión 111." : "Arrastra aquí las del ZIP que quieras en el álbum."}
+              {sinSqlAlbum ? "Falta subir el SQL de la versión 111." : "Arrastra aquí las del ZIP que quieras en el álbum, o fotos tuyas."}
             </CeldaTexto>
             <Boton
               onClick={() => campoArchivos.current?.click()}
@@ -605,7 +656,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
             <input
               ref={campoArchivos}
               type="file"
-              accept="image/jpeg"
+              accept="image/*"
               multiple
               hidden
               data-campo-album
@@ -615,14 +666,19 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
                 llenarAlbum(elegidos);
               }}
             />
+            {tuyas.length > 0 && (
+              <div style={{ gridRow: 14, gridColumn: "1 / -1" }}>
+                <FotosTuyas fotos={tuyas} onQuitar={eliminarTuya} />
+              </div>
+            )}
             {!sinSqlAlbum && (
-              <FilaAbrirCerrar fila={14} abierta={albumAbierto} Icono={Images} IconoCerrada={Images} rotulo="Álbum" estados={["abierto", "cerrado"]} onAlternar={alternarAlbum}>
+              <FilaAbrirCerrar fila={tuyas.length ? 15 : 14} abierta={albumAbierto} Icono={Images} IconoCerrada={Images} rotulo="Álbum" estados={["abierto", "cerrado"]} onAlternar={alternarAlbum}>
                 {albumAbierto ? "Dejar de permitir verlo en el tablón." : "Permitir verlo en el tablón a quien tiene email."}
               </FilaAbrirCerrar>
             )}
             {!sinSqlAlbum && (
               <FilaEmailEnTandas
-                fila={15}
+                fila={tuyas.length ? 16 : 15}
                 data={data}
                 modoPruebas={modoPruebas}
                 preguntar={preguntar}

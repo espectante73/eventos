@@ -58,8 +58,9 @@ export function SeccionPlegable({
   // plegado que esconde algo que hay que ver va en una franja de otro tono
   // —el tono dice que ahí hay algo oculto—, con el rótulo dentro y, del lado
   // del pulgar, «Mostrar» u «Ocultar» y su flecha. Para fondo oscuro (el
-  // verde del tablón); sobre uno claro, su tono está por decidir con él.
+  // verde del tablón); sobre uno claro, con `clara` (el tono de v106.1).
   franja = false,
+  clara = false,
 }) {
   const [abiertaPropia, setAbiertaPropia] = useState(abiertaPorDefecto);
   const controlada = abiertaControlada !== undefined;
@@ -70,6 +71,7 @@ export function SeccionPlegable({
     return (
       <div>
         <Franja
+          clara={clara}
           rotulo={titulo}
           accion={
             <>

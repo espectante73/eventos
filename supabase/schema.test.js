@@ -272,6 +272,15 @@ describe("las fotos de la fiesta", () => {
     expect(sql).toMatch(/fotos_fiesta_sube[\s\S]{0,240}public\.es_anfitrion\(\) and \(storage\.foldername\(name\)\)\[1\] = 'album'/);
     expect(cuerpoDe("anfitrion_elegir_album")).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) FROM PUBLIC, anon;");
+    // Las que añade el anfitrión (v127): elegir las del ZIP no las toca, y
+    // solo se borran las suyas, nunca la de un invitado.
+    expect(cuerpoDe("anfitrion_elegir_album")).toContain('where f."archivo" is null and');
+    for (const f of ["anfitrion_anadir_foto_album", "anfitrion_quitar_foto_album"])
+      expect(cuerpoDe(f)).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
+    expect(cuerpoDe("anfitrion_anadir_foto_album")).toContain("from storage.objects o where o.bucket_id = 'fotos-fiesta' and o.name = v_ruta");
+    expect(cuerpoDe("anfitrion_quitar_foto_album")).toContain('where f.id = p_id and f."archivo" is not null;');
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_anadir_foto_album(uuid, uuid, text, boolean) FROM PUBLIC, anon;");
+    expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_quitar_foto_album(uuid, uuid) FROM PUBLIC, anon;");
   });
 
   // v111.1 el del álbum; v124 también el de opinión y fotos: una sola pieza
@@ -1375,7 +1384,7 @@ describe("el aviso de pago", () => {
 describe("la foto de familia", () => {
   const f = cuerpoDe("tablon_marcar_foto_familia");
   it("una columna sin «not null», y el tablón dice cuál, si viene en familia y quién la marcó", () => {
-    expect(sql).toContain('"deFamilia" boolean DEFAULT false\n);');
+    expect(sql).toContain('"deFamilia" boolean DEFAULT false,\n');
     const fotos = cuerpoDe("tablon_fotos");
     expect(fotos).toContain("'deFamilia', coalesce(f.\"deFamilia\", false)");
     expect(fotos).toContain("'enFamilia'");
