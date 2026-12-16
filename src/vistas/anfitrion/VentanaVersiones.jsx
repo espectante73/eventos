@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "128.1",
+    cambios: [
+      "Al pulsar «Enviar» en el email de opinión y fotos (o en el del álbum), los emails salen de uno en uno y con una pausa: como mucho 4 por segundo. El servicio de correo admite 10, y hasta ahora el ritmo lo ponía la conexión. La tanda automática ya iba despacio desde la versión 127.2.",
+    ],
+  },
+  {
     version: "128",
     cambios: [
       "El álbum admite vídeos tuyos, en MP4 y de menos de 12 MB. Se añaden como las fotos, en «Elegidas», y salen arriba del todo, en «Vídeos», con su portada. Al tocar uno, empieza; no se baja nada hasta entonces, para no gastar los datos de quien solo mira las fotos (con el SQL de esta versión).",

@@ -542,8 +542,12 @@ describe("el email del álbum", () => {
   it("sale la tanda de hoy; en Modo Pruebas, uno solo", async () => {
     const tanda = ["a", "b", "c"].map((x) => ({ email: `${x}@x.es` }));
     const enviar = vi.fn(async (d) => d.email !== "b@x.es");
-    const r = await enviarEmailsAlbum({ tanda, enviar });
+    // Con una pausa entre uno y otro: el servicio admite 10 por segundo.
+    const pausas = [];
+    const r = await enviarEmailsAlbum({ tanda, enviar, pausar: async (ms) => pausas.push(ms) });
     expect(enviar).toHaveBeenCalledTimes(3);
+    expect(pausas).toHaveLength(2);
+    expect(1000 / pausas[0]).toBeLessThan(10);
     expect(r).toEqual({ enviados: ["a@x.es", "c@x.es"], fallidos: 1 });
     const prueba = await enviarEmailsAlbum({ tanda, enviar: async () => true, modoPruebas: true });
     expect(prueba.enviados).toHaveLength(1);

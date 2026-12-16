@@ -127,11 +127,18 @@ export function textoProgramados(cola, ahora = new Date()) {
 // Envía la tanda de hoy; en Modo Pruebas, uno solo (va a él).
 // enviar(destinatario) devuelve si salió. Devuelve { enviados: [emails],
 // fallidos }.
-export async function enviarTanda({ tanda, enviar, modoPruebas = false, alAvanzar }) {
+//
+// Van de uno en uno y con una pausa (v128.1, él: «¿si envía más de 10 se
+// bloquea?»): el servicio de correo admite 10 por segundo, y sin ella el
+// ritmo lo ponía la conexión. Con esta, como mucho 4 por segundo.
+export const PAUSA_ENTRE_EMAILS = 250;
+const pausaReal = (ms) => new Promise((r) => setTimeout(r, ms));
+export async function enviarTanda({ tanda, enviar, modoPruebas = false, alAvanzar, pausar = pausaReal }) {
   const estos = modoPruebas ? tanda.slice(0, 1) : tanda;
   const enviados = [];
   let fallidos = 0;
-  for (const d of estos) {
+  for (const [i, d] of estos.entries()) {
+    if (i) await pausar(PAUSA_ENTRE_EMAILS);
     if (await enviar(d)) enviados.push(d.email);
     else fallidos++;
     alAvanzar?.(enviados.length + fallidos, estos.length);
