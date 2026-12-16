@@ -238,7 +238,7 @@ it("el álbum: cuántas elegidas; «Abrir» pregunta antes y «Cerrar» cierra s
   abierto.desmontar();
 });
 
-it("arrastrar: un vídeo no entra; si dejan fuera alguna de antes, pregunta", async () => {
+it("arrastrar: un vídeo que no es MP4 no entra; si dejan fuera alguna de antes, pregunta", async () => {
   const elegidas = [];
   const data = { evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: () => Promise.resolve([FOTO_ZIP, { ...FOTO_ZIP, id: "2", quien: "Abreu, Luis", ruta: "fiesta/2.jpg", elegida: false }]), elegirAlbum: async (ids) => elegidas.push(ids) };
   const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
@@ -247,7 +247,7 @@ it("arrastrar: un vídeo no entra; si dejan fuera alguna de antes, pregunta", as
   await soltar(zona, ["baile.mov"]);
   await act(async () => {});
   expect(document.body.textContent).toContain("No hay nada que añadir");
-  expect(document.body.textContent).toContain("1 no es una foto y no se ha añadido: baile.mov");
+  expect(document.body.textContent).toContain("1 no es una foto ni un vídeo MP4 y no se ha añadido: baile.mov");
   vista.pulsar(boton("Entendido"));
 
   // Sin el SQL de la v127 (la lista no trae «archivo»), una tuya lo dice.
@@ -279,6 +279,28 @@ it("arrastrar las tuyas: pregunta si se añaden y si son de familia; las de ante
   vista.pulsar(boton("Sí"));
   expect(document.body.textContent).toContain("¿Son fotos de familia?");
   expect(document.body.textContent).not.toContain("¿Quitar");
+  vista.desmontar();
+});
+
+it("arrastrar vídeos tuyos: solo una pregunta, y con fotos, la de familia es por ellas", async () => {
+  const vista = montar(<VentanaDiaEvento data={{ evento: { albumAbierto: false }, persistEvento: () => {}, obtenerFotosFiesta: async () => [DE_INVITADO, { ...TUYA, id: "v", ruta: "album/v.mp4", archivo: "Cena.mp4|0" }], elegirAlbum: async () => 1 }} onCerrar={() => {}} />);
+  await act(async () => {});
+  const zona = document.body.querySelector("[data-soltar-album]");
+  await soltar(zona, ["Baile.mp4"]);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("¿Añadir 1 vídeo tuyo?");
+  expect(document.body.textContent).toContain("El vídeo va arriba del todo, en «Vídeos».");
+  vista.pulsar(boton("No"));
+  await soltar(zona, ["Baile.mp4", "IMG_2.jpg"]);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("¿Añadir 1 foto y 1 vídeo tuyos?");
+  vista.pulsar(boton("Sí"));
+  expect(document.body.textContent).toContain("¿Es una foto de familia?");
+  vista.pulsar(boton("Cancelar") || document.body.querySelectorAll('[aria-label="Cerrar"]')[1]);
+  // El que ya está, no se repite; y al abrir el álbum se cuenta aparte.
+  await soltar(zona, ["Cena.mp4"]);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("El álbum tiene 1 foto y 1 vídeo.");
   vista.desmontar();
 });
 

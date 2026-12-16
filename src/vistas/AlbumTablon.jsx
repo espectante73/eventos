@@ -3,7 +3,7 @@
 // Solo lo ve quien tiene email y entra con su enlace personal, con el
 // álbum abierto (lib/albumFiesta.js lo pide a la base). La tarjeta, arriba
 // del tablón, con cuatro fotos y «Ver álbum». El álbum, a pantalla entera:
-// arriba las fotos de familia (dos por fila, o tres en pantalla ancha; enteras) y debajo los momentos
+// primero los vídeos, si hay (v128); después las fotos de familia (dos por fila, o tres en pantalla ancha; enteras) y debajo los momentos
 // (tres por fila, cuadrados). Tocar una la abre en
 // grande en la MISMA ventana: «12 de 52», flechas sobre la foto (o
 // deslizar el dedo, o las flechas del teclado) y «Descargar» del lado del
@@ -16,35 +16,46 @@
 // v127.3: el anfitrión lo revisa antes de abrirlo en esta MISMA ventana
 // (anfitrion/VentanaRevisarAlbum.jsx), con `edicion`: en cada foto grande,
 // quitarla o cambiarla de apartado. v127.4: y debajo, «Sin elegir», las de
-// los invitados que no están en el álbum; en grande, «Al álbum».
+// los invitados que no están en el álbum; en grande, «Al álbum». Los
+// invitados no ven nada de eso: `edicion` solo la pasa la del anfitrión.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Images, ImagePlus, Download, ChevronLeft, ChevronRight } from "lucide-react";
+import { Images, ImagePlus, Download, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { C, OP, T, DEDO, conAlfa } from "../theme";
 import { ModalFlotante } from "../components/VentanaFlotante";
 import { Boton, EnlaceTexto } from "../components/Boton";
 import { usePreguntaSeguridad, BotonQuitar } from "../components/PreguntaSeguridad";
 import { realmDe } from "../lib/realm";
-import { archivoFotoAlbum, guardarFotoAlbum } from "../lib/albumFiesta";
+import { archivoFotoAlbum, guardarFotoAlbum, cuentaAlbum } from "../lib/albumFiesta";
 
 const estiloAyuda = { color: C.charcoal, opacity: OP.secundario };
 const estiloRotulo = { color: C.gold, fontFamily: "'IBM Plex Mono', monospace", letterSpacing: "0.08em" };
 // En cuadrado, a una vertical se le corta más por abajo que por arriba: ahí
 // están las caras.
 const RECORTE = { objectFit: "cover", objectPosition: "50% 25%" };
-const cuantas = (n) => `${n} ${n === 1 ? "foto" : "fotos"}`;
+const cuantas = (fotos) => {
+  const videos = fotos.filter((f) => f.video).length;
+  return cuentaAlbum(fotos.length - videos, videos);
+};
 
 // Una foto de la cuadrícula: un botón sin relieve (es la foto la que se
 // toca). Sin `mini` (se está preparando), su hueco, para que no se muevan.
 function Miniatura({ foto, numero, onAbrir, onCargar, className = "w-full", style }) {
   return (
-    <button type="button" onClick={onAbrir} aria-label={`Ver la foto ${numero}`} data-foto-album={foto.id} disabled={!foto.mini} className={`block overflow-hidden ${className}`} style={{ aspectRatio: "1", background: C.paperDark, ...style }}>
+    <button type="button" onClick={onAbrir} aria-label={`Ver ${foto.video ? "el vídeo" : "la foto"} ${numero}`} data-foto-album={foto.id} disabled={!foto.mini} className={`block relative overflow-hidden ${className}`} style={{ aspectRatio: "1", background: C.paperDark, ...style }}>
       {foto.mini && <img src={foto.mini} alt="" loading="lazy" onLoad={onCargar} className="block w-full h-full" style={RECORTE} />}
+      {foto.video && (
+        <span className="absolute inset-0 flex items-center justify-center" aria-hidden>
+          <span className="flex items-center justify-center rounded-full" style={{ width: DEDO, height: DEDO, background: conAlfa(C.charcoal, 0.55), color: C.blanco }}>
+            <Play size={22} fill="currentColor" style={{ marginLeft: 3 }} />
+          </span>
+        </span>
+      )}
     </button>
   );
 }
 
 export function TarjetaAlbum({ album, onAbrir }) {
-  const muestra = album.fotos.slice(0, 4);
+  const muestra = album.fotos.filter((f) => !f.video).slice(0, 4);
   return (
     <div className="rounded-lg px-5 py-4 mb-6 flex items-start gap-3" data-tarjeta-album style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
       <Images size={28} className="mt-1" style={{ flexShrink: 0, color: C.gold }} aria-hidden />
@@ -52,7 +63,7 @@ export function TarjetaAlbum({ album, onAbrir }) {
         <div className="text-xs uppercase" style={{ fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 1 }}>
           Álbum del evento
         </div>
-        <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: T.destacado }}>{cuantas(album.fotos.length)} de la fiesta</div>
+        <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: T.destacado }}>{cuantas(album.fotos)} de la fiesta</div>
         <div className="grid grid-cols-4 gap-0.5 mt-2 rounded overflow-hidden" aria-hidden>
           {muestra.map((f) => (
             <img key={f.id} src={f.mini} alt="" className="block w-full" style={{ ...RECORTE, aspectRatio: "1", background: C.paperDark }} />
@@ -73,10 +84,10 @@ export function TarjetaAlbum({ album, onAbrir }) {
 // reparte el ancho según la forma de cada foto: quedan igual de altas sin
 // recortar ninguna. La forma se sabe al cargar cada una; se guarda
 // en `formas` para que, al volver de verla en grande, nada se mueva.
-function FilasEnteras({ fotos, desde, onAbrir, formas, onForma }) {
+function FilasEnteras({ fotos, desde, onAbrir, formas, onForma, enAncha = 3 }) {
   const forma = (f) => formas[f.id] || 1;
   // En un ordenador, dos verticales llenarían la pantalla.
-  const porFila = window.innerWidth >= 700 ? 3 : 2;
+  const porFila = window.innerWidth >= 700 ? enAncha : 2;
   return (
     <div className="flex flex-col gap-2">
       {fotos.map((primera, k) => {
@@ -135,6 +146,17 @@ function Apartado({ titulo, fotos, desde, enteras, onAbrir, ayuda, ...resto }) {
   );
 }
 
+// Un vídeo en grande, con los mandos del propio navegador. No se baja nada
+// hasta darle a ▶ (preload "none"): la portada es la foto mediana. Si se
+// tocó en la cuadrícula, ese toque ya era para verlo: empieza solo.
+function VideoGrande({ foto, empezar }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    if (empezar) ref.current?.play?.()?.catch?.(() => {});
+  }, [empezar]);
+  return <video ref={ref} src={foto.original} poster={foto.medio} controls playsInline preload="none" className="flex-1 min-h-0 w-full" style={{ objectFit: "contain" }} />;
+}
+
 // La flecha sobre la foto, a cada lado (no se invierte con la mano: es ir
 // atrás y adelante).
 function Flecha({ lado, onClick, disabled, children, etiqueta }) {
@@ -156,10 +178,11 @@ function Flecha({ lado, onClick, disabled, children, etiqueta }) {
 // botonQuitar(foto) → { borrar, titulo, pregunta }, sinElegir, ayudaSinElegir,
 // elegir(foto) }; quitar, mover y elegir devuelven { aviso }.
 export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
-  const familia = album.fotos.filter((f) => f.deFamilia);
-  const momentos = album.fotos.filter((f) => !f.deFamilia);
-  // El orden de «12 de 52»: el de la cuadrícula, familia primero.
-  const todas = [...familia, ...momentos];
+  const videos = album.fotos.filter((f) => f.video);
+  const familia = album.fotos.filter((f) => f.deFamilia && !f.video);
+  const momentos = album.fotos.filter((f) => !f.deFamilia && !f.video);
+  // El orden de «12 de 52»: el de la cuadrícula.
+  const todas = [...videos, ...familia, ...momentos];
   const [abierta, setAbierta] = useState(null);
   // En grande se va por el orden que había al abrirla: si al revisar se
   // cambia una de apartado, se sigue por donde se iba. Las quitadas, fuera.
@@ -171,6 +194,8 @@ export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
   const porId = new Map((enSinElegir ? sinElegir : todas).map((f) => [f.id, f]));
   const enGrande = orden.map((id) => porId.get(id)).filter(Boolean);
   const actual = abierta === null ? -1 : Math.min(abierta, enGrande.length - 1);
+  // Recién tocada en la cuadrícula: si es un vídeo, empieza.
+  const [tocada, setTocada] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [bajando, setBajando] = useState(false);
   const { preguntar, ventanaPregunta } = usePreguntaSeguridad();
@@ -185,6 +210,7 @@ export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
   const abrirDe = (fotos, deSinElegir) => (i) => {
     posicion.current = cajaRef.current?.parentElement?.scrollTop || 0;
     setEnSinElegir(deSinElegir);
+    setTocada(true);
     setOrden(fotos.map((f) => f.id));
     setAbierta(i);
   };
@@ -194,11 +220,17 @@ export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
   }, [actual]);
 
   const cuantasGrande = enGrande.length;
-  const ir = (paso) => setAbierta(Math.min(cuantasGrande - 1, Math.max(0, actual + paso)));
+  const ir = (paso) => {
+    setTocada(false);
+    setAbierta(Math.min(cuantasGrande - 1, Math.max(0, actual + paso)));
+  };
   useEffect(() => {
     if (actual < 0) return undefined;
     const { win } = realmDe(cajaRef.current);
     const tecla = (e) => {
+      // En un vídeo, las flechas son suyas: adelantan y atrasan.
+      if (e.target?.tagName === "VIDEO") return;
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") setTocada(false);
       if (e.key === "ArrowLeft") setAbierta(Math.max(0, actual - 1));
       if (e.key === "ArrowRight") setAbierta(Math.min(cuantasGrande - 1, actual + 1));
     };
@@ -216,10 +248,10 @@ export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
   const descargar = async () => {
     const foto = enGrande[actual];
     setBajando(true);
-    const r = await guardarFotoAlbum(foto.original || foto.medio, archivoFotoAlbum(evento, actual + 1));
+    const r = await guardarFotoAlbum(foto.original || foto.medio, archivoFotoAlbum(evento, actual + 1, foto.video));
     setBajando(false);
     if (r.aviso) preguntar({ titulo: "No se pudo", texto: r.aviso, soloAviso: true });
-    else if (r.enDescargas) preguntar({ titulo: "Foto descargada", texto: `${archivoFotoAlbum(evento, actual + 1)}\nLa tienes en tu carpeta de Descargas.`, soloAviso: true });
+    else if (r.enDescargas) preguntar({ titulo: foto.video ? "Vídeo descargado" : "Foto descargada", texto: `${archivoFotoAlbum(evento, actual + 1, foto.video)}\n${foto.video ? "Lo" : "La"} tienes en tu carpeta de Descargas.`, soloAviso: true });
   };
 
   if (actual >= 0) {
@@ -232,7 +264,8 @@ export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
           className="flex-1 min-h-0 relative flex"
           style={{ background: C.charcoal }}
           onTouchStart={(e) => {
-            toque.current = e.touches[0].clientX;
+            // Sobre un vídeo el dedo mueve su barra, no pasa de foto.
+            toque.current = e.target?.tagName === "VIDEO" ? null : e.touches[0].clientX;
           }}
           onTouchEnd={(e) => {
             const dx = e.changedTouches[0].clientX - (toque.current ?? e.changedTouches[0].clientX);
@@ -240,7 +273,8 @@ export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
             toque.current = null;
           }}
         >
-          {foto.medio && <img key={foto.id} src={foto.medio} alt={`Foto ${actual + 1} de ${cuantasGrande}`} className="flex-1 min-h-0 w-full" style={{ objectFit: "contain" }} />}
+          {foto.video && <VideoGrande key={foto.id} foto={foto} empezar={tocada} />}
+          {foto.medio && !foto.video && <img key={foto.id} src={foto.medio} alt={`Foto ${actual + 1} de ${cuantasGrande}`} className="flex-1 min-h-0 w-full" style={{ objectFit: "contain" }} />}
           <Flecha lado="left" etiqueta="Anterior" onClick={() => ir(-1)} disabled={actual === 0}>
             <ChevronLeft size={26} aria-hidden />
           </Flecha>
@@ -260,9 +294,11 @@ export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
               <div className="mr-auto zurdo:mr-0 zurdo:ml-auto px-2">
                 <BotonQuitar key={foto.id} {...edicion.botonQuitar(foto)} disabled={guardando} onClick={() => editar(() => edicion.quitar(foto))} />
               </div>
-              <Boton onClick={() => editar(() => edicion.mover(foto, !foto.deFamilia))} disabled={guardando} data-mover-foto style={{ minHeight: DEDO }}>
-                {foto.deFamilia ? "A Momentos" : "A Familia"}
-              </Boton>
+              {!foto.video && (
+                <Boton onClick={() => editar(() => edicion.mover(foto, !foto.deFamilia))} disabled={guardando} data-mover-foto style={{ minHeight: DEDO }}>
+                  {foto.deFamilia ? "A Momentos" : "A Familia"}
+                </Boton>
+              )}
             </>
           )}
           {!enSinElegir && (
@@ -280,7 +316,7 @@ export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
     <ModalFlotante titulo="Álbum del evento" iconoTitulo={Images} llena sinMargen onCerrar={onCerrar}>
       <div ref={cajaRef} className="w-full max-w-2xl mx-auto px-3 pb-6" data-album>
         <p className="text-sm mt-3" style={estiloAyuda}>
-          {cuantas(todas.length)} · {edicion?.ayuda || "toca una para verla en grande."}
+          {cuantas(todas)} · {edicion?.ayuda || "toca una para verla en grande."}
         </p>
         {/* Quedan al final, bajo todo el álbum: se va de un toque. */}
         {todas.length > 0 && sinElegir.length > 0 && (
@@ -288,10 +324,17 @@ export function VentanaAlbum({ album, evento, onCerrar, edicion = null }) {
             Ir a «Sin elegir» · {sinElegir.length}
           </EnlaceTexto>
         )}
-        <Apartado titulo="Fotos de familia" fotos={familia} desde={0} enteras={{ formas, onForma }} onAbrir={abrir} />
-        <Apartado titulo="Momentos" fotos={momentos} desde={familia.length} onAbrir={abrir} />
-        {/* Fuera del álbum: la raya separa lo que se verá de lo que no. */}
-        <Apartado titulo="Sin elegir" fotos={sinElegir} desde={0} onAbrir={abrirDe(sinElegir, true)} ayuda={edicion?.ayudaSinElegir} className="mt-6" style={{ borderTop: `2px solid ${C.gold}` }} />
+        <Apartado titulo="Vídeos" fotos={videos} desde={0} enteras={{ formas, onForma, enAncha: 2 }} onAbrir={abrir} />
+        <Apartado titulo="Fotos de familia" fotos={familia} desde={videos.length} enteras={{ formas, onForma }} onAbrir={abrir} />
+        <Apartado titulo="Momentos" fotos={momentos} desde={videos.length + familia.length} onAbrir={abrir} />
+        {/* Fuera del álbum: la raya separa lo que se verá de lo que no, y se
+            dice (v128, él: «¿ellos lo verán también?»). */}
+        {sinElegir.length > 0 && todas.length > 0 && (
+          <p className="text-sm text-center mt-6" style={estiloAyuda} data-fin-album>
+            Hasta aquí, lo que verán los invitados.
+          </p>
+        )}
+        <Apartado titulo="Sin elegir" fotos={sinElegir} desde={0} onAbrir={abrirDe(sinElegir, true)} ayuda={edicion?.ayudaSinElegir} className="mt-2" style={{ borderTop: `2px solid ${C.gold}` }} />
       </div>
     </ModalFlotante>
   );

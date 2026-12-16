@@ -80,6 +80,34 @@ it("las de familia, enteras: la fila se reparte según la forma de cada una, y s
   window.innerWidth = ancho;
 });
 
+// v128: los vídeos, arriba; no se baja nada hasta darle a ▶.
+it("los vídeos, primero y con su apartado; al tocarlo empieza, con las flechas no", () => {
+  const empezados = [];
+  const play = window.HTMLMediaElement.prototype.play;
+  window.HTMLMediaElement.prototype.play = function () {
+    empezados.push(this.getAttribute("src"));
+    return Promise.reject(new Error("bloqueado"));
+  };
+  const album = { fotos: [{ id: "a", deFamilia: true, mini: "a", medio: "A", original: "AA" }, { id: "v", deFamilia: false, video: true, mini: "v", medio: "V", original: "v.mp4" }, { id: "w", deFamilia: false, video: true, mini: "w", medio: "W", original: "w.mp4" }] };
+  const tarjeta = montar(<TarjetaAlbum album={album} onAbrir={() => {}} />);
+  expect(document.body.textContent).toContain("1 foto y 2 vídeos de la fiesta");
+  tarjeta.desmontar();
+  const vista = montar(<VentanaAlbum album={album} evento={{}} onCerrar={() => {}} />);
+  expect([...document.body.querySelectorAll("[data-apartado-album]")].map((a) => a.dataset.apartadoAlbum)).toEqual(["Vídeos", "Fotos de familia"]);
+  expect(document.body.querySelector("video")).toBeNull();
+  vista.pulsar(document.body.querySelector('[aria-label="Ver el vídeo 1"]'));
+  const video = () => document.body.querySelector("video");
+  expect([video().getAttribute("src"), video().getAttribute("poster"), video().getAttribute("preload"), video().controls]).toEqual(["v.mp4", "V", "none", true]);
+  expect(empezados).toEqual(["v.mp4"]);
+  vista.pulsar(document.body.querySelector('[aria-label="Siguiente"]'));
+  expect(video().getAttribute("src")).toBe("w.mp4");
+  expect(empezados).toHaveLength(1);
+  vista.pulsar(document.body.querySelector('[aria-label="Siguiente"]'));
+  expect(video()).toBeNull();
+  vista.desmontar();
+  window.HTMLMediaElement.prototype.play = play;
+});
+
 it("un invitado no puede quitar ni mover nada", () => {
   const vista = montar(<VentanaAlbum album={ALBUM} evento={{}} onCerrar={() => {}} />);
   vista.pulsar(document.body.querySelector('[data-foto-album="f1"]'));

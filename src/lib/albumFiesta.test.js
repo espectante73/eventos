@@ -21,6 +21,10 @@ import {
   albumDeRevision,
   elegirUna,
   prepararCopias,
+  cajonAlbum,
+  cuentaAlbum,
+  esVideo,
+  LIMITE_VIDEO,
   destinatariosAlbum,
   pendientesAlbum,
   cupoDeHoy,
@@ -141,14 +145,14 @@ describe("las tuyas: las que añade el anfitrión", () => {
     expect(m.hecho.subidas.slice(0, 3)).toEqual([["album/n1-original.jpg", 2560], ["album/n1-medio.jpg", 1600], ["album/n1-mini.jpg", 640]]);
     expect(m.hecho.anotadas).toEqual([{ id: "n1", archivo: "IMG_9.jpg|1", deFamilia: true }, { id: "n2", archivo: "IMG_10.jpg|2", deFamilia: true }]);
     expect(m.hecho.avance).toEqual(["1 de 2", "2 de 2"]);
-    expect(r).toEqual({ anadidas: 2, fallidas: 0, ilegibles: [] });
+    expect(r).toMatchObject({ anadidas: 2, fallidas: 0, ilegibles: [] });
   });
 
   it("si una copia no sube o la base no la apunta, se borra lo suyo y sigue con las demás", async () => {
     const tres = [{ name: "1.jpg", size: 1 }, { name: "2.jpg", size: 2 }, { name: "3.jpg", size: 3 }];
     const m = montar({ fallaSubir: "album/n1-medio", noAnota: "2.jpg|2" });
     const r = await anadirTuyas({ archivos: tres, deFamilia: false, ...m });
-    expect(r).toEqual({ anadidas: 1, fallidas: 2, ilegibles: [] });
+    expect(r).toMatchObject({ anadidas: 1, fallidas: 2, ilegibles: [] });
     expect(m.hecho.anotadas.map((a) => a.archivo)).toEqual(["2.jpg|2", "3.jpg|3"]);
     expect(m.hecho.borradas).toEqual(["n1", "n2"].flatMap((id) => [rutaOriginal(id), rutaMedio(id), rutaMini(id)]));
   });
@@ -161,15 +165,76 @@ describe("las tuyas: las que añade el anfitrión", () => {
 
   it("una subida que se corta se intenta otra vez", async () => {
     const m = montar({ corta: 2 });
-    expect(await anadirTuyas({ archivos: [{ name: "1.jpg", size: 1 }], deFamilia: false, ...m })).toEqual({ anadidas: 1, fallidas: 0, ilegibles: [] });
+    expect(await anadirTuyas({ archivos: [{ name: "1.jpg", size: 1 }], deFamilia: false, ...m })).toMatchObject({ anadidas: 1, fallidas: 0, ilegibles: [] });
     expect(m.hecho.subidas.length).toBe(3);
   });
 
   it("la que este navegador no abre se cuenta por su nombre y no sube nada", async () => {
     const m = montar({ noAbre: "IMG_2.HEIC" });
     const r = await anadirTuyas({ archivos: [{ name: "IMG_2.HEIC", size: 1 }], deFamilia: false, ...m });
-    expect(r).toEqual({ anadidas: 0, fallidas: 0, ilegibles: ["IMG_2.HEIC"] });
+    expect(r).toMatchObject({ anadidas: 0, fallidas: 0, ilegibles: ["IMG_2.HEIC"] });
     expect(m.hecho.subidas).toEqual([]);
+  });
+
+  // v128 (él): «dos vídeos de 30 segundos».
+  it("un vídeo: va entero, con su portada en las copias pequeñas, y nunca es de familia", async () => {
+    const m = montar();
+    const baile = { name: "Baile.mp4", type: "video/mp4", size: 9 };
+    const r = await anadirTuyas({ archivos: [baile, { name: "1.jpg", size: 1 }], deFamilia: true, fotograma: async (v) => ({ name: `portada de ${v.name}` }), ...m });
+    expect(m.hecho.subidas.slice(3).map(([ruta]) => ruta)).toEqual(["album/n2.mp4", rutaMedio("n2"), rutaMini("n2")]);
+    expect(m.hecho.de.slice(3)).toEqual(["portada de Baile.mp4", 1600]);
+    expect(m.hecho.anotadas[1]).toEqual({ id: "n2", archivo: "Baile.mp4|9", deFamilia: false });
+    expect(r).toEqual({ anadidas: 2, videos: 1, fallidas: 0, ilegibles: [], sinCajon: false });
+  });
+
+  it("un vídeo sin el SQL de la v128: se borra lo subido y se sabe por qué", async () => {
+    const m = montar();
+    const subir = async (ruta) => {
+      if (ruta.endsWith(".mp4")) throw new Error("Bucket not found");
+    };
+    const r = await anadirTuyas({ archivos: [{ name: "Baile.mp4", size: 9 }], deFamilia: false, fotograma: async () => ({}), ...m, subir });
+    expect(r).toMatchObject({ anadidas: 0, fallidas: 1, sinCajon: true });
+    expect(m.hecho.borradas).toContain("album/n1.mp4");
+    expect(textoAlbumPreparado({ total: 3, ...r })).toBe("El álbum tiene 3 fotos.\nFalta subir el SQL de la versión 128 para añadir vídeos.");
+  });
+
+  it("reconoce los MP4; los que pesan demasiado y los demás formatos, aparte", () => {
+    const video = (name, size = 9) => ({ name, size, type: "video/mp4" });
+    const r = reconocerArchivosAlbum([...FOTOS, { ...suya, archivo: "Cena.mp4|9" }], [video("Baile.mp4"), video("Cena.mp4"), video("Largo.mp4", LIMITE_VIDEO + 1), { name: "x.mov", size: 1, type: "video/quicktime" }]);
+    expect(r.tuyas.map((a) => a.name)).toEqual(["Baile.mp4"]);
+    expect([r.repetidas, r.grandes, r.desconocidos]).toEqual([1, ["Largo.mp4"], ["x.mov"]]);
+    expect(textoAlbumPreparado({ total: 79, videos: 2, grandes: r.grandes })).toBe("El álbum tiene 77 fotos y 2 vídeos.\n1 vídeo pesa más de 12 MB: Largo.mp4. Hay que encogerlo antes.");
+    expect([cuentaAlbum(0), cuentaAlbum(1), cuentaAlbum(0, 1)]).toEqual(["0 fotos", "1 foto", "1 vídeo"]);
+  });
+
+  it("los vídeos, en su cajón: subir, enlaces y borrar van cada uno al suyo", async () => {
+    const llamadas = [];
+    const supabase = {
+      storage: {
+        from: (cubo) => ({
+          upload: async (ruta, _, o) => (llamadas.push([cubo, ruta, o.contentType]), {}),
+          remove: async (rutas) => (llamadas.push([cubo, ...rutas]), {}),
+          createSignedUrls: async (rutas) => (cubo === "roto" ? {} : { data: rutas.map((path) => ({ path, signedUrl: `${cubo}:${path}` })) }),
+        }),
+      },
+    };
+    const c = cajonAlbum(supabase);
+    await c.subir("album/v.mp4", {});
+    await c.subir(rutaMini("v"), {});
+    await c.borrar(["album/v.mp4", rutaMini("v")]);
+    expect(llamadas).toEqual([["videos-fiesta", "album/v.mp4", "video/mp4"], ["fotos-fiesta", rutaMini("v"), "image/jpeg"], ["fotos-fiesta", rutaMini("v")], ["videos-fiesta", "album/v.mp4"]]);
+    expect(await c.enlaces(["album/v.mp4", rutaMini("v")], 60)).toEqual({ "album/v.mp4": "videos-fiesta:album/v.mp4", [rutaMini("v")]: `fotos-fiesta:${rutaMini("v")}` });
+    const sinRed = cajonAlbum({ storage: { from: () => ({ createSignedUrls: async () => ({ data: null }) }) } });
+    expect(await sinRed.enlaces([rutaMini("v")], 60)).toBeNull();
+  });
+
+  it("un vídeo en el álbum: marcado como tal, y sin su enlace no sale", () => {
+    const v = { ...suya, id: "v", ruta: "album/v.mp4" };
+    const enlaces = { [rutaMini("v")]: "MINI", [rutaMedio("v")]: "MEDIO" };
+    expect(esVideo(v)).toBe(true);
+    expect(albumDeRevision([v], enlaces).fotos).toEqual([]);
+    expect(albumDeRevision([v], { ...enlaces, "album/v.mp4": "VIDEO" }).fotos).toEqual([{ id: "v", deFamilia: false, mini: "MINI", medio: "MEDIO", original: "VIDEO", video: true }]);
+    expect(preguntaQuitar(v).titulo).toBe("¿Eliminar este vídeo?");
   });
 
   it("quitar: primero la base; si falla, los archivos no se tocan", async () => {
@@ -313,7 +378,7 @@ describe("preparar el álbum", () => {
     const t = textoAlbumPreparado({ total: 1, fallidas: 2, desconocidos: ["x.mov"], repetidas: 3, ilegibles: ["a.HEIC", "b.HEIC", "c.HEIC", "d.HEIC"] });
     expect(t).toContain("El álbum tiene 1 foto.");
     expect(t).toContain("3 ya estaban: no se repiten.");
-    expect(t).toContain("1 no es una foto y no se ha añadido: x.mov");
+    expect(t).toContain("1 no es una foto ni un vídeo MP4 y no se ha añadido: x.mov");
     expect(t).toContain("4 no se pudieron abrir: a.HEIC, b.HEIC, c.HEIC…. Si son del iPhone (HEIC)");
     expect(t).toContain("2 no se pudieron subir: vuelve a elegirlas; las que ya están no se repiten.");
   });

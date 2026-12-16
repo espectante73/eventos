@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "128",
+    cambios: [
+      "El álbum admite vídeos tuyos, en MP4 y de menos de 12 MB. Se añaden como las fotos, en «Elegidas», y salen arriba del todo, en «Vídeos», con su portada. Al tocar uno, empieza; no se baja nada hasta entonces, para no gastar los datos de quien solo mira las fotos (con el SQL de esta versión).",
+      "Al revisar el álbum, una línea dice dónde acaba lo que verán los invitados: lo de debajo, «Sin elegir», solo lo ves tú.",
+      "Si un invitado elimina su foto, se borran también las copias pequeñas que la app hizo para el álbum.",
+    ],
+  },
+  {
     version: "127.4",
     cambios: [
       "Aprobar una a una las fotos de los invitados. En «Revisar el álbum» → «Ver», debajo del álbum está «Sin elegir»: las que han subido y no están en él. Solo las ve el anfitrión y ninguna entra sola. Toca una para verla en grande: «Al álbum» la añade y sale la siguiente; si no, pasa de largo y se queda fuera.",

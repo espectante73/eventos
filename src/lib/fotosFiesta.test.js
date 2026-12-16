@@ -114,11 +114,11 @@ describe("subirFotoFiesta", () => {
 });
 
 describe("eliminarFotoFiesta", () => {
-  it("la da por quitada y borra su archivo", async () => {
+  it("la da por quitada y borra su archivo y sus copias del álbum", async () => {
     const s = falso({ rpc: { tablon_quitar_foto: { data: "fiesta/f1.jpg" } } });
     expect(await eliminarFotoFiesta(s, { ...QUIEN, id: "f1" })).toEqual({ aviso: "" });
     expect(s.llamadas[0]).toEqual(["tablon_quitar_foto", { p_token: "t", p_respuesta: "Medina Ana", p_id: "f1", p_dispositivo: "d1" }]);
-    expect(s.llamadas.at(-1)).toEqual(["remove", "fotos-fiesta", ["fiesta/f1.jpg"]]);
+    expect(s.llamadas.at(-1)).toEqual(["remove", "fotos-fiesta", ["fiesta/f1.jpg", "album/f1-mini.jpg", "album/f1-medio.jpg"]]);
   });
 
   it("si no es suya (o ya no está), avisa y no borra nada", async () => {

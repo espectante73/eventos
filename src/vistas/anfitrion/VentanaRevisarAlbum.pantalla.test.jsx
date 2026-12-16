@@ -84,6 +84,7 @@ it("«Sin elegir»: se ven en grande aparte, «Al álbum» la mete y sale la sig
   const vista = await abrir({ hecho, inicio });
   expect(fotosDe(sinElegir())).toEqual(["ggggggg", "ffffff", "eeeee"]);
   expect(sinElegir().textContent).toContain("Solo las ves tú. Toca una para verla y decidir.");
+  expect(document.body.querySelector("[data-fin-album]").textContent).toBe("Hasta aquí, lo que verán los invitados.");
   // Arriba, un enlace que baja hasta ellas: el álbum puede ser muy largo.
   const enlace = document.body.querySelector("[data-ir-sin-elegir]");
   expect(enlace.textContent).toBe("Ir a «Sin elegir» · 3");

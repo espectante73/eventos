@@ -277,7 +277,13 @@ describe("las fotos de la fiesta", () => {
     expect(cuerpoDe("anfitrion_elegir_album")).toContain('where f."archivo" is null and');
     for (const f of ["anfitrion_anadir_foto_album", "anfitrion_quitar_foto_album"])
       expect(cuerpoDe(f)).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
-    expect(cuerpoDe("anfitrion_anadir_foto_album")).toContain("from storage.objects o where o.bucket_id = 'fotos-fiesta' and o.name = v_ruta");
+    expect(cuerpoDe("anfitrion_anadir_foto_album")).toContain("or v_ruta is null then");
+    // Los vídeos (v128), en su cajón: el de las fotos sigue en 1,5 MB.
+    expect(sql).toContain("values ('videos-fiesta', 'videos-fiesta', false, 12582912, array['video/mp4'])");
+    for (const p of ["sube", "reemplaza", "borra"]) expect(sql).toMatch(new RegExp(`create policy videos_fiesta_${p} on storage\\.objects\\s+for \\w+ to authenticated\\s+(using|with check) \\(bucket_id = 'videos-fiesta' and public\\.es_anfitrion\\(\\)\\)`));
+    expect(sql).toContain("using (bucket_id = 'videos-fiesta' and (public.es_anfitrion() or public.album_pase_vale(name)));");
+    // Quien quita su foto borra también las copias del álbum.
+    expect(cuerpoDe("foto_fiesta_quitada")).toContain(`f."quitada" and p_ruta in (f."ruta", 'album/' || f.id || '-mini.jpg', 'album/' || f.id || '-medio.jpg')`);
     expect(cuerpoDe("anfitrion_quitar_foto_album")).toContain('delete from fotos_fiesta f where f.id = p_id and f."archivo" is not null;');
     expect(cuerpoDe("anfitrion_quitar_foto_album").match(/delete from/g)).toHaveLength(1);
     // El apartado que elige el anfitrión (v127.3) no toca la marca del invitado.

@@ -27,8 +27,17 @@
 // la base las apunta con `archivo`, el nombre y el peso del archivo de su
 // ordenador, para no añadirlas dos veces. Elegir las del ZIP no las toca, y
 // no salen en el ZIP: ya las tiene.
-import { CUBO_FOTOS_FIESTA, nombresDescargaFotosFiesta, limpiarNombre, prepararFotoFiesta } from "./fotosFiesta";
+//
+// Los VÍDEOS (v128, él: «dos vídeos de 30 segundos»), también suyos: su fila
+// es como la de una foto tuya, con la ruta acabada en .mp4. Van a un cajón
+// aparte (el de las fotos rechaza lo que pase de 1,5 MB, y así sigue para
+// los invitados), con una portada hecha de un fotograma. En el álbum solo se
+// bajan al darles a ▶: de 9 MB cada uno, los dos a 109 personas son 2 GB de
+// los 5 del mes. Se encogen ANTES, fuera de la app, en MP4 (H.264): es lo
+// que abre cualquier móvil.
+import { CUBO_FOTOS_FIESTA, rutaMini, rutaMedio, nombresDescargaFotosFiesta, limpiarNombre, prepararFotoFiesta } from "./fotosFiesta";
 import { reducirImagen } from "./fotosAlmacen";
+import { fotogramaDeVideo } from "./fotogramaVideo";
 import { nombreDelEvento } from "./mensajesWhatsapp";
 import { descargarBlob } from "./descargas";
 import { esAparatoTactil } from "./mano";
@@ -50,10 +59,29 @@ import {
   textoEnviado,
 } from "./emailsEnTandas";
 
-export const rutaMini = (id) => `album/${id}-mini.jpg`;
-export const rutaMedio = (id) => `album/${id}-medio.jpg`;
+export { rutaMini, rutaMedio };
 // Solo las tuyas: la de un invitado está donde él la subió.
 export const rutaOriginal = (id) => `album/${id}-original.jpg`;
+
+export const CUBO_VIDEOS_FIESTA = "videos-fiesta";
+export const LIMITE_VIDEO = 12 * 1024 * 1024;
+export const rutaVideo = (id) => `album/${id}.mp4`;
+const esRutaVideo = (ruta) => String(ruta || "").endsWith(".mp4");
+export const esVideo = (foto) => esRutaVideo(foto?.ruta);
+// Las rutas, cada una en su cajón: [[cubo, rutas]…].
+const porCubo = (rutas) =>
+  [
+    [CUBO_FOTOS_FIESTA, rutas.filter((r) => !esRutaVideo(r))],
+    [CUBO_VIDEOS_FIESTA, rutas.filter(esRutaVideo)],
+  ].filter(([, suyas]) => suyas.length);
+
+// «77 fotos y 2 vídeos».
+export function cuentaAlbum(fotos, videos = 0) {
+  const partes = [];
+  if (fotos || !videos) partes.push(`${fotos} ${fotos === 1 ? "foto" : "fotos"}`);
+  if (videos) partes.push(`${videos} ${videos === 1 ? "vídeo" : "vídeos"}`);
+  return partes.join(" y ");
+}
 
 // Lado largo y calidad de cada copia: la mini, para tres por fila en un
 // móvil con pantalla nítida; la mediana, para verla entera en una pantalla.
@@ -76,23 +104,30 @@ export const fotosDeInvitados = (fotos) => (fotos || []).filter((f) => !esTuya(f
 export const claveArchivo = (archivo) => `${normal(archivo?.name)}|${archivo?.size || 0}`;
 
 // Safari y Chrome no siempre dicen el tipo de una HEIC: entonces, por su final.
+export const esArchivoVideo = (archivo) => (archivo?.type ? archivo.type === "video/mp4" : /\.mp4$/i.test(archivo?.name || ""));
 const esFoto = (archivo) => (archivo?.type ? archivo.type.startsWith("image/") : /\.(jpe?g|png|heic|heif|webp)$/i.test(archivo?.name || ""));
 
-// El cajón de las fotos, con la sesión del anfitrión. subir y bajar lanzan
-// si falla.
+// Los dos cajones del álbum (fotos y vídeos) como uno, con la sesión del
+// anfitrión: la ruta dice cuál. subir y bajar lanzan si falla.
 export const cajonAlbum = (supabase) => {
-  const cajon = () => supabase.storage.from(CUBO_FOTOS_FIESTA);
+  const cajon = (ruta) => supabase.storage.from(esRutaVideo(ruta) ? CUBO_VIDEOS_FIESTA : CUBO_FOTOS_FIESTA);
   return {
     subir: async (ruta, blob) => {
-      const { error } = await cajon().upload(ruta, blob, { contentType: "image/jpeg", upsert: true });
+      const { error } = await cajon(ruta).upload(ruta, blob, { contentType: esRutaVideo(ruta) ? "video/mp4" : "image/jpeg", upsert: true });
       if (error) throw error;
     },
     bajar: async (ruta) => {
-      const { data, error } = await cajon().download(ruta);
+      const { data, error } = await cajon(ruta).download(ruta);
       if (error || !data) throw error || new Error("No se pudo bajar la foto");
       return data;
     },
-    borrar: (rutas) => cajon().remove(rutas),
+    borrar: (rutas) => Promise.all(porCubo(rutas).map(([cubo, suyas]) => supabase.storage.from(cubo).remove(suyas))),
+    // { ruta: enlace }, sin las que no están; null si las fotos no responden.
+    enlaces: async (rutas, segundos) => {
+      const respuestas = await Promise.all(porCubo(rutas).map(([cubo, suyas]) => supabase.storage.from(cubo).createSignedUrls(suyas, segundos)));
+      if (rutas.length && !respuestas[0].data) return null;
+      return Object.fromEntries(respuestas.flatMap((r) => r.data || []).filter((d) => d.path && d.signedUrl).map((d) => [d.path, d.signedUrl]));
+    },
   };
 };
 
@@ -109,7 +144,8 @@ async function copiasPequenas(id, archivo, reducir) {
 // Las fotos arrastradas, por el nombre que les dio el ZIP. El Mac puede
 // escribir las tildes de otra forma (NFD): se comparan igualadas. Una que
 // viene dos veces cuenta una. Las demás fotos son `tuyas`, menos las que ya
-// se añadieron (`repetidas`, cuántas); lo que no es una foto, a `desconocidos`.
+// se añadieron (`repetidas`, cuántas); un vídeo MP4 es tuyo también, si no
+// pesa demasiado (`grandes`); lo demás, a `desconocidos`.
 export function reconocerArchivosAlbum(fotos, archivos) {
   const deInvitados = fotosDeInvitados(fotos);
   const nombres = nombresDescargaFotosFiesta(deInvitados);
@@ -118,6 +154,7 @@ export function reconocerArchivosAlbum(fotos, archivos) {
   const reconocidas = [];
   const tuyas = [];
   const desconocidos = [];
+  const grandes = [];
   const vistas = new Set();
   let repetidas = 0;
   for (const archivo of archivos || []) {
@@ -126,14 +163,15 @@ export function reconocerArchivosAlbum(fotos, archivos) {
       if (vistas.has(foto.id)) continue;
       vistas.add(foto.id);
       reconocidas.push({ foto, archivo });
-    } else if (!esFoto(archivo)) desconocidos.push(String(archivo?.name || ""));
+    } else if (!esFoto(archivo) && !esArchivoVideo(archivo)) desconocidos.push(String(archivo?.name || ""));
     else if (yaTuyas.has(claveArchivo(archivo))) repetidas++;
+    else if (esArchivoVideo(archivo) && archivo.size > LIMITE_VIDEO) grandes.push(archivo.name);
     else {
       yaTuyas.add(claveArchivo(archivo));
       tuyas.push(archivo);
     }
   }
-  return { reconocidas, tuyas, repetidas, desconocidos };
+  return { reconocidas, tuyas, repetidas, desconocidos, grandes };
 }
 
 // Las que ya estaban en el álbum y no vienen ahora: con ellas se pregunta
@@ -151,9 +189,10 @@ export const fueraDelAlbum = (fotos, reconocidas) => {
 // de la anterior) y una subida que se corta se intenta otra vez.
 //   subir(ruta, blob) lanza si falla; borrar(rutas);
 //   anotar({ id, archivo, deFamilia }) → si quedó apuntada.
-// Devuelve { anadidas, fallidas, ilegibles }: las ilegibles, por su nombre
-// (un formato que este navegador no abre).
-export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, alAvanzar, reducir = reducirImagen, nuevoId = () => crypto.randomUUID(), esperar = () => new Promise((r) => setTimeout(r, 2000)) }) {
+// Devuelve { anadidas, videos, fallidas, ilegibles, sinCajon }: `videos`,
+// cuántas de las añadidas lo son; las ilegibles, por su nombre (un formato
+// que este navegador no abre); sinCajon, que falta el de los vídeos.
+export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, alAvanzar, reducir = reducirImagen, fotograma = fotogramaDeVideo, nuevoId = () => crypto.randomUUID(), esperar = () => new Promise((r) => setTimeout(r, 2000)) }) {
   const subirConOtroIntento = async (ruta, blob) => {
     try {
       await subir(ruta, blob);
@@ -165,29 +204,35 @@ export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, 
   const enOrden = [...archivos].sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
   const ilegibles = [];
   let anadidas = 0;
+  let videos = 0;
   let fallidas = 0;
+  let sinCajon = false;
   let hechas = 0;
   for (const archivo of enOrden) {
     let copias = null;
     const id = nuevoId();
+    const video = esArchivoVideo(archivo);
     try {
-      const original = await prepararFotoFiesta(archivo, reducir);
-      copias = [[rutaOriginal(id), original], ...(await copiasPequenas(id, original, reducir))];
+      const original = video ? archivo : await prepararFotoFiesta(archivo, reducir);
+      copias = [[video ? rutaVideo(id) : rutaOriginal(id), original], ...(await copiasPequenas(id, video ? await fotograma(archivo) : original, reducir))];
     } catch (_) {
       ilegibles.push(archivo.name);
     }
     if (copias) {
       const subidas = await Promise.allSettled(copias.map(([ruta, blob]) => subirConOtroIntento(ruta, blob)));
-      const bien = subidas.every((s) => s.status === "fulfilled") && (await anotar({ id, archivo: claveArchivo(archivo), deFamilia: Boolean(deFamilia) }));
-      if (bien) anadidas++;
-      else {
+      const bien = subidas.every((s) => s.status === "fulfilled") && (await anotar({ id, archivo: claveArchivo(archivo), deFamilia: Boolean(deFamilia) && !video }));
+      if (bien) {
+        anadidas++;
+        if (video) videos++;
+      } else {
         fallidas++;
+        sinCajon ||= subidas.some((s) => /bucket/i.test(s.reason?.message || ""));
         await borrar(copias.map(([ruta]) => ruta));
       }
     }
     alAvanzar?.(++hechas, enOrden.length);
   }
-  return { anadidas, fallidas, ilegibles };
+  return { anadidas, videos, fallidas, ilegibles, sinCajon };
 }
 
 // Quita una foto del álbum. Una tuya se borra para siempre: primero en la
@@ -196,13 +241,15 @@ export async function anadirTuyas({ archivos, deFamilia, subir, anotar, borrar, 
 // Devuelve { aviso }.
 export async function quitarDelAlbum({ foto, quitar, borrar }) {
   if (!(await quitar(foto.id))) return { aviso: "No se pudo quitar la foto. Vuelve a intentarlo." };
-  if (esTuya(foto)) await borrar([rutaOriginal(foto.id), rutaMedio(foto.id), rutaMini(foto.id)]);
+  if (esTuya(foto)) await borrar([foto.ruta, rutaMedio(foto.id), rutaMini(foto.id)]);
   return { aviso: "" };
 }
 
 // La pregunta antes de quitarla, la misma en «Tuyas» y al revisar el álbum.
 export const preguntaQuitar = (foto) =>
-  esTuya(foto)
+  esVideo(foto)
+    ? { titulo: "¿Eliminar este vídeo?", texto: "Sale del álbum y se borra para siempre de la app. El que tienes en tu móvil o en tu ordenador no se toca.", rotulo: "Sí, eliminar" }
+    : esTuya(foto)
     ? { titulo: "¿Eliminar esta foto?", texto: "Sale del álbum y se borra para siempre de la app. La que tienes en tu móvil o en tu ordenador no se toca.", rotulo: "Sí, eliminar" }
     : { titulo: "¿Quitar esta foto del álbum?", texto: "Es de un invitado: no se borra. Vuelve a «Sin elegir», donde solo la ves tú." };
 
@@ -278,26 +325,35 @@ export async function prepararAlbum({ fotos, reconocidas, quitarOtras, subir, el
 
 // Lo que se le cuenta al terminar (norma 13: en qué se ha podido equivocar).
 const algunas = (nombres) => `${nombres.slice(0, 3).join(", ")}${nombres.length > 3 ? "…" : ""}`;
-export function textoAlbumPreparado({ total, fallidas = 0, desconocidos = [], repetidas = 0, ilegibles = [] }) {
-  const lineas = [`El álbum tiene ${total} ${total === 1 ? "foto" : "fotos"}.`];
+export function textoAlbumPreparado({ total, videos = 0, fallidas = 0, desconocidos = [], repetidas = 0, ilegibles = [], grandes = [], sinCajon = false }) {
+  const lineas = [`El álbum tiene ${cuentaAlbum(total - videos, videos)}.`];
   if (repetidas) lineas.push(repetidas === 1 ? "1 ya estaba: no se repite." : `${repetidas} ya estaban: no se repiten.`);
   if (desconocidos.length) {
     const n = desconocidos.length;
-    lineas.push(`${n} no ${n === 1 ? "es una foto y no se ha añadido" : "son fotos y no se han añadido"}: ${algunas(desconocidos)}`);
+    lineas.push(`${n} no ${n === 1 ? "es una foto ni un vídeo MP4 y no se ha añadido" : "son fotos ni vídeos MP4 y no se han añadido"}: ${algunas(desconocidos)}`);
+  }
+  if (grandes.length) {
+    const n = grandes.length;
+    lineas.push(`${n} ${n === 1 ? "vídeo pesa" : "vídeos pesan"} más de 12 MB: ${algunas(grandes)}. Hay que ${n === 1 ? "encogerlo" : "encogerlos"} antes.`);
   }
   if (ilegibles.length) {
     const n = ilegibles.length;
     lineas.push(`${n} no se ${n === 1 ? "pudo" : "pudieron"} abrir: ${algunas(ilegibles)}. Si son del iPhone (HEIC), añádelas con la app abierta en Safari.`);
   }
-  if (fallidas) lineas.push(`${fallidas} no se ${fallidas === 1 ? "pudo" : "pudieron"} subir: vuelve a elegir${fallidas === 1 ? "la" : "las"}; las que ya están no se repiten.`);
+  if (sinCajon) lineas.push("Falta subir el SQL de la versión 128 para añadir vídeos.");
+  else if (fallidas) lineas.push(`${fallidas} no se ${fallidas === 1 ? "pudo" : "pudieron"} subir: vuelve a elegir${fallidas === 1 ? "la" : "las"}; las que ya están no se repiten.`);
   return lineas.join("\n");
 }
 
 // Los enlaces de las fotos, con el pase en la cabecera (el cajón está
 // cerrado). Devuelve { ruta: enlace }; la que falle, no sale.
-export async function firmarRutasAlbum(pase, rutas, { url = import.meta.env.VITE_SUPABASE_URL, clave = import.meta.env.VITE_SUPABASE_ANON_KEY, pedir = fetch } = {}) {
+export async function firmarRutasAlbum(pase, rutas, opciones) {
+  const partes = await Promise.all(porCubo(rutas).map(([cubo, suyas]) => firmarEnCubo(cubo, pase, suyas, opciones)));
+  return Object.assign({}, ...partes);
+}
+async function firmarEnCubo(cubo, pase, rutas, { url = import.meta.env.VITE_SUPABASE_URL, clave = import.meta.env.VITE_SUPABASE_ANON_KEY, pedir = fetch } = {}) {
   try {
-    const r = await pedir(`${url}/storage/v1/object/sign/${CUBO_FOTOS_FIESTA}`, {
+    const r = await pedir(`${url}/storage/v1/object/sign/${cubo}`, {
       method: "POST",
       headers: { apikey: clave, Authorization: `Bearer ${clave}`, "Content-Type": "application/json", "x-album": pase },
       body: JSON.stringify({ expiresIn: HORAS_PASE * 3600, paths: rutas }),
@@ -313,8 +369,9 @@ export async function firmarRutasAlbum(pase, rutas, { url = import.meta.env.VITE
 // Cada foto con sus enlaces; la que no los tiene, no sale.
 const conEnlaces = (fotos, enlaces) =>
   fotos
-    .map((f) => ({ id: f.id, deFamilia: vaConLasDeFamilia(f), mini: enlaces[rutaMini(f.id)], medio: enlaces[rutaMedio(f.id)], original: enlaces[f.ruta] }))
-    .filter((f) => f.mini && f.medio);
+    .map((f) => ({ id: f.id, deFamilia: vaConLasDeFamilia(f), mini: enlaces[rutaMini(f.id)], medio: enlaces[rutaMedio(f.id)], original: enlaces[f.ruta], ...(esVideo(f) ? { video: true } : {}) }))
+    // Un vídeo sin su enlace sería una portada que no se puede ver.
+    .filter((f) => f.mini && f.medio && (!f.video || f.original));
 
 // El mismo álbum para revisarlo antes de abrirlo (v127.3, él: «editar el
 // álbum antes de mostrarlo»): las elegidas, en el orden en que las da
@@ -343,17 +400,17 @@ export async function leerAlbum(supabase, { token, clave, respuesta }, firmar = 
 }
 
 // «Las Bodas de todos - 12.jpg»: sin el nombre de nadie.
-export const archivoFotoAlbum = (evento, numero) => `${limpiarNombre(nombreDelEvento(evento)) || "Álbum"} - ${numero}.jpg`;
+export const archivoFotoAlbum = (evento, numero, video = false) => `${limpiarNombre(nombreDelEvento(evento)) || "Álbum"} - ${numero}.${video ? "mp4" : "jpg"}`;
 
-// «Descargar»: la original. En el móvil, con su menú de compartir (ahí está
+// «Descargar»: la original (o el vídeo). En el móvil, con su menú de compartir (ahí está
 // «Guardar imagen», que la deja en sus fotos); si no se puede, a Descargas.
 // Devuelve { aviso, enDescargas }.
 export async function guardarFotoAlbum(enlace, nombreArchivo, { pedir = fetch, nav = navigator, tactil = esAparatoTactil(), descargar = descargarBlob } = {}) {
   try {
     const r = await pedir(enlace);
-    if (!r.ok) return { aviso: "No se pudo descargar la foto. Vuelve a intentarlo." };
+    if (!r.ok) return { aviso: "No se pudo descargar. Vuelve a intentarlo." };
     const blob = await r.blob();
-    const archivo = new File([blob], nombreArchivo, { type: "image/jpeg" });
+    const archivo = new File([blob], nombreArchivo, { type: esRutaVideo(nombreArchivo) ? "video/mp4" : "image/jpeg" });
     if (tactil && nav?.canShare?.({ files: [archivo] })) {
       try {
         await nav.share({ files: [archivo] });
@@ -365,7 +422,7 @@ export async function guardarFotoAlbum(enlace, nombreArchivo, { pedir = fetch, n
     descargar(nombreArchivo, blob);
     return { aviso: "", enDescargas: true };
   } catch (_) {
-    return { aviso: "No se pudo descargar la foto. Vuelve a intentarlo." };
+    return { aviso: "No se pudo descargar. Vuelve a intentarlo." };
   }
 }
 

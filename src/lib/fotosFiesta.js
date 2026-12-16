@@ -14,6 +14,9 @@ import { horaCorta } from "./formato";
 import { EDAD_EMAIL } from "./invitados";
 
 export const CUBO_FOTOS_FIESTA = "fotos-fiesta";
+// Las copias pequeñas de una foto para el álbum (lib/albumFiesta.js).
+export const rutaMini = (id) => `album/${id}-mini.jpg`;
+export const rutaMedio = (id) => `album/${id}-medio.jpg`;
 
 // Su frase, pulida con él: «en UNA pantalla», no «en la pantalla» (no se
 // proyectan ese día en el local). Va junto al botón del tablón (en las
@@ -233,7 +236,8 @@ export async function eliminarFotoFiesta(supabase, { token, respuesta, dispositi
     p_dispositivo: dispositivo,
   });
   if (error || !ruta) return { aviso: "No se pudo eliminar la foto. Prueba otra vez.", detalle: error?.message };
-  await supabase.storage.from(CUBO_FOTOS_FIESTA).remove([ruta]);
+  // Con sus copias pequeñas (v128), si las tenía para el álbum.
+  await supabase.storage.from(CUBO_FOTOS_FIESTA).remove([ruta, rutaMini(id), rutaMedio(id)]);
   olvidarMiniatura(id);
   return { aviso: "" };
 }

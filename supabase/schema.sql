@@ -4660,22 +4660,26 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.anfitrion_elegir_album(uuid, uuid[]) TO authenticated;
 
--- Una foto del anfitrión para el álbum (v127): ya subida al cajón, con sus
--- tres copias en album/ (lib/albumFiesta.js). Entra elegida y sin invitado:
+-- Una foto del anfitrión para el álbum (v127), o un vídeo (v128, en su propio
+-- cajón): ya subida, con sus copias en album/ (lib/albumFiesta.js). Entra elegida y sin invitado:
 -- no cuenta como foto de nadie ni como la de ninguna familia.
 CREATE FUNCTION public.anfitrion_anadir_foto_album(p_token uuid, p_id uuid, p_archivo text, p_de_familia boolean) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
     AS $$
 declare
-  v_ruta text := 'album/' || p_id || '-original.jpg';
+  v_ruta text;
 begin
   if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
     return false;
   end if;
-  if coalesce(trim(p_archivo), '') = '' or not exists (
-    select 1 from storage.objects o where o.bucket_id = 'fotos-fiesta' and o.name = v_ruta
-  ) then
+  v_ruta := (
+    select o.name from storage.objects o
+    where (o.bucket_id = 'fotos-fiesta' and o.name = 'album/' || p_id || '-original.jpg')
+      or (o.bucket_id = 'videos-fiesta' and o.name = 'album/' || p_id || '.mp4')
+    limit 1
+  );
+  if coalesce(trim(p_archivo), '') = '' or v_ruta is null then
     return false;
   end if;
   insert into fotos_fiesta (id, "familia", "quien", "ruta", "subida", "elegida", "deFamilia", "archivo")
@@ -4889,10 +4893,16 @@ CREATE FUNCTION public.foto_fiesta_reservada(p_ruta text) RETURNS boolean
   );
 $$;
 
+-- También sus copias pequeñas del álbum (v128): quien la quita la borra entera.
 CREATE FUNCTION public.foto_fiesta_quitada(p_ruta text) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_temp'
-    AS $$ select exists (select 1 from fotos_fiesta f where f."ruta" = p_ruta and f."quitada"); $$;
+    AS $$
+  select exists (
+    select 1 from fotos_fiesta f
+    where f."quitada" and p_ruta in (f."ruta", 'album/' || f.id || '-mini.jpg', 'album/' || f.id || '-medio.jpg')
+  );
+$$;
 
 -- Quién ha entrado al tablón (él, v64-64.3), con el mismo nombre que el
 -- acceso. Nada si el nombre no casa con una sola persona.
@@ -5604,6 +5614,30 @@ create policy fotos_fiesta_ver on storage.objects
 create policy fotos_fiesta_borra on storage.objects
   for delete to anon, authenticated
   using (bucket_id = 'fotos-fiesta' and (public.es_anfitrion() or public.foto_fiesta_quitada(name)));
+
+-- Los vídeos del álbum (v128): CERRADO también, y aparte del de las fotos
+-- para que ahí los invitados sigan sin poder subir nada de más de 1,5 MB.
+-- Solo los sube, cambia y borra el anfitrión; los ve quien trae el pase.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('videos-fiesta', 'videos-fiesta', false, 12582912, array['video/mp4'])
+  on conflict (id) do update set public = false, file_size_limit = 12582912, allowed_mime_types = array['video/mp4'];
+
+create policy videos_fiesta_sube on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'videos-fiesta' and public.es_anfitrion());
+
+create policy videos_fiesta_reemplaza on storage.objects
+  for update to authenticated
+  using (bucket_id = 'videos-fiesta' and public.es_anfitrion())
+  with check (bucket_id = 'videos-fiesta' and public.es_anfitrion());
+
+create policy videos_fiesta_ver on storage.objects
+  for select to anon, authenticated
+  using (bucket_id = 'videos-fiesta' and (public.es_anfitrion() or public.album_pase_vale(name)));
+
+create policy videos_fiesta_borra on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'videos-fiesta' and public.es_anfitrion());
 
 
 -- ============================================================

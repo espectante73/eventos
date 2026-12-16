@@ -16,11 +16,10 @@ import { Images } from "lucide-react";
 import { C, OP } from "../../theme";
 import { ModalFlotante } from "../../components/VentanaFlotante";
 import { supabase } from "../../supabaseClient";
-import { CUBO_FOTOS_FIESTA } from "../../lib/fotosFiesta";
 import { rutaMini, rutaMedio, esTuya, elegidasEnOrden, sinElegir, albumDeRevision, prepararCopias, cajonAlbum, preguntaQuitar, HORAS_PASE } from "../../lib/albumFiesta";
 import { VentanaAlbum } from "../AlbumTablon";
 
-const { bajar, subir } = cajonAlbum(supabase);
+const cajon = cajonAlbum(supabase);
 
 export function VentanaRevisarAlbum({ fotos, evento, onQuitar, onMover, onElegir, onCerrar }) {
   const [enlaces, setEnlaces] = useState(null);
@@ -32,16 +31,15 @@ export function VentanaRevisarAlbum({ fotos, evento, onQuitar, onMover, onElegir
     const propios = [];
     const preparar = async () => {
       const rutas = [...alAbrir.elegidas, ...alAbrir.pendientes].flatMap((f) => [rutaMini(f.id), rutaMedio(f.id), f.ruta]);
-      const { data } = await supabase.storage.from(CUBO_FOTOS_FIESTA).createSignedUrls(rutas, HORAS_PASE * 3600);
+      const firmados = await cajon.enlaces(rutas, HORAS_PASE * 3600);
       if (!vigente) return;
-      const firmados = Object.fromEntries((data || []).filter((d) => d.path && d.signedUrl).map((d) => [d.path, d.signedUrl]));
-      setEnlaces(firmados);
+      setEnlaces(firmados || {});
       // Sin respuesta no se sabe cuáles tienen copias: no se preparan.
-      if (!data) return;
+      if (!firmados) return;
       const fallaron = await prepararCopias({
         fotos: alAbrir.pendientes.filter((f) => !firmados[rutaMini(f.id)] || !firmados[rutaMedio(f.id)]),
-        bajar,
-        subir,
+        bajar: cajon.bajar,
+        subir: cajon.subir,
         sigue: () => vigente,
         alTener: (copias) => {
           const nuevos = copias.map(([ruta, blob]) => [ruta, URL.createObjectURL(blob)]);

@@ -29,6 +29,7 @@
 // añaden sin quitar ninguna; debajo, «Tuyas», para eliminar alguna. v127.3
 // (él): «Ver» lo abre como lo verán los invitados, para revisarlo antes; y
 // v127.4, con las de los invitados sin elegir, para aprobarlas una a una.
+// v128 (él): también vídeos suyos, en MP4 y ya encogidos.
 //
 // «Email de opinión y fotos» (v124, él: «la encuesta y las fotos entren por
 // un email»): la misma fila que el del álbum (FilaEmailEnTandas), con las
@@ -58,6 +59,9 @@ import {
   quitarDelAlbum,
   sinElegir,
   elegirUna,
+  esVideo,
+  esArchivoVideo,
+  cuentaAlbum,
   cajonAlbum,
   fotosTuyas,
   fotosDeInvitados,
@@ -421,6 +425,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
   const sinSqlAlbum = !("albumAbierto" in evento);
   const albumAbierto = evento.albumAbierto === true;
   const elegidas = (fotos || []).filter((f) => f.elegida).length;
+  const videosEn = (lista) => lista.filter((f) => f.elegida && esVideo(f)).length;
   const tuyas = fotosTuyas(fotos);
   const [avance, setAvance] = useState(null);
   const [encima, setEncima] = useState(false);
@@ -428,9 +433,11 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
   const llenarAlbum = async (archivos) => {
     if (sinSqlAlbum || avance || !archivos?.length) return;
     const lista = await obtenerFotosFiesta();
-    const { reconocidas, tuyas: nuevas, repetidas, desconocidos } = reconocerArchivosAlbum(lista, archivos);
+    const { reconocidas, tuyas: nuevas, repetidas, desconocidos, grandes } = reconocerArchivosAlbum(lista, archivos);
+    const videos = nuevas.filter(esArchivoVideo).length;
+    const soloFotos = nuevas.length - videos;
     const enAlbum = lista.filter((f) => f.elegida).length;
-    const contar = (titulo, r) => preguntar({ titulo, texto: textoAlbumPreparado({ desconocidos, repetidas, ...r }), soloAviso: true });
+    const contar = (titulo, r) => preguntar({ titulo, texto: textoAlbumPreparado({ desconocidos, repetidas, grandes, videos: videosEn(lista), ...r }), soloAviso: true });
     if (!reconocidas.length && !nuevas.length) {
       contar("No hay nada que añadir", { total: enAlbum });
       return;
@@ -447,7 +454,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
       if (deFamilia !== null) {
         setAvance({ hechas: 0, de: nuevas.length });
         const t = await anadirTuyas({ archivos: nuevas, deFamilia, subir: cajon.subir, anotar: anotarFotoAlbum, borrar: cajon.borrar, alAvanzar: (hechas, de) => setAvance({ hechas, de }) });
-        r = { total: enAlbum + t.anadidas, fallidas: t.fallidas, ilegibles: t.ilegibles };
+        r = { total: enAlbum + t.anadidas, videos: videosEn(lista) + t.videos, fallidas: t.fallidas, ilegibles: t.ilegibles, sinCajon: t.sinCajon };
       }
       if (reconocidas.length) {
         setAvance({ hechas: 0, de: reconocidas.filter((x) => !x.foto.elegida).length });
@@ -458,7 +465,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
       dormir();
       setFotos(await obtenerFotosFiesta());
       if (r.aviso) preguntar({ titulo: "No se pudo", texto: r.aviso, soloAviso: true });
-      else contar(r.total === enAlbum && (r.fallidas || r.ilegibles?.length) ? "No se ha añadido ninguna" : "Álbum preparado", r);
+      else contar(r.total === enAlbum && (r.fallidas || r.ilegibles?.length) ? soloFotos || !videos ? "No se ha añadido ninguna" : "No se ha añadido" : "Álbum preparado", r);
     };
     const seguir = (deFamilia) => {
       if (deFamilia === null && !reconocidas.length) return;
@@ -479,15 +486,18 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
       seguir(null);
       return;
     }
+    const suyas = videos ? (videos === 1 && !soloFotos ? "tuyo" : "tuyos") : soloFotos === 1 ? "tuya" : "tuyas";
+    const fotosSuyas = soloFotos ? `${soloFotos === 1 ? "No viene" : "No vienen"} en el ZIP de los invitados. Se ${soloFotos === 1 ? "añade" : "añaden"} al álbum sin quitar ninguna.${videos ? "\n" : ""}` : "";
     preguntar({
-      titulo: nuevas.length === 1 ? "¿Añadir 1 foto tuya?" : `¿Añadir ${nuevas.length} fotos tuyas?`,
-      texto: `${nuevas.length === 1 ? "No viene" : "No vienen"} en el ZIP de los invitados. Se ${nuevas.length === 1 ? "añade" : "añaden"} al álbum sin quitar ninguna.${albumAbierto ? "\nEl álbum está abierto: se verán según suban." : ""}${nuevas.length > 5 ? "\nDeja la app a la vista hasta que termine." : ""}`,
+      titulo: `¿Añadir ${cuentaAlbum(soloFotos, videos)} ${suyas}?`,
+      texto: `${fotosSuyas}${videos ? `${videos === 1 ? "El vídeo va" : "Los vídeos van"} arriba del todo, en «Vídeos».` : ""}${albumAbierto ? "\nEl álbum está abierto: se verán según suban." : ""}${nuevas.length > 5 ? "\nDeja la app a la vista hasta que termine." : ""}`,
       peligro: false,
       alCancelar: () => seguir(null),
       alConfirmar: () =>
+        !soloFotos ? seguir(false) :
         preguntar({
-          titulo: nuevas.length === 1 ? "¿Es una foto de familia?" : "¿Son fotos de familia?",
-          texto: `«Sí»: arriba, con las de familia. «No»: en «Momentos».${nuevas.length === 1 ? "" : "\nSi tienes de las dos, añádelas en dos veces."}`,
+          titulo: soloFotos === 1 ? "¿Es una foto de familia?" : "¿Son fotos de familia?",
+          texto: `«Sí»: arriba, con las de familia. «No»: en «Momentos».${soloFotos === 1 ? "" : "\nSi tienes de las dos, añádelas en dos veces."}`,
           peligro: false,
           alConfirmar: () => seguir(true),
           otra: { rotulo: "No", alConfirmar: () => seguir(false) },
@@ -545,7 +555,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
       ? persistEvento({ ...evento, albumAbierto: false })
       : preguntar({
           titulo: "¿Abrir el álbum?",
-          texto: `Quien tiene email lo verá en su tablón (${elegidas} ${elegidas === 1 ? "foto" : "fotos"}).`,
+          texto: `Quien tiene email lo verá en su tablón (${cuentaAlbum(elegidas - videosEn(fotos || []), videosEn(fotos || []))}).`,
           peligro: false,
           alConfirmar: () => persistEvento({ ...evento, albumAbierto: true }),
         });
@@ -679,8 +689,8 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
               onDrop={soltarEnAlbum}
             >
               {sinSqlAlbum ? "Falta subir el SQL de la versión 111." : esAparatoTactil()
-                  ? "Con «Elegir», fotos tuyas o las del ZIP que quieras en el álbum."
-                  : "Arrastra aquí las del ZIP que quieras en el álbum, o fotos tuyas."}
+                  ? "Con «Elegir», fotos y vídeos tuyos, o las del ZIP que quieras."
+                  : "Arrastra aquí las del ZIP que quieras, o fotos y vídeos tuyos."}
             </CeldaTexto>
             <Boton
               onClick={() => campoArchivos.current?.click()}
@@ -695,7 +705,7 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
             <input
               ref={campoArchivos}
               type="file"
-              accept="image/*"
+              accept="image/*,video/mp4"
               multiple
               hidden
               data-campo-album
