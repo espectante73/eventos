@@ -14,15 +14,17 @@
 // Audio, que llegan de VentanaMusicaEvento (rellenoAvance, hueco), y su
 // «mantener pulsado» (useMantenerPulsado).
 //
-// Cada botón lleva su ▶ / ⏸ (v115.4, él: «play o pausa son iconos que
-// deberían verse en los cinco botones»); «Acomodación» y «Marcador», ▶ los
-// pone y ■ los quita. Sin el botón grande de debajo, que hacía lo mismo
-// (él). El nombre, arriba y fuera de los iconos; el vídeo que está puesto
-// se parte por la mitad (v115.7, él, su dibujo y el boceto 3): ⏮ vuelve al
-// principio en todas y ⏸ / ▶ pausa o sigue: resaltado, lo que hace el
-// toque (v115.8, él: «tienes invertido el funcionamiento play / pausa»; en
-// marcha, ⏸; en pausa, ▶) y, en marcha, esa mitad rellena del dorado de la
-// apariencia elegida.
+// En grupos a la vista (v129, él: «tener los botones aislados en grupos»;
+// su boceto B, «cajas y sonido a mano»): cada grupo, su caja con su color
+// (CajaMando.jsx). Los tiempos, una línea cada uno, todas iguales; los ya
+// pasados, apagados y con su hora real. Al lado del nombre, su ▶ (v115.4,
+// él: «play o pausa son iconos que deberían verse en los cinco botones»). El
+// que se ve, en la misma línea, partido (v115.7, su dibujo): ⏮ vuelve al
+// principio en todas y ⏸ / ▶ pausa o sigue: resaltado, lo que hace el toque
+// (v115.8, él: «tienes invertido el funcionamiento play / pausa»; en marcha,
+// ⏸; en pausa, ▶) y, en marcha, esa mitad rellena del dorado de la
+// apariencia elegida. El «Sonido» (silenciar, volumen y micro), fijo abajo:
+// siempre a mano, también mientras se programa.
 //
 // La llamada a las mesas (v114, lib/llamadaMesas.js): en el tiempo que las
 // tiene programadas, Anterior / Siguiente. Las diapositivas las cuenta cada
@@ -38,11 +40,10 @@
 //
 // Paneles que se colocan (v117, él: «si estoy configurando vídeo, que yo
 // pueda mover los paneles, ponerlo en vertical, ponerlo en horizontal»):
-// «En pantalla», «Botones» (con las tarjetas que salen al usarlos:
-// Marcador, Acomodación y la barra de avance), «Sonido del vídeo» y
-// «Archivos de este ordenador». Los coloca `colocar` (VentanaMusicaEvento),
-// el mismo que coloca los de Audio, con el orden y la disposición que se
-// eligen en la Apariencia.
+// cada caja, uno (PANELES, lib/temasMusica.js). Los coloca `colocar`
+// (VentanaMusicaEvento), con el orden y la disposición que se eligen en la
+// Apariencia. Lo que sale al usarse (las mesas, el estilo del marcador, la
+// barra de avance de una sorpresa), dentro de «Ahora».
 //
 // Los archivos (v125.8, él: «que estén todos los archivos en todos los
 // lugares disponibles, se muestren o no»): la misma lista en todos los
@@ -63,9 +64,9 @@
 // El mando por tiempos (v125.5, su boceto; lib/mandoTiempos.js): un botón
 // por tiempo del Cronograma, uno por sorpresa y el Piloto automático. Tocar uno = cada pantalla hace lo programado y la
 // principal suena; un tiempo se apunta también en Tiempo real
-// (`marcarTiempoReal`). Arriba, «Ahora»: el tiempo, lo que enseña cada
-// pantalla y qué suena. El que se ve, partido en ⏮ | ⏸ / ▶; los ya pasados,
-// con su hora real. No se elige cuál suena: siempre, la principal.
+// (`marcarTiempoReal`). Arriba, «Ahora»: el tiempo y lo que enseña cada
+// pantalla; qué suena, en la barra de «Sonido». No se elige cuál suena:
+// siempre, la principal.
 //
 // El mando nunca finge (v126, lib/conexionMando.js): sin conexión lo dice
 // en rojo, con lo último que supo y los botones apagados; lo que se toca
@@ -76,19 +77,20 @@
 // pantalla (v126.1, SOLO_AQUI): el mando va como siempre, con su aviso, y lo
 // que no se pudo apuntar en Tiempo real se apunta al volver, con su hora.
 import { useEffect, useReducer, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music, Film, X, Wifi, WifiOff } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronsLeft, ChevronsRight, Check, Music, Film, X, Wifi, WifiOff, Clock, Gift, Plane } from "lucide-react";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { usePantallasDelMando } from "../../lib/usePantallasDelMando";
 import { CONECTADO, CONECTANDO, SIN_CONEXION, SOLO_AQUI, seManda, textoSoloAqui, tituloConexion, textoUltimo, textoMudas, tituloMudas, TEXTO_TODAS_MUDAS } from "../../lib/conexionMando";
 import { guardarVideo, borrarVideo, leerTodosLosVideos, guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
-import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro, rojoConexion } from "../../lib/temasMusica";
+import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro, rojoConexion, acabadoGrupo, fondoBarraSonido } from "../../lib/temasMusica";
 import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, textosRotos, marcasParaIr, marcasDeToques, horaDeTiempo, desdeDeTiempo, indiceDeAhora, preguntaAlTocar } from "../../lib/mandoTiempos";
 import { pantallaPrincipalDe, archivosDe, CLAVE_CORTINILLA } from "../../lib/programacion";
 import { relevosDe, suplentesDe, sinToque, textoSinToque, notasSuplente, textoRelevo } from "../../lib/relevoPantallas";
 import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
 import { botonesVideo, tituloBoton } from "../../lib/botonesVideo";
 import { ProgramacionMultimedia } from "./ProgramacionMultimedia";
+import { CajaMando, FranjaGrupo } from "./CajaMando";
 import {
   resumenPantallas,
   horaDeArranque,
@@ -112,9 +114,16 @@ const AJUSTE_VISIBLE = 1500;
 // Igual con la mesa: la pantalla cambia un segundo después (todas a la
 // vez) y lo cuenta un instante más tarde.
 const AJUSTE_MESA = 2500;
-// En el ordenador, hasta cinco botones por fila; en el móvil, dos (en una
-// fila no caben sus nombres).
-const POR_FILA = { tactil: 2, ordenador: 5 };
+// Las medidas del mando (v129): cada línea, del mismo alto, también la que
+// se ve, para que nada se mueva al cambiar de tiempo. La barra de «Sonido»,
+// con su fila a la altura de la flecha de las ventanas (BarraVentanas.jsx: 52
+// de alto y 16 hasta abajo), que en el móvil flota en la esquina del pulgar:
+// HUECO_FLECHA es su sitio, y sin ella no ocupa nada.
+const ALTO_LINEA = 48;
+const ALTO_BARRA_SONIDO = 52;
+const AIRE_ABAJO_SONIDO = 16;
+const HUECO_FLECHA = "min(var(--hueco-barra-ventanas, 0px), 40px)";
+export const ANCHO_DOS_COLUMNAS = 1080;
 // La columna del nombre en «Archivos de este ordenador»: cabe «4 · Picoteo
 // y Cena» (v125.8: también los tiempos).
 const ANCHO_NOMBRE_ARCHIVO = 150;
@@ -149,12 +158,14 @@ export function PanelVideo({
   marcarTiempoReal = null,
   // Para el icono de la cabecera de Multimedia (v126): el mismo estado.
   alCambiarConexion = null,
-  // Sin él (pruebas, otro uso), en columna y en el orden de siempre.
-  colocar = (partes) => (
-    <div className="flex flex-col gap-3" style={{ maxWidth: M.ancho, margin: "0 auto" }}>
-      {Object.entries(partes).map(([clave, contenido]) => contenido && <div key={clave}>{contenido}</div>)}
-    </div>
-  ),
+  // Caben dos columnas (el iPad y el ordenador): con la barra deslizante del
+  // volumen. En el móvil, sin ella: − y + (mantener pulsado sigue).
+  ancho = false,
+  // Las piezas del micro de emergencia, ya dibujadas (VentanaMusicaEvento).
+  micro = null,
+  // (partes, { pie }): cada caja en su sitio y, debajo de lo que se
+  // desliza, la barra de «Sonido».
+  colocar,
 }) {
   const { todo, lleva } = multimedia;
   // Lo que cuenta cada pantalla, por aparato, y si se las oye de verdad
@@ -506,43 +517,16 @@ export function PanelVideo({
     />
   );
 
-  // Cada botón: el nombre arriba y, debajo, su icono (v115.7).
-  const ALTO_TECLA = M.bloque + 14;
-  const ICONO_TECLA = M.nombre + 3;
-  const nombreTecla = (titulo, activo) => (
-    <span className="block text-center truncate px-2" style={{ paddingTop: 9, fontSize: M.nombre, fontWeight: 600, color: activo ? P.texto : P.tenue }}>
-      {titulo}
-    </span>
-  );
-  const teclaEntera = { minHeight: ALTO_TECLA, borderRadius: 14, transition: SUAVE, padding: 0 };
-  // Un botón entero: el nombre, su icono y, si lo hay, por qué está apagado.
-  const contenidoTecla = (titulo, Icono, activo, nota = null) => (
-    <>
-      {nombreTecla(titulo, activo)}
-      <span className="flex-1 flex flex-col items-center justify-center gap-1 pb-2">
-        <Icono size={ICONO_TECLA} fill="currentColor" aria-hidden style={{ color: activo ? P.oro : P.tenue }} />
-        {nota}
-      </span>
-    </>
-  );
-
-  // Sin conexión, o conectando (v126): lo dice la propia tarjeta de arriba,
-  // con lo último que se supo.
+  // Sin conexión, o conectando (v126): lo dice la franja de «Ahora», en rojo,
+  // y dentro, lo último que se supo.
   const rojo = rojoConexion(P);
-  const IconoConexion = conexion === CONECTANDO ? Wifi : todasMudas ? MonitorOff : WifiOff;
-  const avisoConexion = (que) => (
-    <>
-      <div className="flex items-center gap-2" style={{ color: conexion === CONECTANDO ? P.texto : rojo }}>
-        <IconoConexion size={18} style={{ flexShrink: 0 }} />
-        <span data-conexion={todasMudas ? "mudas" : conexion} style={{ fontSize: M.texto + 1, fontWeight: 700 }}>
-          {todasMudas ? tituloMudas(mudas) : tituloConexion(conexion)}
-        </span>
-      </div>
-      <span data-ultimo style={{ fontSize: M.texto, color: P.texto }}>
-        {textoUltimo(que, oido)}
-        {todasMudas && ` ${TEXTO_TODAS_MUDAS}`}
-      </span>
-    </>
+  const conectandose = conexion === CONECTANDO;
+  const IconoConexion = conectandose ? Wifi : todasMudas ? MonitorOff : WifiOff;
+  const ultimo = !oye && (
+    <span data-ultimo style={{ fontSize: M.texto, color: P.texto }}>
+      {textoUltimo(tiempoVisto?.rotulo || momentoVisto?.titulo, oido)}
+      {todasMudas && ` ${TEXTO_TODAS_MUDAS}`}
+    </span>
   );
   // Qué pasó con lo último que se tocó, si no ha llegado o no se sabe.
   const lineaNota = nota && (
@@ -559,10 +543,9 @@ export function PanelVideo({
   );
   // Los botones, apagados sin conexión: se pueden tocar (salen por la otra
   // vía), pero se ve que no se está mandando como siempre.
-  const apagable = (contenido) => contenido && <div style={{ opacity: conexion === SIN_CONEXION || todasMudas ? 0.45 : 1, transition: SUAVE }}>{contenido}</div>;
+  const luz = conexion === SIN_CONEXION || todasMudas ? 0.45 : 1;
+  const apagable = (contenido) => contenido && <div data-apagable style={{ opacity: luz, transition: SUAVE }}>{contenido}</div>;
 
-  // «Ahora» (v125.5, su boceto): el tiempo en que se está y desde cuándo,
-  // lo que enseña cada pantalla (la principal, con su altavoz) y qué suena.
   const verde = P.claro ? CON_SONIDO : ALTAVOZ_VIVO;
 
   // El relevo (v125.8, lib/relevoPantallas.js): se toca la caja de la que
@@ -625,85 +608,65 @@ export function PanelVideo({
       )}
     </div>
   );
-  const pantalla = (
-    <div className="flex flex-col gap-3">
-      <div data-en-pantalla className="flex flex-col gap-2.5 px-4 py-3" style={{ ...tarjeta, color: hayPantalla ? P.texto : P.tenue }}>
-        {!oye ? (
-          avisoConexion(tiempoVisto?.rotulo || momentoVisto?.titulo)
-        ) : (
-        <div className="flex items-center gap-2">
-          {hayPantalla ? <Monitor size={18} style={{ flexShrink: 0 }} /> : <MonitorOff size={18} style={{ flexShrink: 0 }} />}
-          <span data-ahora className="truncate" style={{ fontSize: M.texto + 1, fontWeight: 700 }}>
-            {!hayPantalla ? "La pantalla no está abierta" : tiempoVisto ? `Ahora: ${tiempoVisto.rotulo}` : "Ahora: nada todavía"}
-          </span>
-          {hayPantalla && tiempoVisto?.desde && (
-            <span data-desde className="ml-auto" style={{ fontSize: M.texto - 1, color: P.tenue, flexShrink: 0 }}>
-              desde las <span style={cifra}>{horaDeReal(tiempoVisto.desde)}</span>
+  // Lo que enseña cada pantalla (v125.5, su boceto): la principal, con su
+  // altavoz. Tocar una, elegir quién hace de ella.
+  const lasPantallas = todo && (conectado ? hayPantalla : r.cuantas > 0) && (
+    <>
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${NUMEROS_PANTALLA.length}, minmax(0, 1fr))`, opacity: conectado ? 1 : 0.45 }}>
+        {rm.cajas.map((c) => (
+          <button
+            key={c.numero}
+            data-caja-pantalla={c.numero}
+            data-principal={c.principal || undefined}
+            // Con el mando sordo, la que falla puede que no falle.
+            disabled={!oye || soloAqui}
+            onClick={() => setRelevando((n) => (n === c.numero ? null : c.numero))}
+            aria-expanded={relevando === c.numero}
+            title={`Elegir qué pantalla hace de la ${c.numero}`}
+            className="flex flex-col items-center py-1.5 min-w-0"
+            style={{ ...tecla(relevando === c.numero), borderRadius: 10, transition: SUAVE, touchAction: "manipulation" }}
+          >
+            <span className="flex items-center gap-1" style={{ fontSize: M.texto + 2, fontWeight: 700, color: c.abierta ? P.texto : P.tenue }}>
+              {c.numero}
+              {c.principal && <Volume1 size={15} strokeWidth={2.6} aria-label="la principal: la que suena" style={{ color: verde }} />}
             </span>
-          )}
-        </div>
-        )}
-        {lineaSoloAqui}
-        {lineaNota}
-        {todo && (conectado ? hayPantalla : r.cuantas > 0) && (
-          <>
-            <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${NUMEROS_PANTALLA.length}, minmax(0, 1fr))`, opacity: conectado ? 1 : 0.45 }}>
-              {rm.cajas.map((c) => (
-                <button
-                  key={c.numero}
-                  data-caja-pantalla={c.numero}
-                  data-principal={c.principal || undefined}
-                  // Con el mando sordo, la que falla puede que no falle.
-                  disabled={!oye || soloAqui}
-                  onClick={() => setRelevando((n) => (n === c.numero ? null : c.numero))}
-                  aria-expanded={relevando === c.numero}
-                  title={`Elegir qué pantalla hace de la ${c.numero}`}
-                  className="flex flex-col items-center py-1.5 min-w-0"
-                  style={{ ...tecla(relevando === c.numero), borderRadius: 10, transition: SUAVE, touchAction: "manipulation" }}
-                >
-                  <span className="flex items-center gap-1" style={{ fontSize: M.texto + 2, fontWeight: 700, color: c.abierta ? P.texto : P.tenue }}>
-                    {c.numero}
-                    {c.principal && <Volume1 size={15} strokeWidth={2.6} aria-label="la principal: la que suena" style={{ color: verde }} />}
-                  </span>
-                  <span data-que-ensena className="truncate" style={{ fontSize: M.etiqueta + 1, color: c.muda ? rojo : P.tenue, maxWidth: "100%", padding: "0 2px" }}>
-                    {c.texto}
-                  </span>
-                </button>
-              ))}
-            </div>
-            {oye && !soloAqui && tarjetaRelevo}
-            {oye && relevos.map((x) => (
-              <div key={x.numero} data-relevo={x.numero} className="flex items-center gap-3">
-                <span className="truncate" style={{ fontSize: M.texto, fontWeight: 600, color: P.oro }}>
-                  {textoRelevo(x)}
-                </span>
-                <button data-devolver={x.numero} onClick={() => devolver(x)} className="px-3" style={{ ...botonPequeno, flexShrink: 0 }}>
-                  Devolver
-                </button>
-              </div>
-            ))}
-            {oye && (
-              <span data-suena className="flex items-center gap-1.5" style={{ fontSize: M.texto - 1, color: P.tenue }}>
-                <Volume1 size={15} strokeWidth={2.6} aria-hidden style={{ color: verde, flexShrink: 0 }} />
-                {textoSuena(rm, piezas, principal)}
-              </span>
-            )}
-          </>
-        )}
+            <span data-que-ensena className="truncate" style={{ fontSize: M.etiqueta + 1, color: c.muda ? rojo : P.tenue, maxWidth: "100%", padding: "0 2px" }}>
+              {c.texto}
+            </span>
+          </button>
+        ))}
       </div>
-      {todo && conectado && avisos.length > 0 && (
-        <div data-avisos-pantallas className="flex flex-col gap-1 px-4 py-2" style={{ ...tarjeta, color: P.oro, fontSize: M.texto }}>
-          {avisos.map((a) => (
-            <span key={a}>{a}</span>
-          ))}
+      {oye && !soloAqui && tarjetaRelevo}
+      {oye && relevos.map((x) => (
+        <div key={x.numero} data-relevo={x.numero} className="flex items-center gap-3">
+          <span className="truncate" style={{ fontSize: M.texto, fontWeight: 600, color: P.oro }}>
+            {textoRelevo(x)}
+          </span>
+          <button data-devolver={x.numero} onClick={() => devolver(x)} className="px-3" style={{ ...botonPequeno, flexShrink: 0 }}>
+            Devolver
+          </button>
         </div>
-      )}
+      ))}
+    </>
+  );
+  const losAvisos = todo && conectado && avisos.length > 0 && (
+    <div data-avisos-pantallas className="flex flex-col gap-1" style={{ color: P.oro, fontSize: M.texto }}>
+      {avisos.map((a) => (
+        <span key={a}>{a}</span>
+      ))}
     </div>
   );
 
+  const lineaPieza = { minHeight: ALTO_LINEA, borderRadius: 12, transition: SUAVE };
+  const nombrePieza = (titulo, color, peso = 600) => (
+    <span data-nombre-pieza className="block truncate" style={{ fontSize: M.nombre - 1, fontWeight: peso, color }}>
+      {titulo}
+    </span>
+  );
   // El que se ve, partido (v115.7, su boceto 3): ⏮ vuelve al principio en
   // todas y ⏸ / ▶ pausa o sigue; resaltado, lo que hace el toque (v115.8)
   // y, en marcha, esa mitad dorada. `id`: «tipo:clave» de la pieza.
+  const ICONO_TECLA = M.nombre + 3;
   const teclaPartida = (id, titulo) => {
     const base = refTransporte || ref;
     const enMarcha = !base?.pausado;
@@ -713,85 +676,92 @@ export function PanelVideo({
         data-pieza-puesta={id}
         role="group"
         aria-label={titulo}
-        className="relative flex flex-col overflow-hidden"
-        style={{ minHeight: ALTO_TECLA, borderRadius: 14, transition: SUAVE, ...tecla(true) }}
+        className="flex items-stretch overflow-hidden"
+        style={{ ...lineaPieza, ...tecla(true) }}
       >
-        {nombreTecla(titulo, true)}
-        <div className="flex-1 flex" style={{ minHeight: 44 }}>
-          <button
-            data-principio-video
-            onClick={alPrincipio}
-            className="flex-1 flex items-center justify-center"
-            style={{ color: P.oro, touchAction: "manipulation" }}
-            aria-label={`${titulo}: al principio`}
-            title="Al principio, en todas las pantallas"
-          >
-            <SkipBack size={ICONO_TECLA} fill="currentColor" aria-hidden />
-          </button>
-          <span aria-hidden style={{ width: 1, background: P.linea, marginBottom: 8 }} />
-          <button
-            data-alternar-pieza={id}
-            data-en-marcha={enMarcha}
-            onClick={alternar}
-            className="flex-1 flex items-center justify-center gap-1.5"
-            style={{ ...(enMarcha ? { background: P.oroRelleno, color: P.oscuro } : { color: P.oro }), transition: SUAVE, touchAction: "manipulation" }}
-            aria-pressed={true}
-            aria-label={enMarcha ? `${titulo}: en marcha; pausar` : `${titulo}: en pausa; seguir`}
-            title={enMarcha ? "Pausar en todas las pantallas" : "Seguir en todas las pantallas"}
-          >
-            <Pause size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={enMarcha} style={{ opacity: enMarcha ? 1 : 0.3 }} />
-            <span aria-hidden style={{ fontSize: M.nombre, fontWeight: 600, opacity: 0.5 }}>/</span>
-            <Play size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={!enMarcha} style={{ opacity: enMarcha ? 0.3 : 1 }} />
-          </button>
-        </div>
+        <span className="flex-1 min-w-0 flex items-center px-3">{nombrePieza(titulo, P.texto, 700)}</span>
+        <button
+          data-principio-video
+          onClick={alPrincipio}
+          className="flex items-center justify-center"
+          style={{ width: ancho ? 58 : 50, flexShrink: 0, color: P.oro, touchAction: "manipulation", borderLeft: `1px solid ${P.linea}` }}
+          aria-label={`${titulo}: al principio`}
+          title="Al principio, en todas las pantallas"
+        >
+          <SkipBack size={ICONO_TECLA} fill="currentColor" aria-hidden />
+        </button>
+        <button
+          data-alternar-pieza={id}
+          data-en-marcha={enMarcha}
+          onClick={alternar}
+          className="flex items-center justify-center gap-1.5"
+          style={{ width: ancho ? 92 : 80, flexShrink: 0, borderLeft: `1px solid ${P.linea}`, ...(enMarcha ? { background: P.oroRelleno, color: P.oscuro } : { color: P.oro }), transition: SUAVE, touchAction: "manipulation" }}
+          aria-pressed={true}
+          aria-label={enMarcha ? `${titulo}: en marcha; pausar` : `${titulo}: en pausa; seguir`}
+          title={enMarcha ? "Pausar en todas las pantallas" : "Seguir en todas las pantallas"}
+        >
+          <Pause size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={enMarcha} style={{ opacity: enMarcha ? 1 : 0.3 }} />
+          <span aria-hidden style={{ fontSize: M.nombre, fontWeight: 600, opacity: 0.5 }}>/</span>
+          <Play size={ICONO_TECLA} fill="currentColor" aria-hidden data-resaltado={!enMarcha} style={{ opacity: enMarcha ? 0.3 : 1 }} />
+        </button>
       </div>
     );
   };
-  // Lo que va debajo del ▶ de cada botón: «Ahora», lo que falta o la hora
-  // real del tiempo.
+  // Lo que acompaña al nombre: «Ahora», lo que falta o la hora real del
+  // tiempo.
   const notaPieza = (contenido, color = P.tenue) => (
-    <span data-nota-pieza className="flex items-center gap-1" style={{ ...etiqueta, letterSpacing: "0.06em", color, textAlign: "center" }}>
+    <span data-nota-pieza className="flex items-center gap-1" style={{ ...etiqueta, letterSpacing: "0.06em", color, whiteSpace: "nowrap" }}>
       {contenido}
     </span>
   );
   // Cada pieza del mando por tiempos (v125.5): un tiempo, una sorpresa o el
   // Piloto. La que se ve, partida; el tiempo en que se está (con una
-  // sorpresa encima), resaltado con «Ahora»: tocarlo vuelve a lo suyo.
-  const teclaPieza = (pieza, { titulo = pieza.rotulo, notaFija = null } = {}) => {
+  // sorpresa encima), resaltado con «Ahora»: tocarlo vuelve a lo suyo. La
+  // nota, a la derecha; `notaDebajo`, bajo el nombre (las sorpresas, de dos
+  // en dos).
+  const teclaPieza = (pieza, { titulo = pieza.rotulo, notaDebajo = false } = {}) => {
     const id = `${pieza.tipo}:${pieza.clave}`;
     if (momentoVisto?.tipo === pieza.tipo && momentoVisto?.clave === pieza.clave) return teclaPartida(id, titulo);
     const esAhora = pieza.tipo === "tiempo" && tiempoVisto?.clave === pieza.clave;
     const faltan = faltasDePieza(pieza, pantallas);
     const hora = pieza.tipo === "tiempo" ? horaDeTiempo(evento?.cronogramaBloques, evento?.cronogramaReales, pieza.indice) : "";
+    // Sin pantallas, el último marcado sigue siendo el de ahora: no se apaga.
+    const pasado = Boolean(hora) && pieza.indice !== indiceDeAhora(evento, tiempoVisto);
     const nota = esAhora
       ? notaPieza("Ahora", P.oro)
       : faltan.length
         ? notaPieza(textoFaltaEn(faltan))
-        : hora
-          ? notaPieza(
-              <>
-                <Check size={11} strokeWidth={3} aria-hidden /> {hora}
-              </>
-            )
-          : notaFija && notaPieza(notaFija);
+        : hora && notaPieza(
+            <>
+              <Check size={11} strokeWidth={3} aria-hidden /> {hora}
+            </>
+          );
     return (
       <button
         key={id}
         data-pieza={id}
         onClick={() => tocarPieza(pieza)}
-        className="relative flex flex-col items-stretch"
-        style={{ ...teclaEntera, ...tecla(esAhora) }}
+        className="flex items-center gap-2.5 px-3 min-w-0 text-left"
+        style={{ ...lineaPieza, ...tecla(esAhora), touchAction: "manipulation" }}
         aria-pressed={esAhora}
       >
-        {contenidoTecla(titulo, Play, esAhora, nota)}
+        <Play size={15} fill="currentColor" aria-hidden style={{ flexShrink: 0, color: esAhora ? P.oro : P.texto, opacity: pasado ? 0.45 : 1 }} />
+        <span className="flex-1 min-w-0">
+          {nombrePieza(titulo, pasado ? P.tenue : P.texto)}
+          {notaDebajo && nota}
+        </span>
+        {!notaDebajo && nota && <span style={{ flexShrink: 0 }}>{nota}</span>}
       </button>
     );
   };
+  // Lo que sale al usarse va dentro de «Ahora» (v129), tras las pantallas y
+  // una línea; quien lleva unos botones sueltos no ve las pantallas.
+  const enUso = todo ? { borderTop: `1px solid ${P.linea}`, paddingTop: 10 } : {};
   // Llamando a las mesas: cuál se ve y Anterior / Siguiente; las quita el
   // siguiente tiempo. Son del tiempo en que se está: las pasa quien lo lleva.
   const esSuTiempo = todo || lleva(piezas.tiempos.find((t) => t.clave === tiempoVisto?.clave));
   const tarjetaMesas = enMesas && esSuTiempo && (
-    <div data-llamada-mesas className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
+    <div data-llamada-mesas className="flex flex-col gap-2.5" style={enUso}>
       <div className="flex items-baseline justify-between gap-3">
         <span data-mesa-en-pantalla style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
           {titulosMesas[indiceMesa]}
@@ -812,12 +782,12 @@ export function PanelVideo({
               onClick={() => irAMesa(destino)}
               className="flex-1 flex items-center justify-center gap-1.5"
               style={{
-                minHeight: M.play - 4,
+                minHeight: 60,
                 borderRadius: 14,
                 ...tecla(false),
                 color: P.texto,
                 fontWeight: 600,
-                fontSize: M.texto,
+                fontSize: M.texto + 2,
                 opacity: puede ? 1 : 0.45,
                 touchAction: "manipulation",
                 transition: SUAVE,
@@ -837,7 +807,7 @@ export function PanelVideo({
   // (v115.4: el grande de aquí hacía lo mismo). Solo el de una sorpresa (lo
   // demás va en bucle).
   const tarjetaTransporte = refSorpresa && lleva(piezas.sorpresas.find((x) => x.clave === puesto)) && (
-    <div data-transporte-video className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
+    <div data-transporte-video className="flex flex-col gap-2.5" style={enUso}>
       <div className="flex items-baseline justify-between gap-3">
         <span data-estado-video className="flex items-center gap-1.5 truncate" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
           {!puesto ? (
@@ -874,7 +844,7 @@ export function PanelVideo({
     enviarOrden("estiloMarcador", estilo);
   };
   const tarjetaEstiloMarcador = enMarcadorAhora && esSuTiempo && (
-    <div data-tarjeta-marcador className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
+    <div data-tarjeta-marcador className="flex flex-col gap-2" style={enUso}>
       <span style={etiqueta}>Marcador</span>
       <div className="flex gap-2">
         {Object.values(ESTILOS_MARCADOR).map((estilo) => {
@@ -905,7 +875,7 @@ export function PanelVideo({
   const pistaAhora = conPista ? { ...conPista.pista, visto: conPista.visto } : null;
   const posicionPista = pistaAhora ? posicionAhora(pistaAhora, ahora) : null;
   const tarjetaPista = pistaAhora && (
-    <div data-tarjeta-pista className="flex flex-col gap-3 px-4 pt-3 pb-4" style={tarjeta}>
+    <div data-tarjeta-pista className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3 min-w-0">
         <span data-nombre-pista className="flex items-center gap-1.5 min-w-0" style={{ fontSize: M.texto + 1, fontWeight: 600, color: P.texto }}>
           <Music size={14} aria-hidden style={{ flexShrink: 0, color: P.oro }} />
@@ -975,87 +945,122 @@ export function PanelVideo({
     </div>
   );
 
-  // Cada grupo con su rótulo (y, a la derecha, lo que conviene saber).
-  const rotuloGrupo = (texto, nota = null) => (
-    <div className="flex items-baseline justify-between gap-3" style={{ padding: "2px 4px 0" }}>
-      <span style={etiqueta}>{texto}</span>
-      {nota && <span style={{ fontSize: M.etiqueta + 1, color: P.tenue, textAlign: "right" }}>{nota}</span>}
-    </div>
+  // ---------- Las cajas (v129) ----------
+  // «Ahora»: en su franja, el tiempo en que se está y desde cuándo; si no
+  // hay conexión, eso, en rojo. Dentro, las pantallas, los avisos y lo que se
+  // esté usando.
+  const enUsoAhora = (tarjetaMesas || tarjetaEstiloMarcador || tarjetaTransporte) && (
+    <>
+      {tarjetaMesas}
+      {tarjetaEstiloMarcador}
+      {tarjetaTransporte}
+    </>
   );
-  // Las teclas, repartidas en filas parejas: dos en el móvil, hasta cinco
-  // en el ordenador.
-  const rejilla = (teclas) => {
-    const filas = Math.max(1, Math.ceil(teclas.length / (esTactil ? POR_FILA.tactil : POR_FILA.ordenador)));
-    return (
-      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.ceil(teclas.length / filas))}, minmax(0, 1fr))` }}>
-        {teclas}
-      </div>
-    );
-  };
+  const dentroDeAhora = [ultimo, lineaSoloAqui, lineaNota, lasPantallas, losAvisos, enUsoAhora].some(Boolean);
+  const cajaAhora = (
+    <CajaMando
+      P={P}
+      M={M}
+      grupo="ahora"
+      data-en-pantalla
+      Icono={!oye ? IconoConexion : hayPantalla ? Monitor : MonitorOff}
+      franja={!oye && !conectandose ? { ...ENCENDIDO_ROJO, border: "none", color: LETRA_SOBRE_ROJO } : null}
+      nombre={
+        !oye ? (
+          <span data-conexion={todasMudas ? "mudas" : conexion}>{todasMudas ? tituloMudas(mudas) : tituloConexion(conexion)}</span>
+        ) : (
+          <span data-ahora>{!hayPantalla ? "La pantalla no está abierta" : tiempoVisto ? `Ahora: ${tiempoVisto.rotulo}` : "Ahora: nada todavía"}</span>
+        )
+      }
+      nota={
+        oye && hayPantalla && tiempoVisto?.desde && (
+          <span data-desde style={{ whiteSpace: "nowrap" }}>
+            desde las <span style={cifra}>{horaDeReal(tiempoVisto.desde)}</span>
+          </span>
+        )
+      }
+      relleno={10}
+    >
+      {dentroDeAhora && (
+        <div className="flex flex-col gap-2.5">
+          {ultimo}
+          {lineaSoloAqui}
+          {lineaNota}
+          {lasPantallas}
+          {losAvisos}
+          {apagable(enUsoAhora)}
+        </div>
+      )}
+    </CajaMando>
+  );
 
   // Los botones de quien lo usa: todos o, sin todo el mando, los suyos.
   const susTiempos = piezas.tiempos.filter(lleva);
   const susSorpresas = piezas.sorpresas.filter(lleva);
-  const botonesYTarjetas = puedeEditar ? (
-    editor
-  ) : (
-    <div className="flex flex-col gap-3" data-mando-tiempos>
-      {susTiempos.length > 0 && (
-        <>
-          {rotuloGrupo("Tiempos")}
-          {rejilla(susTiempos.map((t) => teclaPieza(t)))}
-        </>
+  const cajaTiempos = (susTiempos.length > 0 || todo) && (
+    <CajaMando P={P} M={M} grupo="tiempos" Icono={Clock} nombre="Tiempos">
+      {susTiempos.length > 0 ? (
+        <div className="grid" style={{ gap: 6, gridTemplateColumns: "minmax(0, 1fr)" }}>{susTiempos.map((t) => teclaPieza(t))}</div>
+      ) : (
+        <p style={{ fontSize: M.texto, color: P.texto, padding: "0 4px" }}>Todavía no hay tiempos: créalos en Configuración → Cronograma.</p>
       )}
-      {todo && piezas.tiempos.length === 0 && (
-        <p style={{ fontSize: M.texto, color: P.tenue, padding: "0 4px" }}>Todavía no hay tiempos: créalos en Configuración → Cronograma.</p>
-      )}
-      {tarjetaMesas}
-      {tarjetaEstiloMarcador}
+    </CajaMando>
+  );
+  // De dos en dos; mientras se ve una, en una columna: la partida necesita
+  // la línea entera y no deja un hueco al lado.
+  const unaSorpresaPuesta = susSorpresas.some((x) => momentoVisto?.tipo === "sorpresa" && momentoVisto.clave === x.clave);
+  const cajaSorpresas = susSorpresas.length > 0 && (
+    <CajaMando P={P} M={M} grupo="sorpresas" Icono={Gift} nombre="Sorpresas" nota="al acabar, el Piloto">
+      <div className="grid" style={{ gap: 6, gridTemplateColumns: `repeat(${unaSorpresaPuesta || susSorpresas.length === 1 ? 1 : 2}, minmax(0, 1fr))` }}>
+        {susSorpresas.map((x) => teclaPieza(x, { titulo: x.titulo, notaDebajo: !unaSorpresaPuesta }))}
+      </div>
+    </CajaMando>
+  );
+  const cajaPiloto = todo && (
+    <CajaMando P={P} M={M} grupo="piloto" Icono={Plane} nombre="Piloto automático" nota="en todas las pantallas">
+      <div className="grid">{teclaPieza(piezas.piloto, { titulo: piezas.piloto.titulo })}</div>
+    </CajaMando>
+  );
+  const cajaPista = tarjetaPista && (
+    <CajaMando P={P} M={M} grupo="sonido" Icono={Music} nombre="Pista" relleno={12}>
       {tarjetaPista}
-      {susSorpresas.length > 0 && (
-        <>
-          {rotuloGrupo("Sorpresas", "encima; al acabar, el Piloto")}
-          {rejilla(susSorpresas.map((x) => teclaPieza(x, { titulo: x.titulo })))}
-        </>
-      )}
-      {tarjetaTransporte}
-      {todo && (
-        <>
-          {rotuloGrupo("Piloto automático")}
-          {teclaPieza(piezas.piloto, { titulo: piezas.piloto.titulo, notaFija: "en todas las pantallas" })}
-        </>
-      )}
-    </div>
+    </CajaMando>
   );
 
-  // El volumen de la que suena, la principal (v125.5; ya no se elige aquí,
-  // lo dice la Programación).
-  const sonido = r.cuantas > 0 && todo && (
-        <div data-volumen-principal className="flex flex-col gap-2 px-4 py-3" style={tarjeta}>
-          <span style={etiqueta}>Volumen · suena la pantalla {principal}</span>
-          {/* El volumen, como en Audio: silenciar y la barra; debajo, − / +
-              (mantener pulsado sigue) con la cifra en medio. */}
-          <div data-volumen-video className="flex flex-col gap-2.5 mt-1" style={{ opacity: conSonido ? 1 : 0.45 }}>
-            <div className="flex items-center gap-2.5">
-              <button
-                disabled={!conSonido}
-                onClick={() => enviarOrden("silencio", !silenciado)}
-                className="flex items-center justify-center"
-                style={{
-                  width: M.silencio,
-                  height: M.silencio,
-                  borderRadius: 14,
-                  ...tecla(false),
-                  ...(silenciado ? ENCENDIDO_ROJO : {}),
-                  color: silenciado ? LETRA_SOBRE_ROJO : P.oro,
-                  flexShrink: 0,
-                  transition: SUAVE,
-                }}
-                title={silenciado ? "Quitar el silencio" : "Silenciar"}
-                aria-label={silenciado ? "Quitar el silencio" : "Silenciar"}
-              >
-                {silenciado ? <VolumeX size={esTactil ? 21 : 18} /> : <Volume2 size={esTactil ? 21 : 18} />}
-              </button>
+  // ---------- «Sonido», fijo abajo (v129) ----------
+  // Qué suena, en su franja; silenciar, el volumen de la que suena (la
+  // principal: no se elige aquí, lo dice la Programación) y el micro. El
+  // grupo del volumen no se invierte con la mano (CLAUDE.md 1.4, regla 3);
+  // los dos grupos, sí: el micro y la flecha de las ventanas, del pulgar.
+  const colorSonido = acabadoGrupo(P, "sonido");
+  const teclaBarra = { minHeight: ALTO_BARRA_SONIDO, borderRadius: 12, ...tecla(false), transition: SUAVE, touchAction: "manipulation" };
+  const barraSonido = todo && (
+    <div data-barra-sonido style={{ flexShrink: 0, background: fondoBarraSonido(P), boxShadow: "0 -8px 20px rgba(0,0,0,0.28)", position: "relative" }}>
+      <div style={{ background: colorSonido.franja }}>
+        <FranjaGrupo
+          M={M}
+          Icono={Volume2}
+          nombre="Sonido"
+          nota={oye && hayPantalla && <span data-suena>{textoSuena(rm, piezas, principal)}</span>}
+          colores={{ color: colorSonido.letra }}
+          style={{ maxWidth: ANCHO_DOS_COLUMNAS, margin: "0 auto" }}
+        />
+      </div>
+      <div style={{ maxWidth: ANCHO_DOS_COLUMNAS, margin: "0 auto" }}>
+        {micro?.aviso}
+        <div className={`flex items-center zurdo:flex-row-reverse ${ancho ? "gap-3 px-3" : "gap-1.5 px-2.5"}`} style={{ paddingTop: 8, paddingBottom: AIRE_ABAJO_SONIDO }}>
+          <div data-volumen-principal className={`flex-1 min-w-0 flex items-center ${ancho ? "gap-2.5" : "gap-1.5"}`} style={{ opacity: conSonido ? luz : 0.45 }}>
+            <button
+              disabled={!conSonido}
+              onClick={() => enviarOrden("silencio", !silenciado)}
+              className="flex items-center justify-center"
+              style={{ ...teclaBarra, width: 48, flexShrink: 0, ...(silenciado ? ENCENDIDO_ROJO : {}), color: silenciado ? LETRA_SOBRE_ROJO : P.oro }}
+              title={silenciado ? "Quitar el silencio" : "Silenciar"}
+              aria-label={silenciado ? "Quitar el silencio" : "Silenciar"}
+            >
+              {silenciado ? <VolumeX size={21} /> : <Volume2 size={21} />}
+            </button>
+            {ancho && (
               <input
                 type="range"
                 min="0"
@@ -1065,43 +1070,38 @@ export function PanelVideo({
                 value={silenciado ? 0 : volumen}
                 onChange={(e) => enviarVolumen(Number(e.target.value))}
                 aria-label="Volumen del vídeo"
-                className="flex-1 min-w-0"
-                style={{ accentColor: P.oro, height: 30 }}
+                className="min-w-0"
+                style={{ flex: 3, accentColor: P.oro, height: 30, margin: "0 6px" }}
               />
-            </div>
-            <div className="flex items-stretch gap-2.5">
-              {[-1, 1].map((direccion) => (
-                <button
-                  key={direccion}
-                  data-paso-volumen-video={direccion}
-                  disabled={!conSonido}
-                  {...pulsado(direccion)}
-                  className="flex-1 flex flex-col items-center justify-center"
-                  style={{
-                    minHeight: M.play - 4,
-                    borderRadius: 14,
-                    ...tecla(false),
-                    color: P.texto,
-                    touchAction: "manipulation",
-                    userSelect: "none",
-                    WebkitUserSelect: "none",
-                    transition: SUAVE,
-                    order: direccion < 0 ? 0 : 2,
-                  }}
-                  title={`${direccion < 0 ? "Bajar" : "Subir"} ${PASO_VOLUMEN}% (mantén pulsado para seguir)`}
-                >
-                  <span style={{ fontSize: esTactil ? 26 : 22, fontWeight: 600, lineHeight: 1 }}>{direccion < 0 ? "−" : "+"}</span>
-                  <span style={{ ...etiqueta, color: P.tenue }}>{direccion < 0 ? "Bajar" : "Subir"}</span>
-                </button>
-              ))}
-              <div className="flex items-center justify-center rounded-xl" style={{ ...hueco, width: esTactil ? 84 : 76, flexShrink: 0, order: 1 }}>
-                <span data-cifra-volumen-video style={{ ...cifra, fontSize: M.texto + 5, fontWeight: 600, color: silenciado || !conSonido ? P.tenue : P.texto }}>
-                  {silenciado || !conSonido ? "—" : `${volumen}%`}
-                </span>
-              </div>
-            </div>
+            )}
+            {/* Mantener pulsado sigue subiendo o bajando. */}
+            {[-1, 1].map((direccion) => (
+              <button
+                key={direccion}
+                data-paso-volumen-video={direccion}
+                disabled={!conSonido}
+                {...pulsado(direccion)}
+                className="flex-1 min-w-0 flex items-center justify-center"
+                style={{ ...teclaBarra, color: P.texto, fontSize: 28, fontWeight: 600, lineHeight: 1, userSelect: "none", WebkitUserSelect: "none", order: direccion < 0 ? 0 : 2 }}
+                title={`${direccion < 0 ? "Bajar" : "Subir"} ${PASO_VOLUMEN}% (mantén pulsado para seguir)`}
+                aria-label={direccion < 0 ? "Bajar el volumen" : "Subir el volumen"}
+              >
+                {direccion < 0 ? "−" : "+"}
+              </button>
+            ))}
+            <span
+              data-cifra-volumen-video
+              className="flex items-center justify-center"
+              style={{ ...hueco, ...cifra, width: 54, minHeight: ALTO_BARRA_SONIDO, borderRadius: 12, flexShrink: 0, order: 1, fontSize: 16, fontWeight: 600, color: silenciado || !conSonido ? P.tenue : P.texto }}
+            >
+              {silenciado || !conSonido ? "—" : `${volumen}%`}
+            </span>
           </div>
+          {micro?.boton}
+          <span aria-hidden style={{ width: HUECO_FLECHA, flexShrink: 0 }} />
         </div>
+      </div>
+    </div>
   );
 
   // Los archivos de la noche, los mismos en todos los ordenadores (v125.8).
@@ -1205,5 +1205,10 @@ export function PanelVideo({
         </div>
   );
 
-  return colocar({ pantalla, botones: puedeEditar ? botonesYTarjetas : apagable(botonesYTarjetas), sonido: apagable(sonido), videos });
+  return colocar(
+    puedeEditar
+      ? { ahora: cajaAhora, tiempos: editor, archivos: videos }
+      : { ahora: cajaAhora, tiempos: apagable(cajaTiempos), sorpresas: apagable(cajaSorpresas), piloto: apagable(cajaPiloto), pista: apagable(cajaPista), archivos: videos },
+    { pie: barraSonido },
+  );
 }

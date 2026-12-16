@@ -22,8 +22,7 @@ import {
   ListOrdered,
   ArrowUp,
   ArrowDown,
-  ArrowLeft,
-  ArrowRight,
+  ArrowLeftRight,
   Rows3,
   Columns3,
   ImagePlus,
@@ -44,7 +43,7 @@ import { abrirVentanaPantalla, papelRecordado, recordarPapel, textoPapel } from 
 import { NUMEROS_PANTALLA, leerNumeroPantalla, guardarNumeroPantalla, alCambiarNumeroPantalla } from "../../lib/pantallas";
 import { pantallaPrincipalDe } from "../../lib/programacion";
 import { CONECTADO, CONECTANDO, SIN_CONEXION, SOLO_AQUI, tituloConexion } from "../../lib/conexionMando";
-import { PanelVideo } from "./PanelVideo";
+import { PanelVideo, ANCHO_DOS_COLUMNAS } from "./PanelVideo";
 import { leerFondo, subirFondo, borrarFondo, nombreParaMostrar, PESO_EXCESIVO } from "../../lib/fondoMusica";
 import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
 import { useOrdenArrastrable } from "../../lib/useOrdenArrastrable";
@@ -68,20 +67,23 @@ import {
 
 // Cómo se llama cada panel en el modo "mover paneles" (PanelVideo.jsx).
 const NOMBRES_PANEL = {
-  pantalla: "En pantalla",
-  botones: "Botones",
-  sonido: "Sonido del vídeo",
-  videos: "Archivos de este ordenador",
+  ahora: "Ahora",
+  tiempos: "Tiempos",
+  sorpresas: "Sorpresas",
+  piloto: "Piloto automático",
+  pista: "Pista",
+  archivos: "Archivos de este ordenador",
 };
 
-// Ancho mínimo de cada panel al colocarlos en horizontal. Debajo de
-// eso el contenido se apelotona, así que la fila se parte sola en vez
-// de encogerlos.
-const ANCHO_MINIMO_PANEL = { pantalla: 280, botones: 440, sonido: 300, videos: 340 };
+// Desde este ancho caben dos columnas: el iPad, también de pie, el
+// ordenador y el móvil tumbado.
+const ANCHO_PARA_DOS = 760;
 
-// Lo que deja abajo lo que se desliza: en el móvil, la barra de ventanas
-// flota encima (v115.6) y deja su hueco (--hueco-barra-ventanas); en el
-// ordenador, solo el aire de siempre (py-3).
+// Lo que deja abajo lo que se desliza: con la barra de «Sonido», solo aire.
+// Sin ella (quien lleva unos botones sueltos, la pregunta del ordenador), en
+// el móvil la barra de ventanas flota encima (v115.6) y deja su hueco
+// (--hueco-barra-ventanas).
+const AIRE_ABAJO = 14;
 const HUECO_ABAJO = "calc(12px + var(--hueco-barra-ventanas, 0px))";
 
 // `multimedia` (multimediaDe, lib/permisoMultimedia.js): quien lleva solo
@@ -133,9 +135,15 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
   // «Programación» (v125, solo el anfitrión): uno de los dos modos a la
   // vez, como mucho.
   const [ordenandoBotones, setOrdenandoBotones] = useState(false);
-  // En el ordenador, en fila o en columna; el móvil y el iPad, siempre en
-  // columna.
-  const enFila = !esTactil && aspecto.disposicion === "horizontal";
+  // En dos columnas, si caben; el móvil, siempre en una. La Programación, a
+  // todo el ancho. Al girar el iPad o estrechar la ventana, se vuelve a mirar.
+  const [ancho, setAncho] = useState(() => ventana.innerWidth >= ANCHO_PARA_DOS);
+  useEffect(() => {
+    const mirar = () => setAncho(ventana.innerWidth >= ANCHO_PARA_DOS);
+    ventana.addEventListener("resize", mirar);
+    return () => ventana.removeEventListener("resize", mirar);
+  }, [ventana]);
+  const enDosColumnas = ancho && aspecto.disposicion === "horizontal" && !ordenandoBotones;
   // Arrastrar un panel (lib/useOrdenArrastrable.js, v117), con su caja que
   // se desplaza.
   const desplazableRef = useRef(null);
@@ -145,7 +153,12 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
       guardarAspecto(nuevo);
       return nuevo;
     });
-  const mover = useOrdenArrastrable({ alCambiar: ordenarPaneles, desplazable: desplazableRef, enFila });
+  // Uno por columna: se arrastra dentro de la suya, y a la otra se pasa con
+  // su botón. En una sola columna, el primero.
+  const arrastres = [
+    useOrdenArrastrable({ alCambiar: ordenarPaneles, desplazable: desplazableRef }),
+    useOrdenArrastrable({ alCambiar: ordenarPaneles, desplazable: desplazableRef }),
+  ];
   // Imagen de fondo propia: { nombre, url }. Vive en Supabase Storage,
   // no en el navegador: si no, solo existiría en el dispositivo donde se
   // subió -- ver lib/fondoMusica.js.
@@ -241,7 +254,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
     if (!abrirVentanaPantalla()) {
       preguntar({
         titulo: "El navegador no deja abrir la pantalla",
-        texto: "Permite las ventanas emergentes para esta web y pulsa «Abrir la pantalla», abajo del todo.",
+        texto: "Permite las ventanas emergentes para esta web y pulsa «Abrir la pantalla», en «Archivos de este ordenador».",
         soloAviso: true,
       });
     }
@@ -266,6 +279,8 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
     orden.splice(hasta, 0, orden.splice(desde, 1)[0]);
     ordenarPaneles(orden);
   };
+  const cambiarDeColumna = (clave) =>
+    cambiarAspecto({ pulgar: aspecto.pulgar.includes(clave) ? aspecto.pulgar.filter((p) => p !== clave) : [...aspecto.pulgar, clave] });
 
   // Cada intento de subida lleva su propia ficha. Si se abandona (botón
   // "Dejarlo"), la ficha cambia y la respuesta que llegue tarde se
@@ -391,6 +406,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
     // Claro u oscuro: lo necesita el color invertido (invertido(P),
     // lib/temasMusica.js).
     claro,
+    conFoto,
   };
   const RELIEVE = claro
     ? "inset 0 1px 0 rgba(255,255,255,0.55), 0 8px 20px rgba(90,74,44,0.18)"
@@ -448,8 +464,8 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
   // Los nombres, cortos: caben cinco en el móvil («Verde», no «Verde anodizado»).
   const nombreCorto = (t) => t.nombre.split(" ")[0];
   // ---------- Ajustes del micro (v119.2) ----------
-  // La ruedita junto a «Micro»: cuatro líneas con − y +, el número en
-  // medio, como el volumen. Van a la pantalla principal como una orden;
+  // La ruedita del micro: cuatro líneas con − y +, el número en medio, como
+  // el volumen. Van a la pantalla principal como una orden;
   // ella los aplica y los guarda.
   const puedeAjustarMicro = hayReproductor;
   const cambiarAjustesMicro = (nuevos) => {
@@ -612,12 +628,12 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
         <p className="mt-2 px-1" style={ayudaPanel}>Cargando tu imagen…</p>
       )}
 
-      {/* Colocación: en fila o en columna, solo en el ordenador (el móvil
-          va siempre en columna). Los tres en una línea (norma de la casa). */}
+      {/* Colocación: en dos columnas o en una, si caben (el móvil va siempre
+          en una). Los tres en una línea (norma de la casa). */}
       <div className="flex gap-1.5 mt-2">
-        {!esTactil &&
+        {ancho &&
           [
-            { clave: "horizontal", icono: <Columns3 size={14} />, texto: "Horizontal", titulo: "Los paneles, uno al lado de otro" },
+            { clave: "horizontal", icono: <Columns3 size={14} />, texto: "Horizontal", titulo: "Los paneles, en dos columnas" },
             { clave: "vertical", icono: <Rows3 size={14} />, texto: "Vertical", titulo: "Los paneles, uno debajo de otro" },
           ].map((opcion) => (
             <button key={opcion.clave} onClick={() => cambiarAspecto({ disposicion: opcion.clave })} style={{ ...pastilla(aspecto.disposicion === opcion.clave), padding: "6px 10px", flex: "1 1 auto", justifyContent: "center" }} aria-pressed={aspecto.disposicion === opcion.clave} title={opcion.titulo}>
@@ -637,7 +653,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
       </div>
       {organizando && (
         <p className="mt-2 px-1" style={ayudaPanel}>
-          Coge un panel por su barra y arrástralo: los demás se apartan. También con las flechas.
+          Coge un panel por su barra y arrástralo: los demás se apartan. También con las flechas{enDosColumnas ? "; ⇄ lo pasa a la otra columna" : ""}.
         </p>
       )}
       {/* «Programación» (v125, antes «Ordenar botones», v120): qué se ve y
@@ -666,81 +682,81 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
     </div>
   );
 
-  // Los paneles, en su orden, en fila o en columna (PanelVideo le pasa los
-  // suyos). En «Mover paneles», cada uno lleva arriba su barra: se coge por
-  // ella y se arrastra (lib/useOrdenArrastrable.js), o se mueve con sus
-  // flechas. Fuera de ese modo no se ve nada de esto.
+  // Los paneles, en su orden, en una columna o en dos (PanelVideo le pasa
+  // los suyos); para el zurdo, las dos en espejo. En «Mover paneles», cada
+  // uno lleva arriba su barra: se coge por ella y se arrastra
+  // (lib/useOrdenArrastrable.js), o se mueve con sus flechas. Fuera de ese
+  // modo no se ve nada de esto.
   // `partes`: { clave: contenido } (null, el que no sale ahora);
   // `arriba`: lo que va siempre lo primero y no se mueve (los avisos).
+  const botonAsa = (texto, Icono, alPulsar, tope = false) => (
+    <button
+      onClick={alPulsar}
+      disabled={tope}
+      className="flex items-center justify-center"
+      style={{ width: 34, height: 34, borderRadius: 10, ...tecla(false), color: P.texto, opacity: tope ? 0.35 : 1 }}
+      title={texto}
+      aria-label={texto}
+    >
+      <Icono size={15} />
+    </button>
+  );
   const colocarPaneles = (partes, { arriba = null } = {}) => {
     const visibles = aspecto.orden.filter((clave) => partes[clave]);
-    const Antes = enFila ? ArrowLeft : ArrowUp;
-    const Despues = enFila ? ArrowRight : ArrowDown;
-    const flecha = (clave, direccion, Icono, texto) => {
-      const posicion = visibles.indexOf(clave);
-      const tope = direccion < 0 ? posicion === 0 : posicion === visibles.length - 1;
-      return (
-        <button
-          onClick={() => moverPanel(visibles, clave, direccion)}
-          disabled={tope}
-          className="flex items-center justify-center"
-          style={{ width: 34, height: 34, borderRadius: 10, ...tecla(false), color: P.texto, opacity: tope ? 0.35 : 1 }}
-          title={texto}
-          aria-label={texto}
-        >
-          <Icono size={15} />
-        </button>
-      );
-    };
+    const enElPulgar = (clave) => aspecto.pulgar.includes(clave);
+    const columnas = enDosColumnas ? [visibles.filter((c) => !enElPulgar(c)), visibles.filter(enElPulgar)] : [visibles];
     return (
-      <div
-        className={enFila ? "flex flex-wrap gap-4 items-start" : "flex flex-col gap-2.5"}
-        style={{ maxWidth: enFila ? "100%" : M.ancho, margin: "0 auto" }}
-        data-paneles="video"
-      >
+      <div className="flex flex-col gap-3" style={{ maxWidth: enDosColumnas ? ANCHO_DOS_COLUMNAS : M.ancho, margin: "0 auto" }}>
         {arriba}
-        {visibles.map((clave) => {
-          const cogido = mover.arrastrando === clave;
-          return (
-            <div
-              key={clave}
-              ref={mover.nodo(clave)}
-              data-panel-movible={clave}
-              style={{
-                position: "relative",
-                display: "flex",
-                flexDirection: "column",
-                ...(enFila ? { flex: `1 1 ${ANCHO_MINIMO_PANEL[clave]}px`, minWidth: ANCHO_MINIMO_PANEL[clave] } : {}),
-                ...(organizando
-                  ? {
-                      borderRadius: 20,
-                      border: `1px dashed ${P.oro}`,
-                      padding: 6,
-                      // Cogido, opaco y con sombra: pasa por encima de los
-                      // demás sin mezclarse con ellos.
-                      ...(cogido ? { background: T.fondo, boxShadow: "0 18px 44px rgba(0,0,0,0.38)" } : {}),
-                    }
-                  : {}),
-              }}
-            >
-              {organizando && (
-                <div
-                  {...mover.asa(clave)}
-                  data-asa-panel={clave}
-                  className="flex items-center gap-1 px-1 pb-1.5"
-                  style={{ cursor: cogido ? "grabbing" : "grab", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
-                  title="Arrastra para moverlo"
-                >
-                  <GripVertical size={16} style={{ color: P.oro, flexShrink: 0 }} />
-                  <span className="flex-1 truncate" style={etiqueta}>{NOMBRES_PANEL[clave]}</span>
-                  {flecha(clave, -1, Antes, "Moverlo antes")}
-                  {flecha(clave, 1, Despues, "Moverlo después")}
-                </div>
-              )}
-              {partes[clave]}
-            </div>
-          );
-        })}
+        <div className="flex items-start zurdo:flex-row-reverse" style={{ gap: 14 }} data-paneles="video" data-columnas={columnas.length}>
+          {columnas.map((claves, columna) => {
+            const mover = arrastres[columna];
+            return (
+              <div key={columna} className="flex-1 min-w-0 flex flex-col" style={{ gap: ancho ? 14 : 10 }}>
+                {claves.map((clave, posicion) => {
+                  const cogido = mover.arrastrando === clave;
+                  return (
+                    <div
+                      key={clave}
+                      ref={mover.nodo(clave)}
+                      data-panel-movible={clave}
+                      style={{
+                        position: "relative",
+                        ...(organizando
+                          ? {
+                              borderRadius: 20,
+                              border: `1px dashed ${P.oro}`,
+                              padding: 6,
+                              // Cogido, opaco y con sombra: pasa por encima de los
+                              // demás sin mezclarse con ellos.
+                              ...(cogido ? { background: T.fondo, boxShadow: "0 18px 44px rgba(0,0,0,0.38)" } : {}),
+                            }
+                          : {}),
+                      }}
+                    >
+                      {organizando && (
+                        <div
+                          {...mover.asa(clave)}
+                          data-asa-panel={clave}
+                          className="flex items-center gap-1 px-1 pb-1.5"
+                          style={{ cursor: cogido ? "grabbing" : "grab", touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
+                          title="Arrastra para moverlo"
+                        >
+                          <GripVertical size={16} style={{ color: P.oro, flexShrink: 0 }} />
+                          <span className="flex-1 truncate" style={etiqueta}>{NOMBRES_PANEL[clave]}</span>
+                          {enDosColumnas && botonAsa("Pasarlo a la otra columna", ArrowLeftRight, () => cambiarDeColumna(clave))}
+                          {botonAsa("Moverlo antes", ArrowUp, () => moverPanel(claves, clave, -1), posicion === 0)}
+                          {botonAsa("Moverlo después", ArrowDown, () => moverPanel(claves, clave, 1), posicion === claves.length - 1)}
+                        </div>
+                      )}
+                      {partes[clave]}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   };
@@ -835,7 +851,90 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
     </div>
   );
 
+  // ---------- El micrófono de emergencia (v119.1-119.2) ----------
+  // Va en la barra de «Sonido» (PanelVideo), siempre a mano; encendido, en
+  // rojo. En la principal, sin «Micro»: se oiría a sí misma. Su ruedita, a
+  // su lado si cabe; en el móvil, arriba, junto a la paleta (v129).
   const microDesactivado = microEmisor.estado === "cerrado" && !hayReproductor;
+  const ruedita = (
+    <MenuFlotante
+      anchor={ancho ? "right" : "bottom-left"}
+      persistente={{
+        titulo: "Ajustes del micro",
+        clave: "ajustes-micro",
+        ancho: 340,
+        colores: { fondo: P.fondo, borde: P.oro, titulo: P.texto },
+        barra: (
+          <button
+            onClick={() => cambiarAjustesMicro(AJUSTES_MICRO_DE_FABRICA)}
+            disabled={!puedeAjustarMicro}
+            className="boton-3d rounded-full flex items-center gap-1 px-2 py-1.5"
+            style={{ color: P.texto, fontSize: TIPO.pequeno, fontWeight: 600 }}
+            title="Volver a los ajustes de fábrica"
+          >
+            <RotateCcw size={13} /> Restablecer
+          </button>
+        ),
+      }}
+      contenido={contenidoAjustesMicro}
+      render={({ ref, open, toggle }) => (
+        <button
+          ref={ref}
+          data-ruedita-micro
+          onClick={toggle}
+          className="flex items-center justify-center"
+          style={{ ...(ancho ? { width: 48, minHeight: 52, borderRadius: 12 } : { width: 34, height: 34, borderRadius: 10 }), flexShrink: 0, ...tecla(open), color: open ? P.oro : P.tenue, transition: SUAVE }}
+          title="Ajustes del micro"
+          aria-label="Ajustes del micro"
+          aria-expanded={open}
+        >
+          <Settings size={ancho ? 18 : 16} />
+        </button>
+      )}
+    />
+  );
+  const medidasMicro = { minHeight: 52, borderRadius: 12, width: ancho ? 120 : 56, flexShrink: 0, fontSize: ancho ? M.texto + 1 : TIPO.micro + 1 };
+  const micro = {
+    boton: (
+      <div data-fila-micro className="flex items-center gap-2" style={{ flexShrink: 0 }}>
+        {esLaPrincipal ? (
+          <span
+            className="flex items-center justify-center gap-1.5 text-center"
+            style={{ ...medidasMicro, width: ancho ? 150 : 64, fontSize: TIPO.micro + 1, lineHeight: 1.2, color: P.tenue }}
+            title="El micro de los demás suena por la pantalla de este ordenador"
+          >
+            {ancho && <Mic size={18} style={{ flexShrink: 0 }} />} El micro suena aquí
+          </span>
+        ) : (
+          <button
+            data-microfono={microEmisor.estado}
+            onClick={() => (microEmisor.estado === "cerrado" ? microEmisor.abrir() : microEmisor.cerrar())}
+            disabled={microDesactivado}
+            aria-pressed={microEmisor.estado === "abierto"}
+            className={`flex items-center justify-center ${ancho ? "gap-2" : "flex-col gap-0.5"}`}
+            style={{
+              ...medidasMicro,
+              ...tecla(microEmisor.estado === "conectando"),
+              ...(microEmisor.estado === "abierto" ? ENCENDIDO_ROJO : {}),
+              color: microEmisor.estado === "abierto" ? LETRA_SOBRE_ROJO : P.texto,
+              fontWeight: 600,
+              opacity: microDesactivado ? 0.5 : 1,
+              transition: SUAVE,
+            }}
+            title={hayReproductor ? "Micrófono de emergencia: lo que oye este dispositivo sale por la pantalla principal" : "Falta la pantalla principal, abierta y tocada una vez"}
+          >
+            <Mic size={ancho ? 18 : 20} /> {microEmisor.estado === "conectando" ? "Micro…" : "Micro"}
+          </button>
+        )}
+        {ancho && ruedita}
+      </div>
+    ),
+    aviso: microEmisor.aviso && (
+      <p data-aviso-micro className="px-3 pt-2" style={{ fontSize: M.texto - 1, color: P.texto, lineHeight: 1.35 }}>
+        {microEmisor.aviso}
+      </p>
+    ),
+  };
 
   return (
     <div
@@ -883,6 +982,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
                   {papelConfirmado?.pantalla ? <MonitorPlay size={14} /> : <Smartphone size={14} />}
                   {esTactil ? "Mando" : textoPapel(papelConfirmado, numeroPantalla)}
                 </span>
+                {!ancho && ruedita}
                 <MenuFlotante
                   anchor="bottom-left"
                   persistente={{
@@ -922,111 +1022,41 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
         )}
       </div>
 
-      {/* El micrófono de emergencia y su ruedita (v119.1-119.2), en su
-          recuadro de teclas. Encendido, en rojo. En la principal, sin
-          «Micro»: se oiría a sí misma. */}
-      {multimedia.todo && !eligiendoPapel && (
-        <div className="px-4 pt-3" style={{ flexShrink: 0 }}>
-          <div data-fila-micro className="flex gap-1.5" style={{ ...hueco, borderRadius: 14, padding: 4 }}>
-            {esLaPrincipal ? (
-              <span className="flex-1 flex items-center gap-2 px-3" style={{ minHeight: 44, color: P.tenue, fontSize: M.texto - 1 }}>
-                <Mic size={16} style={{ flexShrink: 0 }} /> El micro suena aquí, por esta pantalla
-              </span>
-            ) : (
-              <button
-                data-microfono={microEmisor.estado}
-                onClick={() => (microEmisor.estado === "cerrado" ? microEmisor.abrir() : microEmisor.cerrar())}
-                disabled={microDesactivado}
-                aria-pressed={microEmisor.estado === "abierto"}
-                className="flex-1 flex items-center justify-center gap-2"
-                style={{
-                  minHeight: 44,
-                  borderRadius: 11,
-                  ...tecla(microEmisor.estado === "conectando"),
-                  ...(microEmisor.estado === "abierto" ? ENCENDIDO_ROJO : {}),
-                  color: microEmisor.estado === "abierto" ? LETRA_SOBRE_ROJO : P.tenue,
-                  fontWeight: 600,
-                  fontSize: M.texto,
-                  opacity: microDesactivado ? 0.5 : 1,
-                  transition: SUAVE,
-                }}
-                title={hayReproductor ? "Micrófono de emergencia: lo que oye este dispositivo sale por la pantalla principal" : "Falta la pantalla principal, abierta y tocada una vez"}
-              >
-                <Mic size={16} /> {microEmisor.estado === "conectando" ? "Micro…" : "Micro"}
-              </button>
-            )}
-            <MenuFlotante
-              anchor="bottom-left"
-              persistente={{
-                titulo: "Ajustes del micro",
-                clave: "ajustes-micro",
-                ancho: 340,
-                colores: { fondo: P.fondo, borde: P.oro, titulo: P.texto },
-                barra: (
-                  <button
-                    onClick={() => cambiarAjustesMicro(AJUSTES_MICRO_DE_FABRICA)}
-                    disabled={!puedeAjustarMicro}
-                    className="boton-3d rounded-full flex items-center gap-1 px-2 py-1.5"
-                    style={{ color: P.texto, fontSize: TIPO.pequeno, fontWeight: 600 }}
-                    title="Volver a los ajustes de fábrica"
-                  >
-                    <RotateCcw size={13} /> Restablecer
-                  </button>
-                ),
-              }}
-              contenido={contenidoAjustesMicro}
-              render={({ ref, open, toggle }) => (
-                <button
-                  ref={ref}
-                  data-ruedita-micro
-                  onClick={toggle}
-                  className="flex items-center justify-center"
-                  style={{ width: 44, minHeight: 44, flexShrink: 0, borderRadius: 11, ...tecla(open), color: open ? P.oro : P.tenue, transition: SUAVE }}
-                  title="Ajustes del micro"
-                  aria-label="Ajustes del micro"
-                  aria-expanded={open}
-                >
-                  <Settings size={17} />
-                </button>
-              )}
-            />
-          </div>
-          {microEmisor.aviso && (
-            <p data-aviso-micro className="mt-2" style={{ fontSize: M.texto - 1, color: P.texto, lineHeight: 1.35 }}>
-              {microEmisor.aviso}
-            </p>
-          )}
-        </div>
-      )}
-
       {eligiendoPapel ? (
         <div className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO }}>
           {preguntaPapel}
         </div>
       ) : (
-        <div ref={desplazableRef} className="px-4 pt-3" style={{ flex: 1, overflowY: "auto", paddingBottom: HUECO_ABAJO }}>
-          <PanelVideo
-            alCambiarConexion={setConexionPantallas}
-            P={P}
-            tecla={tecla}
-            tarjeta={tarjeta}
-            hueco={hueco}
-            cifra={cifra}
-            etiqueta={etiqueta}
-            rellenoAvance={rellenoAvance}
-            M={M}
-            SUAVE={SUAVE}
-            esTactil={esTactil}
-            preguntar={preguntar}
-            multimedia={multimedia}
-            colocar={(partes) => colocarPaneles(partes, { arriba: avisoVisible })}
-            evento={evento}
-            persistEvento={data.esAnfitrion ? persistEvento : null}
-            editandoBotones={ordenandoBotones}
-            desplazable={desplazableRef}
-            marcarTiempoReal={data.marcarTiempoReal}
-          />
-        </div>
+        <PanelVideo
+          alCambiarConexion={setConexionPantallas}
+          P={P}
+          tecla={tecla}
+          tarjeta={tarjeta}
+          hueco={hueco}
+          cifra={cifra}
+          etiqueta={etiqueta}
+          rellenoAvance={rellenoAvance}
+          M={M}
+          SUAVE={SUAVE}
+          esTactil={esTactil}
+          ancho={ancho}
+          preguntar={preguntar}
+          multimedia={multimedia}
+          micro={micro}
+          colocar={(partes, { pie }) => (
+            <>
+              <div ref={desplazableRef} data-desplazable className="px-4 pt-3" style={{ flex: 1, minHeight: 0, overflowY: "auto", paddingBottom: pie ? AIRE_ABAJO : HUECO_ABAJO }}>
+                {colocarPaneles(partes, { arriba: avisoVisible })}
+              </div>
+              {pie}
+            </>
+          )}
+          evento={evento}
+          persistEvento={data.esAnfitrion ? persistEvento : null}
+          editandoBotones={ordenandoBotones}
+          desplazable={desplazableRef}
+          marcarTiempoReal={data.marcarTiempoReal}
+        />
       )}
       {ventanaPregunta}
     </div>

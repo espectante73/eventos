@@ -42,6 +42,16 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "129",
+    cambios: [
+      "El mando de Multimedia, en cajas: cada grupo con su color, su icono y su nombre. «Ahora», del color contrario al fondo; los Tiempos, en verde oliva; las Sorpresas, en cobre; el Piloto automático, en gris; el Sonido y la Pista, en azul. El dorado queda solo para lo que está puesto, y el rojo, para lo abierto y los errores.",
+      "El Sonido va fijo abajo: silenciar, bajar y subir el volumen, y el Micro, siempre a mano sin deslizar, también mientras se programa. En su franja, lo que suena.",
+      "Los tiempos, uno por línea y en orden: los ya pasados, apagados y con su hora real. Todas las líneas miden lo mismo, para que nada se mueva al cambiar de tiempo.",
+      "Lo que se está usando sale dentro de «Ahora»: Anterior y Siguiente de las mesas, el estilo del marcador y por dónde va una sorpresa.",
+      "En el iPad y en el ordenador, dos columnas. «Mover paneles» mueve cada caja y la pasa de una columna a otra. Se conserva el acabado elegido; la colocación empieza de nuevo.",
+    ],
+  },
+  {
     version: "128.1",
     cambios: [
       "Al pulsar «Enviar» en el email de opinión y fotos (o en el del álbum), los emails salen de uno en uno y con una pausa: como mucho 4 por segundo. El servicio de correo admite 10, y hasta ahora el ritmo lo ponía la conexión. La tanda automática ya iba despacio desde la versión 127.2.",

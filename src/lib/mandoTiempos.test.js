@@ -152,7 +152,7 @@ describe("el Piloto automático, de reserva", () => {
       "El vídeo de «Karaoke» falla en la 1: sale el Piloto automático.",
     ]);
     const la1 = { aparato: "a", numero: 1, puedeSonar: true, momento: de(1), suena: "pista", hayPista: { logo: true }, pista: { clave: "logo" } };
-    expect(textoSuena(resumenMando({ a: la1 }, piezas, 1), piezas, 1)).toBe("Suena la 1: la pista de «Piloto automático», en bucle.");
+    expect(textoSuena(resumenMando({ a: la1 }, piezas, 1), piezas, 1)).toBe("Suena la 1: la pista de «Piloto automático».");
   });
 });
 
@@ -263,12 +263,12 @@ describe("lo que enseña el mando", () => {
     const r = resumenMando(pantallas, piezas, 1);
     expect(textoSuena(r, piezas, 1)).toBe("Suena la 1: el sonido de «Karaoke».");
     const conPista = resumenMando({ a: { ...pantallas.a, momento: { tipo: "tiempo", clave: "0" }, suena: "pista", hayPista: { 0: true } } }, piezas, 1);
-    expect(textoSuena(conPista, piezas, 1)).toBe("Suena la 1: la pista de «1 · Acreditación», en bucle.");
+    expect(textoSuena(conPista, piezas, 1)).toBe("Suena la 1: la pista de «1 · Acreditación».");
     const sinPista = resumenMando({ a: { ...pantallas.a, momento: { tipo: "tiempo", clave: "0" }, suena: "pista" } }, piezas, 1);
     expect(textoSuena(sinPista, piezas, 1)).toBe("A la 1 le falta la pista de «1 · Acreditación»: no suena nada.");
     // Con «Sigue igual», de quién es la música; con el DJ, que la app calla.
     const sigue = resumenMando({ a: { ...pantallas.a, momento: { tipo: "sorpresa", clave: "karaoke", pistaDe: "0" }, suena: "pista", hayPista: { 0: true } } }, piezas, 1);
-    expect(textoSuena(sigue, piezas, 1)).toBe("Suena la 1: la pista de «1 · Acreditación», en bucle.");
+    expect(textoSuena(sigue, piezas, 1)).toBe("Suena la 1: la pista de «1 · Acreditación».");
     const dj = resumenMando({ a: { ...pantallas.a, tiempo: { clave: "3", rotulo: "4 · Baile", indice: 3 }, momento: { tipo: "piloto", clave: "logo" }, suena: null } }, piezas, 1);
     expect(textoSuena(dj, piezas, 1)).toBe("Suena el DJ: la app calla.");
     expect(textoSuena(resumenMando({ a: { ...pantallas.a, puedeSonar: false } }, piezas, 1), piezas, 1)).toContain("aún no puede sonar");

@@ -300,7 +300,7 @@ export function textoSuena(resumen, piezas, principal) {
   const de = suena ?? m.pistaDe ?? m.clave;
   const pieza = (suena ?? m.pistaDe) ? todas.find((x) => x.clave === de) : todas.find((x) => x.tipo === m.tipo && x.clave === de);
   const nombre = pieza ? pieza.rotulo : m.rotulo || "";
-  if (p.suena === "pista") return p.hayPista?.[de] ? `Suena la ${principal}: la pista de «${nombre}», en bucle.` : `A la ${principal} le falta la pista de «${nombre}»: no suena nada.`;
+  if (p.suena === "pista") return p.hayPista?.[de] ? `Suena la ${principal}: la pista de «${nombre}».` : `A la ${principal} le falta la pista de «${nombre}»: no suena nada.`;
   if (p.suena === "video") return `Suena la ${principal}: el sonido de «${pieza?.titulo || nombre}».`;
   const delDj = pieza?.audio === AUDIO_NINGUNO || piezas.tiempos.find((t) => t.clave === resumen.tiempo?.clave)?.audio === AUDIO_NINGUNO;
   return delDj ? "Suena el DJ: la app calla." : `No suena nada con «${nombre}».`;
