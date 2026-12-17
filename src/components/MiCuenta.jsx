@@ -18,13 +18,14 @@
 // pierda visibilidad de este cambio, queda constancia visible en la
 // ventana Colaboradores hasta que la confirme.
 import { useState, lazy, Suspense } from "react";
-import { UserCog, LogOut, Megaphone, Map, Bug, KeyRound, Mail, Hand, BookOpen } from "lucide-react";
+import { UserCog, LogOut, Megaphone, Map, Bug, KeyRound, Mail, Hand, BookOpen, MonitorSmartphone } from "lucide-react";
 import { C, inputStyle, R, OP } from "../theme";
 import { supabase } from "../supabaseClient";
 import { emailValido } from "../lib/validacion";
 import { ModalFlotante } from "./VentanaFlotante";
 import { ANCHO_FILA_MENU } from "./MenuFlotante";
 import { ModalMapaSitio } from "./MapaSitio";
+import { ModalSesiones } from "./ModalSesiones";
 // En su propio trozo: lleva CLAUDE.md dentro y solo se baja al abrirlo.
 const ModalDiseno = lazy(() => import("./ModalDiseno"));
 import { CampoContrasena } from "./CampoContrasena";
@@ -137,12 +138,13 @@ const AVISOS_DEL_ANFITRION =
 // siempre (los colaboradores, que no tienen ese menú).
 // `avisos` ({ guardar, quitar }): solo el anfitrión (v79.3); el colaborador
 // los tiene en su panel.
-export function MiCuenta({ onCerrarSesion, enlaceTablon, mostrarMapaSitio, mostrarDiseno, mostrarErrores, avisos, abierta: abiertaFuera, onCerrar }) {
+export function MiCuenta({ onCerrarSesion, enlaceTablon, mostrarMapaSitio, mostrarDiseno, mostrarErrores, mostrarSesiones, avisos, abierta: abiertaFuera, onCerrar }) {
   const desdeFuera = abiertaFuera !== undefined;
   const [abiertaAqui, setAbierta] = useState(false);
   const abierta = desdeFuera ? abiertaFuera : abiertaAqui;
   const [mapaAbierto, setMapaAbierto] = useState(false);
   const [disenoAbierto, setDisenoAbierto] = useState(false);
+  const [sesionesAbiertas, setSesionesAbiertas] = useState(false);
   const [nuevaContrasena, setNuevaContrasena] = useState("");
   const [nuevoEmail, setNuevoEmail] = useState("");
   const [guardandoContrasena, setGuardandoContrasena] = useState(false);
@@ -264,6 +266,19 @@ export function MiCuenta({ onCerrarSesion, enlaceTablon, mostrarMapaSitio, mostr
                   style={ESTILO_BOTON_INICIO}
                 >
                   <LogOut {...ICONO} /> Cerrar sesión
+                </button>
+              )}
+              {/* Dónde la tiene iniciada, y cerrar las demás a distancia
+                  (v130). Solo el anfitrión: a un colaborador se le quita el
+                  acceso quitándolo de Colaboradores. */}
+              {mostrarSesiones && (
+                <button
+                  onClick={() => setSesionesAbiertas(true)}
+                  className={CLASE_BOTON_INICIO}
+                  style={ESTILO_BOTON_INICIO}
+                  title="Ver en qué dispositivos tienes la sesión abierta y cerrarla en los demás"
+                >
+                  <MonitorSmartphone {...ICONO} /> Sesiones
                 </button>
               )}
               {enlaceTablon && (
@@ -406,6 +421,7 @@ export function MiCuenta({ onCerrarSesion, enlaceTablon, mostrarMapaSitio, mostr
         </ModalFlotante>
       )}
 
+      {sesionesAbiertas && <ModalSesiones onCerrar={() => setSesionesAbiertas(false)} />}
       {mapaAbierto && <ModalMapaSitio onCerrar={() => setMapaAbierto(false)} />}
       {disenoAbierto && (
         <Suspense fallback={null}>

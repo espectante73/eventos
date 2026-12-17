@@ -2729,6 +2729,24 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.anfitrion_estado_cuentas(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.anfitrion_estado_cuentas(uuid) TO authenticated;
 
+-- Las sesiones abiertas de QUIEN PREGUNTA, y solo las suyas (v130, Mi cuenta
+-- → «Sesiones»): cómo se presentó el navegador, el último uso y cuál es
+-- esta. Cerrarlas no pasa por aquí: lo hace Supabase (signOut, «others»).
+-- refreshed_at, en UTC y sin zona: ver anfitrion_estado_cuentas.
+CREATE FUNCTION public.mis_sesiones() RETURNS TABLE("id" uuid, "agente" text, "ultimoUso" timestamp with time zone, "esta" boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select s.id, s.user_agent, greatest(s.created_at, s.refreshed_at at time zone 'UTC'),
+    coalesce(s.id::text = auth.jwt() ->> 'session_id', false)
+  from auth.sessions s
+  where s.user_id = auth.uid()
+    and (s.not_after is null or s.not_after > now())
+  order by 4 desc, 3 desc;
+$$;
+REVOKE EXECUTE ON FUNCTION public.mis_sesiones() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.mis_sesiones() TO authenticated;
+
 -- Guarda la lista de colaboradores y sus permisos.
 -- ⚠️ Norma 12: p_filas son solo los cambiados; p_ids, los que deben quedar.
 CREATE FUNCTION public.anfitrion_guardar_colaboradores(p_token uuid, p_filas jsonb, p_ids uuid[]) RETURNS void

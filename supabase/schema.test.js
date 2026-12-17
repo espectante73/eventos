@@ -854,6 +854,16 @@ describe("ningún correo lleva el enlace viejo ?rol=", () => {
   });
 });
 
+// «Sesiones abiertas» (v130): lee auth.sessions, donde están las de todos.
+describe("mis_sesiones", () => {
+  it("solo las de quien pregunta, sin la IP, y sin cuenta no responde", () => {
+    const f = cuerpoDe("mis_sesiones");
+    expect(f).toMatch(/where s\.user_id = auth\.uid\(\)/);
+    expect(f).not.toMatch(/s\.ip/);
+    expect(sql).toMatch(/REVOKE EXECUTE ON FUNCTION public\.mis_sesiones\(\) FROM PUBLIC, anon;/);
+  });
+});
+
 // Si cada colaborador tiene cuenta y cuándo entró (v58.7): lee auth.users,
 // así que solo con la llave del anfitrión, y nadie de fuera la puede llamar.
 describe("el estado de las cuentas de los colaboradores", () => {

@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "130",
+    cambios: [
+      "Sesiones abiertas: en Mi cuenta, el botón «Sesiones» enseña en qué dispositivos está abierta la cuenta del anfitrión, una línea por cada uno, con el navegador y la última vez que se usó. Solo lo ve el anfitrión.",
+      "«Cerrar las demás» las cierra a distancia, todas menos la que se está usando, y pregunta antes. Donde la app esté abierta en ese momento, puede tardar hasta una hora en salir.",
+    ],
+  },
+  {
     version: "129.3",
     cambios: [
       "En el mando de Multimedia, las cuatro secciones llevan la misma caja: esquinas redondas, borde y fondo de su color, y la franja arriba. Pantallas y Sonido eran franjas de lado a lado; ahora son como Tiempos y Sorpresas, y siguen fijas abajo.",

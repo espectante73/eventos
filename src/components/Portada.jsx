@@ -78,6 +78,8 @@ export function Portada({
   mostrarDiseno,
   // Solo lo pasa VistaAnfitrion: el panel de errores es cosa del anfitrión.
   mostrarErrores,
+  // Ídem: «Sesiones» en Mi cuenta (v130).
+  mostrarSesiones,
   // Los avisos al móvil del anfitrión, en Mi cuenta (v79.3).
   avisosMovil,
   // Enlace COMPLETO al tablón público (?tablon=...), ya calculado por
@@ -235,6 +237,7 @@ export function Portada({
               mostrarMapaSitio={mostrarMapaSitio}
               mostrarDiseno={mostrarDiseno}
               mostrarErrores={mostrarErrores}
+              mostrarSesiones={mostrarSesiones}
               avisos={avisosMovil}
               {...(miCuenta || (editable && toggle ? { abierta: miCuentaAbierta, onCerrar: () => setMiCuentaAbierta(false) } : {}))}
             />
