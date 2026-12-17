@@ -1645,6 +1645,36 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     return error ? { error: error.message } : { dj: null };
   }, [rol]);
 
+  // Modo local (VentanaConfigModoLocal.jsx): en qué está y lo que chocó, la
+  // llave del Mac, abrir la nube sin él y decidir un choque. `cambiado`: la
+  // nube ya no tiene lo que se enseñaba al decidir.
+  const leerModoLocal = useCallback(async () => {
+    const { data: r, error } = await supabase.rpc("anfitrion_modo_local_estado", { p_token: rol });
+    return error ? { error: error.message } : r;
+  }, [rol]);
+  const crearLlaveModoLocal = useCallback(async () => {
+    const { data: llave, error } = await supabase.rpc("anfitrion_modo_local_llave", { p_token: rol });
+    return error ? { error: error.message } : { llave };
+  }, [rol]);
+  const abrirModoLocal = useCallback(async () => {
+    const { error } = await supabase.rpc("anfitrion_modo_local_abrir", { p_token: rol });
+    return error ? { error: error.message } : {};
+  }, [rol]);
+  const decidirModoLocal = useCallback(
+    async (choque, vale) => {
+      const { data: r, error } = await supabase.rpc("anfitrion_modo_local_decidir", {
+        p_token: rol,
+        p_tabla: choque.tabla,
+        p_fila: choque.fila,
+        p_vale: vale,
+        p_visto: Object.fromEntries(choque.campos.map((c) => [c.campo, c.nube])),
+      });
+      if (error) return { error: error.message };
+      return { cambiado: r?.error === "cambiado" };
+    },
+    [rol]
+  );
+
   // El catálogo de canciones (v80), sobre lo ÚLTIMO del evento: el repaso
   // guarda tanda a tanda y no debe pisar nada más (persistEvento manda solo
   // lo cambiado).
@@ -1903,6 +1933,10 @@ export function useLedgerData(rol, esTokenAnfitrion = false) {
     leerDj,
     compartirDj,
     dejarDj,
+    leerModoLocal,
+    crearLlaveModoLocal,
+    abrirModoLocal,
+    decidirModoLocal,
     buscarParaEscuchar,
     obtenerHistorialTexto,
     obtenerZonasPrevia,

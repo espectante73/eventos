@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "131",
+    cambios: [
+      "Modo local, primer paso: en Configuración, la ventana «Modo local» crea la llave que se pega en el Mac del evento, dice quién manda (la nube o el Mac) y, si el Mac se rompe, vuelve a abrir la nube.",
+      "Mientras manda el Mac, aquí no se cambian las llegadas, las mesas, los pagos, las bajas de última hora, los tiempos reales ni Multimedia: se cambian allí. Lo demás sigue igual. Al terminar, el Mac sube lo suyo, y lo que cambió en los dos sitios se elige en esa ventana.",
+    ],
+  },
+  {
     version: "130.1",
     cambios: [
       "En «Sesiones abiertas» se puede elegir cuál cerrar: cada línea lleva su X, menos la que se está usando. Pregunta antes, y las demás siguen abiertas. «Cerrar las demás» sigue igual.",

@@ -29,6 +29,7 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { VentanaProgreso } from "./anfitrion/VentanaProgreso";
 import { VentanaConfigDatosEvento } from "./anfitrion/VentanaConfigDatosEvento";
 import { colaboradorConEmail, fichasIncompletasDe } from "../lib/invitados";
+import { VentanaConfigModoLocal } from "./anfitrion/VentanaConfigModoLocal";
 import { VentanaConfigModoPruebas } from "./anfitrion/VentanaConfigModoPruebas";
 import { VentanaConfigZonaReinicio } from "./anfitrion/VentanaConfigZonaReinicio";
 import { VentanaConfigZonaPeligro } from "./anfitrion/VentanaConfigZonaPeligro";
@@ -485,6 +486,8 @@ export function VistaAnfitrion({ data, setRol, anfitrionToken, onCerrarSesion, e
 
       {/* Permisos */}
       {ventana("permisos", <VentanaPermisos data={data} onCerrar={() => cerrar("permisos")} />)}
+
+      {ventana("config-modo-local", <VentanaConfigModoLocal data={data} onCerrar={() => cerrar("config-modo-local")} />)}
 
       {ventana("config-modo-pruebas", <VentanaConfigModoPruebas data={data} onCerrar={() => cerrar("config-modo-pruebas")} />)}
 

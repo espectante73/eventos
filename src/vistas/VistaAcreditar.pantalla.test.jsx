@@ -245,6 +245,24 @@ describe("leer el siguiente QR sin salir de la página (v83.8)", () => {
   });
 });
 
+it("con la clave recién leída (modo local), la cámara ya está encendida y abre la familia", async () => {
+  respuesta = () => ({ data: familia(tres), error: null });
+  vi.stubGlobal("fetch", async () => ({ ok: true, json: async () => ({ base: true, modo: "activo" }) }));
+  montar(<VistaAcreditar />);
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Todo listo");
+  expect(document.body.textContent).toContain("cámara abierta");
+  // La clave, todavía delante de la cámara: ni aviso ni pitido.
+  await act(async () => entregarTexto("https://ejemplo.com/local/entrar#WyJ4Il0"));
+  expect(document.body.textContent).not.toContain("no es de ninguna familia");
+  expect(senales).toEqual([]);
+  expect(llamadas).toEqual([]);
+  await act(async () => entregarTexto("https://ejemplo.com?acreditar=abc123"));
+  await act(async () => new Promise((r) => setTimeout(r, 400)));
+  expect(document.body.textContent).toContain("¿Vienen todos?");
+  vi.unstubAllGlobals();
+});
+
 it("sin sesión: se enseña en la entrada, y el equipo puede entrar", () => {
   let entra = false;
   const vista = montar(<AcreditarSinSesion onEntrar={() => (entra = true)} />);

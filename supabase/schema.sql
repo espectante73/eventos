@@ -47,6 +47,10 @@
 -- unaccent: quita los acentos, para poder comparar nombres escritos
 -- de cualquier manera en el control del tablón.
 
+-- Varias funciones usan otras que van más abajo: sin esto, este archivo se
+-- para a medias en una base vacía (visto al montar el Mac del modo local).
+set check_function_bodies = off;
+
 create extension if not exists pg_net with schema public;
 create extension if not exists unaccent with schema public;
 -- pg_cron (v111.2): el reloj de la base de datos; manda solas las tandas
@@ -697,6 +701,55 @@ CREATE TABLE public.modo_pruebas_snapshot (
     CONSTRAINT modo_pruebas_snapshot_id_check CHECK (id)
 );
 
+
+
+-- >>> MODO LOCAL: tablas
+-- «Modo local» (él, 2026-12): un evento sin Internet, con esta misma base
+-- corriendo en un Mac del local, y la vuelta después (local/LEEME.md). Aquí,
+-- en la nube, solo vive la llave y lo que va subiendo. Una sola fila.
+-- `llave`: la huella, nunca la llave (la tiene el Mac). `activo`: la nube
+-- está cerrada para lo que lleva el Mac (modo_local_campos), para que nadie
+-- cambie lo mismo en los dos sitios. Fuera del Deshacer: es técnica.
+CREATE TABLE IF NOT EXISTS public.modo_local (
+    id boolean DEFAULT true NOT NULL PRIMARY KEY,
+    sesion uuid NOT NULL,
+    llave text NOT NULL,
+    caduca timestamp with time zone NOT NULL,
+    activo boolean DEFAULT false NOT NULL,
+    "creadaEn" timestamp with time zone DEFAULT now() NOT NULL,
+    "preparadoEn" timestamp with time zone,
+    "activadoEn" timestamp with time zone,
+    "terminadoEn" timestamp with time zone,
+    CONSTRAINT modo_local_id_check CHECK (id)
+);
+ALTER TABLE public.modo_local ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.modo_local FROM anon, authenticated;
+
+-- Cada cambio hecho en el Mac, tal como llegó: es el registro de la vuelta
+-- y lo que impide repetir (el mismo `id` no se aplica dos veces).
+-- `resultado`: aplicada | igual (la nube ya lo tenía) | conflicto (la nube
+-- tenía otra cosa: no se toca, y se guardan las dos) | error. `nube`, lo que
+-- había aquí en ese momento. `resolucion`: mac | nube (lo decidió él) | sola.
+CREATE TABLE IF NOT EXISTS public.modo_local_operaciones (
+    id uuid PRIMARY KEY,
+    sesion uuid NOT NULL,
+    orden bigint NOT NULL,
+    tabla text NOT NULL,
+    fila text NOT NULL,
+    antes jsonb,
+    despues jsonb NOT NULL,
+    "hechaEn" timestamp with time zone,
+    "recibidaEn" timestamp with time zone DEFAULT now() NOT NULL,
+    resultado text NOT NULL,
+    nube jsonb,
+    detalle text,
+    "resueltaEn" timestamp with time zone,
+    resolucion text
+);
+CREATE INDEX IF NOT EXISTS modo_local_operaciones_fila ON public.modo_local_operaciones (sesion, tabla, fila, orden);
+ALTER TABLE public.modo_local_operaciones ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.modo_local_operaciones FROM anon, authenticated;
+-- <<< MODO LOCAL: tablas
 
 
 -- ============================================================
@@ -4316,6 +4369,8 @@ $$;
 -- evento, o el año no coincide), 'otraFamilia' (cuenta como fallo),
 -- 'llegada' (no consta acreditado: no cuenta como fallo), 'faltan',
 -- 'bloqueado', 'nombre' o 'movil', como tablon_verificar_foto.
+-- Con el evento en modo local, las llegadas las sabe el Mac y no la nube:
+-- mientras dura no se exige (las fotos del álbum las elige él).
 CREATE FUNCTION public.tablon_verificar_foto_invitacion(p_token uuid, p_respuesta text, p_dispositivo text, p_anio text, p_codigo text) RETURNS text
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'extensions', 'pg_temp'
@@ -4348,7 +4403,7 @@ begin
     return 'otraFamilia';
   end if;
   v_acierto := v_grupo is not null and trim(v_yo."anioNacimiento") = trim(coalesce(p_anio, ''));
-  if v_acierto and not coalesce(v_yo."presente", false) then
+  if v_acierto and not coalesce(v_yo."presente", false) and not modo_local_activo() then
     return 'llegada';
   end if;
   insert into fotos_fiesta_intentos ("invitadoId", "dispositivoId", "acierto")
@@ -5394,6 +5449,501 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.trg_nombre_colaborador_de_su_ficha() FROM public, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.trg_nombre_colaborador_al_cambiar_ficha() FROM public, anon, authenticated;
 
+-- >>> MODO LOCAL: funciones
+-- ------------------------------------------------------------
+-- Modo local (local/LEEME.md)
+-- ------------------------------------------------------------
+
+-- Qué lleva el Mac mientras está activo: llegadas, mesas, pagos, bajas de
+-- última hora, tiempos reales y programación de Multimedia. Lo demás
+-- (fotos, opiniones, canciones, textos, cuentas) sigue siendo de la nube.
+-- UNA sola lista para los dos lados: la nube se cierra con ella y el Mac no
+-- deja cambiar nada de fuera de ella.
+CREATE OR REPLACE FUNCTION public.modo_local_campos() RETURNS jsonb
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select '{
+    "invitados": ["presente", "mesa", "pagado", "confirmado", "noAsiste", "bajaUltimaHora",
+                  "sinSitioPropio", "invitaEvento", "pagoPendienteHasta", "plazosPago"],
+    "mesas": ["numero", "capacidad", "posX", "posY", "bloqueada", "turnoSentar"],
+    "evento": ["asistenciaAbierta", "cronogramaReales", "cronogramaBloques", "cronogramaHoraInicio",
+               "cronogramaHoraFin", "cortinillaRealce", "botonesVideo", "pantallaPrincipal",
+               "acomodacionTerminada", "acomodaciones", "tamanoMesasPlano"]
+  }'::jsonb;
+$$;
+
+CREATE OR REPLACE FUNCTION public.modo_local_activo() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select coalesce((select m.activo from modo_local m where m.id), false);
+$$;
+
+CREATE OR REPLACE FUNCTION public.modo_local_huella(p_llave text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select encode(sha256(convert_to(coalesce(p_llave, ''), 'UTF8')), 'hex');
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_huella(text) FROM PUBLIC, anon, authenticated;
+
+-- La llave del Mac: la crea el anfitrión, dura 45 días y solo abre las
+-- funciones modo_local_*. Con el modo local ya activo se renueva sin
+-- cambiar de sesión (el Mac perdió la suya); si no, empieza otra.
+CREATE OR REPLACE FUNCTION public.anfitrion_modo_local_llave(p_token uuid) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_llave text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  if p_token is null or p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    raise exception 'Token no válido';
+  end if;
+  insert into modo_local as m (id, sesion, llave, caduca)
+  values (true, gen_random_uuid(), modo_local_huella(v_llave), now() + interval '45 days')
+  on conflict (id) do update set
+    llave = excluded.llave, caduca = excluded.caduca,
+    sesion = case when m.activo then m.sesion else excluded.sesion end,
+    "creadaEn" = now(),
+    "preparadoEn" = case when m.activo then m."preparadoEn" end,
+    "activadoEn" = case when m.activo then m."activadoEn" end,
+    "terminadoEn" = null;
+  return v_llave;
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.anfitrion_modo_local_llave(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_modo_local_llave(uuid) TO authenticated;
+
+-- «Emergencia»: vuelve a mandar la nube aunque el Mac no haya subido lo
+-- suyo (se ha roto, no está). No se pierde nada: si luego aparece, sube lo
+-- que tenía y lo que choque con lo hecho aquí se le pregunta a él.
+CREATE OR REPLACE FUNCTION public.anfitrion_modo_local_abrir(p_token uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if p_token is null or p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    raise exception 'Token no válido';
+  end if;
+  update modo_local set activo = false where id;
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.anfitrion_modo_local_abrir(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_modo_local_abrir(uuid) TO authenticated;
+
+-- ¿Vale esta llave? Devuelve su sesión (o nada). Bloquea la fila: dos
+-- subidas a la vez van una detrás de otra.
+CREATE OR REPLACE FUNCTION public.modo_local_sesion(p_llave text) RETURNS uuid
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select m.sesion from modo_local m
+  where m.id and m.llave = modo_local_huella(p_llave) and m.caduca > now() and m."terminadoEn" is null
+  for update;
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_sesion(text) FROM PUBLIC, anon, authenticated;
+
+-- La copia para el Mac. Nunca van: la llave del anfitrión, las de Resend,
+-- las contraseñas, los avisos, las fotos de la fiesta ni las opiniones.
+CREATE OR REPLACE FUNCTION public.modo_local_copia() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select jsonb_build_object(
+    'evento', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from evento x),
+    'mesas', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from mesas x),
+    'invitados', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from invitados x),
+    'colaboradores', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from colaboradores x),
+    'anfitriones', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from anfitriones x),
+    'gastos', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from gastos x),
+    'novedades', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from novedades x),
+    'orden_familias', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from orden_familias x),
+    'fotos_familiares', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from fotos_familiares x),
+    'qr_familias', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from qr_familias x),
+    'qr_mesas', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from qr_mesas x)
+  );
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_copia() FROM PUBLIC, anon, authenticated;
+
+-- Preparar (p_activar false) y Activar (true). Activar es todo a la vez: la
+-- última copia Y el cierre de la nube, en la misma transacción; así lo que
+-- empieza el Mac es exactamente lo que había aquí.
+CREATE OR REPLACE FUNCTION public.modo_local_exportar(p_llave text, p_activar boolean DEFAULT false) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_sesion uuid := modo_local_sesion(p_llave);
+begin
+  if v_sesion is null then
+    return jsonb_build_object('error', 'llave');
+  end if;
+  if p_activar then
+    -- Nadie escribe en la lista mientras se hace la última copia.
+    lock table invitados, mesas, evento in share row exclusive mode;
+    update modo_local set activo = true, "activadoEn" = coalesce("activadoEn", now()) where id;
+  else
+    update modo_local set "preparadoEn" = now() where id;
+  end if;
+  return jsonb_build_object(
+    'sesion', v_sesion,
+    'activo', modo_local_activo(),
+    'hechaEn', now(),
+    'migracion', (select g."nombre" from migraciones_aplicadas g order by g."aplicadaEn" desc, g."nombre" desc limit 1),
+    'cuentas', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email)), '[]'::jsonb)
+      from auth.users u
+      where u.email_confirmed_at is not null
+        and (exists (select 1 from anfitriones a where a."authUserId" = u.id)
+          or exists (select 1 from colaboradores c where c."authUserId" = u.id))
+    ),
+    'tablas', modo_local_copia()
+  );
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_exportar(text, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.modo_local_exportar(text, boolean) TO anon, authenticated;
+
+-- Los archivos que hacen falta esa noche (portada, plano, cortinilla, fotos
+-- de los matrimonios). Las de la fiesta y los vídeos del álbum, no.
+CREATE OR REPLACE FUNCTION public.modo_local_archivos(p_llave text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if modo_local_sesion(p_llave) is null then
+    return jsonb_build_object('error', 'llave');
+  end if;
+  return jsonb_build_object('archivos', (
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'cajon', o.bucket_id, 'ruta', o.name, 'publico', b.public, 'cambiadoEn', o.updated_at,
+      'tipo', o.metadata->>'mimetype', 'bytes', o.metadata->'size')), '[]'::jsonb)
+    from storage.objects o join storage.buckets b on b.id = o.bucket_id
+    where o.bucket_id in ('imagenes-evento', 'og-imagen', 'cronograma', 'musica-ambiental', 'musica-fondo', 'fotos-matrimonios')
+  ));
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_archivos(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.modo_local_archivos(text) TO anon, authenticated;
+
+-- Las fotos de los matrimonios están en un cajón cerrado: el Mac las baja
+-- con su llave en la cabecera «x-modo-local», como el pase del álbum.
+CREATE OR REPLACE FUNCTION public.modo_local_pase_vale() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select exists (
+    select 1 from modo_local m
+    where m.id and m.caduca > now() and m."terminadoEn" is null
+      and m.llave = modo_local_huella(coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json ->> 'x-modo-local')
+  );
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_pase_vale() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.modo_local_pase_vale() TO anon, authenticated;
+
+-- Lo que hay ahora en esa fila, o nada.
+CREATE OR REPLACE FUNCTION public.modo_local_fila(p_tabla text, p_fila text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  return case p_tabla
+    when 'invitados' then (select to_jsonb(i) from invitados i where i."id" = p_fila::uuid)
+    when 'mesas' then (select to_jsonb(m) from mesas m where m."numero" = p_fila::integer)
+    when 'evento' then (select to_jsonb(e) from evento e where e."id")
+  end;
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_fila(text, text) FROM PUBLIC, anon, authenticated;
+
+-- Escribe esos campos, y solo esos, en esa fila.
+CREATE OR REPLACE FUNCTION public.modo_local_escribir(p_tabla text, p_fila text, p_valores jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_campos text[];
+  v_clave text := case p_tabla when 'mesas' then 'numero' else 'id' end;
+begin
+  v_campos := (select array_agg(k) from jsonb_object_keys(p_valores) k);
+  if v_campos is null then
+    return;
+  end if;
+  if exists (select 1 from unnest(v_campos) k where not coalesce(modo_local_campos()->p_tabla ? k, false)) then
+    raise exception 'Ese dato no lo lleva el Mac: % (%)', p_tabla, array_to_string(v_campos, ', ');
+  end if;
+  perform set_config('eventos.modo_local', 'subiendo', true);
+  perform set_config('eventos.recalculo_aviso_activo', 'off', true);
+  execute format(
+    'update public.%1$I t set %2$s where t.%3$I::text = $2',
+    p_tabla,
+    (select string_agg(format('%1$I = (jsonb_populate_record(null::public.%2$I, $1)).%1$I', k, p_tabla), ', ') from unnest(v_campos) k),
+    v_clave
+  ) using p_valores, p_fila;
+  perform set_config('eventos.modo_local', '', true);
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_escribir(text, text, jsonb) FROM PUBLIC, anon, authenticated;
+
+-- Un cambio del Mac. La regla, explícita y sin mirar ninguna hora: se
+-- aplica solo si la nube sigue teniendo lo que el Mac vio antes de
+-- cambiarlo. Si ya tiene lo nuevo, no hay nada que hacer. Si tiene una
+-- tercera cosa, es un conflicto: no se toca y se guardan las dos.
+CREATE OR REPLACE FUNCTION public.modo_local_aplicar(p_op jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_tabla text := p_op->>'tabla';
+  v_fila text := p_op->>'fila';
+  v_antes jsonb := coalesce(nullif(p_op->'antes', 'null'::jsonb), '{}'::jsonb);
+  v_despues jsonb := p_op->'despues';
+  v_hay jsonb;
+  v_nube jsonb;
+begin
+  if v_tabla not in ('invitados', 'mesas', 'evento') or jsonb_typeof(v_despues) is distinct from 'object' then
+    return jsonb_build_object('resultado', 'error', 'detalle', 'Operación no válida');
+  end if;
+  for v_hay in execute format('select to_jsonb(t) from public.%I t where t.%I::text = $1 for update',
+    v_tabla, case v_tabla when 'mesas' then 'numero' else 'id' end) using v_fila
+  loop
+    null; -- una fila como mucho: la deja bloqueada y en v_hay (nada, si no está)
+  end loop;
+
+  if v_hay is null then
+    -- Solo una mesa puede ser nueva; a un invitado borrado aquí no se le
+    -- resucita sin preguntar.
+    if v_tabla = 'mesas' and p_op->>'accion' = 'nueva' then
+      perform set_config('eventos.modo_local', 'subiendo', true);
+      insert into mesas ("numero") values (v_fila::integer);
+      perform modo_local_escribir(v_tabla, v_fila, v_despues);
+      return jsonb_build_object('resultado', 'aplicada');
+    end if;
+    return jsonb_build_object('resultado', 'conflicto', 'detalle', 'Ya no está en la nube');
+  end if;
+
+  v_nube := (select jsonb_object_agg(k, v_hay->k) from jsonb_object_keys(v_despues) k);
+  if v_nube = v_despues then
+    return jsonb_build_object('resultado', 'igual');
+  end if;
+  if exists (
+    select 1 from jsonb_object_keys(v_despues) k
+    where v_hay->k is distinct from v_despues->k and v_hay->k is distinct from v_antes->k
+  ) then
+    return jsonb_build_object('resultado', 'conflicto', 'nube', v_nube);
+  end if;
+  perform modo_local_escribir(v_tabla, v_fila, v_despues);
+  return jsonb_build_object('resultado', 'aplicada', 'nube', v_nube);
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_aplicar(jsonb) FROM PUBLIC, anon, authenticated;
+
+-- Los conflictos sin decidir, por fila y campo: lo que había al empezar, lo
+-- último del Mac y lo que hay ahora aquí.
+CREATE OR REPLACE FUNCTION public.modo_local_abiertos() RETURNS TABLE(sesion uuid, tabla text, fila text, campo text, inicial jsonb, mac jsonb, nube jsonb)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select c.sesion, c.tabla, c.fila, c.campo,
+    (select o.antes->c.campo from modo_local_operaciones o
+     where o.sesion = c.sesion and o.tabla = c.tabla and o.fila = c.fila and o.despues ? c.campo
+     order by o.orden limit 1),
+    (select o.despues->c.campo from modo_local_operaciones o
+     where o.sesion = c.sesion and o.tabla = c.tabla and o.fila = c.fila and o.despues ? c.campo
+     order by o.orden desc limit 1),
+    modo_local_fila(c.tabla, c.fila)->c.campo
+  from (
+    select distinct o.sesion, o.tabla, o.fila, k.campo
+    from modo_local_operaciones o cross join lateral jsonb_object_keys(o.despues) as k(campo)
+    where o.resultado in ('conflicto', 'error') and o."resueltaEn" is null
+  ) c;
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_abiertos() FROM PUBLIC, anon, authenticated;
+
+-- Los que se resuelven solos, con una regla clara: al final las dos partes
+-- dicen lo mismo, o el Mac acabó dejándolo como estaba al empezar (entonces
+-- solo cambió la nube, y vale la nube).
+CREATE OR REPLACE FUNCTION public.modo_local_repasar() RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  update modo_local_operaciones o set "resueltaEn" = now(), resolucion = 'sola'
+  where o.resultado in ('conflicto', 'error') and o."resueltaEn" is null
+    and modo_local_fila(o.tabla, o.fila) is not null
+    and not exists (
+      select 1 from modo_local_abiertos() a
+      where a.sesion = o.sesion and a.tabla = o.tabla and a.fila = o.fila and o.despues ? a.campo
+        and a.mac is distinct from a.nube and a.mac is distinct from a.inicial
+    );
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_repasar() FROM PUBLIC, anon, authenticated;
+
+-- Sube un lote. Cada operación, una sola vez aunque llegue diez (si se cortó
+-- la conexión y el Mac no supo si había llegado): la repetida devuelve lo
+-- que pasó la primera vez. Una que falle no frena a las demás.
+CREATE OR REPLACE FUNCTION public.modo_local_subir(p_llave text, p_operaciones jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_op jsonb;
+  v_r jsonb;
+  v_previa text;
+  v_salida jsonb := '[]'::jsonb;
+begin
+  if modo_local_sesion(p_llave) is null then
+    return jsonb_build_object('error', 'llave');
+  end if;
+  for v_op in
+    select x.value from jsonb_array_elements(coalesce(p_operaciones, '[]'::jsonb)) x
+    order by (x.value->>'orden')::bigint
+  loop
+    v_previa := (select o.resultado from modo_local_operaciones o where o.id = (v_op->>'id')::uuid);
+    if v_previa is null then
+      begin
+        v_r := modo_local_aplicar(v_op);
+      exception when others then
+        v_r := jsonb_build_object('resultado', 'error', 'detalle', sqlerrm);
+      end;
+      insert into modo_local_operaciones (id, sesion, orden, tabla, fila, antes, despues, "hechaEn", resultado, nube, detalle)
+      values ((v_op->>'id')::uuid, (v_op->>'sesion')::uuid, (v_op->>'orden')::bigint, v_op->>'tabla', v_op->>'fila',
+        v_op->'antes', v_op->'despues', (v_op->>'hechaEn')::timestamptz, v_r->>'resultado', v_r->'nube', v_r->>'detalle');
+      v_previa := v_r->>'resultado';
+    end if;
+    v_salida := v_salida || jsonb_build_object('id', v_op->>'id', 'resultado', v_previa);
+  end loop;
+  perform modo_local_repasar();
+  return jsonb_build_object('resultados', v_salida, 'conflictos', (select count(*) from modo_local_abiertos()));
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_subir(text, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.modo_local_subir(text, jsonb) TO anon, authenticated;
+
+-- Terminar: la nube se abre solo si ha llegado TODO lo que el Mac dice que
+-- tiene. Repetirlo (se cortó la respuesta) dice otra vez que sí. Un Mac de
+-- una sesión anterior (hubo «Emergencia» y después otra llave) también puede
+-- acabar la suya; la de ahora no se toca.
+CREATE OR REPLACE FUNCTION public.modo_local_terminar(p_llave text, p_sesion uuid, p_total integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_hay integer := (select count(*) from modo_local_operaciones o where o.sesion = p_sesion);
+begin
+  perform 1 from modo_local m
+  where m.id and m.llave = modo_local_huella(p_llave) and m.caduca > now() for update;
+  if not found then
+    return jsonb_build_object('error', 'llave');
+  end if;
+  if v_hay is distinct from p_total then
+    return jsonb_build_object('error', 'faltan', 'hay', v_hay);
+  end if;
+  update modo_local set activo = false, "terminadoEn" = coalesce("terminadoEn", now()) where id and sesion = p_sesion;
+  return jsonb_build_object('ok', true, 'conflictos', (select count(*) from modo_local_abiertos()));
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.modo_local_terminar(text, uuid, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.modo_local_terminar(text, uuid, integer) TO anon, authenticated;
+
+-- Para la ventana del anfitrión: cómo está, cuánto ha subido y lo que le
+-- toca decidir, con el nombre de quien es.
+CREATE OR REPLACE FUNCTION public.anfitrion_modo_local_estado(p_token uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if p_token is null or p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    raise exception 'Token no válido';
+  end if;
+  return jsonb_build_object(
+    'estado', (select to_jsonb(m) - 'llave' - 'id' from modo_local m where m.id),
+    'subidas', (
+      select coalesce(jsonb_object_agg(r.resultado, r.n), '{}'::jsonb)
+      from (select o.resultado, count(*) as n from modo_local_operaciones o
+            where o.sesion = (select m.sesion from modo_local m where m.id) group by o.resultado) r
+    ),
+    'conflictos', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'tabla', f.tabla, 'fila', f.fila, 'esta', f.esta,
+        'nombre', case f.tabla
+          when 'invitados' then coalesce((select trim(both ', ' from coalesce(i."apellido", '') || ', ' || coalesce(i."nombre", '')) from invitados i where i."id"::text = f.fila), 'Un invitado que ya no está')
+          when 'mesas' then 'Mesa ' || f.fila
+          else 'El evento' end,
+        'campos', f.campos) order by f.tabla, f.fila), '[]'::jsonb)
+      from (
+        select a.tabla, a.fila, modo_local_fila(a.tabla, a.fila) is not null as esta,
+          jsonb_agg(jsonb_build_object('campo', a.campo, 'inicial', a.inicial, 'mac', a.mac, 'nube', a.nube) order by a.campo) as campos
+        from modo_local_abiertos() a group by a.tabla, a.fila
+      ) f
+    )
+  );
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.anfitrion_modo_local_estado(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_modo_local_estado(uuid) TO authenticated;
+
+-- Él decide: vale lo del Mac o lo de la nube. `p_visto`, lo de la nube que
+-- tenía delante al decidir: si ha cambiado desde entonces, se le vuelve a
+-- preguntar. Las dos versiones se quedan en modo_local_operaciones.
+CREATE OR REPLACE FUNCTION public.anfitrion_modo_local_decidir(p_token uuid, p_tabla text, p_fila text, p_vale text, p_visto jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_mac jsonb;
+  v_nube jsonb;
+begin
+  if p_token is null or p_token is distinct from (select "token" from anfitrion_secreto limit 1) then
+    raise exception 'Token no válido';
+  end if;
+  if p_vale not in ('mac', 'nube') then
+    raise exception 'Hay que elegir entre el Mac y la nube';
+  end if;
+  perform 1 from modo_local where id for update;
+  v_mac := (select jsonb_object_agg(a.campo, a.mac) from modo_local_abiertos() a where a.tabla = p_tabla and a.fila = p_fila);
+  v_nube := (select jsonb_object_agg(a.campo, a.nube) from modo_local_abiertos() a where a.tabla = p_tabla and a.fila = p_fila);
+  if v_mac is null then
+    return jsonb_build_object('ok', true);
+  end if;
+  if v_nube is distinct from p_visto then
+    return jsonb_build_object('error', 'cambiado');
+  end if;
+  if p_vale = 'mac' and modo_local_fila(p_tabla, p_fila) is not null then
+    perform modo_local_escribir(p_tabla, p_fila, v_mac);
+  end if;
+  update modo_local_operaciones o set "resueltaEn" = now(), resolucion = p_vale
+  where o.tabla = p_tabla and o.fila = p_fila and o.resultado in ('conflicto', 'error') and o."resueltaEn" is null;
+  return jsonb_build_object('ok', true);
+end;
+$$;
+REVOKE EXECUTE ON FUNCTION public.anfitrion_modo_local_decidir(uuid, text, text, text, jsonb) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.anfitrion_modo_local_decidir(uuid, text, text, text, jsonb) TO authenticated;
+
+-- La nube, cerrada para lo que lleva el Mac. Va en un trigger y no en cada
+-- función: así no se escapa ninguna (tampoco Deshacer ni salir de Pruebas).
+-- Los invitados siguen con lo suyo: fotos, opinión y canciones.
+CREATE OR REPLACE FUNCTION public.trg_modo_local_cerrado() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+begin
+  if coalesce(current_setting('eventos.modo_local', true), '') = 'subiendo' or not modo_local_activo() then
+    return case when TG_OP = 'DELETE' then old else new end;
+  end if;
+  if TG_OP = 'UPDATE' and not exists (
+    select 1 from jsonb_array_elements_text(modo_local_campos()->TG_TABLE_NAME::text) as c(campo)
+    where to_jsonb(new)->c.campo is distinct from to_jsonb(old)->c.campo
+  ) then
+    return new;
+  end if;
+  raise exception 'El evento está en modo local: esto se cambia en el Mac del local, no aquí.';
+end;
+$$;
+-- <<< MODO LOCAL: funciones
+
+
 -- ============================================================
 -- 5. AVISOS AUTOMÁTICOS (TRIGGERS)
 -- ============================================================
@@ -5430,6 +5980,19 @@ CREATE TRIGGER trg_sincronizar_email_colaborador AFTER UPDATE OF email ON auth.u
 
 CREATE TRIGGER trg_vincular_cuenta_nueva AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION public.vincular_cuenta_nueva();
 
+
+
+-- >>> MODO LOCAL: avisos automáticos
+-- Los últimos de los BEFORE (van por orden alfabético): miran la fila como
+-- la dejan los demás.
+CREATE OR REPLACE TRIGGER zz_modo_local_cerrado BEFORE INSERT OR UPDATE OR DELETE ON public.invitados FOR EACH ROW EXECUTE FUNCTION public.trg_modo_local_cerrado();
+CREATE OR REPLACE TRIGGER zz_modo_local_cerrado BEFORE INSERT OR UPDATE OR DELETE ON public.mesas FOR EACH ROW EXECUTE FUNCTION public.trg_modo_local_cerrado();
+CREATE OR REPLACE TRIGGER zz_modo_local_cerrado BEFORE INSERT OR UPDATE OR DELETE ON public.evento FOR EACH ROW EXECUTE FUNCTION public.trg_modo_local_cerrado();
+
+-- El Mac baja las fotos de los matrimonios con su llave (modo_local_pase_vale).
+DROP POLICY IF EXISTS modo_local_ver ON storage.objects;
+CREATE POLICY modo_local_ver ON storage.objects FOR SELECT TO anon USING (bucket_id = 'fotos-matrimonios' AND public.modo_local_pase_vale());
+-- <<< MODO LOCAL: avisos automáticos
 
 
 -- ============================================================

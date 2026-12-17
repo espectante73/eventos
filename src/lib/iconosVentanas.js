@@ -26,6 +26,7 @@ import {
   Send,
   Timer,
   PackageCheck,
+  HardDrive,
 } from "lucide-react";
 import { IconoMovilQr } from "../components/IconoMovilQr";
 import { ETIQUETA_FORMULARIO_INVITADO } from "./menuAnfitrion";
@@ -66,6 +67,7 @@ export const ICONOS_VENTANAS = {
   versiones: History,
   "config-cronograma": Clock3,
   "config-datos-evento": Calendar,
+  "config-modo-local": HardDrive,
   "config-modo-pruebas": FlaskConical,
   "config-zona-reinicio": RotateCcw,
   "config-zona-peligro": Trash2,

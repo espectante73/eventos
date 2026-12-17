@@ -55,6 +55,14 @@ export function motivoDeLectura(datos, error) {
   return datos.error ? MOTIVOS_ACREDITAR[datos.error] || MOTIVOS_ACREDITAR.codigo : "";
 }
 
+// Por qué no se ha guardado. Con el evento en modo local, la nube no deja
+// (trg_modo_local_cerrado): el móvil está con sus datos y no en la wifi de
+// allí. Sin Internet, el Mac guarda igual.
+export function motivoSinGuardar(error) {
+  if (/modo local/i.test(error?.message || "")) return "Hoy se acredita en la wifi del evento: conéctate a ella y vuelve a leer el QR.";
+  return "No se ha podido guardar. Comprueba la conexión y vuelve a intentarlo.";
+}
+
 // ---------- La alarma de «Tiempo real» (él, v111.5) ----------
 // «Cuando marque después de acreditar el siguiente tiempo, por ejemplo
 // cóctel, si hay invitados sin acreditar, tiene que saltarme una alarma»:

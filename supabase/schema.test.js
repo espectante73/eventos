@@ -395,7 +395,7 @@ describe("las fotos de la fiesta", () => {
     expect(f).toMatch(/not i\."acierto"[\s\S]{0,90}interval '15 minutes'\) >= 5 then/);
     expect(f).toContain("from qr_familias q where q.codigo = lower(trim(coalesce(p_codigo, '')))");
     expect(f).toContain(`coalesce(nullif(v_yo."grupoFamiliar", ''), v_yo."apellido")`);
-    expect(f).toContain(`if v_acierto and not coalesce(v_yo."presente", false) then`);
+    expect(f).toContain(`if v_acierto and not coalesce(v_yo."presente", false) and not modo_local_activo() then`);
     // 'otraFamilia' apunta el fallo; 'llegada' no.
     expect(f.indexOf("return 'otraFamilia';")).toBeGreaterThan(f.indexOf("insert into fotos_fiesta_intentos"));
     expect(f.indexOf("return 'llegada';")).toBeLessThan(f.lastIndexOf("insert into fotos_fiesta_intentos"));

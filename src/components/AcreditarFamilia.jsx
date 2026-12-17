@@ -16,7 +16,7 @@ import { Boton } from "./Boton";
 import { Stamp } from "./Widgets";
 import { LineaAviso } from "./LineaAviso";
 import { nombreCompleto } from "../lib/formato";
-import { MOTIVOS_ACREDITAR, pantallaInicial, seleccionInicial, sePuedeMarcar, textoMesas } from "../lib/acreditar";
+import { MOTIVOS_ACREDITAR, motivoSinGuardar, pantallaInicial, seleccionInicial, sePuedeMarcar, textoMesas } from "../lib/acreditar";
 
 // `avisarLlegada(id, presente)`: el canal en vivo, para que el marcador y la
 // Lista se enteren al momento (v83.5).
@@ -42,7 +42,7 @@ export function useAcreditarFamilia({ avisarLlegada } = {}) {
     setGuardando(false);
     // Con un motivo (cerrada, sin pagar) se queda donde estaba, para verlo.
     if (data?.error) return setMotivo(MOTIVOS_ACREDITAR[data.error] || MOTIVOS_ACREDITAR.codigo);
-    if (error || !data) return setMotivo("No se ha podido guardar. Comprueba la conexión y vuelve a intentarlo.");
+    if (error || !data) return setMotivo(motivoSinGuardar(error));
     // El marcador grande y la Lista se enteran al momento, como con
     // cualquier otra forma de marcar una llegada; sin esto, solo al volver a
     // preguntar a la base (v83.5). Lo que dice la base, también al corregir.

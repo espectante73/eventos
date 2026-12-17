@@ -33,6 +33,7 @@ import { CampoContrasena } from "../components/CampoContrasena";
 import { errorDelEnlace, limpiarErrorDelEnlace, esCorreoSinConfirmar } from "../lib/enlaceAuth";
 import { LineaAviso } from "../components/LineaAviso";
 import { cargarTurnstile } from "../lib/turnstile";
+import { EN_EL_MAC } from "../lib/modoLocal";
 
 const TITULOS = { entrar: "Entrar", crear: "Crear cuenta", recuperar: "Recuperar contraseña" };
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
@@ -410,7 +411,14 @@ export function VistaLogin({ modoInicial = "entrar", emailInicial = "" }) {
             internet, y el usuario lo fijó como estándar el 2026-09-21
             (ver la cabecera de EnlaceTexto en components/Boton.jsx). */}
         <div className="flex flex-col items-center">
-          {modo === "entrar" && (
+          {/* En el Mac del evento no hay correos ni cuentas nuevas: cada uno
+              entra con la clave del evento (local/LEEME.md). */}
+          {EN_EL_MAC && (
+            <p className="text-xs text-center" style={{ color: C.charcoal, opacity: OP.secundario }}>
+              Con la clave del evento, que no es la tuya de siempre. Te la da el anfitrión, o su QR.
+            </p>
+          )}
+          {modo === "entrar" && !EN_EL_MAC && (
             <>
               <EnlaceTexto onClick={() => cambiarModo("recuperar")} disabled={cargando}>
                 He olvidado mi contraseña

@@ -7,28 +7,33 @@ import { useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { C, DEDO, S } from "../theme";
 import { Boton, EnlaceTexto } from "../components/Boton";
+import { LetreroLocal } from "../components/LetreroLocal";
 import { LineaAviso } from "../components/LineaAviso";
 import { MOTIVOS_ACREDITAR, motivoDeLectura, senalDeLectura } from "../lib/acreditar";
 import { SENAL, prepararSenal, senalLectura } from "../lib/senalLectura";
 import { useCanalAsistencia } from "../lib/useCanalAsistencia";
-import { codigoAcreditarDe } from "../lib/url";
+import { codigoAcreditarDe, esQrDeClave } from "../lib/url";
 import { LectorQr } from "../components/LectorQr";
 import { useAcreditarFamilia, PantallasFamilia } from "../components/AcreditarFamilia";
+import { VistaListoAcreditar } from "./VistaListoAcreditar";
 
 // Lo que se ve el destello antes de pasar a la familia leída (v111.3).
 export const ANTES_DE_ABRIR_MS = 350;
 
 function Pagina({ titulo, children }) {
   return (
-    <div className="min-h-screen flex items-start justify-center p-4" style={{ background: C.paper, fontFamily: "'Inter', sans-serif" }}>
-      <div className="w-full rounded-lg overflow-hidden mt-6" style={{ maxWidth: 380, background: C.paper, boxShadow: S.flotante }}>
-        <div className="panel-flotante-cristal rounded-t-lg px-4 py-3">
-          <h1 className="text-lg" style={{ fontFamily: "'Fraunces', serif", color: C.goldClaro, fontWeight: 700 }}>
-            {titulo}
-          </h1>
-        </div>
-        <div className="p-4 space-y-3 text-sm" style={{ color: C.charcoal }}>
-          {children}
+    <div className="min-h-screen" style={{ background: C.paper, fontFamily: "'Inter', sans-serif" }}>
+      <LetreroLocal />
+      <div className="flex items-start justify-center p-4">
+        <div className="w-full rounded-lg overflow-hidden mt-6" style={{ maxWidth: 380, background: C.paper, boxShadow: S.flotante }}>
+          <div className="panel-flotante-cristal rounded-t-lg px-4 py-3">
+            <h1 className="text-lg" style={{ fontFamily: "'Fraunces', serif", color: C.goldClaro, fontWeight: 700 }}>
+              {titulo}
+            </h1>
+          </div>
+          <div className="p-4 space-y-3 text-sm" style={{ color: C.charcoal }}>
+            {children}
+          </div>
         </div>
       </div>
     </div>
@@ -47,6 +52,8 @@ export function AcreditarSinSesion({ onEntrar }) {
   );
 }
 
+// Sin `codigo`, en el modo local: el acomodador acaba de leer su clave y
+// todavía no ha leído a ninguna familia.
 export function VistaAcreditar({ codigo: codigoInicial }) {
   // La familia en pantalla: la del enlace que abrió esto o la última leída
   // con la cámara de la página (v83.8). Sus pantallas, en AcreditarFamilia.
@@ -58,6 +65,7 @@ export function VistaAcreditar({ codigo: codigoInicial }) {
   const [destello, setDestello] = useState(null);
 
   useEffect(() => {
+    if (!codigoInicial) return;
     supabase.rpc("acreditar_familia", { p_codigo: codigoInicial }).then(({ data, error }) => {
       const fallo = motivoDeLectura(data, error);
       if (fallo) setMotivo(fallo);
@@ -82,6 +90,8 @@ export function VistaAcreditar({ codigo: codigoInicial }) {
     setDestello((antes) => ({ tipo, vez: (antes?.vez || 0) + 1 }));
   };
   const leido = async (texto) => {
+    // Ni aviso ni pitido: no es un QR equivocado.
+    if (esQrDeClave(texto)) return;
     const nuevo = codigoAcreditarDe(texto);
     if (!nuevo) {
       senal(SENAL.NO_VALE);
@@ -117,6 +127,15 @@ export function VistaAcreditar({ codigo: codigoInicial }) {
       Leer otro QR
     </Boton>
   );
+
+  if (!datos && !codigoInicial) {
+    return (
+      <VistaListoAcreditar>
+        <LectorQr grande onTexto={leido} destello={destello} />
+        {avisoLector && <LineaAviso className="text-sm">{avisoLector}</LineaAviso>}
+      </VistaListoAcreditar>
+    );
+  }
 
   if (!datos) {
     return (

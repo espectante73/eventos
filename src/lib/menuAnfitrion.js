@@ -73,6 +73,8 @@ export const SUBMENU_CONFIGURACION = [
   { id: "config-zona-peligro", etiqueta: "Borrado total", peligro: "fuerte" },
   { id: "config-cronograma", etiqueta: "Cronograma", aparte: true },
   { id: "config-datos-evento", etiqueta: "Datos evento" },
+  // Un evento en un sitio sin Internet: la lista la lleva un Mac de allí.
+  { id: "config-modo-local", etiqueta: "Modo local" },
   { id: "config-modo-pruebas", etiqueta: "Modo pruebas", peligro: "suave" },
   // Del menú principal a Configuración (v96, él: «es parte de algo que se
   // puede editar o configurar»).

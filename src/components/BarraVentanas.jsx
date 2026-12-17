@@ -76,6 +76,7 @@ const NOMBRES_DEL_ANFITRION = {
   tiempoReal: "Tiempo real",
   versiones: "Versiones",
   "config-datos-evento": "Datos del evento",
+  "config-modo-local": "Modo local",
   "config-modo-pruebas": "Modo pruebas",
   "config-zona-reinicio": "Reinicios",
   "config-zona-peligro": "Borrado total",

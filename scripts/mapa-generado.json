@@ -1,5 +1,5 @@
 {
-  "version": "130.1",
+  "version": "131",
   "generadoEn": "2026-12-17",
   "menu": [
     {
@@ -7,6 +7,7 @@
         "Borrado total",
         "Cronograma",
         "Datos evento",
+        "Modo local",
         "Modo pruebas",
         "Novedades",
         "Permisos",

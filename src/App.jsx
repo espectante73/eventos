@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 
 import { LogOut } from "lucide-react";
 import { useLedgerData } from "./useLedgerData";
 import { supabase, supabaseConfigurado } from "./supabaseClient";
-import { getRolFromUrl, getEmailCrearCuentaFromUrl, getTokenTablonFromUrl, getTokenDjFromUrl, getCodigoAcreditarFromUrl } from "./lib/url";
+import { getRolFromUrl, getEmailCrearCuentaFromUrl, getTokenTablonFromUrl, getTokenDjFromUrl, getCodigoAcreditarFromUrl, esVistaListo } from "./lib/url";
 import { esVistaMusica, esVistaPantalla } from "./lib/ventanaMusica";
 import { vigilarVersionTele, teleAtrasada, COMO_PONERLA_AL_DIA } from "./lib/versionTele";
 import { PERMISOS, tienePermiso } from "./lib/permisos";
@@ -20,6 +20,8 @@ import { VistaTablon } from "./vistas/VistaTablon";
 import { VistaDj } from "./vistas/VistaDj";
 import { VistaAcreditar, AcreditarSinSesion } from "./vistas/VistaAcreditar";
 import { AvisoActualizar } from "./components/AvisoActualizar";
+import { LetreroLocal } from "./components/LetreroLocal";
+import { EN_EL_MAC } from "./lib/modoLocal";
 import { leerVersionPublicada, textoAvisoVersion, avisarYa } from "./lib/avisoVersion";
 import { VERSION_APP } from "./constants";
 
@@ -365,6 +367,9 @@ export default function App() {
     return <AcreditarSinSesion onEntrar={() => setEntrarParaAcreditar(true)} />;
   }
 
+  // El QR de la clave de un acomodador, en el modo local: a leer invitaciones.
+  if (EN_EL_MAC && session && esVistaListo()) return <VistaAcreditar />;
+
   // Enlace antiguo (?rol=...) sin sesión: ya no da acceso a nadie -- ni a
   // colaboradores (retirado en agosto) ni al anfitrión (retirado hoy). Se
   // le explica en vez de soltarle el login a secas: cuando un colaborador
@@ -533,8 +538,9 @@ export default function App() {
         boxSizing: "border-box",
       }}
     >
-      {(modoPruebas || hayNuevaVersion || teleVieja) && (
+      {(EN_EL_MAC || modoPruebas || hayNuevaVersion || teleVieja) && (
         <div ref={refBanners} className="fixed left-0 right-0" style={{ top: 0, zIndex: 61, boxShadow: S.flotante }}>
+          <LetreroLocal />
           {modoPruebas && (
             <div
               className="flex items-center justify-center gap-2 px-4 text-sm font-semibold"

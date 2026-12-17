@@ -9,7 +9,7 @@
 // enciende verde o rojo un momento; `vez` cambia en cada lectura, para que
 // dos seguidas del mismo tipo destellen las dos. El bip, en lib/senalLectura.js.
 import { useEffect, useRef, useState } from "react";
-import { C, OP, R } from "../theme";
+import { C, OP, R, T } from "../theme";
 import { LineaAviso } from "./LineaAviso";
 
 const CADA_MS = 200;
@@ -25,7 +25,8 @@ const motivoSinCamara = (error) =>
     ? "El móvil no ha dado permiso para usar la cámara. Actívalo en los ajustes del navegador, o lee el QR con la cámara normal."
     : "No se ha podido encender la cámara. Lee el QR con la cámara normal del móvil.";
 
-export function LectorQr({ onTexto, destello }) {
+// `grande`: el «Enfoca…» de debajo, para leerlo de pie (VistaListoAcreditar).
+export function LectorQr({ onTexto, destello, grande = false }) {
   const videoRef = useRef(null);
   const [encendido, setEncendido] = useState(null);
   useEffect(() => {
@@ -136,7 +137,7 @@ export function LectorQr({ onTexto, destello }) {
       {fallo ? (
         <LineaAviso className="text-sm">{fallo}</LineaAviso>
       ) : (
-        <p className="text-center" style={{ opacity: OP.secundario }}>
+        <p className="text-center" style={grande ? { fontSize: T.titulo, fontWeight: 700, lineHeight: 1.2 } : { opacity: OP.secundario }}>
           Enfoca el QR de la invitación.
         </p>
       )}

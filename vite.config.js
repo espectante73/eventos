@@ -17,9 +17,23 @@ const versionPublicada = () => ({
   },
 });
 
+// La web del Mac del local (modo local, local/LEEME.md) se construye con esta
+// misma configuración y VITE_MODO_LOCAL=1: las letras, de su carpeta y no de
+// Google, que allí no hay Internet. Sin esa variable no cambia nada.
+const letrasDelMac = () => ({
+  name: "letras-del-mac",
+  enforce: "pre",
+  transform(codigo, id) {
+    if (!id.split("?")[0].endsWith("/src/index.css")) return null;
+    return codigo.replace(/@import url\('https:\/\/fonts\.googleapis\.com[^']+'\);/, '@import "../local/letras/letras.css";');
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), versionPublicada()],
+  plugins: [react(), versionPublicada(), ...(process.env.VITE_MODO_LOCAL ? [letrasDelMac()] : [])],
   test: {
+    // Las del programa del Mac van con las suyas: cd local && npm test.
+    exclude: ["**/node_modules/**", "local/pruebas/**"],
     environment: "jsdom",
     environmentOptions: {
       jsdom: {

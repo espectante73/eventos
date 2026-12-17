@@ -134,6 +134,20 @@ export function codigoAcreditarDe(texto) {
   return String(texto || "").match(/[?&]acreditar=([0-9a-z]+)/i)?.[1] || "";
 }
 
+// ?listo — adonde va el móvil de un acomodador al leer el QR de su clave en
+// el modo local (VistaListoAcreditar.jsx; lo manda local/programa/paginas/entrar.html).
+export function esVistaListo() {
+  try {
+    return new URLSearchParams(window.location.search).has("listo");
+  } catch (_) {
+    return false;
+  }
+}
+
+// El QR de la clave de alguien (modo local): el que acaba de leer el
+// acomodador, todavía delante cuando se enciende la cámara de la página.
+export const esQrDeClave = (texto) => /\/local\/entrar(#|$)/.test(String(texto || ""));
+
 export function construirEnlaceAcreditar(urlPublica, codigo) {
   const base = urlPublica || window.location.origin;
   return `${base.replace(/\/$/, "")}?acreditar=${codigo}`;
