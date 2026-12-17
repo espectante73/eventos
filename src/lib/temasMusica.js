@@ -175,29 +175,32 @@ export const SIN_SONIDO_VIVO = "#F0625A";
 export const rojoConexion = (P) => (P.claro ? "#B3303E" : "#E88C97");
 
 // Los grupos del mando (v129, él: «tener los botones aislados en grupos»;
-// su boceto B, «cajas y sonido a mano»): cada uno, una caja con su color, su
-// icono y su nombre. El dorado queda solo para lo encendido; el rojo, para
-// lo abierto y los errores; el verde vivo, para lo que suena.
-export const COLOR_GRUPO = { tiempos: "#5C6B3F", sorpresas: "#96552B", piloto: "#5A6064", sonido: "#2C6079" };
+// v129.1: «cuatro colores, cuatro secciones»): cada uno con su color, su
+// icono y su nombre. El dorado queda solo para lo que está puesto; el rojo
+// vivo, para lo abierto y los errores; el verde vivo, para lo que suena.
+export const COLOR_GRUPO = { pantallas: "#7A2233", tiempos: "#5C6B3F", sorpresas: "#96552B", sonido: "#2C6079" };
 const conVelo = (hex, opacidad) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${opacidad})`;
 };
-// `franja` y `letra`: las de su rótulo; `fondo`, el de dentro, teñido. Sin
-// color propio («Ahora»), lo invertido de la Apariencia puesta. Con una foto
-// de fondo, el tinte va sobre el material del panel: solo, no se leería.
+// `franja` y `letra`: las de su rótulo; `fondo`, el de dentro, teñido. Con
+// una foto de fondo, el tinte va sobre el material del panel: solo, no se
+// leería.
 export function acabadoGrupo(P, grupo) {
   const color = COLOR_GRUPO[grupo];
-  const sombra = P.claro ? "0 6px 16px rgba(70,58,36,0.2)" : "0 8px 20px rgba(0,0,0,0.35)";
-  if (!color) {
-    const { fondo: franja, letra } = invertido(P);
-    return { franja, letra, fondo: P.panel, sombra };
-  }
   const tinte = conVelo(color, P.claro ? 0.2 : 0.3);
-  return { franja: color, letra: LETRA_CLARA, fondo: P.conFoto ? `linear-gradient(${tinte}, ${tinte}), ${P.panel}` : tinte, sombra };
+  return {
+    franja: color,
+    letra: LETRA_CLARA,
+    fondo: P.conFoto ? `linear-gradient(${tinte}, ${tinte}), ${P.panel}` : tinte,
+    sombra: P.claro ? "0 6px 16px rgba(70,58,36,0.2)" : "0 8px 20px rgba(0,0,0,0.35)",
+  };
 }
-// El fondo de la barra de «Sonido», fija abajo: opaco, con cualquier acabado.
-export const fondoBarraSonido = (P) => (P.claro ? "#CBD3D0" : "#16303A");
+// El fondo de las dos secciones fijas abajo: opaco, con cualquier acabado.
+export const fondoBarra = (P, grupo) => (grupo === "pantallas" ? (P.claro ? "#EADCDC" : "#331820") : P.claro ? "#CBD3D0" : "#16303A");
+// La franja de «Pantallas» sin conexión: un rojo vivo, que no se confunda
+// con su granate de siempre.
+export const FRANJA_SIN_CONEXION = "#C62F3C";
 
 // Se probó un quinto acabado, "Acero pulido", dibujado con CSS
 // (microlíneas verticales + degradado). Retirado el 2026-09-01: de
@@ -205,16 +208,6 @@ export const fondoBarraSonido = (P) => (P.claro ? "#CBD3D0" : "#16303A");
 // necesita una FOTO de metal, no un degradado -- y para eso ya está la
 // imagen de fondo propia. No volver a intentarlo con CSS.
 
-// Distribución de los paneles en la ventana. "vertical" = todo en una
-// columna; "horizontal" = en dos, cuando caben (el iPad y el ordenador; el
-// móvil, siempre en una).
-//
-// Los que se pueden mover (v117, él: «que yo pueda mover los paneles,
-// ponerlo en vertical, ponerlo en horizontal»); desde la v129, caja a caja.
-// Las tarjetas que salen solo al usarse (Marcador, Acomodación, la barra de
-// avance) van dentro de «Ahora»: si fueran paneles sueltos, no se podrían
-// colocar hasta verlas. El «Sonido» no se mueve: va fijo abajo.
-export const PANELES = ["ahora", "tiempos", "sorpresas", "piloto", "pista", "archivos"];
 export const ASPECTO_POR_DEFECTO = {
   tema: TEMA_POR_DEFECTO,
   // ¿Está puesta la imagen de fondo propia? Es una opción MÁS del
@@ -228,10 +221,9 @@ export const ASPECTO_POR_DEFECTO = {
   // no puede decidirlo sola, y el acabado tampoco vale para esto: si
   // pones tu imagen, el acabado deja de pintarse.
   imagenClara: false,
-  disposicion: "horizontal",
-  orden: PANELES,
-  // En dos columnas, los que van en la del pulgar; los demás, en la otra.
-  pulgar: ["tiempos", "pista"],
+  // «Tiempos» y «Sorpresas», cambiadas de lado (v129.1, él: «en dos columnas
+  // verticales intercambiables»).
+  cambiadas: false,
 };
 // La primera clave es la de cuando Multimedia tenía también «Audio» (hasta
 // la v125.7), cada parte con su acabado: de ella se toma el de quien no ha
@@ -252,22 +244,11 @@ export function leerAspecto() {
       const { tema, fondoPropioActivo, imagenClara } = leerGuardado(CLAVE_DE_ANTES) || {};
       guardado = { tema, fondoPropioActivo, imagenClara };
     }
-    // Lo colocado antes de la v129 eran otros paneles («Botones», «Sonido»):
-    // se queda el acabado, y la colocación empieza de nuevo.
-    const colocado = Array.isArray(guardado.orden) && guardado.orden.some((p) => PANELES.includes(p));
-    const orden = colocado
-      ? // Se filtra y se completa contra la lista de paneles: si algún día
-        // se añade o se quita uno, una preferencia vieja no puede dejar la
-        // ventana a medias ni pintar un panel que ya no existe.
-        [...guardado.orden.filter((p) => PANELES.includes(p)), ...PANELES.filter((p) => !guardado.orden.includes(p))]
-      : PANELES;
     return {
       tema: TEMAS_MUSICA[guardado.tema] ? guardado.tema : TEMA_POR_DEFECTO,
       fondoPropioActivo: guardado.fondoPropioActivo === true,
       imagenClara: guardado.imagenClara === true,
-      disposicion: colocado && ["vertical", "horizontal"].includes(guardado.disposicion) ? guardado.disposicion : ASPECTO_POR_DEFECTO.disposicion,
-      orden,
-      pulgar: colocado && Array.isArray(guardado.pulgar) ? guardado.pulgar.filter((p) => PANELES.includes(p)) : ASPECTO_POR_DEFECTO.pulgar,
+      cambiadas: guardado.cambiadas === true,
     };
   } catch {
     return ASPECTO_POR_DEFECTO;
@@ -281,13 +262,4 @@ export function guardarAspecto(aspecto) {
     // Sin almacenamiento (navegación privada) la ventana sigue
     // funcionando: solo se olvida el aspecto al cerrarla.
   }
-}
-
-// El orden nuevo de los paneles QUE SE VEN, metido en el orden completo:
-// los que no se ven ahora (la pista si no suena ninguna, los archivos en el
-// móvil) o van en la otra columna se quedan en su sitio.
-export function fusionarOrden(completo, visibles) {
-  const cola = [...visibles];
-  const vistos = new Set(visibles);
-  return completo.map((p) => (vistos.has(p) ? cola.shift() : p));
 }

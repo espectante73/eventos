@@ -317,9 +317,8 @@ describe("la página de Música", () => {
       expect(JSON.parse(localStorage.getItem("multimedia-papel"))).toEqual({ pantalla: true, mando: false });
       expect(document.body.textContent).toContain("Archivos de este ordenador");
       expect(de("[data-papel-cabecera]").textContent).toBe("Pantalla 3");
-      // Con el ancho del ordenador, no el del móvil: en dos columnas (v129).
-      expect(de('[data-paneles="video"]').dataset.columnas).toBe("2");
-      expect(de('[data-paneles="video"]').parentElement.style.maxWidth).toBe("1080px");
+      // Con el ancho del ordenador, no el del móvil: cortaba los nombres.
+      expect(de("[data-columnas-mando]").parentElement.style.maxWidth).toBe("1080px");
       // Cambiado en la propia pantalla, la cabecera lo sigue.
       localStorage.setItem("pantalla-evento-numero", "4");
       await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: "pantalla-evento-numero", newValue: "4" })));
@@ -383,7 +382,7 @@ describe("la página de Música", () => {
     // Los cinco en fila, con el nombre corto; y la colocación.
     expect([...panel().querySelectorAll("[data-panel-aspecto] button[title]")].map((b) => b.textContent.trim()).slice(0, 4)).toEqual(["Verde", "Champán", "Grafito", "Marfil"]);
     expect(panel().textContent).toContain("Mi imagen");
-    for (const t of ["Horizontal", "Vertical", "Mover paneles", "Programación"]) expect(panel().textContent).toContain(t);
+    for (const t of ["Cambiar de lado Tiempos y Sorpresas", "Programación"]) expect(panel().textContent).toContain(t);
     // v116.7 (él: «la propia ventana debería de cambiar con la selección»):
     // el panel se viste con el acabado, también su título.
     const colorTitulo = () => document.body.querySelector("[data-barra-panel] span").style.color;
@@ -398,52 +397,32 @@ describe("la página de Música", () => {
     vista.desmontar();
   });
 
-  // v117 (él: «si estoy configurando vídeo, que yo pueda mover los paneles,
-  // ponerlo en vertical, ponerlo en horizontal»). Desde la v129, caja a caja
-  // y, donde caben, en dos columnas.
-  const columnas = () => [...document.body.querySelectorAll('[data-paneles="video"] > div')].map((c) => [...c.querySelectorAll("[data-panel-movible]")].map((p) => p.dataset.panelMovible));
-  it("«Mover paneles»: cada caja con su barra; en dos columnas, se pasa de una a otra; «Vertical», en una", async () => {
+  // v129.1 (él): «cuatro colores, cuatro secciones»; «tiempos y sorpresas, en
+  // dos columnas verticales intercambiables». Sustituye a «Mover paneles».
+  const columnas = () => [...document.body.querySelectorAll("[data-columna]")].map((c) => c.dataset.columna);
+  it("«Tiempos» y «Sorpresas» en dos columnas, que se cambian de lado y se recuerdan; el Piloto, con las sorpresas", async () => {
     conCerrojos(true);
-    let vista;
-    await act(async () => {
-      vista = montar(<PaginaMusica data={data} />);
-    });
-    await soloMando();
-    const boton = (texto, dentro = document.body) => [...dentro.querySelectorAll("button")].find((b) => b.textContent.trim() === texto);
-    const guardado = () => JSON.parse(localStorage.getItem("multimedia-aspecto-video"));
+    let vista = await mandoPorTiempos();
+    expect(columnas()).toEqual(["tiempos", "sorpresas"]);
+    expect(de('[data-columna="sorpresas"] [data-pieza^="piloto:"]')).not.toBeNull();
+    expect(de('[data-columna="tiempos"] [data-pieza^="tiempo:"]')).not.toBeNull();
     await pulsar(de('[aria-label="Apariencia"]'));
-    const panel = de("[data-menu-panel]");
-    const asas = () => document.body.querySelectorAll("[data-asa-panel]").length;
-    // Sin ninguna pista sonando, sin la caja «Pista».
-    expect(columnas()).toEqual([["ahora", "sorpresas", "piloto", "archivos"], ["tiempos"]]);
-    expect(asas()).toBe(0);
-    await pulsar(boton("Mover paneles", panel));
-    expect(asas()).toBe(5);
-    await pulsar(de('[data-asa-panel="ahora"] [aria-label="Moverlo después"]'));
-    expect(columnas()).toEqual([["sorpresas", "ahora", "piloto", "archivos"], ["tiempos"]]);
-    // Los que no se ven ahora no pierden su sitio.
-    expect(guardado().orden).toEqual(["sorpresas", "tiempos", "ahora", "piloto", "pista", "archivos"]);
-    await pulsar(de('[data-asa-panel="piloto"] [aria-label="Pasarlo a la otra columna"]'));
-    expect(columnas()).toEqual([["sorpresas", "ahora", "archivos"], ["tiempos", "piloto"]]);
-    expect(guardado().pulgar).toEqual(["tiempos", "pista", "piloto"]);
-    await pulsar(boton("Vertical", panel));
-    expect(columnas()).toEqual([["sorpresas", "tiempos", "ahora", "piloto", "archivos"]]);
-    expect(de('[aria-label="Pasarlo a la otra columna"]')).toBeNull();
-    // «Listo»: las barras se van.
-    await pulsar(boton("Listo", panel));
-    expect(asas()).toBe(0);
-    // La Programación, a todo el ancho, con el «Sonido» a mano.
-    await pulsar(boton("Horizontal", panel));
-    await pulsar(boton("Programación", panel));
-    expect(columnas()).toEqual([["tiempos", "ahora", "archivos"]]);
-    expect(de("[data-barra-sonido]")).not.toBeNull();
+    await pulsar(de("[data-cambiar-columnas]"));
+    expect(columnas()).toEqual(["sorpresas", "tiempos"]);
+    vista.desmontar();
+    vista = await mandoPorTiempos();
+    expect(columnas()).toEqual(["sorpresas", "tiempos"]);
+    // La Programación, a todo el ancho, con las dos de abajo en su sitio.
+    await pulsar(de('[aria-label="Apariencia"]'));
+    await pulsar(de("[data-ordenar-botones]"));
+    expect(columnas()).toEqual([]);
+    expect(de("[data-fijas-abajo] [data-barra-sonido]")).not.toBeNull();
     vista.desmontar();
   });
 
-  // v129 (él: «la de cajas y sonido a mano»): en el móvil, todo en una
-  // columna, con el «Sonido» fijo abajo; la barra deslizante y la ruedita del
-  // micro junto a «Micro», solo donde caben.
-  it("el «Sonido», fijo abajo y fuera de lo que se desliza; en el móvil, una columna y sin barra deslizante", async () => {
+  // v129.1 (él): «Pantallas» «será junto a la de sonido, las dos abajo del
+  // todo». En el móvil, sin la barra deslizante y con la ruedita arriba.
+  it("«Pantallas» y «Sonido», fijas abajo, fuera de lo que se desliza; en el móvil, sin barra deslizante", async () => {
     conCerrojos(true);
     const anchoAntes = window.innerWidth;
     const girar = (px) => act(async () => {
@@ -454,13 +433,13 @@ describe("la página de Música", () => {
     try {
       vista = await mandoPorTiempos();
       const barra = () => de("[data-barra-sonido]");
-      expect(barra().closest("[data-desplazable]")).toBeNull();
-      expect(de('[data-desplazable] [data-paneles="video"]')).not.toBeNull();
-      expect(columnas().length).toBe(2);
+      expect([...de("[data-fijas-abajo]").children].map((c) => c.querySelector("span").textContent)).toEqual(["Pantallas", "Sonido"]);
+      expect(de("[data-desplazable]").contains(de("[data-fijas-abajo]"))).toBe(false);
+      expect(de("[data-desplazable] [data-columnas-mando]")).not.toBeNull();
       expect(barra().querySelector('input[type="range"]')).not.toBeNull();
       expect(barra().querySelector("[data-ruedita-micro]")).not.toBeNull();
       await girar(393);
-      expect(columnas()).toEqual([["ahora", "tiempos", "sorpresas", "piloto", "archivos"]]);
+      expect(columnas()).toEqual(["tiempos", "sorpresas"]);
       expect(barra().querySelector('input[type="range"]')).toBeNull();
       expect(barra().querySelectorAll("[data-paso-volumen-video]").length).toBe(2);
       expect(barra().querySelector("[data-microfono]")).not.toBeNull();
@@ -469,12 +448,33 @@ describe("la página de Música", () => {
       expect(document.body.querySelectorAll("[data-ruedita-micro]").length).toBe(1);
       // Sin ninguna pantalla, el volumen apagado y sin cifra inventada.
       expect(de("[data-cifra-volumen-video]").textContent).toBe("—");
-      // En el móvil no hay dos columnas que elegir.
-      await pulsar(de('[aria-label="Apariencia"]'));
-      expect(de("[data-menu-panel]").textContent).not.toContain("Horizontal");
-      expect(de("[data-menu-panel]").textContent).toContain("Mover paneles");
     } finally {
       await girar(anchoAntes);
+      vista?.desmontar();
+    }
+  });
+
+  // v129.1 (él): «pantallas plegado». Los avisos y lo que se usa, no: el
+  // mando nunca finge (CLAUDE.md 1.11.8).
+  it("en el móvil, «Pantallas» nace plegada: su franja dice por dónde va; las mesas, siempre a mano", async () => {
+    conCerrojos(true);
+    const anchoAntes = window.innerWidth;
+    window.innerWidth = 393;
+    let vista;
+    try {
+      vista = await mandoPorTiempos({ cronogramaBloques: [{ texto: "Acomodación", duracionMin: 30 }, { texto: "Cena", duracionMin: 60 }] });
+      const t = { tipo: "tiempo", clave: "0", rotulo: "1 · Acomodación", indice: 0, desde: "2026-12-11T19:58:00Z" };
+      const una = { aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: {}, hayPista: {}, puedeSonar: true, principal: 1, momento: t, tiempo: t, muestra: "mesas", mesas: { titulos: ["Mesa 9", "Mesa 4"], indice: 0 } };
+      await act(async () => video.estado(una));
+      expect(de("[data-ahora]").textContent).toBe("Ahora: 1 · Acomodación");
+      expect(cajas()).toEqual([]);
+      expect(de('[data-paso-mesa="1"]')).not.toBeNull();
+      await pulsar(de("[data-abrir-pantallas]"));
+      expect(cajas().map(([n]) => n)).toEqual(["1", "2", "3", "4"]);
+      await pulsar(de("[data-abrir-pantallas]"));
+      expect(cajas()).toEqual([]);
+    } finally {
+      window.innerWidth = anchoAntes;
       vista?.desmontar();
     }
   });
@@ -1187,6 +1187,9 @@ describe("la página de Música", () => {
     expect(de("[data-tarjeta-pista]")).toBeNull();
     const principal = { aparato: "a", version: VERSION_APP, numero: 1, poniendo: "logo", hay: { logo: true }, puedeSonar: true, sonido: true, muestra: "piloto" };
     await act(async () => video.estado({ ...principal, pista: { clave: "1", nombre: "mezcla-dj.mp3", posicion: 252, duracion: 1200, pausado: true } }));
+    // Sus botones, plegados en la franja de «Sonido» (v129.1).
+    expect(de("[data-tarjeta-pista]")).toBeNull();
+    await pulsar(de("[data-abrir-pista]"));
     expect(de("[data-nombre-pista]").textContent).toBe("mezcla-dj.mp3");
     expect(de("[data-tiempo-pista]").textContent).toBe("4:12 / 20:00");
     video.ordenes.length = 0;

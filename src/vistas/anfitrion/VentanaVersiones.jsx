@@ -42,6 +42,15 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "129.1",
+    cambios: [
+      "El mando de Multimedia, en cuatro secciones de cuatro colores: Tiempos (verde oliva) y Sorpresas (cobre), con los botones estrechos en dos columnas, también en el móvil; Pantallas (granate, antes «Ahora») y Sonido (azul), juntas y fijas abajo del todo.",
+      "Las dos columnas se cambian de lado en la paleta, con «Cambiar de lado». Cada dispositivo recuerda cómo las quiere. Sustituye a «Mover paneles».",
+      "En el móvil, «Pantallas» sale plegada: su franja dice por dónde va la noche, y tocarla enseña las cuatro pantallas. Los avisos y lo que se está usando (pasar las mesas, el estilo del marcador, por dónde va una sorpresa) se ven siempre.",
+      "El Piloto automático pasa a ser el último botón de Sorpresas. Adelantar o atrasar la pista, plegado en la franja de «Sonido»: se toca y sale.",
+    ],
+  },
+  {
     version: "129",
     cambios: [
       "El mando de Multimedia, en cajas: cada grupo con su color, su icono y su nombre. «Ahora», del color contrario al fondo; los Tiempos, en verde oliva; las Sorpresas, en cobre; el Piloto automático, en gris; el Sonido y la Pista, en azul. El dorado queda solo para lo que está puesto, y el rojo, para lo abierto y los errores.",

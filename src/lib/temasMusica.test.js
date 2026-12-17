@@ -1,42 +1,34 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { leerAspecto, guardarAspecto, fusionarOrden, PANELES, TEMA_POR_DEFECTO, TEMAS_MUSICA, invertido, teclaDeChasis, letraSobreOro, LETRA_CLARA, ASPECTO_POR_DEFECTO, COLOR_GRUPO, acabadoGrupo } from "./temasMusica";
+import { leerAspecto, guardarAspecto, TEMA_POR_DEFECTO, TEMAS_MUSICA, invertido, teclaDeChasis, letraSobreOro, LETRA_CLARA, ASPECTO_POR_DEFECTO, COLOR_GRUPO, acabadoGrupo, fondoBarra, FRANJA_SIN_CONEXION } from "./temasMusica";
 
 describe("leerAspecto", () => {
   beforeEach(() => localStorage.clear());
 
-  it("de fábrica: en dos columnas donde quepan, los tiempos del lado del pulgar", () => {
-    expect(leerAspecto()).toEqual({ tema: TEMA_POR_DEFECTO, fondoPropioActivo: false, imagenClara: false, disposicion: "horizontal", orden: PANELES, pulgar: ["tiempos", "pista"] });
-  });
-
-  // v129: los paneles son otros. Quien los había colocado conserva su
-  // acabado, y la colocación empieza de nuevo.
-  it("lo colocado antes de las cajas: se queda el acabado, no la colocación", () => {
-    guardarAspecto({ tema: "champan", fondoPropioActivo: true, imagenClara: true, disposicion: "vertical", orden: ["videos", "pantalla", "botones", "sonido"] });
-    expect(leerAspecto()).toEqual({ ...ASPECTO_POR_DEFECTO, tema: "champan", fondoPropioActivo: true, imagenClara: true });
+  it("de fábrica: los tiempos a la izquierda y las sorpresas a la derecha", () => {
+    expect(leerAspecto()).toEqual(ASPECTO_POR_DEFECTO);
+    expect(ASPECTO_POR_DEFECTO).toEqual({ tema: TEMA_POR_DEFECTO, fondoPropioActivo: false, imagenClara: false, cambiadas: false });
   });
 
   it("conserva lo guardado", () => {
-    const mio = { tema: "champan", fondoPropioActivo: true, imagenClara: false, disposicion: "vertical", orden: ["archivos", "ahora", "tiempos", "sorpresas", "pista", "piloto"], pulgar: ["ahora"] };
+    const mio = { tema: "champan", fondoPropioActivo: true, imagenClara: false, cambiadas: true };
     guardarAspecto(mio);
     expect(leerAspecto()).toEqual(mio);
   });
 
   it("ignora un tema que ya no existe en vez de dejar la ventana sin paleta", () => {
-    guardarAspecto({ tema: "inventado", disposicion: "vertical", orden: PANELES });
+    guardarAspecto({ tema: "inventado" });
     expect(leerAspecto().tema).toBe(TEMA_POR_DEFECTO);
   });
 
-  // Los dos casos que protegen de una preferencia vieja tras cambiar la
-  // lista de paneles: ni se pinta uno que ya no existe, ni se pierde
-  // uno nuevo (se añade al final).
-  it("descarta paneles desconocidos y completa los que falten", () => {
-    guardarAspecto({ tema: "grafito", disposicion: "horizontal", orden: ["piloto", "fantasma"], pulgar: ["fantasma", "piloto"] });
-    expect(leerAspecto().orden).toEqual(["piloto", "ahora", "tiempos", "sorpresas", "pista", "archivos"]);
-    expect(leerAspecto().pulgar).toEqual(["piloto"]);
+  // v129.1: ya no se colocan los paneles (son cuatro secciones, cada una en
+  // su sitio). Quien los había colocado conserva su acabado.
+  it("lo colocado antes: se queda el acabado, no la colocación", () => {
+    guardarAspecto({ tema: "champan", fondoPropioActivo: true, imagenClara: true, disposicion: "vertical", orden: ["videos", "pantalla"], pulgar: ["pista"] });
+    expect(leerAspecto()).toEqual({ tema: "champan", fondoPropioActivo: true, imagenClara: true, cambiadas: false });
   });
 
   it("no da por puesta la imagen de fondo si el guardado no lo dice", () => {
-    guardarAspecto({ tema: "marfil", disposicion: "vertical", orden: PANELES });
+    guardarAspecto({ tema: "marfil" });
     expect(leerAspecto().fondoPropioActivo).toBe(false);
   });
 
@@ -51,16 +43,10 @@ describe("leerAspecto", () => {
   it("sin nada guardado de ahora, el acabado que se eligió cuando había «Audio»", () => {
     const antes = JSON.stringify({ tema: "champan", fondoPropioActivo: true, imagenClara: true, disposicion: "horizontal", orden: ["volumen", "bloques"] });
     localStorage.setItem("musica-evento-aspecto", antes);
-    expect(leerAspecto()).toEqual({ tema: "champan", fondoPropioActivo: true, imagenClara: true, disposicion: "horizontal", orden: PANELES, pulgar: ["tiempos", "pista"] });
+    expect(leerAspecto()).toEqual({ tema: "champan", fondoPropioActivo: true, imagenClara: true, cambiadas: false });
     guardarAspecto({ ...leerAspecto(), tema: "grafito" });
     expect(leerAspecto()).toMatchObject({ tema: "grafito", fondoPropioActivo: true });
     expect(localStorage.getItem("musica-evento-aspecto")).toBe(antes);
-  });
-});
-
-describe("fusionarOrden", () => {
-  it("cambia de sitio los que se ven y deja quietos los que no", () => {
-    expect(fusionarOrden(["ahora", "tiempos", "pista", "archivos"], ["tiempos", "ahora", "archivos"])).toEqual(["tiempos", "ahora", "pista", "archivos"]);
   });
 });
 
@@ -95,7 +81,7 @@ describe("letraSobreOro: lo elegido, relleno del oro del tema", () => {
 });
 
 // v129 (él: «tener los botones aislados en grupos»): cada grupo, su color.
-describe("acabadoGrupo: la franja de cada caja se lee con cualquier acabado", () => {
+describe("acabadoGrupo: la franja de cada sección se lee con cualquier acabado", () => {
   const luz = (hex) => {
     const n = parseInt(hex.slice(1), 16);
     const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
@@ -107,10 +93,17 @@ describe("acabadoGrupo: la franja de cada caja se lee con cualquier acabado", ()
   };
   it("la letra sobre su franja, 4,5 como mínimo", () => {
     for (const [tema, P] of Object.entries(TEMAS_MUSICA))
-      for (const grupo of ["ahora", ...Object.keys(COLOR_GRUPO)]) {
+      for (const grupo of Object.keys(COLOR_GRUPO)) {
         const { franja, letra } = acabadoGrupo(P, grupo);
         expect(contraste(franja, letra), `${tema} · ${grupo}`).toBeGreaterThanOrEqual(4.5);
       }
+    expect(contraste(FRANJA_SIN_CONEXION, LETRA_CLARA)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("dentro de las dos fijas, la letra y el oro de cada acabado, también", () => {
+    for (const [tema, P] of Object.entries(TEMAS_MUSICA))
+      for (const grupo of ["pantallas", "sonido"])
+        for (const letra of [P.texto, P.oro]) expect(contraste(fondoBarra(P, grupo), letra), `${tema} · ${grupo} · ${letra}`).toBeGreaterThanOrEqual(4);
   });
 
   it("con una foto de fondo, el tinte va sobre el material del panel", () => {
