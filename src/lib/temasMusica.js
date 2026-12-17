@@ -196,8 +196,10 @@ export function acabadoGrupo(P, grupo) {
     sombra: P.claro ? "0 6px 16px rgba(70,58,36,0.2)" : "0 8px 20px rgba(0,0,0,0.35)",
   };
 }
-// El fondo de las dos secciones fijas abajo: opaco, con cualquier acabado.
-export const fondoBarra = (P, grupo) => (grupo === "pantallas" ? (P.claro ? "#EADCDC" : "#331820") : P.claro ? "#CBD3D0" : "#16303A");
+// La placa de lo que no es un botón (avisos, por dónde va una sorpresa…):
+// en el fondo de la caja, que deja ver el chasis, el oro y el rojo no se
+// leen.
+export const fondoPlaca = (P) => (P.claro || P.conFoto ? P.panelVivo : "rgba(0, 0, 0, 0.34)");
 // La franja de «Pantallas» sin conexión: un rojo vivo, que no se confunda
 // con su granate de siempre.
 export const FRANJA_SIN_CONEXION = "#C62F3C";

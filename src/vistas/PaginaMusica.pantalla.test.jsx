@@ -318,7 +318,7 @@ describe("la página de Música", () => {
       expect(document.body.textContent).toContain("Archivos de este ordenador");
       expect(de("[data-papel-cabecera]").textContent).toBe("Pantalla 3");
       // Con el ancho del ordenador, no el del móvil: cortaba los nombres.
-      expect(de("[data-columnas-mando]").parentElement.style.maxWidth).toBe("1080px");
+      expect(de("[data-columnas-mando]").parentElement.style.maxWidth).toContain("1080px");
       // Cambiado en la propia pantalla, la cabecera lo sigue.
       localStorage.setItem("pantalla-evento-numero", "4");
       await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: "pantalla-evento-numero", newValue: "4" })));

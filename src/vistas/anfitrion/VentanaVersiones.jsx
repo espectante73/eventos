@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "129.3",
+    cambios: [
+      "En el mando de Multimedia, las cuatro secciones llevan la misma caja: esquinas redondas, borde y fondo de su color, y la franja arriba. Pantallas y Sonido eran franjas de lado a lado; ahora son como Tiempos y Sorpresas, y siguen fijas abajo.",
+      "En el iPad y en el ordenador, las cuatro quedan alineadas: Pantallas bajo una columna y Sonido bajo la otra.",
+      "Los avisos y por dónde va una sorpresa o una pista, sobre una placa, para que se lean bien con cualquier acabado.",
+    ],
+  },
+  {
     version: "129.2",
     cambios: [
       "En el mando de Multimedia, los botones de Tiempos y Sorpresas, más altos y con más aire entre ellos. La medida la da el alto de la pantalla: en un móvil grande caben los siete tiempos sin deslizar.",

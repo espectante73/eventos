@@ -80,14 +80,14 @@ import { usePantallasDelMando } from "../../lib/usePantallasDelMando";
 import { CONECTADO, CONECTANDO, SIN_CONEXION, SOLO_AQUI, seManda, textoSoloAqui, tituloConexion, textoUltimo, textoMudas, tituloMudas, TEXTO_TODAS_MUDAS } from "../../lib/conexionMando";
 import { guardarVideo, borrarVideo, leerTodosLosVideos, guardarPista, borrarPista, leerTodasLasPistas } from "../../lib/almacenPistas";
 import { VIDEO_REPOSO, abrirVentanaPantalla, pantallaAbiertaAqui } from "../../lib/ventanaMusica";
-import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, LETRA_CLARA, FRANJA_SIN_CONEXION, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro, rojoConexion, acabadoGrupo, fondoBarra } from "../../lib/temasMusica";
+import { ENCENDIDO_ROJO, LETRA_SOBRE_ROJO, FRANJA_SIN_CONEXION, CON_SONIDO, ALTAVOZ_VIVO, letraSobreOro, rojoConexion, fondoPlaca } from "../../lib/temasMusica";
 import { momentoDe, piezasDelMando, resumenMando, textoSuena, faltasDePieza, textoFaltaEn, textosRotos, marcasParaIr, marcasDeToques, horaDeTiempo, desdeDeTiempo, indiceDeAhora, preguntaAlTocar } from "../../lib/mandoTiempos";
 import { pantallaPrincipalDe, archivosDe, CLAVE_CORTINILLA } from "../../lib/programacion";
 import { relevosDe, suplentesDe, sinToque, textoSinToque, notasSuplente, textoRelevo } from "../../lib/relevoPantallas";
 import { marcasAbiertas, horaDeReal, AVISOS_TIEMPO_REAL } from "../../lib/tiemposReales";
 import { botonesVideo, tituloBoton } from "../../lib/botonesVideo";
 import { ProgramacionMultimedia } from "./ProgramacionMultimedia";
-import { CajaMando, FranjaGrupo } from "./CajaMando";
+import { CajaMando, ALTO_FRANJA, BORDE_CAJA } from "./CajaMando";
 import {
   resumenPantallas,
   horaDeArranque,
@@ -119,14 +119,18 @@ const AJUSTE_MESA = 2500;
 const ALTO_ABAJO = 52;
 const AIRE_ABAJO = 16;
 const HUECO_FLECHA = "min(var(--hueco-barra-ventanas, 0px), 40px)";
-const ALTO_CON_FLECHA = "min(var(--hueco-barra-ventanas, 0px), 76px)";
-const ANCHO_COLUMNAS = 1080;
+const ALTO_CON_FLECHA = "min(var(--hueco-barra-ventanas, 0px), 52px)";
+const CURVA_MOVIL = 36;
+// Lo que se desliza se va apagando antes de las cajas fijas, sin corte.
+const DESVANECIDO = "linear-gradient(to bottom, #000 calc(100% - 12px), transparent)";
+// Las cuatro cajas, alineadas. Con la flecha de las ventanas (el iPad), sin
+// tope: ella va pegada al borde y tiene que caer dentro de la caja.
+const ANCHO_CAJAS = "calc(1080px + 10 * var(--hueco-barra-ventanas, 0px))";
 // Los botones de las columnas (v129.2, él: «más aire entre los botones» y
 // «más altura»): lo que dé el alto de la pantalla, para que en el móvil
 // quepan los siete tiempos sin deslizar.
 const ALTO_PIEZA = "clamp(48px, 7.2dvh, 72px)";
 const AIRE_PIEZAS = "clamp(8px, 1.3dvh, 14px)";
-const ALTO_FRANJA_COLUMNA = 38;
 
 // La columna del nombre en «Archivos de este ordenador»: cabe «4 · Picoteo
 // y Cena» (v125.8: también los tiempos).
@@ -535,6 +539,8 @@ export function PanelVideo({
   // Sin conexión, o conectando (v126): lo dice la franja de «Pantallas», en
   // rojo vivo, y dentro, lo último que se supo.
   const rojo = rojoConexion(P);
+  // Lo que no es un botón (avisos, por dónde va una sorpresa…), sobre ella.
+  const placa = { background: fondoPlaca(P), borderRadius: 12, padding: "8px 10px" };
   const conectandose = conexion === CONECTANDO;
   const IconoConexion = conectandose ? Wifi : todasMudas ? MonitorOff : WifiOff;
   const ultimo = !oye && (
@@ -591,7 +597,7 @@ export function PanelVideo({
       ? `No hay otra pantalla que pueda hacerlo. En otro ordenador, abre Multimedia y elige «Pantalla ${relevando}».`
       : relevando === principal && `Solo si la ${relevando} se ha parado: si perdió la wifi pero sigue sonando, se oirían las dos.`;
   const tarjetaRelevo = relevando != null && (
-    <div data-tarjeta-relevo={relevando} className="flex flex-col gap-2 pt-2.5" style={{ borderTop: `1px solid ${P.linea}` }}>
+    <div data-tarjeta-relevo={relevando} className="flex flex-col gap-2 mt-2" style={placa}>
       {/* La salida, arriba (norma 1.2.5). */}
       <div className="flex items-center justify-between gap-2">
         <span style={{ fontSize: M.texto + 1, fontWeight: 700, color: P.texto }}>¿Cuál hace de la {relevando}?</span>
@@ -815,11 +821,11 @@ export function PanelVideo({
   const tarjetaMesas = enMesas && esSuTiempo && (
     <div data-llamada-mesas className="flex items-center gap-2">
       {pasoMesa(-1)}
-      <span className="flex flex-col items-center min-w-0" style={{ flex: "0 1 auto", minWidth: 62 }}>
+      <span className="flex flex-col items-center justify-center min-w-0" style={{ ...hueco, flex: "0 1 auto", minWidth: 74, minHeight: ALTO_ABAJO, borderRadius: 12, padding: "0 8px" }}>
         <span data-mesa-en-pantalla className="truncate" style={{ maxWidth: "100%", fontSize: M.texto + 2, fontWeight: 700, color: P.texto }}>
           {titulosMesas[indiceMesa]}
         </span>
-        <span data-cuenta-mesas style={{ ...cifra, fontSize: M.etiqueta + 1, color: P.tenue, whiteSpace: "nowrap" }}>
+        <span data-cuenta-mesas style={{ ...cifra, fontSize: M.etiqueta + 1, color: P.texto, whiteSpace: "nowrap" }}>
           {indiceMesa + 1} de {titulosMesas.length}
         </span>
       </span>
@@ -869,7 +875,7 @@ export function PanelVideo({
   };
   const tarjetaEstiloMarcador = enMarcadorAhora && esSuTiempo && (
     <div data-tarjeta-marcador className="flex items-center gap-2">
-      <span style={{ ...etiqueta, flexShrink: 0 }}>Marcador</span>
+      <span style={{ ...etiqueta, flexShrink: 0, color: P.texto }}>Marcador</span>
       <div className="flex-1 flex gap-2">
         {Object.values(ESTILOS_MARCADOR).map((estilo) => {
           const activo = estiloMarcador === estilo;
@@ -974,6 +980,8 @@ export function PanelVideo({
   // elegir cuál a la derecha o la izquierda»): arrastrando una por su franja
   // o tocando su ⇄. Cada una lleva el suyo, así que siempre hay uno del lado
   // del pulgar; y lo que se ve es lo elegido, sin invertirlo con la mano.
+  const lados = ancho ? 12 : 10;
+  const fueraAbajo = ancho ? 8 : 4;
   const ordenColumnas = cambiadas ? ["sorpresas", "tiempos"] : ["tiempos", "sorpresas"];
   const seCambian = hayTiempos && haySorpresas && Boolean(alCambiarColumnas);
   const paraMover = (clave) =>
@@ -982,14 +990,14 @@ export function PanelVideo({
         "data-asa-columna": clave,
         ...moverColumnas.asa(clave),
         title: "Arrastra para cambiar de lado",
-        style: { minHeight: ALTO_FRANJA_COLUMNA, paddingTop: 0, paddingBottom: 0, paddingRight: 2, touchAction: "pan-y", cursor: "grab", userSelect: "none", WebkitUserSelect: "none" },
+        style: { minHeight: ALTO_FRANJA, paddingTop: 0, paddingBottom: 0, paddingRight: 2, touchAction: "pan-y", cursor: "grab", userSelect: "none", WebkitUserSelect: "none" },
       },
       final: (
         <button
           data-cambiar-columnas={clave}
           onClick={() => alCambiarColumnas(!cambiadas)}
           className="flex items-center justify-center ml-auto"
-          style={{ width: 40, height: ALTO_FRANJA_COLUMNA, flexShrink: 0, touchAction: "manipulation" }}
+          style={{ width: 40, height: ALTO_FRANJA, flexShrink: 0, touchAction: "manipulation" }}
           title="Cambiar de lado las dos columnas"
           aria-label="Cambiar de lado Tiempos y Sorpresas"
         >
@@ -1019,7 +1027,6 @@ export function PanelVideo({
   // ---------- Abajo, fijas: «Pantallas» y «Sonido» (v129.1) ----------
   // El sitio de la flecha de las ventanas, del lado del pulgar.
   const esquina = <span aria-hidden style={{ width: HUECO_FLECHA, flexShrink: 0 }} />;
-  const ladosAbajo = ancho ? 12 : 10;
 
   // Lo plegado bajo una franja: toda ella se toca, con su flecha al final.
   const flechaPlegada = (abierta) => {
@@ -1038,19 +1045,35 @@ export function PanelVideo({
     <>
       {tarjetaMesas}
       {tarjetaEstiloMarcador}
-      {tarjetaTransporte}
+      {tarjetaTransporte && <div style={placa}>{tarjetaTransporte}</div>}
     </>
   );
-  const colorPantallas = acabadoGrupo(P, "pantallas");
   const sePliegan = Boolean(lasPantallas) && !ancho;
   const cuatroALaVista = !sePliegan || pantallasAbiertas;
-  const dentroDePantallas = [ultimo, lineaSoloAqui, lineaNota, cuatroALaVista && lasPantallas, lasDevoluciones, losAvisos, enUsoAhora].some(Boolean);
-  const franjaPantallas = (
-    <FranjaGrupo
+  const mensajes = [ultimo, lineaSoloAqui, lineaNota, losAvisos, lasDevoluciones].some(Boolean) && (
+    <div className="flex flex-col gap-2" style={placa}>
+      {ultimo}
+      {lineaSoloAqui}
+      {lineaNota}
+      {losAvisos}
+      {lasDevoluciones}
+    </div>
+  );
+  const dentroDePantallas = Boolean(mensajes || (cuatroALaVista && lasPantallas) || enUsoAhora);
+  // La última caja, en el móvil: sus esquinas de abajo siguen la curva de la
+  // pantalla, que si no las corta; y su última fila, a la altura de la flecha
+  // de las ventanas.
+  const ultimaCaja = ancho ? null : { borderBottomLeftRadius: CURVA_MOVIL, borderBottomRightRadius: CURVA_MOVIL };
+  const hastaLaFlecha = { paddingBottom: AIRE_ABAJO - fueraAbajo - BORDE_CAJA, ...(ancho ? {} : { paddingLeft: 10, paddingRight: 10 }) };
+  const seccionPantallas = (
+    <CajaMando
+      P={P}
       M={M}
+      grupo="pantallas"
+      data-en-pantalla
+      color={!oye && !conectandose ? FRANJA_SIN_CONEXION : null}
       Icono={!oye ? IconoConexion : hayPantalla ? Monitor : MonitorOff}
       nombre="Pantallas"
-      final={sePliegan && flechaPlegada(pantallasAbiertas)}
       nota={
         !oye ? (
           <span data-conexion={todasMudas ? "mudas" : conexion} style={{ fontSize: M.texto, fontWeight: 700 }}>
@@ -1072,51 +1095,32 @@ export function PanelVideo({
           </>
         )
       }
-      colores={!oye && !conectandose ? { background: FRANJA_SIN_CONEXION, color: LETRA_CLARA } : { background: colorPantallas.franja, color: colorPantallas.letra }}
-    />
-  );
-  const seccionPantallas = (
-    <section data-en-pantalla className="flex flex-col min-w-0" style={{ ...(ancho ? { flex: "1 1 0" } : {}), background: fondoBarra(P, "pantallas"), color: P.texto }}>
-      {sePliegan ? (
-        <button
-          data-abrir-pantallas
-          onClick={() => {
+      final={sePliegan && flechaPlegada(pantallasAbiertas)}
+      tocar={
+        sePliegan && {
+          "data-abrir-pantallas": true,
+          onClick: () => {
             setPantallasAbiertas((a) => !a);
             setRelevando(null);
-          }}
-          aria-expanded={pantallasAbiertas}
-          title={pantallasAbiertas ? "Esconder las pantallas" : "Ver qué enseña cada pantalla"}
-          className="w-full text-left"
-        >
-          {franjaPantallas}
-        </button>
-      ) : (
-        franjaPantallas
-      )}
+          },
+          "aria-expanded": pantallasAbiertas,
+          title: pantallasAbiertas ? "Esconder las pantallas" : "Ver qué enseña cada pantalla",
+        }
+      }
+      estilo={{ ...(ancho ? { flex: "1 1 0" } : {}), color: P.texto, ...(todo ? {} : ultimaCaja) }}
+      dentro={ancho || !todo ? hastaLaFlecha : null}
+    >
       {(dentroDePantallas || !todo) && (
-        <div
-          className="flex items-end zurdo:flex-row-reverse"
-          style={{
-            gap: 6,
-            padding: `8px ${ladosAbajo}px ${ancho || !todo ? AIRE_ABAJO : 10}px`,
-            maxHeight: "45vh",
-            overflowY: "auto",
-            ...(todo ? {} : { minHeight: ALTO_CON_FLECHA }),
-          }}
-        >
-          <div className="flex-1 min-w-0 flex flex-col gap-2">
-            {ultimo}
-            {lineaSoloAqui}
-            {lineaNota}
-            {losAvisos}
-            {lasDevoluciones}
+        <div className="flex items-end zurdo:flex-row-reverse" style={{ gap: 6, ...(todo ? {} : { minHeight: ALTO_CON_FLECHA }) }}>
+          <div className="flex-1 min-w-0 flex flex-col gap-2" style={{ maxHeight: "40vh", overflowY: "auto" }}>
+            {mensajes}
             {cuatroALaVista && lasPantallas}
             {apagable(enUsoAhora)}
           </div>
           {!todo && esquina}
         </div>
       )}
-    </section>
+    </CajaMando>
   );
 
   // «Sonido»: en su franja, qué suena (no se elige aquí, lo dice la
@@ -1124,31 +1128,32 @@ export function PanelVideo({
   // Dentro, silenciar, el volumen de la que suena (la principal) y el micro.
   // El grupo del volumen no se invierte con la mano (CLAUDE.md 1.4, regla 3);
   // el micro y la flecha de las ventanas, del lado del pulgar.
-  const colorSonido = acabadoGrupo(P, "sonido");
   const conPistaAbierta = Boolean(tarjetaPista) && pistaAbierta;
-  const franjaSonido = (
-    <FranjaGrupo
+  const teclaBarra = { minHeight: ALTO_ABAJO, borderRadius: 12, ...tecla(false), transition: SUAVE, touchAction: "manipulation" };
+  const seccionSonido = todo && (
+    <CajaMando
+      P={P}
       M={M}
+      grupo="sonido"
+      data-barra-sonido
       Icono={Volume2}
       nombre="Sonido"
       nota={oye && hayPantalla && <span data-suena>{textoSuena(rm, piezas, principal)}</span>}
       final={tarjetaPista && flechaPlegada(conPistaAbierta)}
-      colores={{ background: colorSonido.franja, color: colorSonido.letra }}
-    />
-  );
-  const teclaBarra = { minHeight: ALTO_ABAJO, borderRadius: 12, ...tecla(false), transition: SUAVE, touchAction: "manipulation" };
-  const seccionSonido = todo && (
-    <section data-barra-sonido className="flex flex-col min-w-0" style={{ ...(ancho ? { flex: "1 1 0" } : {}), background: fondoBarra(P, "sonido") }}>
-      {tarjetaPista ? (
-        <button data-abrir-pista onClick={() => setPistaAbierta((a) => !a)} aria-expanded={conPistaAbierta} title={conPistaAbierta ? "Esconder los botones de la pista" : "Adelantar o atrasar la pista"} className="w-full text-left">
-          {franjaSonido}
-        </button>
-      ) : (
-        franjaSonido
-      )}
-      <div className="flex-1 flex flex-col justify-end gap-2" style={{ padding: `8px ${ladosAbajo}px ${AIRE_ABAJO}px` }}>
-        {micro?.aviso}
-        {conPistaAbierta && apagable(tarjetaPista)}
+      tocar={
+        tarjetaPista && {
+          "data-abrir-pista": true,
+          onClick: () => setPistaAbierta((a) => !a),
+          "aria-expanded": conPistaAbierta,
+          title: conPistaAbierta ? "Esconder los botones de la pista" : "Adelantar o atrasar la pista",
+        }
+      }
+      estilo={{ ...(ancho ? { flex: "1 1 0" } : {}), ...ultimaCaja }}
+      dentro={hastaLaFlecha}
+    >
+      <div className="flex flex-col gap-2">
+        {micro?.aviso && <div style={placa}>{micro.aviso}</div>}
+        {conPistaAbierta && apagable(<div style={placa}>{tarjetaPista}</div>)}
         <div className="flex items-center zurdo:flex-row-reverse" style={{ gap: 6 }}>
           <div data-volumen-principal className="flex-1 min-w-0 flex items-center" style={{ gap: 6, opacity: conSonido ? luz : 0.45 }}>
             <button
@@ -1162,18 +1167,20 @@ export function PanelVideo({
               {silenciado ? <VolumeX size={21} /> : <Volume2 size={21} />}
             </button>
             {amplio && (
-              <input
-                type="range"
-                min="0"
-                max="100"
-                step={PASO_VOLUMEN}
-                disabled={!conSonido}
-                value={silenciado ? 0 : volumen}
-                onChange={(e) => enviarVolumen(Number(e.target.value))}
-                aria-label="Volumen del vídeo"
-                className="min-w-0"
-                style={{ flex: 3, accentColor: P.oro, height: 30, margin: "0 6px" }}
-              />
+              <span className="flex items-center min-w-0" style={{ flex: 3, minHeight: ALTO_ABAJO, borderRadius: 12, background: fondoPlaca(P) }}>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step={PASO_VOLUMEN}
+                  disabled={!conSonido}
+                  value={silenciado ? 0 : volumen}
+                  onChange={(e) => enviarVolumen(Number(e.target.value))}
+                  aria-label="Volumen del vídeo"
+                  className="flex-1 min-w-0"
+                  style={{ accentColor: P.oro, height: 30, margin: "0 12px" }}
+                />
+              </span>
             )}
             {/* Mantener pulsado sigue subiendo o bajando. */}
             {[-1, 1].map((direccion) => (
@@ -1202,7 +1209,7 @@ export function PanelVideo({
           {esquina}
         </div>
       </div>
-    </section>
+    </CajaMando>
   );
 
   // Los archivos de la noche, los mismos en todos los ordenadores (v125.8).
@@ -1324,8 +1331,8 @@ export function PanelVideo({
   const columnas = ordenColumnas.map((clave) => porColumna.find((c) => c.clave === clave)).filter(Boolean);
   return (
     <>
-      <div ref={desplazable} data-desplazable style={{ flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", padding: ancho ? "12px 16px 14px" : "10px 10px 12px" }}>
-        <div className="flex flex-col gap-3" style={{ maxWidth: puedeEditar ? M.ancho : ANCHO_COLUMNAS, margin: "0 auto" }}>
+      <div ref={desplazable} data-desplazable style={{ flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", padding: `${lados}px ${lados}px 12px`, maskImage: DESVANECIDO, WebkitMaskImage: DESVANECIDO }}>
+        <div className="flex flex-col gap-3" style={{ maxWidth: puedeEditar ? M.ancho : ANCHO_CAJAS, margin: "0 auto" }}>
           {avisoVentana}
           {puedeEditar ? (
             <>
@@ -1344,9 +1351,11 @@ export function PanelVideo({
           )}
         </div>
       </div>
-      <div data-fijas-abajo className={`flex ${ancho ? "items-stretch zurdo:flex-row-reverse" : "flex-col"}`} style={{ flexShrink: 0, position: "relative", boxShadow: "0 -8px 20px rgba(0,0,0,0.28)" }}>
-        {seccionPantallas}
-        {seccionSonido}
+      <div style={{ flexShrink: 0, padding: `0 ${lados}px ${fueraAbajo}px` }}>
+        <div data-fijas-abajo className={`flex ${ancho ? "items-stretch zurdo:flex-row-reverse" : "flex-col"}`} style={{ gap: ancho ? 14 : 8, maxWidth: ANCHO_CAJAS, margin: "0 auto" }}>
+          {seccionPantallas}
+          {seccionSonido}
+        </div>
       </div>
     </>
   );

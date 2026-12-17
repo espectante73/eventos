@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { leerAspecto, guardarAspecto, TEMA_POR_DEFECTO, TEMAS_MUSICA, invertido, teclaDeChasis, letraSobreOro, LETRA_CLARA, ASPECTO_POR_DEFECTO, COLOR_GRUPO, acabadoGrupo, fondoBarra, FRANJA_SIN_CONEXION } from "./temasMusica";
+import { leerAspecto, guardarAspecto, TEMA_POR_DEFECTO, TEMAS_MUSICA, invertido, teclaDeChasis, letraSobreOro, LETRA_CLARA, ASPECTO_POR_DEFECTO, COLOR_GRUPO, acabadoGrupo, fondoPlaca, rojoConexion, FRANJA_SIN_CONEXION } from "./temasMusica";
 
 describe("leerAspecto", () => {
   beforeEach(() => localStorage.clear());
@@ -100,10 +100,19 @@ describe("acabadoGrupo: la franja de cada sección se lee con cualquier acabado"
     expect(contraste(FRANJA_SIN_CONEXION, LETRA_CLARA)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("dentro de las dos fijas, la letra y el oro de cada acabado, también", () => {
+  // Encima del fondo de su caja, que deja ver el chasis: en sus tres tonos.
+  it("sobre la placa de los avisos, la letra, el oro y el rojo de cada acabado, también", () => {
+    const rgba = (c) => (c[0] === "#" ? [...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), 1] : c.match(/[\d.]+/g).map(Number));
+    const encima = (c, fondo) => {
+      const [r, g, b, a = 1] = rgba(c);
+      return `#${rgba(fondo).slice(0, 3).map((f, i) => Math.round([r, g, b][i] * a + f * (1 - a)).toString(16).padStart(2, "0")).join("")}`;
+    };
     for (const [tema, P] of Object.entries(TEMAS_MUSICA))
       for (const grupo of ["pantallas", "sonido"])
-        for (const letra of [P.texto, P.oro]) expect(contraste(fondoBarra(P, grupo), letra), `${tema} · ${grupo} · ${letra}`).toBeGreaterThanOrEqual(4);
+        for (const chasis of P.fondo.match(/#[0-9A-F]{6}/gi)) {
+          const placa = encima(fondoPlaca(P), encima(acabadoGrupo(P, grupo).fondo, chasis));
+          for (const letra of [P.texto, P.oro, rojoConexion(P)]) expect(contraste(placa, letra), `${tema} · ${grupo} · ${chasis} · ${letra}`).toBeGreaterThanOrEqual(4);
+        }
   });
 
   it("con una foto de fondo, el tinte va sobre el material del panel", () => {
