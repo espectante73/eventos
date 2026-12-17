@@ -40,13 +40,25 @@ export async function leerSesiones(cliente = supabase) {
   return { sesiones: (data || []).map((s) => ({ id: s.id, ultimoUso: s.ultimoUso, esta: Boolean(s.esta), ...dispositivoDe(s.agente) })), error: null };
 }
 
-// Cierra todas menos esta. Se vuelven a leer antes de dar nada por hecho:
-// supabase-js calla algunos fallos (un 401 o un 403) al cerrar.
-export async function cerrarLasDemas(cliente = supabase) {
-  const { error } = await cliente.auth.signOut({ scope: "others" });
+// Se vuelven a leer antes de dar nada por hecho: supabase-js calla algunos
+// fallos (un 401 o un 403) al cerrar. `cerrada`: las que no deben seguir.
+async function comprobar(cliente, error, cerrada) {
   if (error) return { sesiones: null, error: error.message };
   const leidas = await leerSesiones(cliente);
   if (leidas.error) return leidas;
-  const quedan = leidas.sesiones.filter((s) => !s.esta).length;
+  const quedan = leidas.sesiones.filter(cerrada).length;
   return { ...leidas, error: quedan ? `Siguen abiertas: ${quedan}` : null };
+}
+
+// Cierra todas menos esta.
+export async function cerrarLasDemas(cliente = supabase) {
+  const { error } = await cliente.auth.signOut({ scope: "others" });
+  return comprobar(cliente, error, (s) => !s.esta);
+}
+
+// Cierra una, la elegida (v130.1; él: «no me deja elegir cuál cerrar»).
+// supabase-js solo sabe cerrar esta, las demás o todas: lo hace la base.
+export async function cerrarUna(id, cliente = supabase) {
+  const { error } = await cliente.rpc("cerrar_mi_sesion", { p_id: id });
+  return comprobar(cliente, error, (s) => s.id === id);
 }

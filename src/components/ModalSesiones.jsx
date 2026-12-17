@@ -1,6 +1,6 @@
 // «Sesiones abiertas» (v130), desde Mi cuenta y solo para el anfitrión: en
-// qué dispositivos tiene la sesión iniciada y un botón para cerrarlas a
-// distancia, menos la que está usando. Lo que se sabe de cada una, en
+// qué dispositivos tiene la sesión iniciada, y cerrarlas a distancia: una,
+// con su X (v130.1), o todas menos la que está usando. Lo que se sabe de cada una, en
 // lib/sesionesAbiertas.js.
 import { useEffect, useState } from "react";
 import { LogOut, Monitor, Smartphone, Tablet } from "lucide-react";
@@ -8,26 +8,37 @@ import { C, OP, DEDO } from "../theme";
 import { ModalFlotante } from "./VentanaFlotante";
 import { Boton } from "./Boton";
 import { LineaAviso } from "./LineaAviso";
-import { usePreguntaSeguridad } from "./PreguntaSeguridad";
+import { BotonQuitar, TAMANO_BOTON_QUITAR, usePreguntaSeguridad } from "./PreguntaSeguridad";
 import { fechaYHora } from "../lib/formato";
-import { leerSesiones, cerrarLasDemas } from "../lib/sesionesAbiertas";
+import { leerSesiones, cerrarLasDemas, cerrarUna } from "../lib/sesionesAbiertas";
 
 const ICONOS = { movil: Smartphone, tableta: Tablet, ordenador: Monitor };
 
-function Fila({ sesion }) {
+function Fila({ sesion, alCerrar, cerrando }) {
   const Icono = ICONOS[sesion.tipo];
+  const cuando = fechaYHora(sesion.ultimoUso);
   return (
-    <li className="flex items-center gap-2 text-sm whitespace-nowrap" style={{ height: 36, borderBottom: `1px solid ${C.line}`, color: C.charcoal }}>
+    <li className="flex items-center gap-2 text-sm whitespace-nowrap" style={{ height: 40, borderBottom: `1px solid ${C.line}`, color: C.charcoal }}>
       <Icono size={16} style={{ flexShrink: 0, opacity: OP.secundario }} aria-hidden />
       <span className="flex-1 min-w-0 truncate">{sesion.nombre}</span>
       <span className="text-xs tabular-nums" style={sesion.esta ? { color: C.ink, fontWeight: 600 } : { opacity: OP.secundario }}>
-        {sesion.esta ? "Esta" : fechaYHora(sesion.ultimoUso)}
+        {sesion.esta ? "Esta" : cuando}
       </span>
+      {sesion.esta ? (
+        <span style={{ width: TAMANO_BOTON_QUITAR, flexShrink: 0 }} />
+      ) : (
+        <BotonQuitar
+          titulo={`Cerrar ${sesion.nombre}`}
+          disabled={cerrando}
+          pregunta={{ titulo: "¿Cerrar esta sesión?", texto: `${sesion.nombre}, ${cuando}. Ese dispositivo pedirá la contraseña para volver a entrar.` }}
+          onClick={alCerrar}
+        />
+      )}
     </li>
   );
 }
 
-export function ModalSesiones({ onCerrar, leer = leerSesiones, cerrar = cerrarLasDemas }) {
+export function ModalSesiones({ onCerrar, leer = leerSesiones, cerrar = cerrarLasDemas, cerrarEsa = cerrarUna }) {
   const [sesiones, setSesiones] = useState(null);
   const [cerrando, setCerrando] = useState(false);
   const [aviso, setAviso] = useState(null); // { tipo, texto } | null
@@ -47,16 +58,16 @@ export function ModalSesiones({ onCerrar, leer = leerSesiones, cerrar = cerrarLa
 
   const demas = (sesiones || []).filter((s) => !s.esta).length;
 
-  const cerrarYa = async () => {
+  const cerrarYa = async (cierre) => {
     setCerrando(true);
     setAviso(null);
-    const r = await cerrar();
+    const r = await cierre();
     setCerrando(false);
     if (r.sesiones) setSesiones(r.sesiones);
     setAviso(
       r.error
-        ? { tipo: "error", texto: "No se han podido cerrar. Mira si tienes conexión y vuelve a probar.", detalle: r.error }
-        : { tipo: "ok", texto: "Cerradas. Donde la app esté abierta ahora mismo, puede tardar hasta una hora en salir." }
+        ? { tipo: "error", texto: "No se ha podido cerrar. Mira si tienes conexión y vuelve a probar.", detalle: r.error }
+        : { tipo: "ok", texto: "Hecho. Donde la app esté abierta ahora mismo, puede tardar hasta una hora en salir." }
     );
   };
 
@@ -86,7 +97,7 @@ export function ModalSesiones({ onCerrar, leer = leerSesiones, cerrar = cerrarLa
       {sesiones && (
         <ul className="overflow-y-auto" style={{ maxHeight: "50vh" }}>
           {sesiones.map((s) => (
-            <Fila key={s.id} sesion={s} />
+            <Fila key={s.id} sesion={s} cerrando={cerrando} alCerrar={() => cerrarYa(() => cerrarEsa(s.id))} />
           ))}
         </ul>
       )}
@@ -116,7 +127,7 @@ export function ModalSesiones({ onCerrar, leer = leerSesiones, cerrar = cerrarLa
               preguntar({
                 titulo: demas === 1 ? "¿Cerrar la otra sesión?" : `¿Cerrar las otras ${demas}?`,
                 texto: "Esos dispositivos pedirán la contraseña para volver a entrar. Esta se queda abierta.",
-                alConfirmar: cerrarYa,
+                alConfirmar: () => cerrarYa(cerrar),
               })
             }
           >

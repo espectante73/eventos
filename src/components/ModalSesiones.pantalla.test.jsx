@@ -8,13 +8,13 @@ import { ModalSesiones } from "./ModalSesiones";
 const ESTA = { id: "1", nombre: "iPhone · app", tipo: "movil", esta: true, ultimoUso: "2026-12-17T15:00:00Z" };
 const LOCAL = { id: "2", nombre: "Windows · Chrome", tipo: "ordenador", esta: false, ultimoUso: "2026-12-11T23:40:00Z" };
 
-async function dibujar({ sesiones = [ESTA, LOCAL], error = null, cerrar = vi.fn(async () => ({ sesiones: [ESTA], error: null })) } = {}) {
+async function dibujar({ sesiones = [ESTA, LOCAL], error = null, cerrar = vi.fn(async () => ({ sesiones: [ESTA], error: null })), cerrarEsa = vi.fn(async () => ({ sesiones: [ESTA], error: null })) } = {}) {
   const leer = async () => ({ sesiones: error ? null : sesiones, error });
   let vista;
   await act(async () => {
-    vista = montar(<ModalSesiones onCerrar={() => {}} leer={leer} cerrar={cerrar} />);
+    vista = montar(<ModalSesiones onCerrar={() => {}} leer={leer} cerrar={cerrar} cerrarEsa={cerrarEsa} />);
   });
-  return { vista, cerrar };
+  return { vista, cerrar, cerrarEsa };
 }
 const boton = (rotulo) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === rotulo);
 const tocar = (rotulo) => act(async () => boton(rotulo).dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -34,8 +34,22 @@ it("«Cerrar las demás» pregunta antes; con «Sí», las cierra y queda solo e
   await tocar("Sí");
   expect(cerrar).toHaveBeenCalledTimes(1);
   expect(document.body.querySelectorAll("li")).toHaveLength(1);
-  expect(document.body.textContent).toContain("Cerradas.");
+  expect(document.body.textContent).toContain("Hecho.");
   expect(boton("Cerrar las demás")).toBeUndefined();
+  vista.desmontar();
+});
+
+it("la X cierra solo esa, tras preguntar; la suya no la lleva", async () => {
+  const { vista, cerrar, cerrarEsa } = await dibujar();
+  const equis = [...document.body.querySelectorAll("li button")];
+  expect(equis.map((b) => b.title)).toEqual(["Cerrar Windows · Chrome"]);
+  await act(async () => equis[0].dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(document.body.textContent).toContain("¿Cerrar esta sesión?");
+  expect(cerrarEsa).not.toHaveBeenCalled();
+  await tocar("Sí");
+  expect(cerrarEsa).toHaveBeenCalledWith("2");
+  expect(cerrar).not.toHaveBeenCalled();
+  expect(document.body.querySelectorAll("li")).toHaveLength(1);
   vista.desmontar();
 });
 
@@ -43,7 +57,7 @@ it("si no se han cerrado, lo dice y siguen en la lista", async () => {
   const { vista } = await dibujar({ cerrar: async () => ({ sesiones: null, error: "sin red" }) });
   await tocar("Cerrar las demás");
   await tocar("Sí");
-  expect(document.body.textContent).toContain("No se han podido cerrar");
+  expect(document.body.textContent).toContain("No se ha podido cerrar");
   expect(document.body.querySelectorAll("li")).toHaveLength(2);
   vista.desmontar();
 });

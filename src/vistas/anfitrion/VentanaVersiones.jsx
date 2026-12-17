@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "130.1",
+    cambios: [
+      "En «Sesiones abiertas» se puede elegir cuál cerrar: cada línea lleva su X, menos la que se está usando. Pregunta antes, y las demás siguen abiertas. «Cerrar las demás» sigue igual.",
+    ],
+  },
+  {
     version: "130",
     cambios: [
       "Sesiones abiertas: en Mi cuenta, el botón «Sesiones» enseña en qué dispositivos está abierta la cuenta del anfitrión, una línea por cada uno, con el navegador y la última vez que se usó. Solo lo ve el anfitrión.",

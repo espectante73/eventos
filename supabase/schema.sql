@@ -2731,7 +2731,7 @@ GRANT EXECUTE ON FUNCTION public.anfitrion_estado_cuentas(uuid) TO authenticated
 
 -- Las sesiones abiertas de QUIEN PREGUNTA, y solo las suyas (v130, Mi cuenta
 -- → «Sesiones»): cómo se presentó el navegador, el último uso y cuál es
--- esta. Cerrarlas no pasa por aquí: lo hace Supabase (signOut, «others»).
+-- esta. Cerrar todas las demás lo hace Supabase (signOut, «others»).
 -- refreshed_at, en UTC y sin zona: ver anfitrion_estado_cuentas.
 CREATE FUNCTION public.mis_sesiones() RETURNS TABLE("id" uuid, "agente" text, "ultimoUso" timestamp with time zone, "esta" boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -2746,6 +2746,20 @@ CREATE FUNCTION public.mis_sesiones() RETURNS TABLE("id" uuid, "agente" text, "u
 $$;
 REVOKE EXECUTE ON FUNCTION public.mis_sesiones() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mis_sesiones() TO authenticated;
+
+-- Cerrar UNA de las suyas, la elegida con su X (v130.1). Nunca la de otro
+-- ni la que está usando; su llave de renovar se borra con ella (cascade).
+CREATE FUNCTION public.cerrar_mi_sesion(p_id uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  delete from auth.sessions s
+  where s.id = p_id
+    and s.user_id = auth.uid()
+    and s.id::text is distinct from auth.jwt() ->> 'session_id';
+$$;
+REVOKE EXECUTE ON FUNCTION public.cerrar_mi_sesion(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.cerrar_mi_sesion(uuid) TO authenticated;
 
 -- Guarda la lista de colaboradores y sus permisos.
 -- ⚠️ Norma 12: p_filas son solo los cambiados; p_ids, los que deben quedar.

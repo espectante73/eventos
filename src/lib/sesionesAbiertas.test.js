@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { dispositivoDe, leerSesiones, cerrarLasDemas } from "./sesionesAbiertas";
+import { dispositivoDe, leerSesiones, cerrarLasDemas, cerrarUna } from "./sesionesAbiertas";
 
 const APPLE = "AppleWebKit/605.1.15 (KHTML, like Gecko)";
 const CHROME = "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0";
@@ -26,6 +26,21 @@ const fila = (id, esta) => ({ id, esta, agente: "", ultimoUso: "2026-12-11T23:40
 const cliente = ({ filas = [], fallaLeer = null, fallaCerrar = null } = {}) => ({
   rpc: vi.fn(async () => ({ data: fallaLeer ? null : filas, error: fallaLeer })),
   auth: { signOut: vi.fn(async () => ({ error: fallaCerrar })) },
+});
+
+describe("cerrar una, la elegida", () => {
+  it("pide cerrar esa, y las otras siguen", async () => {
+    const c = cliente({ filas: [fila("a", true), fila("c", false)] });
+    const r = await cerrarUna("b", c);
+    expect(c.rpc).toHaveBeenCalledWith("cerrar_mi_sesion", { p_id: "b" });
+    expect(c.auth.signOut).not.toHaveBeenCalled();
+    expect(r.error).toBeNull();
+    expect(r.sesiones.map((s) => s.id)).toEqual(["a", "c"]);
+  });
+
+  it("si sigue en la lista, lo dice", async () => {
+    expect((await cerrarUna("b", cliente({ filas: [fila("a", true), fila("b", false)] }))).error).toBe("Siguen abiertas: 1");
+  });
 });
 
 describe("cerrar las demás", () => {

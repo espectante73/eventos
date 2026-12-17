@@ -862,6 +862,12 @@ describe("mis_sesiones", () => {
     expect(f).not.toMatch(/s\.ip/);
     expect(sql).toMatch(/REVOKE EXECUTE ON FUNCTION public\.mis_sesiones\(\) FROM PUBLIC, anon;/);
   });
+
+  it("cerrar una: solo suya, nunca la que está usando, y sin cuenta no responde", () => {
+    const f = cuerpoDe("cerrar_mi_sesion");
+    expect(f).toMatch(/where s\.id = p_id\s+and s\.user_id = auth\.uid\(\)\s+and s\.id::text is distinct from auth\.jwt\(\)/);
+    expect(sql).toMatch(/REVOKE EXECUTE ON FUNCTION public\.cerrar_mi_sesion\(uuid\) FROM PUBLIC, anon;/);
+  });
 });
 
 // Si cada colaborador tiene cuenta y cuándo entró (v58.7): lee auth.users,
