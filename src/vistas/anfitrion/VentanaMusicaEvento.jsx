@@ -812,7 +812,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
         </h3>
         {multimedia.todo && (
           <span className="flex items-center gap-2" style={{ flexShrink: 0 }}>
-            {/* Con conexión o sin ella: lo mismo que dice «Ahora» (v126; el
+            {/* Con conexión o sin ella: lo mismo que dice «Pantallas» (v126; el
                 mando nunca finge, CLAUDE.md 1.11.8). */}
             <span
               data-conexion-mando={conexion}

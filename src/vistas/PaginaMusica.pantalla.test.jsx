@@ -129,7 +129,7 @@ const nombresDelMando = () =>
   );
 const pulsar = (el) => act(async () => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 const de = (sel) => document.body.querySelector(sel);
-// Lo que enseña cada pantalla en «Ahora»: [número, lo que enseña].
+// Lo que enseña cada pantalla en «Pantallas»: [número, lo que enseña].
 const cajas = () => [...document.body.querySelectorAll("[data-caja-pantalla]")].map((c) => [c.dataset.cajaPantalla, c.querySelector("[data-que-ensena]").textContent]);
 
 // El mando por tiempos, con el Cronograma de la prueba y la principal.
