@@ -5,12 +5,13 @@ import { acabadoGrupo } from "../../lib/temasMusica";
 
 const LADO_FRANJA = 12;
 
-export function CajaMando({ P, M, grupo, Icono, nombre, nota = null, children, ...datos }) {
+// `asa` y `final`: las de una columna que se cambia de lado (PanelVideo).
+export function CajaMando({ P, M, grupo, Icono, nombre, nota = null, asa = null, final = null, children, ...datos }) {
   const g = acabadoGrupo(P, grupo);
   return (
     <section data-caja={grupo} {...datos} style={{ borderRadius: 16, overflow: "hidden", border: `1.5px solid ${g.franja}`, background: g.fondo, boxShadow: g.sombra }}>
-      <FranjaGrupo M={M} Icono={Icono} nombre={nombre} nota={nota} colores={{ background: g.franja, color: g.letra }} />
-      <div style={{ padding: 6 }}>{children}</div>
+      <FranjaGrupo M={M} Icono={Icono} nombre={nombre} nota={nota} final={final} asa={asa} colores={{ background: g.franja, color: g.letra }} />
+      <div style={{ padding: "10px 7px" }}>{children}</div>
     </section>
   );
 }
@@ -18,9 +19,9 @@ export function CajaMando({ P, M, grupo, Icono, nombre, nota = null, children, .
 // La franja sola: la llevan también las dos secciones fijas abajo. `nota`, a
 // la derecha, lo que conviene saber; `final`, lo último (la flecha de lo
 // plegado).
-export function FranjaGrupo({ M, Icono, nombre, nota = null, final = null, colores }) {
+export function FranjaGrupo({ M, Icono, nombre, nota = null, final = null, asa = null, colores }) {
   return (
-    <div className="flex items-center gap-2" style={{ minHeight: 30, padding: `3px ${LADO_FRANJA}px`, ...colores }}>
+    <div className="flex items-center gap-2" {...asa} style={{ minHeight: 30, padding: `3px ${LADO_FRANJA}px`, ...colores, ...asa?.style }}>
       <Icono size={15} strokeWidth={2.4} aria-hidden style={{ flexShrink: 0 }} />
       <span style={{ fontSize: M.texto, fontWeight: 700, lineHeight: 1.25 }}>
         {nombre}

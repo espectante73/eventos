@@ -42,6 +42,14 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "129.2",
+    cambios: [
+      "En el mando de Multimedia, los botones de Tiempos y Sorpresas, más altos y con más aire entre ellos. La medida la da el alto de la pantalla: en un móvil grande caben los siete tiempos sin deslizar.",
+      "Las dos columnas se mueven en el propio mando: se arrastra una por su franja de color hasta el otro lado, o se toca su ⇄. Cada dispositivo recuerda cómo las quiere. Ya no hace falta abrir la paleta.",
+      "El aviso de que la pantalla principal aún no puede sonar, más corto: en una sola línea.",
+    ],
+  },
+  {
     version: "129.1",
     cambios: [
       "El mando de Multimedia, en cuatro secciones de cuatro colores: Tiempos (verde oliva) y Sorpresas (cobre), con los botones estrechos en dos columnas, también en el móvil; Pantallas (granate, antes «Ahora») y Sonido (azul), juntas y fijas abajo del todo.",

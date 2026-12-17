@@ -27,13 +27,13 @@ describe("posicionDestino", () => {
     expect(posicionDestino({ x: 50, y: 236 }, [caja(0, 0, 100, 50)])).toBe(1);
   });
 
-  it("en fila: lo de filas de arriba y, en la suya, lo que queda a la izquierda", () => {
-    const otros = [caja(0, 0), caja(110, 0), caja(0, 110)];
+  it("en fila: lo que queda a su izquierda, mida lo que mida de alto", () => {
+    const otros = [caja(0, 0), caja(110, 0)];
     expect(posicionDestino({ x: 40, y: 50 }, otros, true)).toBe(0);
     expect(posicionDestino({ x: 60, y: 50 }, otros, true)).toBe(1);
     expect(posicionDestino({ x: 170, y: 50 }, otros, true)).toBe(2);
-    // Debajo de la primera fila y a la derecha del de la segunda.
-    expect(posicionDestino({ x: 60, y: 160 }, otros, true)).toBe(3);
+    // Una más alta que las demás (su centro, más abajo) no cambia de sitio.
+    expect(posicionDestino({ x: 40, y: 400 }, otros, true)).toBe(0);
   });
 });
 

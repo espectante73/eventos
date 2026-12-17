@@ -19,7 +19,6 @@ import {
   WifiOff,
   Palette,
   ListOrdered,
-  ArrowLeftRight,
   ImagePlus,
   Trash2,
   Check,
@@ -578,17 +577,6 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
         <p className="mt-2 px-1" style={ayudaPanel}>Cargando tu imagen…</p>
       )}
 
-      {/* Las dos columnas, cambiadas de lado (v129.1). */}
-      <div className="flex gap-1.5 mt-2">
-        <button
-          data-cambiar-columnas
-          onClick={() => cambiarAspecto({ cambiadas: !aspecto.cambiadas })}
-          style={{ ...pastilla(false), padding: "6px 10px", flex: "1 1 auto", justifyContent: "center" }}
-          title="Cambiar de lado las dos columnas"
-        >
-          <ArrowLeftRight size={14} /> Cambiar de lado Tiempos y Sorpresas
-        </button>
-      </div>
       {/* «Programación» (v125, antes «Ordenar botones», v120): qué se ve y
           qué suena en cada tiempo y cada sorpresa (ProgramacionMultimedia).
           Solo el anfitrión. */}
@@ -894,6 +882,7 @@ export function VentanaMusicaEvento({ data, ventana, multimedia }) {
           ancho={ancho}
           amplio={sitio === "amplio"}
           cambiadas={aspecto.cambiadas}
+          alCambiarColumnas={(cambiadas) => cambiarAspecto({ cambiadas })}
           preguntar={preguntar}
           multimedia={multimedia}
           micro={micro}

@@ -382,7 +382,7 @@ describe("la página de Música", () => {
     // Los cinco en fila, con el nombre corto; y la colocación.
     expect([...panel().querySelectorAll("[data-panel-aspecto] button[title]")].map((b) => b.textContent.trim()).slice(0, 4)).toEqual(["Verde", "Champán", "Grafito", "Marfil"]);
     expect(panel().textContent).toContain("Mi imagen");
-    for (const t of ["Cambiar de lado Tiempos y Sorpresas", "Programación"]) expect(panel().textContent).toContain(t);
+    expect(panel().textContent).toContain("Programación");
     // v116.7 (él: «la propia ventana debería de cambiar con la selección»):
     // el panel se viste con el acabado, también su título.
     const colorTitulo = () => document.body.querySelector("[data-barra-panel] span").style.color;
@@ -406,12 +406,27 @@ describe("la página de Música", () => {
     expect(columnas()).toEqual(["tiempos", "sorpresas"]);
     expect(de('[data-columna="sorpresas"] [data-pieza^="piloto:"]')).not.toBeNull();
     expect(de('[data-columna="tiempos"] [data-pieza^="tiempo:"]')).not.toBeNull();
-    await pulsar(de('[aria-label="Apariencia"]'));
-    await pulsar(de("[data-cambiar-columnas]"));
+    // Con el ⇄ de cualquiera de las dos.
+    await pulsar(de('[data-cambiar-columnas="tiempos"]'));
     expect(columnas()).toEqual(["sorpresas", "tiempos"]);
     vista.desmontar();
     vista = await mandoPorTiempos();
     expect(columnas()).toEqual(["sorpresas", "tiempos"]);
+    // O arrastrando una por su franja hasta pasar la mitad de la otra.
+    const puntero = (tipo, el, x) => act(async () => (el || window).dispatchEvent(new MouseEvent(tipo, { bubbles: true, clientX: x, clientY: 10, button: 0 })));
+    for (const el of document.body.querySelectorAll("[data-columna]")) {
+      el.getBoundingClientRect = () => {
+        const left = [...el.parentNode.children].indexOf(el) * 200;
+        return { left, top: 0, width: 190, height: 400, right: left + 190, bottom: 400 };
+      };
+    }
+    await puntero("pointerdown", de('[data-asa-columna="tiempos"]'), 250);
+    await puntero("pointermove", null, 200);
+    expect(columnas()).toEqual(["sorpresas", "tiempos"]);
+    await puntero("pointermove", null, 40);
+    await puntero("pointerup", null, 40);
+    expect(columnas()).toEqual(["tiempos", "sorpresas"]);
+    await pulsar(de('[data-cambiar-columnas="sorpresas"]'));
     // La Programación, a todo el ancho, con las dos de abajo en su sitio.
     await pulsar(de('[aria-label="Apariencia"]'));
     await pulsar(de("[data-ordenar-botones]"));

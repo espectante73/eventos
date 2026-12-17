@@ -16,8 +16,8 @@
 //
 // En grupos a la vista (v129, él: «tener los botones aislados en grupos»), y
 // desde la v129.1, «cuatro colores, cuatro secciones»: arriba, «Tiempos» y
-// «Sorpresas» en dos columnas, que se cambian de lado en la Apariencia
-// (`cambiadas`); abajo, fijas, «Pantallas» (cómo van y lo que se esté
+// «Sorpresas» en dos columnas, que se cambian de lado cogiéndolas por su
+// franja o con su ⇄ (`cambiadas`); abajo, fijas, «Pantallas» (cómo van y lo que se esté
 // usando) y «Sonido», juntas: una encima de otra en el móvil y una al lado
 // de otra donde caben. El Piloto automático, el último de las Sorpresas: al
 // acabar una, entra él.
@@ -74,7 +74,7 @@
 // pantalla (v126.1, SOLO_AQUI): el mando va como siempre, con su aviso, y lo
 // que no se pudo apuntar en Tiempo real se apunta al volver, con su hora.
 import { useEffect, useReducer, useRef, useState } from "react";
-import { Monitor, MonitorOff, Upload, Play, Pause, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, ChevronsLeft, ChevronsRight, Check, Music, Film, X, Wifi, WifiOff, Clock, Gift, Plane } from "lucide-react";
+import { Monitor, MonitorOff, Upload, Play, Pause, SkipBack, Volume1, Volume2, VolumeX, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, ChevronsLeft, ChevronsRight, Check, Music, Film, X, Wifi, WifiOff, Clock, Gift, Plane, ArrowLeftRight } from "lucide-react";
 import { BotonQuitar } from "../../components/PreguntaSeguridad";
 import { usePantallasDelMando } from "../../lib/usePantallasDelMando";
 import { CONECTADO, CONECTANDO, SIN_CONEXION, SOLO_AQUI, seManda, textoSoloAqui, tituloConexion, textoUltimo, textoMudas, tituloMudas, TEXTO_TODAS_MUDAS } from "../../lib/conexionMando";
@@ -101,6 +101,7 @@ import {
 import { VERSION_APP } from "../../constants";
 import { PASO_VOLUMEN, ajustarPorcentaje } from "../../lib/volumen";
 import { formatearTiempo } from "../../lib/formato";
+import { useOrdenArrastrable } from "../../lib/useOrdenArrastrable";
 import { useMantenerPulsado } from "../../lib/useMantenerPulsado";
 import { ESTILOS_MARCADOR, TEXTO_ESTILO, estiloValido } from "../../lib/marcadorPantalla";
 
@@ -120,6 +121,12 @@ const AIRE_ABAJO = 16;
 const HUECO_FLECHA = "min(var(--hueco-barra-ventanas, 0px), 40px)";
 const ALTO_CON_FLECHA = "min(var(--hueco-barra-ventanas, 0px), 76px)";
 const ANCHO_COLUMNAS = 1080;
+// Los botones de las columnas (v129.2, él: «más aire entre los botones» y
+// «más altura»): lo que dé el alto de la pantalla, para que en el móvil
+// quepan los siete tiempos sin deslizar.
+const ALTO_PIEZA = "clamp(48px, 7.2dvh, 72px)";
+const AIRE_PIEZAS = "clamp(8px, 1.3dvh, 14px)";
+const ALTO_FRANJA_COLUMNA = 38;
 
 // La columna del nombre en «Archivos de este ordenador»: cabe «4 · Picoteo
 // y Cena» (v125.8: también los tiempos).
@@ -159,14 +166,17 @@ export function PanelVideo({
   // la barra deslizante del volumen. Sin ella, − y + (mantener pulsado sigue).
   ancho = false,
   amplio = false,
-  // «Sorpresas» a la izquierda y «Tiempos» a la derecha, en vez de al revés.
+  // «Sorpresas» a la izquierda y «Tiempos» a la derecha, en vez de al revés
+  // (lo recuerda cada dispositivo).
   cambiadas = false,
+  alCambiarColumnas = null,
   // Las piezas del micro de emergencia, ya dibujadas (VentanaMusicaEvento).
   micro = null,
   // Un aviso de la ventana, lo primero de todo.
   avisoVentana = null,
 }) {
   const { todo, lleva } = multimedia;
+  const moverColumnas = useOrdenArrastrable({ alCambiar: (orden) => alCambiarColumnas?.(orden[0] === "sorpresas"), enFila: true });
   // Lo que cuenta cada pantalla, por aparato, y si se las oye de verdad
   // (v126). Sin conexión, `pantallas` es lo último que se supo.
   const principal = pantallaPrincipalDe(evento);
@@ -670,7 +680,7 @@ export function PanelVideo({
   const hayTiempos = todo || susTiempos.length > 0;
   const haySorpresas = todo || susSorpresas.length > 0;
   const estrecho = !ancho && hayTiempos && haySorpresas;
-  const lineaPieza = { minHeight: estrecho ? 46 : 48, borderRadius: 12, transition: SUAVE };
+  const lineaPieza = { minHeight: ALTO_PIEZA, borderRadius: 12, transition: SUAVE };
   // Sin nota debajo, un nombre largo puede ocupar dos líneas.
   const nombrePieza = (titulo, color, { peso = 600, dosLineas = false } = {}) => (
     <span
@@ -694,7 +704,7 @@ export function PanelVideo({
   const teclaPartida = (id, titulo) => {
     const base = refTransporte || ref;
     const enMarcha = !base?.pausado;
-    const mitad = (ancho) => (estrecho ? { flex: ancho, minHeight: 44, borderTop: `1px solid ${P.linea}` } : { width: ancho, flexShrink: 0, borderLeft: `1px solid ${P.linea}` });
+    const mitad = (ancho) => (estrecho ? { flex: ancho, minHeight: 40, borderTop: `1px solid ${P.linea}` } : { width: ancho, flexShrink: 0, borderLeft: `1px solid ${P.linea}` });
     return (
       <div
         key={id}
@@ -704,7 +714,7 @@ export function PanelVideo({
         className={`flex items-stretch overflow-hidden${estrecho ? " flex-wrap" : ""}`}
         style={{ ...lineaPieza, ...tecla(true) }}
       >
-        <span className="min-w-0 flex items-center" style={estrecho ? { width: "100%", minHeight: 34, padding: "5px 10px 3px" } : { flex: 1, padding: "0 12px" }}>
+        <span className="min-w-0 flex items-center" style={estrecho ? { width: "100%", minHeight: 28, padding: "5px 10px 3px" } : { flex: 1, padding: "0 12px" }}>
           {nombrePieza(titulo, P.texto, { peso: 700, dosLineas: estrecho })}
         </span>
         <button
@@ -960,9 +970,36 @@ export function PanelVideo({
   );
 
   // ---------- Arriba: «Tiempos» y «Sorpresas», en dos columnas ----------
-  const enColumna = { gap: 6, gridTemplateColumns: "minmax(0, 1fr)" };
+  // Se cambian de lado (v129.2, él: «debería de poder mover las columnas y
+  // elegir cuál a la derecha o la izquierda»): arrastrando una por su franja
+  // o tocando su ⇄. Cada una lleva el suyo, así que siempre hay uno del lado
+  // del pulgar; y lo que se ve es lo elegido, sin invertirlo con la mano.
+  const ordenColumnas = cambiadas ? ["sorpresas", "tiempos"] : ["tiempos", "sorpresas"];
+  const seCambian = hayTiempos && haySorpresas && Boolean(alCambiarColumnas);
+  const paraMover = (clave) =>
+    seCambian && {
+      asa: {
+        "data-asa-columna": clave,
+        ...moverColumnas.asa(clave),
+        title: "Arrastra para cambiar de lado",
+        style: { minHeight: ALTO_FRANJA_COLUMNA, paddingTop: 0, paddingBottom: 0, paddingRight: 2, touchAction: "pan-y", cursor: "grab", userSelect: "none", WebkitUserSelect: "none" },
+      },
+      final: (
+        <button
+          data-cambiar-columnas={clave}
+          onClick={() => alCambiarColumnas(!cambiadas)}
+          className="flex items-center justify-center ml-auto"
+          style={{ width: 40, height: ALTO_FRANJA_COLUMNA, flexShrink: 0, touchAction: "manipulation" }}
+          title="Cambiar de lado las dos columnas"
+          aria-label="Cambiar de lado Tiempos y Sorpresas"
+        >
+          <ArrowLeftRight size={16} strokeWidth={2.4} aria-hidden />
+        </button>
+      ),
+    };
+  const enColumna = { gap: AIRE_PIEZAS, gridTemplateColumns: "minmax(0, 1fr)" };
   const cajaTiempos = hayTiempos && (
-    <CajaMando P={P} M={M} grupo="tiempos" Icono={Clock} nombre="Tiempos">
+    <CajaMando P={P} M={M} grupo="tiempos" Icono={Clock} nombre="Tiempos" {...paraMover("tiempos")}>
       {susTiempos.length > 0 ? (
         <div className="grid" style={enColumna}>{susTiempos.map((t) => teclaPieza(t))}</div>
       ) : (
@@ -971,7 +1008,7 @@ export function PanelVideo({
     </CajaMando>
   );
   const cajaSorpresas = haySorpresas && (
-    <CajaMando P={P} M={M} grupo="sorpresas" Icono={Gift} nombre="Sorpresas" nota={ancho && todo ? "al acabar, el Piloto" : null}>
+    <CajaMando P={P} M={M} grupo="sorpresas" Icono={Gift} nombre="Sorpresas" nota={ancho && todo ? "al acabar, el Piloto" : null} {...paraMover("sorpresas")}>
       <div className="grid" style={enColumna}>
         {susSorpresas.map((x) => teclaPieza(x, { titulo: x.titulo }))}
         {todo && teclaPieza(piezas.piloto, { titulo: piezas.piloto.titulo, Icono: Plane, notaFija: estrecho ? "Piloto" : "Piloto automático" })}
@@ -1271,7 +1308,7 @@ export function PanelVideo({
 
   // «Archivos de este ordenador», bajo la columna más corta. Con la
   // Programación, ella a todo el ancho.
-  const columnas = [
+  const porColumna = [
     cajaTiempos && { clave: "tiempos", peso: ancho ? 1 : 1.2, contenido: apagable(cajaTiempos) },
     cajaSorpresas && {
       clave: "sorpresas",
@@ -1284,10 +1321,10 @@ export function PanelVideo({
       ),
     },
   ].filter(Boolean);
-  if (cambiadas) columnas.reverse();
+  const columnas = ordenColumnas.map((clave) => porColumna.find((c) => c.clave === clave)).filter(Boolean);
   return (
     <>
-      <div ref={desplazable} data-desplazable style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: ancho ? "12px 16px 14px" : "10px 10px 12px" }}>
+      <div ref={desplazable} data-desplazable style={{ flex: 1, minHeight: 0, overflowX: "hidden", overflowY: "auto", padding: ancho ? "12px 16px 14px" : "10px 10px 12px" }}>
         <div className="flex flex-col gap-3" style={{ maxWidth: puedeEditar ? M.ancho : ANCHO_COLUMNAS, margin: "0 auto" }}>
           {avisoVentana}
           {puedeEditar ? (
@@ -1296,9 +1333,10 @@ export function PanelVideo({
               {videos}
             </>
           ) : (
-            <div data-columnas-mando className="flex items-start zurdo:flex-row-reverse" style={{ gap: ancho ? 14 : 8 }}>
+            <div data-columnas-mando className="flex items-start" style={{ gap: ancho ? 14 : 8 }}>
+              {/* La que se lleva con el dedo, opaca: tapa a la otra al pasar. */}
               {columnas.map(({ clave, peso, contenido }) => (
-                <div key={clave} data-columna={clave} className="min-w-0 flex flex-col" style={{ flex: `${peso} 1 0`, gap: ancho ? 14 : 8 }}>
+                <div key={clave} data-columna={clave} ref={moverColumnas.nodo(clave)} className="min-w-0 flex flex-col" style={{ flex: `${peso} 1 0`, gap: ancho ? 14 : 8, ...(moverColumnas.arrastrando === clave ? { background: P.fondo, borderRadius: 16 } : {}) }}>
                   {contenido}
                 </div>
               ))}

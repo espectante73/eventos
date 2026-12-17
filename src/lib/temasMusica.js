@@ -222,7 +222,7 @@ export const ASPECTO_POR_DEFECTO = {
   // pones tu imagen, el acabado deja de pintarse.
   imagenClara: false,
   // «Tiempos» y «Sorpresas», cambiadas de lado (v129.1, él: «en dos columnas
-  // verticales intercambiables»).
+  // verticales intercambiables»); se cambian en ellas mismas (PanelVideo).
   cambiadas: false,
 };
 // La primera clave es la de cuando Multimedia tenía también «Audio» (hasta

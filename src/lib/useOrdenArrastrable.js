@@ -26,19 +26,13 @@ const DURACION = 200; // lo que tardan los demás en apartarse
 const CURVA = "cubic-bezier(.2, .8, .2, 1)";
 
 // Cuántos de los `otros` (en su orden) quedan antes del centro del que se
-// arrastra: ese es su sitio nuevo. En columna cuenta la altura; en fila
-// (los paneles uno al lado de otro, que bajan de fila si no caben), lo que
-// está en una fila de más arriba y, en la misma, lo que queda a la izquierda.
+// arrastra: ese es su sitio nuevo. En columna cuenta la altura; en fila (uno
+// al lado de otro, aunque no midan lo mismo de alto), lo que queda a su
+// izquierda.
 export function posicionDestino(centro, otros, enFila = false) {
   let antes = 0;
   for (const r of otros) {
-    if (!enFila) {
-      if (centro.y > r.top + r.height / 2) antes++;
-      continue;
-    }
-    const pasado = centro.y > r.top + r.height;
-    const enSuFila = centro.y >= r.top && !pasado;
-    if (pasado || (enSuFila && centro.x > r.left + r.width / 2)) antes++;
+    if (enFila ? centro.x > r.left + r.width / 2 : centro.y > r.top + r.height / 2) antes++;
   }
   return antes;
 }
@@ -70,7 +64,8 @@ export function useOrdenArrastrable({ alCambiar, desplazable, enFila = false }) 
     const r = a.medidas[a.clave];
     if (!el || !r) return;
     const izquierda = a.x - a.agarre.x;
-    const arriba = a.y + desplazado() - a.agarre.y;
+    // En fila solo va de lado: su altura no cambia.
+    const arriba = enFilaRef.current ? r.top : a.y + desplazado() - a.agarre.y;
     a.dx = izquierda - r.left;
     a.dy = arriba - r.top;
     el.style.transform = `translate3d(${a.dx}px, ${a.dy}px, 0)`;
@@ -179,7 +174,7 @@ export function useOrdenArrastrable({ alCambiar, desplazable, enFila = false }) 
     // más cerca), y el panel sigue pegado al puntero.
     const desplazarSola = () => {
       const caja = desplazable?.current;
-      if (caja && arrastre.current === a) {
+      if (caja && !enFilaRef.current && arrastre.current === a) {
         const borde = caja.getBoundingClientRect();
         let paso = 0;
         if (a.y < borde.top + BORDE) paso = -VELOCIDAD * Math.min(1, (borde.top + BORDE - a.y) / BORDE);

@@ -289,7 +289,7 @@ export function textoSuena(resumen, piezas, principal) {
   if (resumen.principalMuda) return `La ${principal} no contesta: no puedo saber si está sonando.`;
   if (!p) return `La pantalla principal (la ${principal}) no está abierta: no suena nada.`;
   if (p.callada) return `La ${principal} está callada: devuélvele el puesto para que suene.`;
-  if (!p.puedeSonar) return `La ${principal} aún no puede sonar: toca esa pantalla una vez (por ejemplo, «Pantalla completa»).`;
+  if (!p.puedeSonar) return `La ${principal} aún no puede sonar: toca esa pantalla.`;
   const m = resumen.momento;
   if (!m) return "Nada todavía: toca un tiempo.";
   const todas = [...piezas.tiempos, ...piezas.sorpresas, piezas.piloto].filter(Boolean);
