@@ -294,8 +294,36 @@ export function VentanaOpinion({ preguntas, mia, notaInicial = null, onGuardar, 
 
 // El recuadro que él publica al cerrar (v104): cuántos participaron, de los
 // que entraron al tablón, y la opinión general.
+export function Cifra({ children }) {
+  return <b style={{ color: C.ink }}>{children}</b>;
+}
+
+// Una pregunta y lo que se opinó, la misma fila en su ventana «Opiniones» y
+// en el tablón. La pregunta, entera: cortada, la respuesta no se entiende
+// (él, v131.1); por eso aquí sí puede ocupar dos líneas.
+export function FilaOpinion({ fila }) {
+  return (
+    <div data-resumen={fila.id} className="flex items-start justify-between gap-3 py-1" style={{ borderTop: `1px solid ${C.line}` }}>
+      <span className="min-w-0 break-words">{fila.texto}</span>
+      <span className="whitespace-nowrap flex items-center gap-1 flex-shrink-0 tabular-nums">
+        {fila.tipo === "sino" ? (
+          <>
+            Sí <Cifra>{fila.si}</Cifra> · No <Cifra>{fila.no}</Cifra>
+          </>
+        ) : (
+          <>
+            <Star size={14} fill={C.gold} style={{ color: C.gold }} aria-hidden />
+            <Cifra>{mediaTexto(fila.media)}</Cifra>
+            <span style={estiloAyuda}>· {fila.cuantos}</span>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
 export function ResultadoEncuesta({ resultado }) {
-  const { participan, de, porcentaje, media } = resultado;
+  const { participan, de, porcentaje, media, estrellas = [] } = resultado;
   return (
     <div className="rounded-lg px-5 py-3 mb-6" data-resultado-encuesta style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
       <div className="text-xs uppercase mb-1" style={{ fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 1 }}>
@@ -314,6 +342,17 @@ export function ResultadoEncuesta({ resultado }) {
             <Star size={18} fill={C.gold} style={{ color: C.gold }} aria-hidden />
             <b style={{ fontSize: T.destacado }}>{mediaTexto(media)}</b> <span style={estiloAyuda}>de 5</span>
           </span>
+        </div>
+      )}
+      {/* Cada parte, de más a menos estrellas (v131.1), ya ordenadas al publicar. */}
+      {estrellas.length > 0 && (
+        <div className="mt-3 text-sm" data-por-estrellas>
+          <div className="text-xs mb-1" style={estiloAyuda}>
+            De más a menos estrellas
+          </div>
+          {estrellas.map((f) => (
+            <FilaOpinion key={f.id} fila={f} />
+          ))}
         </div>
       )}
     </div>

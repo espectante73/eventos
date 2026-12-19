@@ -11,6 +11,8 @@ import {
   resumirOpiniones,
   participacion,
   resultadoParaPublicar,
+  porEstrellas,
+  ordenParaVer,
   mediaTexto,
   hoyEnCanarias,
   fotosAbiertasAhora,
@@ -125,8 +127,25 @@ describe("el resumen, sin nombres", () => {
     expect(participacion(5, 3)).toEqual({ cuantos: 5, de: 5, porcentaje: 100 });
   });
 
-  it("el recuadro que se publica: participación y la media de «El evento en general»", () => {
-    expect(resultadoParaPublicar(preguntas, opiniones, 6)).toEqual({ participan: 3, de: 6, porcentaje: 50, media: 14 / 3 });
+  it("el recuadro que se publica: participación, la media de «El evento en general» y cada parte de más a menos estrellas", () => {
+    expect(resultadoParaPublicar(preguntas, opiniones, 6)).toEqual({
+      participan: 3, de: 6, porcentaje: 50, media: 14 / 3,
+      estrellas: [{ id: "cena", texto: "Cena", media: 4.5, cuantos: 2 }],
+    });
+  });
+
+  // v131.1 (él: «debe aparecer filtrado de más a menos»).
+  it("de más a menos estrellas: a igual media, la de más votos; sin votos, Sí / No y la general, detrás", () => {
+    const filas = [
+      { id: "a", texto: "Acreditación", tipo: "estrellas", media: 4.0, cuantos: 50 },
+      { id: "b", texto: "Cóctel", tipo: "estrellas", media: 4.9, cuantos: 56 },
+      { id: "c", texto: "Invitación", tipo: "estrellas", media: 4.9, cuantos: 62 },
+      { id: "d", texto: "Nadie", tipo: "estrellas", media: null, cuantos: 0 },
+      { id: "e", texto: "¿Confidencial?", tipo: "sino", si: 46, no: 11, cuantos: 57 },
+      { id: ID_GENERAL, texto: "El evento", tipo: "estrellas", media: 5, cuantos: 63 },
+    ];
+    expect(porEstrellas(filas).map((f) => f.id)).toEqual(["c", "b", "a"]);
+    expect(ordenParaVer(filas).map((f) => f.id)).toEqual(["c", "b", "a", "d", "e", ID_GENERAL]);
   });
 });
 

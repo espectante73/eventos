@@ -284,3 +284,41 @@ it("el enlace del email de opinión abre la encuesta con su nota y se quita de l
     delete servidor.tablon_mi_opinion;
   }
 });
+
+// v131.1 (él): con el resultado de la encuesta publicado, cada parte de más
+// a menos estrellas, y el resto plegado (el verde, la FAQ con las Novedades);
+// al quitarlo, todo como siempre.
+it("con el resultado publicado: las estrellas de más a menos y el verde y la FAQ plegados", async () => {
+  valen = [`${CLAVE} 1975`];
+  quien = ANA;
+  localStorage.setItem("tablon-respuesta-t1", `${CLAVE} 1975`);
+  novedades = [{ id: "n2", titulo: "Cómo llegar", cuerpo: "En coche, por la TF-5.", publicada: true, esNovedad: false, creadaEn: "2026-11-29T10:00:00Z", imagen: null }];
+  fechas = {
+    lugar: "La finca",
+    encuestaResultado: {
+      participan: 63, de: 114, porcentaje: 55, media: 4.7,
+      estrellas: [
+        { id: "paso:acreditacion", texto: "Acreditación", media: 4.9, cuantos: 56 },
+        { id: "paso:coctel", texto: "Cóctel", media: 4.0, cuantos: 55 },
+      ],
+    },
+  };
+  let vista = await abrir();
+  const filas = [...document.body.querySelectorAll("[data-por-estrellas] [data-resumen]")].map((f) => f.textContent);
+  expect(filas[0]).toContain("Acreditación");
+  expect(filas[1]).toContain("Cóctel");
+  expect(document.body.querySelector('[aria-label="Ver los datos del evento"]')).toBeTruthy();
+  expect(texto()).not.toContain("Cómo llegar");
+  expect(texto()).not.toContain("Información relativa al evento dividida por secciones");
+  // Abierto a mano, se vuelve a plegar con su flecha aunque ya no haya cuenta atrás.
+  await act(async () => document.body.querySelector('[aria-label="Ver los datos del evento"]').click());
+  await act(async () => document.body.querySelector('[aria-label="Plegar los datos del evento"]').click());
+  expect(document.body.querySelector('[aria-label="Ver los datos del evento"]')).toBeTruthy();
+  vista.desmontar();
+
+  fechas = { lugar: "La finca" };
+  vista = await abrir();
+  expect(document.body.querySelector('[aria-label="Ver los datos del evento"]')).toBeNull();
+  expect(texto()).toContain("Cómo llegar");
+  vista.desmontar();
+});

@@ -118,13 +118,34 @@ export function participacion(opinaron, entraron) {
   return { cuantos: opinaron || 0, de, porcentaje: de ? Math.round((100 * (opinaron || 0)) / de) : 0 };
 }
 
-// El recuadro que él publica en el tablón al cerrar (v104): participación y
-// opinión general. Una foto de ese momento: cerrada, ya no cambia.
+// De más a menos estrellas (él, v131.1): las de estrellas que alguien
+// valoró, menos la general, que va aparte. A igual media, la de más votos;
+// y si no, el orden del programa.
+export function porEstrellas(filas) {
+  return filas.filter((f) => f.tipo !== "sino" && f.id !== ID_GENERAL && f.cuantos > 0).sort((a, b) => b.media - a.media || b.cuantos - a.cuantos);
+}
+
+// Como las ve él: primero esas, y detrás las demás en su orden (las que nadie
+// valoró, las de Sí / No y, la última, la general).
+export function ordenParaVer(filas) {
+  const arriba = porEstrellas(filas);
+  return [...arriba, ...filas.filter((f) => !arriba.includes(f))];
+}
+
+// El recuadro que él publica en el tablón al cerrar (v104): participación,
+// opinión general y, desde v131.1, cada parte de más a menos estrellas. Una
+// foto de ese momento: cerrada, ya no cambia.
 export function resultadoParaPublicar(preguntas, opiniones, entraron) {
   const { filas } = resumirOpiniones(preguntas, opiniones);
   const general = filas.find((f) => f.id === ID_GENERAL);
   const p = participacion(opiniones.length, entraron);
-  return { participan: p.cuantos, de: p.de, porcentaje: p.porcentaje, media: general?.media ?? null };
+  return {
+    participan: p.cuantos,
+    de: p.de,
+    porcentaje: p.porcentaje,
+    media: general?.media ?? null,
+    estrellas: porEstrellas(filas).map(({ id, texto, media, cuantos }) => ({ id, texto, media, cuantos })),
+  };
 }
 
 // El día de hoy donde se celebra (Icod, Canarias), «2026-12-12». La base

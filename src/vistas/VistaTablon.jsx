@@ -578,9 +578,13 @@ export function VistaTablon({ token }) {
   // El día del evento, con las fotos abiertas (v85.5, él: «sería el
   // protagonista»): las fotos, lo primero, doradas y latiendo; el recuadro
   // verde y el colaborador, plegados, como ya lo estaba la FAQ (v70.5). Al
-  // cerrar la recogida, todo vuelve a estar como siempre.
+  // cerrar la recogida, todo vuelve a estar como siempre. Con el resultado de
+  // la encuesta publicado (v131.1, él), igual: la opinión, lo principal; y
+  // al quitarlo, todo como siempre.
   const diaFotos = Boolean(fotosFiesta?.abierta);
-  const verdePlegado = diaFotos && idAbierto !== "verde";
+  const resultadoPublicado = Number.isInteger(evento?.encuestaResultado?.participan);
+  const plegarResto = diaFotos || resultadoPublicado;
+  const verdePlegado = plegarResto && idAbierto !== "verde";
 
   // La tarjeta de quién le atiende (v64), una sola pieza: a la vista o, el
   // día de las fotos, dentro de su línea plegada (v85.5).
@@ -895,7 +899,7 @@ export function VistaTablon({ token }) {
           />
         )}
         {/* El resultado que él publica al cerrar (v104): participación y opinión general. */}
-        {Number.isInteger(evento?.encuestaResultado?.participan) && <ResultadoEncuesta resultado={evento.encuestaResultado} />}
+        {resultadoPublicado && <ResultadoEncuesta resultado={evento.encuestaResultado} />}
 
         {/* Plegado el día del evento (v85.5): lo básico, y se abre entero. */}
         {evento && verdePlegado && (
@@ -940,11 +944,12 @@ export function VistaTablon({ token }) {
               )}
               {/* En el círculo dorado del inicio de la app (él, v85.4): la
                   misma pieza, aquí en su sitio y no fija en la esquina. El
-                  día de las fotos, quieto, y con su flecha para plegar. */}
-              {cuentaAtras && (
+                  día de las fotos, quieto. Plegable, con su flecha (también
+                  pasado el evento, ya sin cuenta atrás). */}
+              {(cuentaAtras || plegarResto) && (
                 <div className="mb-3 flex items-center gap-2">
-                  <SelloCuentaAtras evento={evento} enLinea quieto={diaFotos} />
-                  {diaFotos && (
+                  {cuentaAtras && <SelloCuentaAtras evento={evento} enLinea quieto={diaFotos} />}
+                  {plegarResto && (
                     <button type="button" onClick={() => alternar("verde")} aria-expanded aria-label="Plegar los datos del evento" style={{ minWidth: DEDO, minHeight: DEDO }} className="flex items-center justify-center">
                       <ChevronUp size={22} style={{ color: C.gold }} aria-hidden />
                     </button>
@@ -1055,18 +1060,20 @@ export function VistaTablon({ token }) {
             tarjeta propia en el dorado de las fichas y el nombre en grande.
             Para todos, también si su colaborador es él mismo; y a quien es
             colaborador, que entre a sus formularios (v64.3). */}
-        {/* El día de las fotos (v85.5), plegado en una línea, como la FAQ. */}
-        {yo?.colaborador && diaFotos && (
+        {/* El día de las fotos (v85.5) y con el resultado publicado (v131.1),
+            plegado en una línea, como la FAQ. */}
+        {yo?.colaborador && plegarResto && (
           <div className="mb-1">
             <SeccionPlegable sencilla titulo="Tu colaborador" resumen={yo.colaborador} abierta={idAbierto === "colaborador"} onAlternar={() => alternar("colaborador")}>
               {tarjetaColaborador}
             </SeccionPlegable>
           </div>
         )}
-        {yo?.colaborador && !diaFotos && tarjetaColaborador}
+        {yo?.colaborador && !plegarResto && tarjetaColaborador}
 
-        {/* La FAQ (con las fotos abiertas, plegada; v70.5). */}
-        {diaFotos ? (
+        {/* La FAQ, con las Novedades (con las fotos abiertas, plegada; v70.5;
+            y con el resultado publicado, v131.1). */}
+        {plegarResto ? (
           <SeccionPlegable sencilla titulo="FAQ" resumen="Información relativa al evento">
             {listaFaq}
           </SeccionPlegable>

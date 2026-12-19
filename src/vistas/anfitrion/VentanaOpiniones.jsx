@@ -3,23 +3,19 @@
 // ver esos nombres»). Solo cifras: cuántos han opinado de los que entraron
 // al tablón, los que nunca entraron (aparte: no cuentan) y los que no tienen
 // tablón (el circulito negro de la Lista: no pueden). Por pregunta, la media
-// de estrellas o los Sí y los No; y los comentarios, en desorden y sin hora.
+// de estrellas o los Sí y los No, las de estrellas de más a menos (v131.1);
+// y los comentarios, en desorden y sin hora.
 //
 // Con las fotos cerradas, publica en el tablón el recuadro del resultado
 // (participación y opinión general): una foto de ese momento.
-import { Star } from "lucide-react";
 import { C, OP, T } from "../../theme";
 import { ModalFlotante } from "../../components/VentanaFlotante";
 import { Boton } from "../../components/Boton";
 import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
-import { preguntasDe, resumirOpiniones, participacion, resultadoParaPublicar, mediaTexto } from "../../lib/encuesta";
-import { ResultadoEncuesta } from "../OpinionTablon";
+import { preguntasDe, resumirOpiniones, participacion, resultadoParaPublicar, ordenParaVer } from "../../lib/encuesta";
+import { ResultadoEncuesta, FilaOpinion, Cifra } from "../OpinionTablon";
 
 const estiloAyuda = { color: C.charcoal, opacity: OP.secundario };
-
-function Cifra({ children }) {
-  return <b style={{ color: C.ink }}>{children}</b>;
-}
 
 // `opiniones`: [{ respuestas, comentario }]. `recuento`: el de la Lista
 // (contarTablon: entraron, sinEntrar, sinTablon), o null mientras llega.
@@ -56,25 +52,8 @@ export function VentanaOpiniones({ evento, persistEvento, opiniones, recuento, a
         </div>
 
         <div>
-          {filas.map((f) => (
-            <div key={f.id} data-resumen={f.id} className="flex items-center justify-between gap-3 py-1" style={{ borderTop: `1px solid ${C.line}` }}>
-              <span className="truncate min-w-0" title={f.texto}>
-                {f.texto}
-              </span>
-              <span className="whitespace-nowrap flex items-center gap-1 flex-shrink-0">
-                {f.tipo === "sino" ? (
-                  <>
-                    Sí <Cifra>{f.si}</Cifra> · No <Cifra>{f.no}</Cifra>
-                  </>
-                ) : (
-                  <>
-                    <Star size={14} fill={C.gold} style={{ color: C.gold }} aria-hidden />
-                    <Cifra>{mediaTexto(f.media)}</Cifra>
-                    <span style={estiloAyuda}>· {f.cuantos}</span>
-                  </>
-                )}
-              </span>
-            </div>
+          {ordenParaVer(filas).map((f) => (
+            <FilaOpinion key={f.id} fila={f} />
           ))}
         </div>
 

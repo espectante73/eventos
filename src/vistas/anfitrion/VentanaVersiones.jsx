@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "131.1",
+    cambios: [
+      "La opinión del evento, en el tablón: debajo de la participación y la opinión general, cada parte del evento con sus estrellas, de más a menos. En «Opiniones», el mismo orden. Una pregunta larga ya no sale cortada: se lee entera.",
+      "Mientras el resultado está publicado, el recuadro verde de los datos del evento, «Tu colaborador» y la FAQ con las Novedades se quedan plegados, como el día de las fotos. Al quitarlo, todo vuelve a estar como siempre.",
+    ],
+  },
+  {
     version: "131",
     cambios: [
       "Modo local, primer paso: en Configuración, la ventana «Modo local» crea la llave que se pega en el Mac del evento, dice quién manda (la nube o el Mac) y, si el Mac se rompe, vuelve a abrir la nube.",
