@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "132.1",
+    cambios: [
+      "Mi cuenta → «Apariencia»: elegir los colores de la app entre seis paletas de día (Siempre, Salvia, Arena, Niebla, Lavanda y Rosa), o poner un color principal y un fondo propios. La app cuida sola que todo se siga leyendo.",
+      "Y el fondo: el papel de siempre con renglones, liso o una foto tuya. Cada dispositivo guarda los suyos; al elegir, la app se recarga un momento y vuelve con la ventana abierta. El tablón de los invitados y lo impreso siguen con los colores de siempre.",
+    ],
+  },
+  {
     version: "132",
     cambios: [
       "Primer paso para elegir los colores de la app (Mi cuenta → Apariencia, que llega después): todos los colores salen ahora de una sola paleta, también los de los botones verdes, los menús y los latidos. A la vista no cambia nada.",

@@ -17,8 +17,8 @@
 // sigue sin recibir avisos importantes). Para que el anfitrión no
 // pierda visibilidad de este cambio, queda constancia visible en la
 // ventana Colaboradores hasta que la confirme.
-import { useState, lazy, Suspense } from "react";
-import { UserCog, LogOut, Megaphone, Map, Bug, KeyRound, Mail, Hand, BookOpen, MonitorSmartphone } from "lucide-react";
+import { useState, useEffect, lazy, Suspense } from "react";
+import { UserCog, LogOut, Megaphone, Map, Bug, KeyRound, Mail, Hand, BookOpen, MonitorSmartphone, Palette } from "lucide-react";
 import { C, inputStyle, R, OP } from "../theme";
 import { supabase } from "../supabaseClient";
 import { emailValido } from "../lib/validacion";
@@ -26,6 +26,7 @@ import { ModalFlotante } from "./VentanaFlotante";
 import { ANCHO_FILA_MENU } from "./MenuFlotante";
 import { ModalMapaSitio } from "./MapaSitio";
 import { ModalSesiones } from "./ModalSesiones";
+import { ModalApariencia, leerReabrirApariencia, quitarReabrirApariencia } from "./ModalApariencia";
 // En su propio trozo: lleva CLAUDE.md dentro y solo se baja al abrirlo.
 const ModalDiseno = lazy(() => import("./ModalDiseno"));
 import { CampoContrasena } from "./CampoContrasena";
@@ -145,6 +146,10 @@ export function MiCuenta({ onCerrarSesion, enlaceTablon, mostrarMapaSitio, mostr
   const [mapaAbierto, setMapaAbierto] = useState(false);
   const [disenoAbierto, setDisenoAbierto] = useState(false);
   const [sesionesAbiertas, setSesionesAbiertas] = useState(false);
+  // El apartado de «Apariencia» abierto, o null. Al elegir algo la página se
+  // recarga y vuelve con la ventana abierta en el mismo apartado.
+  const [apariencia, setApariencia] = useState(() => leerReabrirApariencia());
+  useEffect(() => quitarReabrirApariencia(), []);
   const [nuevaContrasena, setNuevaContrasena] = useState("");
   const [nuevoEmail, setNuevoEmail] = useState("");
   const [guardandoContrasena, setGuardandoContrasena] = useState(false);
@@ -281,6 +286,16 @@ export function MiCuenta({ onCerrarSesion, enlaceTablon, mostrarMapaSitio, mostr
                   <MonitorSmartphone {...ICONO} /> Sesiones
                 </button>
               )}
+              {/* Los colores y el fondo de ESTE dispositivo (v132.1): cada uno
+                  los suyos, anfitrión y colaboradores. */}
+              <button
+                onClick={() => setApariencia("colores")}
+                className={CLASE_BOTON_INICIO}
+                style={ESTILO_BOTON_INICIO}
+                title="Elegir los colores y el fondo de la app en este dispositivo"
+              >
+                <Palette {...ICONO} /> Apariencia
+              </button>
               {enlaceTablon && (
                 <a
                   href={enlaceTablon}
@@ -422,6 +437,7 @@ export function MiCuenta({ onCerrarSesion, enlaceTablon, mostrarMapaSitio, mostr
       )}
 
       {sesionesAbiertas && <ModalSesiones onCerrar={() => setSesionesAbiertas(false)} />}
+      {apariencia && <ModalApariencia seccionInicial={apariencia} onCerrar={() => setApariencia(null)} />}
       {mapaAbierto && <ModalMapaSitio onCerrar={() => setMapaAbierto(false)} />}
       {disenoAbierto && (
         <Suspense fallback={null}>

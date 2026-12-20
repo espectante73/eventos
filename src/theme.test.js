@@ -113,14 +113,14 @@ describe("la escala es corta a propósito", () => {
 // escritos a mano en 21 pantallas, casi todos copias exactas de la paleta:
 // así es como derivan los tonos «casi iguales» (ya pasó con los rojos).
 // Un translúcido también sale de la paleta: conAlfa(C.ink, 0.07).
-// Fuera: theme.js (donde se definen), las paletas del mando de Música
+// Fuera: theme.js y lib/paletas.js (donde se definen), las paletas del mando de Música
 // (temasMusica.js, estilo aprobado) y lo de FUERA.
 describe("los colores no se escriben a mano", () => {
   function codigo(dir = "src", acc = []) {
     for (const n of readdirSync(dir)) {
       const r = join(dir, n);
       if (statSync(r).isDirectory()) codigo(r, acc);
-      else if (/\.jsx?$/.test(n) && !/\.test\./.test(n) && !["theme.js", "temasMusica.js"].includes(n)) acc.push(r);
+      else if (/\.jsx?$/.test(n) && !/\.test\./.test(n) && !["theme.js", "paletas.js", "temasMusica.js"].includes(n)) acc.push(r);
     }
     return acc.filter((r) => !FUERA.some((f) => r.endsWith(f)));
   }

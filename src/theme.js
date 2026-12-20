@@ -1,3 +1,5 @@
+import { coloresDe, leerApariencia, esPaginaPublica } from "./lib/paletas.js"; // con «.js»: scripts/dibujar-mapa.mjs lo lee con Node a secas
+
 // Paleta de colores y estilo base de los campos de texto — usado por
 // prácticamente todos los componentes de la app. Vive en su propio módulo
 // (en vez de en App.jsx) para que tanto App.jsx como los componentes bajo
@@ -95,11 +97,27 @@ export const CLASICA = Object.freeze({
   // El rojo más puro del borde de la onda del sello rojo: se lee donde el
   // de peligro se disolvería.
   peligroVivo: "#D60822",
+  // El metal de las fichas (DORADO, abajo): sus cuatro tonos, del más
+  // oscuro al de la luz. Aquí para que una paleta nueva los cambie.
+  doradoBase: "#B8893F",
+  doradoLuz: "#E6C77F",
+  doradoMedio: "#D4AE5E",
+  doradoHondo: "#A97D34",
 });
 
-// Los colores con los que se pinta la pantalla. Hoy, la paleta de siempre;
-// es el único sitio por donde podrá entrar otra (Mi cuenta → Apariencia).
-export const C = { ...CLASICA };
+// Los colores con los que se pinta la pantalla: los de la paleta que este
+// dispositivo eligió en Mi cuenta → Apariencia (lib/paletas.js), leídos al
+// cargarse este archivo. Lo que ven los invitados y la tele, siempre los de
+// siempre. Cambiar de paleta recarga la página (ModalApariencia).
+function coloresDeEsteDispositivo() {
+  try {
+    if (esPaginaPublica(globalThis.location?.search)) return CLASICA;
+    return coloresDe(leerApariencia(), CLASICA).colores;
+  } catch (_) {
+    return CLASICA;
+  }
+}
+export const C = { ...coloresDeEsteDispositivo() };
 
 // Un color de la paleta, transparente: conAlfa(C.ink, 0.07) es el verde de
 // la app al 7 %. Así un tono translúcido sigue saliendo de la paleta.
@@ -133,6 +151,8 @@ export function ponerColoresEnLaPagina(documento = globalThis.document, c = C) {
   if (!documento) return;
   const raiz = documento.documentElement.style;
   for (const [nombre, valor] of Object.entries(variablesCss(c))) raiz.setProperty(nombre, valor);
+  // La barra del sistema del móvil, del color principal (index.html trae el de siempre).
+  documento.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.ink);
 }
 
 // Al cargarse este archivo, antes de pintar nada: lo importa todo lo que
@@ -237,14 +257,14 @@ export const OP = {
 // miniaturas de Aniversarios. El fondo, el relieve y la versión con
 // sombra estaban escritos a mano en los DOS sitios, idénticos.
 export const DORADO = {
-  fondo: "linear-gradient(135deg, #B8893F 0%, #E6C77F 38%, #D4AE5E 62%, #A97D34 100%)",
+  fondo: `linear-gradient(135deg, ${C.doradoBase} 0%, ${C.doradoLuz} 38%, ${C.doradoMedio} 62%, ${C.doradoHondo} 100%)`,
   relieve: "inset 0 1px 0 rgba(255,244,214,0.55), inset 0 -1px 0 rgba(90,62,20,0.35)",
   relieveFlotante:
     "inset 0 1px 0 rgba(255,244,214,0.55), inset 0 -1px 0 rgba(90,62,20,0.35), 0 2px 6px rgba(0,0,0,0.35)",
   // Lo que tiene que destacar siempre en el menú (él, v97.1: «Día del
   // evento», opción B del boceto): un brillo dorado alrededor, con el
   // mismo relieve de dentro que las demás filas (.boton-flotante-imagen).
-  brillo: "0 0 12px 3px rgba(217,183,120,0.75), inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -2px 3px rgba(0,0,0,0.35)",
+  brillo: `0 0 12px 3px ${conAlfa(C.goldClaro, 0.75)}, inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -2px 3px rgba(0,0,0,0.35)`,
   // Su marco: más grueso que el contorno tenue de las demás filas.
   marcoRealce: `3px solid ${C.goldClaro}`,
 };

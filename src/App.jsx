@@ -8,7 +8,7 @@ import { vigilarVersionTele, teleAtrasada, COMO_PONERLA_AL_DIA } from "./lib/ver
 import { PERMISOS, tienePermiso } from "./lib/permisos";
 import { multimediaDe } from "./lib/permisoMultimedia";
 import { fueraPorPruebas } from "./lib/modoPruebas";
-import { C, OP, S, conAlfa } from "./theme";
+import { C, OP, S } from "./theme";
 import { VistaLogin } from "./vistas/VistaLogin";
 import { PantallaCargando } from "./components/PantallaCargando";
 import { BarraVentanas, CapaBarra, ALTO_BARRA, VENTANAS_DEL_ANFITRION } from "./components/BarraVentanas";
@@ -21,6 +21,8 @@ import { VistaDj } from "./vistas/VistaDj";
 import { VistaAcreditar, AcreditarSinSesion } from "./vistas/VistaAcreditar";
 import { AvisoActualizar } from "./components/AvisoActualizar";
 import { LetreroLocal } from "./components/LetreroLocal";
+import { CapaImagenFondo, estiloFondo } from "./components/FondoApp";
+import { leerApariencia } from "./lib/paletas";
 import { EN_EL_MAC } from "./lib/modoLocal";
 import { leerVersionPublicada, textoAvisoVersion, avisarYa } from "./lib/avisoVersion";
 import { VERSION_APP } from "./constants";
@@ -53,6 +55,10 @@ const PaginaPantalla = cargarVista(() => import("./vistas/VistaAnfitrion"), "Pag
 // El Error Boundary vive en components/ErrorBoundary.jsx; se reexporta
 // aquí porque main.jsx lo importa de este módulo desde el principio.
 export { ErrorBoundary } from "./components/ErrorBoundary";
+
+// El fondo de este dispositivo (Mi cuenta → Apariencia): cambiarlo recarga la
+// página, así que se lee una vez, como los colores (theme.js).
+const TIPO_FONDO = leerApariencia().tipoFondo;
 
 // ---------- App ----------
 
@@ -527,12 +533,13 @@ export default function App() {
   const teleVieja = teleAtrasada(versionTele, VERSION_APP);
 
   return (
+    <>
+    {/* El fondo elegido en Mi cuenta → Apariencia (v132.1); con foto, detrás de todo. */}
+    {TIPO_FONDO === "imagen" && <CapaImagenFondo />}
     <div
       className="min-h-screen"
       style={{
-        background: C.paper,
-        backgroundImage:
-          `repeating-linear-gradient(to bottom, transparent, transparent 27px, ${conAlfa(C.ink, 0.05)} 28px)`,
+        ...estiloFondo(TIPO_FONDO),
         paddingTop: alturaBanners,
         border: modoPruebas ? `6px solid ${C.peligro}` : "none",
         boxSizing: "border-box",
@@ -694,5 +701,6 @@ export default function App() {
         />
       )}
     </div>
+    </>
   );
 }

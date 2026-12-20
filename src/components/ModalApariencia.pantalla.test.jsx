@@ -1,0 +1,115 @@
+// «Apariencia» (v132.1), DIBUJADA: elegir una paleta, un color propio o el
+// fondo guarda y recarga; la ventana vuelve abierta tras la recarga.
+import { it, expect, vi, afterEach } from "vitest";
+import { act } from "react";
+import { montar } from "../pruebas/dibujar";
+import { ModalApariencia, aplicarYRecargar, leerReabrirApariencia, quitarReabrirApariencia } from "./ModalApariencia";
+import { CLAVE_APARIENCIA, APARIENCIA_DE_SIEMPRE } from "../lib/paletas";
+
+afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+async function dibujar({ guardada, imagen = null, guardarImagen = vi.fn(async () => ({ aviso: "" })), seccionInicial } = {}) {
+  if (guardada) localStorage.setItem(CLAVE_APARIENCIA, JSON.stringify(guardada));
+  const aplicar = vi.fn(() => ({ aviso: "" }));
+  let vista;
+  await act(async () => {
+    vista = montar(<ModalApariencia onCerrar={() => {}} aplicar={aplicar} leerImagen={async () => imagen} guardarImagen={guardarImagen} seccionInicial={seccionInicial} />);
+  });
+  return { vista, aplicar, guardarImagen };
+}
+const boton = (rotulo) => [...document.body.querySelectorAll("button")].find((b) => b.textContent.trim() === rotulo);
+const tocar = (rotulo) => act(async () => boton(rotulo).dispatchEvent(new MouseEvent("click", { bubbles: true })));
+
+it("abre en «Colores», con la de siempre marcada y sin «Volver a la de siempre»", async () => {
+  const { vista } = await dibujar();
+  expect(boton("Siempre").getAttribute("aria-pressed")).toBe("true");
+  expect(boton("Salvia").getAttribute("aria-pressed")).toBe("false");
+  expect(["Siempre", "Salvia", "Arena", "Niebla", "Lavanda", "Rosa"].every((n) => boton(n))).toBe(true);
+  expect(boton("Volver a la de siempre")).toBeUndefined();
+  vista.desmontar();
+});
+
+it("tocar una paleta la aplica, quitando los colores propios, y vuelve a «Colores»", async () => {
+  const { vista, aplicar } = await dibujar({ guardada: { ...APARIENCIA_DE_SIEMPRE, principal: "#2C3F55", tipoFondo: "liso" } });
+  await tocar("Arena");
+  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: null, fondo: null, tipoFondo: "liso" }, "colores");
+  vista.desmontar();
+});
+
+it("un color propio se aplica al cerrar el selector, y dice si se ha tenido que oscurecer", async () => {
+  const { vista, aplicar } = await dibujar({ guardada: { ...APARIENCIA_DE_SIEMPRE, paleta: "arena", principal: "#F5E663" }, seccionInicial: "personalizar" });
+  expect(document.body.querySelector("[data-aviso-legible]").textContent).toContain("se ha oscurecido un poco");
+  const campo = document.body.querySelector('input[aria-label="Color del fondo"]');
+  campo.value = "#fffdf5";
+  await act(async () => campo.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: "#F5E663", fondo: "#FFFDF5", tipoFondo: "papel" }, "personalizar");
+  vista.desmontar();
+});
+
+it("el fondo: papel, liso o una imagen; sin imagen guardada, «Tu imagen» la pide", async () => {
+  const { vista, aplicar } = await dibujar({ seccionInicial: "fondo" });
+  expect(boton("Papel").getAttribute("aria-pressed")).toBe("true");
+  await tocar("Liso");
+  expect(aplicar).toHaveBeenLastCalledWith({ ...APARIENCIA_DE_SIEMPRE, tipoFondo: "liso" }, "fondo");
+  // Mientras recarga, todo queda quieto: un segundo toque no se cuela.
+  expect(boton("Papel").disabled).toBe(true);
+  vista.desmontar();
+
+  const otra = await dibujar({ seccionInicial: "fondo" });
+  const entrada = document.body.querySelector('input[type="file"]');
+  const abrir = vi.spyOn(entrada, "click").mockImplementation(() => {});
+  await tocar("Tu imagen");
+  expect(abrir).toHaveBeenCalled();
+  expect(otra.aplicar).not.toHaveBeenCalled();
+  expect(boton("Elegir otra imagen")).toBeUndefined();
+  otra.vista.desmontar();
+});
+
+it("al elegir una foto la guarda y pone el fondo con imagen; si no puede, lo dice", async () => {
+  const guardarImagen = vi.fn(async () => ({ aviso: "No se ha podido guardar la imagen. Prueba con otra foto (JPG o PNG)." }));
+  const { vista, aplicar } = await dibujar({ seccionInicial: "fondo", guardarImagen });
+  const entrada = document.body.querySelector('input[type="file"]');
+  const foto = new File(["x"], "playa.jpg", { type: "image/jpeg" });
+  Object.defineProperty(entrada, "files", { value: [foto], configurable: true });
+  await act(async () => entrada.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(guardarImagen).toHaveBeenCalledWith(foto);
+  expect(aplicar).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain("Prueba con otra foto");
+  vista.desmontar();
+
+  const bien = await dibujar({ seccionInicial: "fondo" });
+  const otra = document.body.querySelector('input[type="file"]');
+  Object.defineProperty(otra, "files", { value: [foto], configurable: true });
+  await act(async () => otra.dispatchEvent(new Event("change", { bubbles: true })));
+  expect(bien.aplicar).toHaveBeenCalledWith({ ...APARIENCIA_DE_SIEMPRE, tipoFondo: "imagen" }, "fondo");
+  bien.vista.desmontar();
+});
+
+it("con algo elegido, «Volver a la de siempre» lo deja todo como al principio", async () => {
+  const { vista, aplicar } = await dibujar({ guardada: { paleta: "rosa", principal: null, fondo: null, tipoFondo: "imagen" } });
+  await tocar("Volver a la de siempre");
+  expect(aplicar).toHaveBeenCalledWith({ ...APARIENCIA_DE_SIEMPRE }, "colores");
+  vista.desmontar();
+});
+
+it("aplicar guarda, deja dicho qué apartado reabrir y recarga", () => {
+  const recargar = vi.fn();
+  const r = aplicarYRecargar({ ...APARIENCIA_DE_SIEMPRE, paleta: "niebla" }, "colores", { recargar });
+  expect(r.aviso).toBe("");
+  expect(JSON.parse(localStorage.getItem(CLAVE_APARIENCIA)).paleta).toBe("niebla");
+  expect(recargar).toHaveBeenCalled();
+  expect(leerReabrirApariencia()).toBe("colores");
+  quitarReabrirApariencia();
+  expect(leerReabrirApariencia()).toBe(null);
+});
+
+it("si el dispositivo no deja guardar, lo dice y no recarga", () => {
+  const recargar = vi.fn();
+  const almacen = { setItem: () => { throw new Error("lleno"); } };
+  const r = aplicarYRecargar(APARIENCIA_DE_SIEMPRE, "colores", { almacen, recargar });
+  expect(r.aviso).toContain("modo privado");
+  expect(recargar).not.toHaveBeenCalled();
+});

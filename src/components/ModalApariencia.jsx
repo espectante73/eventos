@@ -1,0 +1,246 @@
+// «Apariencia» (v132.1), desde Mi cuenta: los colores y el fondo de ESTE
+// dispositivo. Las casillas, como las del aspecto de Multimedia; cómo salen
+// los colores, en lib/paletas.js. Elegir guarda y recarga la página, que
+// vuelve con esta ventana abierta: así todo sale ya con lo nuevo (theme.js).
+// El tablón de los invitados y lo impreso no cambian.
+import { useEffect, useRef, useState } from "react";
+import { Palette, SlidersHorizontal, Image as IconoImagen, ImagePlus, RotateCcw } from "lucide-react";
+import { C, CLASICA, OP, T, R, DEDO } from "../theme";
+import { ModalFlotante } from "./VentanaFlotante";
+import { Boton } from "./Boton";
+import { SeccionPlegable } from "./SeccionPlegable";
+import { LineaAviso } from "./LineaAviso";
+import { RENGLONES, fondoConImagen, useImagenFondo } from "./FondoApp";
+import { PALETAS, APARIENCIA_DE_SIEMPRE, leerApariencia, guardarApariencia, coloresDe, esDeSiempre } from "../lib/paletas";
+import { guardarImagenFondo, leerImagenFondo } from "../lib/fondoApariencia";
+
+const REABRIR = "reabrirApariencia";
+
+// Tras recargar, qué apartado volver a abrir (o null). Se lee sin borrarlo:
+// React puede montar dos veces al arrancar; se borra con quitarReabrir.
+export function leerReabrirApariencia(sesion = globalThis.sessionStorage) {
+  try {
+    return sesion?.getItem(REABRIR) || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+export function quitarReabrirApariencia(sesion = globalThis.sessionStorage) {
+  try {
+    sesion?.removeItem(REABRIR);
+  } catch (_) {
+    // Sin almacén: no había nada que borrar.
+  }
+}
+
+export function aplicarYRecargar(apariencia, seccion, { almacen = globalThis.localStorage, sesion = globalThis.sessionStorage, recargar = () => globalThis.location.reload() } = {}) {
+  if (!guardarApariencia(apariencia, almacen)) {
+    return { aviso: "No se ha podido guardar en este dispositivo. Si navegas en modo privado, ábrela en una ventana normal." };
+  }
+  try {
+    sesion?.setItem(REABRIR, seccion);
+  } catch (_) {
+    // Sin él, la ventana no se vuelve a abrir sola: los colores sí cambian.
+  }
+  recargar();
+  return { aviso: "" };
+}
+
+const NOMBRE_FONDO = { papel: "Papel", liso: "Liso", imagen: "Tu imagen" };
+
+const casilla = (elegida) => ({
+  width: "100%",
+  flexDirection: "column",
+  gap: 4,
+  padding: "6px 4px",
+  background: C.blanco,
+  color: C.charcoal,
+  border: elegida ? `2px solid ${C.ink}` : `1px solid ${C.line}`,
+  fontWeight: elegida ? 700 : 400,
+  fontSize: T.pequeno,
+});
+const muestra = { width: "100%", borderRadius: R.caja, border: `1px solid ${C.line}`, boxSizing: "border-box" };
+
+function rayas(p) {
+  const fondo = p.fondo || CLASICA.paper;
+  const principal = p.principal || CLASICA.ink;
+  const acento = p.acento || CLASICA.gold;
+  return `linear-gradient(90deg, ${fondo} 0 40%, ${principal} 40% 75%, ${acento} 75%)`;
+}
+
+// El selector de color del sistema. Se aplica al cerrarlo («change»), no a
+// cada paso mientras se arrastra: cada aplicación recarga la página.
+function SelectorColor({ etiqueta, valor, alElegir, disabled }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const campo = ref.current;
+    if (!campo) return undefined;
+    const alCambiar = () => alElegir(campo.value.toUpperCase());
+    campo.addEventListener("change", alCambiar);
+    return () => campo.removeEventListener("change", alCambiar);
+  }, [alElegir]);
+  return (
+    <label className="flex items-center gap-2 justify-end zurdo:justify-start zurdo:flex-row-reverse text-sm" style={{ minHeight: DEDO, color: C.charcoal }}>
+      {etiqueta}
+      <input
+        ref={ref}
+        type="color"
+        defaultValue={valor.toLowerCase()}
+        disabled={disabled}
+        aria-label={etiqueta}
+        style={{ width: DEDO, height: DEDO, padding: 2, border: `1px solid ${C.line}`, borderRadius: R.caja, background: C.blanco, cursor: "pointer" }}
+      />
+    </label>
+  );
+}
+
+export function ModalApariencia({
+  onCerrar,
+  seccionInicial = "colores",
+  aplicar = aplicarYRecargar,
+  leerImagen = leerImagenFondo,
+  guardarImagen = guardarImagenFondo,
+}) {
+  const [apariencia] = useState(() => leerApariencia());
+  const [abierta, setAbierta] = useState(seccionInicial);
+  const [aplicando, setAplicando] = useState(false);
+  const [aviso, setAviso] = useState(null); // { aviso, detalle } | null
+  const entradaImagen = useRef(null);
+  const urlImagen = useImagenFondo(true, leerImagen);
+  const { colores, ajustes } = coloresDe(apariencia, CLASICA);
+  const paleta = PALETAS.find((p) => p.id === apariencia.paleta) || PALETAS[0];
+  const alternar = (id) => setAbierta((a) => (a === id ? null : id));
+
+  const cambiar = (cambios, seccion) => {
+    setAplicando(true);
+    setAviso(null);
+    const r = aplicar({ ...apariencia, ...cambios }, seccion);
+    if (r?.aviso) {
+      setAviso(r);
+      setAplicando(false);
+    }
+  };
+
+  const elegirImagen = async (e) => {
+    const archivo = e.target.files?.[0];
+    e.target.value = "";
+    if (!archivo) return;
+    setAplicando(true);
+    setAviso(null);
+    const r = await guardarImagen(archivo);
+    if (r.aviso) {
+      setAviso(r);
+      setAplicando(false);
+      return;
+    }
+    cambiar({ tipoFondo: "imagen" }, "fondo");
+  };
+  const abrirSelectorImagen = () => entradaImagen.current?.click();
+
+  return (
+    <ModalFlotante
+      titulo="Apariencia"
+      onCerrar={onCerrar}
+      ancho={340}
+      acciones={
+        <details className="text-xs w-full" style={{ color: C.charcoal }}>
+          <summary className="cursor-pointer select-none" style={{ opacity: OP.secundario }}>
+            Cómo funciona
+          </summary>
+          <div className="mt-2 flex flex-col gap-1.5" style={{ opacity: OP.secundario }}>
+            <p>Cada dispositivo guarda sus colores y su fondo: los de este no cambian los de otro.</p>
+            <p>Al elegir, la app se vuelve a cargar un momento, ya con lo nuevo.</p>
+            <p>Para dejar un color propio y volver a los de su paleta, toca la paleta otra vez.</p>
+            <p>El tablón de los invitados y lo impreso (invitación, tarjetas, sobres, listas) siguen siempre con los colores de siempre.</p>
+          </div>
+        </details>
+      }
+    >
+      <input ref={entradaImagen} type="file" accept="image/*" className="sr-only" onChange={elegirImagen} aria-label="Elegir una imagen de fondo" />
+      <div className="flex flex-col gap-2.5" data-apariencia>
+        <SeccionPlegable icono={Palette} titulo="Colores" resumen={paleta.nombre} abierta={abierta === "colores"} onAlternar={() => alternar("colores")}>
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            {PALETAS.map((p) => {
+              const elegida = p.id === apariencia.paleta && !apariencia.principal && !apariencia.fondo;
+              return (
+                <Boton key={p.id} aria-pressed={elegida} disabled={aplicando} onClick={() => cambiar({ paleta: p.id, principal: null, fondo: null }, "colores")} style={casilla(elegida)}>
+                  <span aria-hidden style={{ ...muestra, height: 24, background: rayas(p) }} />
+                  {p.nombre}
+                </Boton>
+              );
+            })}
+          </div>
+        </SeccionPlegable>
+
+        <SeccionPlegable
+          icono={SlidersHorizontal}
+          titulo="Personalizar"
+          resumen={apariencia.principal || apariencia.fondo ? "Color propio" : "Sin cambios"}
+          abierta={abierta === "personalizar"}
+          onAlternar={() => alternar("personalizar")}
+        >
+          <div className="flex flex-col pt-1">
+            <SelectorColor etiqueta="Color principal" valor={colores.ink} disabled={aplicando} alElegir={(v) => cambiar({ principal: v }, "personalizar")} />
+            <SelectorColor etiqueta="Color del fondo" valor={colores.paper} disabled={aplicando} alElegir={(v) => cambiar({ fondo: v }, "personalizar")} />
+            <p className="text-xs pt-1" data-aviso-legible style={{ color: C.charcoal, opacity: ajustes.principal || ajustes.fondo ? 1 : OP.secundario }}>
+              {ajustes.principal
+                ? "El color principal se ha oscurecido un poco para que se lea bien."
+                : ajustes.fondo
+                  ? "El fondo se ha aclarado un poco para que se lea bien: los fondos oscuros llegan más adelante."
+                  : "El principal es el de títulos, botones y menús. La app cuida sola que todo se siga leyendo."}
+            </p>
+          </div>
+        </SeccionPlegable>
+
+        <SeccionPlegable icono={IconoImagen} titulo="Fondo" resumen={NOMBRE_FONDO[apariencia.tipoFondo]} abierta={abierta === "fondo"} onAlternar={() => alternar("fondo")}>
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            {["papel", "liso"].map((tipo) => {
+              const elegida = apariencia.tipoFondo === tipo;
+              return (
+                <Boton key={tipo} aria-pressed={elegida} disabled={aplicando} onClick={() => cambiar({ tipoFondo: tipo }, "fondo")} style={casilla(elegida)}>
+                  <span aria-hidden style={{ ...muestra, height: 44, background: colores.paper, backgroundImage: tipo === "papel" ? RENGLONES : "none" }} />
+                  {NOMBRE_FONDO[tipo]}
+                </Boton>
+              );
+            })}
+            {urlImagen ? (
+              <Boton aria-pressed={apariencia.tipoFondo === "imagen"} disabled={aplicando} onClick={() => cambiar({ tipoFondo: "imagen" }, "fondo")} style={casilla(apariencia.tipoFondo === "imagen")}>
+                <span aria-hidden style={{ ...muestra, height: 44, background: fondoConImagen(urlImagen) }} />
+                Tu imagen
+              </Boton>
+            ) : (
+              <Boton disabled={aplicando} onClick={abrirSelectorImagen} style={casilla(false)} titulo="Elegir una foto de este dispositivo">
+                <span aria-hidden className="flex items-center justify-center" style={{ ...muestra, height: 44, border: `1px dashed ${C.gold}`, color: C.gold }}>
+                  <ImagePlus size={18} />
+                </span>
+                Tu imagen
+              </Boton>
+            )}
+          </div>
+          {urlImagen && (
+            <div className="flex justify-end zurdo:justify-start pt-2">
+              <Boton tamano="pequeno" icono={ImagePlus} disabled={aplicando} onClick={abrirSelectorImagen}>
+                Elegir otra imagen
+              </Boton>
+            </div>
+          )}
+        </SeccionPlegable>
+
+        {aviso?.aviso && (
+          <LineaAviso tipo="error" className="text-xs">
+            {aviso.aviso}
+          </LineaAviso>
+        )}
+
+        {!esDeSiempre(apariencia) && (
+          <div className="flex justify-end zurdo:justify-start">
+            <Boton icono={RotateCcw} disabled={aplicando} onClick={() => cambiar({ ...APARIENCIA_DE_SIEMPRE }, "colores")}>
+              Volver a la de siempre
+            </Boton>
+          </div>
+        )}
+      </div>
+    </ModalFlotante>
+  );
+}
