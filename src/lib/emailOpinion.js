@@ -9,6 +9,8 @@
 //   &abrir=opinion&nota=4   la encuesta, con esa nota ya puesta
 //   &abrir=opinion          la encuesta
 //   &abrir=fotos            las fotos de la fiesta
+//   &abrir=aniversario      sus fotos de aniversario (v131.2, el email de
+//                           aniversario: aniversario_email_html)
 // Con el enlace personal se suben fotos sin escanear ningún QR (él, v124:
 // «A, sin escanear nada»; foto_fiesta_puede_subir).
 import { conSaltosDeLinea } from "./textoEnriquecido";
@@ -36,8 +38,9 @@ export const PARAM_ABRIR = "abrir";
 export const PARAM_NOTA = "nota";
 export const ABRIR_OPINION = "opinion";
 export const ABRIR_FOTOS = "fotos";
+export const ABRIR_ANIVERSARIO = "aniversario";
 
-// { abrir: "opinion" | "fotos" | null, nota: 1-5 | null }
+// { abrir: "opinion" | "fotos" | "aniversario" | null, nota: 1-5 | null }
 export function queAbrir(busqueda) {
   let p;
   try {
@@ -45,7 +48,7 @@ export function queAbrir(busqueda) {
   } catch (_) {
     return { abrir: null, nota: null };
   }
-  const abrir = [ABRIR_OPINION, ABRIR_FOTOS].includes(p.get(PARAM_ABRIR)) ? p.get(PARAM_ABRIR) : null;
+  const abrir = [ABRIR_OPINION, ABRIR_FOTOS, ABRIR_ANIVERSARIO].includes(p.get(PARAM_ABRIR)) ? p.get(PARAM_ABRIR) : null;
   const nota = Number(p.get(PARAM_NOTA));
   return { abrir, nota: abrir === ABRIR_OPINION && Number.isInteger(nota) && nota >= 1 && nota <= 5 ? nota : null };
 }

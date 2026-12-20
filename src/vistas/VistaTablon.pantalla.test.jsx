@@ -322,3 +322,39 @@ it("con el resultado publicado: las estrellas de más a menos y el verde y la FA
   expect(texto()).toContain("Cómo llegar");
   vista.desmontar();
 });
+
+// v131.2 (él): el botón del email de aniversario abre su tablón con sus dos
+// fotos, la de boda y la de aniversario, cada una con «Descargar».
+it("el enlace del email de aniversario: sus dos fotos con «Descargar», y se quita de la dirección", async () => {
+  valen = [`${CLAVE} 1975`];
+  localStorage.setItem("tablon-respuesta-t1", `${CLAVE} 1975`);
+  fechas = { albumAbierto: true };
+  servidor.tablon_fotos_aniversario = (a) => (a.p_clave === CLAVE ? { pase: "p1", boda: "boda/perez01.jpg", aniversario: "aniversario/perez01.jpg" } : null);
+  const fetchDeVerdad = globalThis.fetch;
+  globalThis.fetch = vi.fn(async (_url, opciones) => ({
+    ok: true,
+    json: async () => JSON.parse(opciones.body).paths.map((p) => ({ path: p, signedURL: `/object/sign/fotos-matrimonios/${p}?token=x` })),
+  }));
+  try {
+    enlace(`&yo=${CLAVE}&abrir=aniversario`);
+    const vista = await abrir();
+    const tarjeta = document.body.querySelector("[data-tarjeta-aniversario]");
+    expect(tarjeta.textContent).toContain("Sus fotos de aniversario");
+    expect([...tarjeta.querySelectorAll("[data-foto-aniversario]")].map((f) => f.getAttribute("data-foto-aniversario"))).toEqual(["boda", "aniversario"]);
+    expect(tarjeta.querySelector('[data-foto-aniversario="aniversario"] img').getAttribute("src")).toContain("miniaturas/aniversario/perez01.jpg");
+    expect([...tarjeta.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Descargar", "Descargar"]);
+    expect(globalThis.fetch.mock.calls[0][1].headers["x-album"]).toBe("p1");
+    expect(window.location.search).toBe(`?tablon=t1&yo=${CLAVE}`);
+    vista.desmontar();
+    // Con el álbum cerrado ni se pregunta.
+    fechas = { albumAbierto: false };
+    llamadas.length = 0;
+    const cerrado = await abrir();
+    expect(document.body.querySelector("[data-tarjeta-aniversario]")).toBeNull();
+    expect(llamadas.some((l) => l.nombre === "tablon_fotos_aniversario")).toBe(false);
+    cerrado.desmontar();
+  } finally {
+    globalThis.fetch = fetchDeVerdad;
+    delete servidor.tablon_fotos_aniversario;
+  }
+});

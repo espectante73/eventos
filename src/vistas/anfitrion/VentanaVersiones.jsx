@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "131.2",
+    cambios: [
+      "Email de aniversario, en Día del evento debajo del del álbum: a cada esposo y esposa cuya familia tiene foto de aniversario, con su enlace personal; si la pareja comparte email, les llega uno. Sale con el álbum abierto y al mismo ritmo que los demás. Su texto se cambia en Plantillas de email → «Fotos de aniversario».",
+      "Su botón «Ver las fotos» abre su tablón en «Sus fotos de aniversario»: la foto de boda que dio la familia y la de aniversario del evento, cada una con «Descargar». Solo la ve ese matrimonio; si la familia no dio la de boda, sale solo la de aniversario.",
+    ],
+  },
+  {
     version: "131.1",
     cambios: [
       "La opinión del evento, en el tablón: debajo de la participación y la opinión general, cada parte del evento con sus estrellas, de más a menos. En «Opiniones», el mismo orden. Una pregunta larga ya no sale cortada: se lee entera.",

@@ -351,7 +351,7 @@ export async function firmarRutasAlbum(pase, rutas, opciones) {
   const partes = await Promise.all(porCubo(rutas).map(([cubo, suyas]) => firmarEnCubo(cubo, pase, suyas, opciones)));
   return Object.assign({}, ...partes);
 }
-async function firmarEnCubo(cubo, pase, rutas, { url = import.meta.env.VITE_SUPABASE_URL, clave = import.meta.env.VITE_SUPABASE_ANON_KEY, pedir = fetch } = {}) {
+export async function firmarEnCubo(cubo, pase, rutas, { url = import.meta.env.VITE_SUPABASE_URL, clave = import.meta.env.VITE_SUPABASE_ANON_KEY, pedir = fetch } = {}) {
   try {
     const r = await pedir(`${url}/storage/v1/object/sign/${cubo}`, {
       method: "POST",

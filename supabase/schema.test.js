@@ -305,18 +305,20 @@ describe("las fotos de la fiesta", () => {
     const abierto = cuerpoDe("email_tanda_abierto");
     expect(abierto).toContain(`when 'album' then coalesce((select "albumAbierto" from evento limit 1), false)`);
     expect(abierto).toContain("when 'opinion' then fotos_fiesta_abiertas()");
+    expect(abierto).toContain(`when 'aniversario' then coalesce((select "albumAbierto" from evento limit 1), false)`);
     expect(abierto).toContain("else false");
     const html = cuerpoDe("email_tanda_html");
     expect(html).toContain("when 'album' then album_email_html(p_html, p_enlace)");
     expect(html).toContain("when 'opinion' then opinion_email_html(p_html, p_enlace)");
-    for (const f of ["album_email_html", "opinion_email_html"]) {
+    expect(html).toContain("when 'aniversario' then aniversario_email_html(p_html, p_enlace)");
+    for (const f of ["album_email_html", "opinion_email_html", "aniversario_email_html"]) {
       expect(cuerpoDe(f)).toContain(`coalesce(p_enlace, '') ~ '^https://[^"<>[:space:]]+$'`);
     }
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_enviar_email_tanda(uuid, text, text, text, text, text) FROM PUBLIC, anon;");
     // El remitente (v124.2, él): cada email en tandas el suyo, con el
     // nombre del evento delante; la invitación sigue con el de siempre.
     const rem = cuerpoDe("email_tanda_remitente");
-    expect(rem).toContain("when 'opinion' then 'tu-opinion' when 'album' then 'tu-album'");
+    expect(rem).toContain("when 'opinion' then 'tu-opinion' when 'album' then 'tu-album' when 'aniversario' then 'tu-aniversario'");
     expect(rem).toContain("in ('', 'resend.dev')");
     expect(rem).toContain("v_nombre || ' <' || v_direccion || '>'");
     // El nombre, sin el punto final, como nombreDelEvento (v124.3: salía
@@ -333,7 +335,7 @@ describe("las fotos de la fiesta", () => {
     expect(v).toContain('if p_token is distinct from (select "token" from anfitrion_secreto limit 1) then');
     expect(v).toContain("return email_tanda_html(p_tipo, p_html, p_enlace);");
     expect(sql).toContain("REVOKE EXECUTE ON FUNCTION public.anfitrion_ver_email_tanda(uuid, text, text, text) FROM PUBLIC, anon;");
-    for (const f of ["album_email_html(text, text)", "opinion_email_html(text, text)", "email_tanda_html(text, text, text)", "email_tanda_abierto(text)"]) {
+    for (const f of ["album_email_html(text, text)", "opinion_email_html(text, text)", "aniversario_email_html(text, text)", "email_tanda_html(text, text, text)", "email_tanda_abierto(text)"]) {
       expect(sql).toContain(`REVOKE EXECUTE ON FUNCTION public.${f} FROM PUBLIC, anon, authenticated;`);
     }
     // Las funciones de antes, solo del álbum, ya no existen.
@@ -341,10 +343,29 @@ describe("las fotos de la fiesta", () => {
       expect(sql).not.toContain(`FUNCTION public.${f}(`);
     }
     // Quién lo tiene ya sale de la lista: los de ambos no se caen de ella.
-    expect(cuerpoDe("anfitrion_listar_avisos_enviados")).toContain("a.tipo in ('invitacion', 'album', 'opinion')");
+    expect(cuerpoDe("anfitrion_listar_avisos_enviados")).toContain("a.tipo in ('invitacion', 'album', 'opinion', 'aniversario')");
     expect(cuerpoDe("guardar_evento")).toContain("'plantillaAlbum'");
     expect(cuerpoDe("guardar_evento")).toContain("'plantillaOpinion'");
+    expect(cuerpoDe("guardar_evento")).toContain("'plantillaAniversario'");
     expect(sql).toMatch(/"plantillaOpinion" text,/);
+    expect(sql).toMatch(/"plantillaAniversario" text,/);
+  });
+
+  // v131.2 (él): cada matrimonio ve SUS dos fotos (la de boda y la de
+  // aniversario) desde el tablón, y ninguna más del cajón.
+  it("las fotos de aniversario en el tablón: solo con su enlace personal, esposo o esposa, álbum abierto y su familia", () => {
+    const f = cuerpoDe("tablon_fotos_aniversario");
+    expect(f).toContain(`v_yo."claveTablon" is distinct from p_clave`);
+    expect(f).toContain(`coalesce(v_yo."rolFamiliar", '') not in ('esposo', 'esposa')`);
+    expect(f).toContain(`if not coalesce((select "albumAbierto" from evento limit 1), false) then`);
+    expect(f).toContain(`f."grupoFamiliar" = coalesce(nullif(v_yo."grupoFamiliar", ''), v_yo."apellido")`);
+    expect(f).toContain(`if coalesce(v_fotos."urlAniversario", '') = '' then`);
+    const v = cuerpoDe("aniversario_pase_vale");
+    expect(v).toContain("->> 'x-album'");
+    expect(v).toContain("p.caduca > now()");
+    expect(v).toContain(`i."rolFamiliar" in ('esposo', 'esposa')`);
+    expect(v).toContain(`p_nombre in (f."url", f."urlAniversario", 'miniaturas/' || f."urlAniversario")`);
+    expect(sql).toMatch(/create policy fotos_matrimonios_pase on storage\.objects\s+for select to anon\s+using \(bucket_id = 'fotos-matrimonios' and public\.aniversario_pase_vale\(name\)\);/);
   });
 
   // v111.2 (él): 60 al día sin partir familias; el resto sale solo, una
@@ -362,7 +383,7 @@ describe("las fotos de la fiesta", () => {
     expect(cuerpoDe("anfitrion_ver_cola_emails")).toContain('c."enviadoEn" is null and c."tipo" = p_tipo');
     const c = cuerpoDe("emails_enviar_cola");
     expect(c).toContain("if modo_pruebas_activo() then");
-    expect(c).toContain("foreach v_tipo in array array['album', 'opinion'] loop");
+    expect(c).toContain("foreach v_tipo in array array['album', 'opinion', 'aniversario'] loop");
     expect(c).toContain("continue when not email_tanda_abierto(v_tipo);");
     expect(c).toMatch(/a\."tipo" = v_tipo and \(a\."creadoEn" at time zone 'Atlantic\/Canary'\)::date = v_hoy/);
     expect(c).toContain("> 100;");
@@ -1117,9 +1138,9 @@ describe("los avisos al anfitrión", () => {
   // v110.7: Invitaciones mira la última invitación a cada email de cada
   // familia; con solo los 200 últimos emails, al reenviar se perdían las
   // antiguas y la familia salía «sin reenviar».
-  it("la lista de emails trae todas las invitaciones (y los del álbum, v111.1, y de opinión, v124), no solo los 200 últimos", () => {
+  it("la lista de emails trae todas las invitaciones (y los del álbum, v111.1, de opinión, v124, y de aniversario, v131.2), no solo los 200 últimos", () => {
     const cuerpo = sql.slice(sql.indexOf("FUNCTION public.anfitrion_listar_avisos_enviados"), sql.indexOf("-- Lista los colaboradores."));
-    expect(cuerpo).toContain("a.tipo in ('invitacion', 'album', 'opinion')");
+    expect(cuerpo).toContain("a.tipo in ('invitacion', 'album', 'opinion', 'aniversario')");
     expect(cuerpo).not.toMatch(/order by "creadoEn" desc\s+limit 200;/);
   });
 

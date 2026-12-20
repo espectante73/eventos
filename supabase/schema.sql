@@ -143,6 +143,9 @@ CREATE TABLE public.evento (
     -- El del email de opinión y fotos (v124), igual: vacío, el de
     -- lib/emailOpinion.js (PLANTILLA_OPINION). Sin «not null».
     "plantillaOpinion" text,
+    -- El del email de aniversario (v131.2), igual: vacío, el de
+    -- lib/emailAniversario.js (PLANTILLA_ANIVERSARIO). Sin «not null».
+    "plantillaAniversario" text,
     -- «Tu opinión del evento» (v104): sus preguntas, [{ id, texto, tipo:
     -- "estrellas" | "sino" }] (vacío = las de lib/encuesta.js), y el recuadro
     -- que él publica en el tablón al cerrar ({ participan, de, porcentaje,
@@ -1781,7 +1784,7 @@ declare
     'precioAdulto', 'precioNino', 'edadNinoDesde', 'edadNinoHasta',
     'plantillaAsignacion', 'plantillaDatosCompletados',
     'plantillaPagoRegistrado', 'plantillaInvitacionFamilia', 'plantillaAlbum',
-    'plantillaOpinion', 'notaPrivacidad'
+    'plantillaOpinion', 'plantillaAniversario', 'notaPrivacidad'
   ];
 begin
   v_es_anfitrion := p_token is not null
@@ -2445,7 +2448,7 @@ $$;
 -- El texto es el suyo (Plantillas de email); los botones los pone aquí la
 -- base, con el aspecto de los demás. Cada tipo, solo mientras lo que enseña
 -- está abierto: si no, el enlace no enseñaría nada. Se apunta en «Emails
--- enviados» con su tipo ('album', 'opinion').
+-- enviados» con su tipo ('album', 'opinion', 'aniversario').
 
 -- El cuerpo del email del álbum: su texto y, debajo, el botón con el
 -- enlace personal de cada uno (solo enlaces https sin comillas: si no,
@@ -2495,6 +2498,25 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.opinion_email_html(text, text) FROM PUBLIC, anon, authenticated;
 
+-- El del email de aniversario (v131.2): su texto y el botón «Ver las
+-- fotos», que abre su tablón en la tarjeta con su foto de boda y la de
+-- aniversario (tablon_fotos_aniversario). ⚠️ abrir y aniversario son los
+-- nombres de lib/emailOpinion.js: lo vigila su test.
+CREATE FUNCTION public.aniversario_email_html(p_html text, p_enlace text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select case when coalesce(p_enlace, '') ~ '^https://[^"<>[:space:]]+$' then
+    p_html ||
+    '<div style="margin-top:18px;"><a href="' || p_enlace || '&abrir=aniversario' ||
+    '" style="display:inline-block;background:#1F3A2E;color:#EFE9DE;' ||
+    'padding:10px 22px;border-radius:6px;text-decoration:none;' ||
+    'font-weight:600;font-family:sans-serif;">Ver las fotos</a></div>'
+  end;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.aniversario_email_html(text, text) FROM PUBLIC, anon, authenticated;
+
 -- El cuerpo de cada tipo (null: tipo desconocido o enlace no válido).
 CREATE FUNCTION public.email_tanda_html(p_tipo text, p_html text, p_enlace text) RETURNS text
     LANGUAGE sql IMMUTABLE
@@ -2503,6 +2525,7 @@ CREATE FUNCTION public.email_tanda_html(p_tipo text, p_html text, p_enlace text)
   select case p_tipo
     when 'album' then album_email_html(p_html, p_enlace)
     when 'opinion' then opinion_email_html(p_html, p_enlace)
+    when 'aniversario' then aniversario_email_html(p_html, p_enlace)
   end;
 $$;
 
@@ -2510,7 +2533,8 @@ REVOKE EXECUTE ON FUNCTION public.email_tanda_html(text, text, text) FROM PUBLIC
 
 -- ¿Está abierto lo que enseña? El álbum, con el álbum abierto; el de
 -- opinión y fotos, con las fotos de la fiesta abiertas (y la encuesta con
--- ellas). En plpgsql: fotos_fiesta_abiertas está más abajo.
+-- ellas); el de aniversario, con el álbum (v131.2: sus fotos salen con
+-- él). En plpgsql: fotos_fiesta_abiertas está más abajo.
 CREATE FUNCTION public.email_tanda_abierto(p_tipo text) RETURNS boolean
     LANGUAGE plpgsql STABLE
     SET search_path TO 'public', 'pg_temp'
@@ -2519,6 +2543,7 @@ begin
   return case p_tipo
     when 'album' then coalesce((select "albumAbierto" from evento limit 1), false)
     when 'opinion' then fotos_fiesta_abiertas()
+    when 'aniversario' then coalesce((select "albumAbierto" from evento limit 1), false)
     else false
   end;
 end;
@@ -2541,7 +2566,7 @@ declare
   v_nombre text := trim(regexp_replace(trim(regexp_replace(coalesce((select "nombre" from evento limit 1), ''), '[",<>;:@()]', '', 'g')), '\.+$', ''));
   v_direccion text;
 begin
-  v_direccion := case p_tipo when 'opinion' then 'tu-opinion' when 'album' then 'tu-album' end;
+  v_direccion := case p_tipo when 'opinion' then 'tu-opinion' when 'album' then 'tu-album' when 'aniversario' then 'tu-aniversario' end;
   if v_direccion is null or coalesce(v_dominio, '') in ('', 'resend.dev') then
     return v_base;
   end if;
@@ -2669,7 +2694,7 @@ begin
   if modo_pruebas_activo() then
     return 0;
   end if;
-  foreach v_tipo in array array['album', 'opinion'] loop
+  foreach v_tipo in array array['album', 'opinion', 'aniversario'] loop
     continue when not email_tanda_abierto(v_tipo);
     v_tanda := (select min(c."tanda") from album_cola c
                  where c."tipo" = v_tipo and c."enviadoEn" is null and c."enviarDesde" <= now());
@@ -3149,8 +3174,8 @@ CREATE FUNCTION public.anfitrion_listar_avisos_enviados(p_token uuid) RETURNS SE
     AS $$
   select a.* from avisos_enviados a
   where p_token = (select "token" from anfitrion_secreto limit 1)
-    and (a.tipo in ('invitacion', 'album', 'opinion')
-         or a.id in (select o.id from avisos_enviados o where o.tipo not in ('invitacion', 'album', 'opinion') order by o."creadoEn" desc limit 200))
+    and (a.tipo in ('invitacion', 'album', 'opinion', 'aniversario')
+         or a.id in (select o.id from avisos_enviados o where o.tipo not in ('invitacion', 'album', 'opinion', 'aniversario') order by o."creadoEn" desc limit 200))
   order by a."creadoEn" desc;
 $$;
 
@@ -4879,6 +4904,62 @@ CREATE FUNCTION public.album_pase_vale(p_nombre text) RETURNS boolean
     );
 $$;
 
+-- Sus fotos de aniversario en el tablón (v131.2, él: «solo a los que tengan
+-- el rol O o A, y que les devuelva la foto original y la de aniversario,
+-- asociadas a esa familia»). Como el álbum: SOLO con su enlace personal y
+-- con el álbum abierto; además, esposo o esposa de una familia con foto de
+-- aniversario. Da un pase de 2 horas (el mismo del álbum) y las dos rutas;
+-- la de boda, null si la familia no la dio. Si no, null: no sale nada.
+CREATE FUNCTION public.tablon_fotos_aniversario(p_token uuid, p_clave text, p_respuesta text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+declare
+  v_yo invitados;
+  v_fotos fotos_familiares;
+  v_pase uuid;
+begin
+  v_yo := (select t from tablon_invitado(p_token, p_respuesta) t limit 1);
+  if v_yo.id is null or coalesce(p_clave, '') = '' or v_yo."claveTablon" is distinct from p_clave
+     or coalesce(v_yo."rolFamiliar", '') not in ('esposo', 'esposa') then
+    return null;
+  end if;
+  if not coalesce((select "albumAbierto" from evento limit 1), false) then
+    return null;
+  end if;
+  v_fotos := (select f from fotos_familiares f
+               where f."grupoFamiliar" = coalesce(nullif(v_yo."grupoFamiliar", ''), v_yo."apellido") limit 1);
+  if coalesce(v_fotos."urlAniversario", '') = '' then
+    return null;
+  end if;
+  delete from album_pases p where p.caduca < now();
+  insert into album_pases ("invitadoId") values (v_yo.id) returning id into v_pase;
+  return jsonb_build_object('pase', v_pase, 'boda', nullif(coalesce(v_fotos."url", ''), ''), 'aniversario', v_fotos."urlAniversario");
+end;
+$$;
+
+-- Para la política del cajón de las fotos de matrimonio (v131.2): el pase
+-- de la cabecera «x-album» vale (sin caducar, con el álbum abierto), es de
+-- un esposo o una esposa, y el archivo es la foto de boda o la de
+-- aniversario (o su miniatura) de SU familia. Ninguna otra.
+CREATE FUNCTION public.aniversario_pase_vale(p_nombre text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $$
+  select coalesce((select "albumAbierto" from evento limit 1), false)
+    and exists (
+      select 1
+      from album_pases p
+      join invitados i on i.id = p."invitadoId"
+      join fotos_familiares f on f."grupoFamiliar" = coalesce(nullif(i."grupoFamiliar", ''), i."apellido")
+      where p.id::text = (coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json ->> 'x-album')
+        and p.caduca > now()
+        and i."rolFamiliar" in ('esposo', 'esposa')
+        and coalesce(f."urlAniversario", '') <> ''
+        and p_nombre in (f."url", f."urlAniversario", 'miniaturas/' || f."urlAniversario")
+    );
+$$;
+
 -- Su opinión, para el tablón (v104): si están abiertas, si esta persona ya
 -- opinó (desde cualquier móvil) y la suya, solo si este móvil tiene su clave.
 CREATE FUNCTION public.tablon_mi_opinion(p_token uuid, p_respuesta text, p_clave text) RETURNS jsonb
@@ -6146,13 +6227,21 @@ insert into tablon_secreto (id) values (true) on conflict (id) do nothing;
 insert into config_secretos (id) values (true) on conflict (id) do nothing;
 
 -- Las fotos de matrimonio: las ve cualquiera que haya entrado (anfitrión o
--- colaborador), nadie desde fuera. Carpetas: "boda" (original, la sube el
+-- colaborador); desde fuera, solo cada matrimonio las suyas, con su pase
+-- (fotos_matrimonios_pase, v131.2). Carpetas: "boda" (original, la sube el
 -- colaborador), "boda-final" (con plantilla) y "aniversario"; en estas dos
 -- últimas solo escribe el anfitrión, porque la condición de carpeta pide
 -- exactamente 'boda'.
 create policy fotos_matrimonios_ver on storage.objects
   for select to authenticated
   using (bucket_id = 'fotos-matrimonios');
+
+-- Y desde el tablón, cada matrimonio las suyas (v131.2): su foto de boda y
+-- la de aniversario, con el pase de la cabecera «x-album»
+-- (aniversario_pase_vale). Nada más del cajón.
+create policy fotos_matrimonios_pase on storage.objects
+  for select to anon
+  using (bucket_id = 'fotos-matrimonios' and public.aniversario_pase_vale(name));
 
 create policy fotos_matrimonios_sube on storage.objects
   for insert to authenticated

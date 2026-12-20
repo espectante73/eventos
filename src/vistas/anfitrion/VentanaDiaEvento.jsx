@@ -86,6 +86,7 @@ import {
 } from "../../lib/emailsEnTandas";
 import { TIPO_EMAIL_OPINION, CAMPO_PLANTILLA_OPINION, asuntoOpinion, htmlOpinion } from "../../lib/emailOpinion";
 import { enlaceDeMuestra } from "../../lib/emailsEnTandas";
+import { TIPO_EMAIL_ANIVERSARIO, CAMPO_PLANTILLA_ANIVERSARIO, asuntoAniversario, htmlAniversario, conFotoDeAniversario } from "../../lib/emailAniversario";
 import { VentanaOpiniones } from "./VentanaOpiniones";
 import { FotosTuyas } from "./FotosTuyas";
 import { VentanaRevisarAlbum } from "./VentanaRevisarAlbum";
@@ -171,7 +172,8 @@ function FilaAbrirCerrar({ fila, abierta, Icono, IconoCerrada, rotulo, estados =
 // tanda vienen de la lista de espera de la base: null = sin el SQL.
 // `cfg`: { tipo, titulo, marca (data-*), campo (de la plantilla), sqlCampo
 // (versión que lo trae), abierto, cerrado(nCola) (el texto si no está
-// abierto), listo (algo que enseñar), asunto, html }.
+// abierto), listo (algo que enseñar), asunto, html; y, si no va a todos,
+// quienes(invitados) (los que pueden recibirlo) y aQuien (cómo se dice) }.
 function FilaEmailEnTandas({ fila, data, cfg, modoPruebas, preguntar, activo = true }) {
   const { evento, invitados, enviarEmailTanda, recargarAvisosEnviados, programarEmails, verColaEmails, verEmailTanda } = data;
   const [recien, setRecien] = useState(() => new Set());
@@ -190,7 +192,8 @@ function FilaEmailEnTandas({ fila, data, cfg, modoPruebas, preguntar, activo = t
     };
   }, [activo, sinSqlCampo, verColaEmails, cfg.tipo]);
   const sinSqlCola = cola === null;
-  const destinatarios = destinatariosConEnlace(invitados || [], data.colaboradores || [], evento, data.tokenTablon);
+  const deQuienes = cfg.quienes ? cfg.quienes(invitados || []) : invitados || [];
+  const destinatarios = destinatariosConEnlace(deQuienes, data.colaboradores || [], evento, data.tokenTablon);
   const pendientes = pendientesDe(cfg.tipo, destinatarios, data.avisosEnviados, recien);
   const libres = sinProgramar(pendientes, cola);
   const cupo = cupoDeHoy(data.avisosEnviados);
@@ -247,7 +250,7 @@ function FilaEmailEnTandas({ fila, data, cfg, modoPruebas, preguntar, activo = t
               ? "Modo Pruebas: sale uno solo, a ti."
               : !cupo
                 ? "Hoy no caben más (100 al día): «Enviar» los deja para mañana."
-                : `Uno a cada persona con email; ${MAX_POR_DIA} al día, sin partir familias.${programadosTexto ? ` ${programadosTexto}` : ""}`;
+                : `${cfg.aQuien || "Uno a cada persona con email"}; ${MAX_POR_DIA} al día, sin partir familias.${programadosTexto ? ` ${programadosTexto}` : ""}`;
   return (
     <>
       <CeldaTexto
@@ -753,6 +756,30 @@ export function VentanaDiaEvento({ data, onCerrar, marcador = {}, abrirTiempoRea
                   listo: elegidas > 0,
                   asunto: asuntoAlbum(evento),
                   html: htmlAlbum(evento),
+                }}
+              />
+            )}
+            {/* El de aniversario (v131.2, él): a cada esposo y esposa con su
+                foto de aniversario; salen con el álbum, como el suyo. */}
+            {!sinSqlAlbum && (
+              <FilaEmailEnTandas
+                fila={filaVer + 3}
+                data={data}
+                modoPruebas={modoPruebas}
+                preguntar={preguntar}
+                activo={Boolean(fotos?.length)}
+                cfg={{
+                  tipo: TIPO_EMAIL_ANIVERSARIO,
+                  titulo: "Email de aniversario",
+                  marca: "data-email-aniversario",
+                  campo: CAMPO_PLANTILLA_ANIVERSARIO,
+                  sqlCampo: "131.2",
+                  abierto: albumAbierto,
+                  cerrado: (enCola) => (enCola ? `Programados ${enCola}: salen cuando abras el álbum.` : "Se envía con el álbum abierto."),
+                  quienes: (lista) => conFotoDeAniversario(lista, data.fotosAniversario),
+                  aQuien: "A cada esposo y esposa con su foto de aniversario",
+                  asunto: asuntoAniversario(evento),
+                  html: htmlAniversario(evento),
                 }}
               />
             )}

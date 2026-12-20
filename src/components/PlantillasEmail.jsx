@@ -29,6 +29,7 @@ import { RECORDATORIO_TABLON, CAMPO_RECORDATORIO_TABLON, HUECOS_RECORDATORIO_TAB
 import { LineaAviso } from "./LineaAviso";
 import { CAMPO_PLANTILLA_ALBUM, PLANTILLA_ALBUM } from "../lib/albumFiesta";
 import { CAMPO_PLANTILLA_OPINION, PLANTILLA_OPINION } from "../lib/emailOpinion";
+import { CAMPO_PLANTILLA_ANIVERSARIO, PLANTILLA_ANIVERSARIO } from "../lib/emailAniversario";
 
 // Las cuatro, con un título corto para la fila plegada (el largo de
 // antes no cabía) y el de siempre como explicación dentro.
@@ -201,6 +202,28 @@ export function PlantillasEmail({ data }) {
           </>
         ) : (
           <LineaAviso className="text-xs">Falta subir el SQL de la versión 124.</LineaAviso>
+        )}
+      </SeccionPlegable>
+      {/* El de aniversario (v131.2), igual: vacío, vale el de
+          lib/emailAniversario.js. */}
+      <SeccionPlegable icono={Mail} titulo="Fotos de aniversario" resumen={resumenDe(evento[CAMPO_PLANTILLA_ANIVERSARIO] || PLANTILLA_ANIVERSARIO)}>
+        {CAMPO_PLANTILLA_ANIVERSARIO in evento ? (
+          <>
+            <TextoEditableEvento
+              label="Email con el que cada matrimonio recibe sus fotos"
+              valor={evento[CAMPO_PLANTILLA_ANIVERSARIO] || PLANTILLA_ANIVERSARIO}
+              campo={CAMPO_PLANTILLA_ANIVERSARIO}
+              filas={8}
+              obtenerHistorialTexto={obtenerHistorialTexto}
+              onCambio={(v) => persistEvento({ ...evento, [CAMPO_PLANTILLA_ANIVERSARIO]: v })}
+            />
+            <p className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
+              Sale en Día del evento → «Email de aniversario», a cada esposo y esposa con su foto de aniversario. El asunto («Sus fotos de aniversario — …») y el botón
+              «Ver las fotos», con el enlace de cada uno, los pone la app.
+            </p>
+          </>
+        ) : (
+          <LineaAviso className="text-xs">Falta subir el SQL de la versión 131.2.</LineaAviso>
         )}
       </SeccionPlegable>
     </div>

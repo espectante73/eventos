@@ -39,8 +39,10 @@ import { preguntasDe, claveOpinionMovil, leerMiOpinion, guardarOpinion } from ".
 import { TarjetaOpinion, VentanaOpinion, ResultadoEncuesta } from "./OpinionTablon";
 import { useCambiosTablon } from "../lib/canalTablon";
 import { leerAlbum, RENOVAR_ALBUM_MS } from "../lib/albumFiesta";
-import { queAbrir, sinQueAbrir, ABRIR_FOTOS } from "../lib/emailOpinion";
+import { queAbrir, sinQueAbrir, ABRIR_FOTOS, ABRIR_ANIVERSARIO } from "../lib/emailOpinion";
 import { TarjetaAlbum, VentanaAlbum } from "./AlbumTablon";
+import { leerFotosAniversario } from "../lib/emailAniversario";
+import { TarjetaAniversario } from "./AniversarioTablon";
 
 const BUCKET_MUSICA = "musica-ambiental";
 
@@ -115,6 +117,11 @@ export function VistaTablon({ token }) {
   // abierto (lib/albumFiesta.js). null: no sale.
   const [album, setAlbum] = useState(null);
   const [verAlbum, setVerAlbum] = useState(false);
+  // Sus fotos de aniversario (v131.2): solo esposo o esposa, con su enlace
+  // personal y el álbum abierto (lib/emailAniversario.js). null: no sale.
+  const [aniversario, setAniversario] = useState(null);
+  // El botón del email de aniversario lleva a su tarjeta en cuanto llega.
+  const [irAAniversario, setIrAAniversario] = useState(false);
   // El QR de su mesa (v93, él): el de la dirección si viene de escanearlo,
   // o el que ya leyó este móvil. Confirma el móvil para subir fotos solo.
   const [qrMesa] = useState(() => qrMesaDeEsteMovil(getQrMesaFromUrl()));
@@ -295,6 +302,7 @@ export function VistaTablon({ token }) {
     }
     const llevarA = (marca) => window.requestAnimationFrame(() => document.querySelector(`[${marca}]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
     if (pedido.abrir === ABRIR_FOTOS) llevarA("data-tarjeta-fotos");
+    else if (pedido.abrir === ABRIR_ANIVERSARIO) setIrAAniversario(true);
     else if (!fotosFiesta?.abierta || !opinion?.abierta) return;
     else if (opinion.yaOpino && !opinion.mia) llevarA("data-tarjeta-opinion");
     else {
@@ -303,17 +311,27 @@ export function VistaTablon({ token }) {
     }
   }, [estado, opinion, fotosFiesta]);
 
+  useEffect(() => {
+    if (!irAAniversario || !aniversario) return;
+    setIrAAniversario(false);
+    window.requestAnimationFrame(() => document.querySelector("[data-tarjeta-aniversario]")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [irAAniversario, aniversario]);
+
+  // Con el álbum, también sus fotos de aniversario (v131.2), con el mismo
+  // pase y la misma renovación.
   const albumAbierto = estado === "listo" && evento?.albumAbierto === true;
   useEffect(() => {
     if (!albumAbierto) {
       setAlbum(null);
+      setAniversario(null);
       return undefined;
     }
     let vigente = true;
-    const pedir = () =>
-      leerAlbum(supabase, { token, clave: claveDelEnlacePersonal(getClaveTablonFromUrl(), respuestaVerificadaRef.current), respuesta: respuestaVerificadaRef.current }).then(
-        (leido) => vigente && setAlbum(leido)
-      );
+    const pedir = () => {
+      const acceso = { token, clave: claveDelEnlacePersonal(getClaveTablonFromUrl(), respuestaVerificadaRef.current), respuesta: respuestaVerificadaRef.current };
+      leerAlbum(supabase, acceso).then((leido) => vigente && setAlbum(leido));
+      leerFotosAniversario(supabase, acceso).then((leidas) => vigente && setAniversario(leidas));
+    };
     pedir();
     const renovar = setInterval(pedir, RENOVAR_ALBUM_MS);
     return () => {
@@ -880,6 +898,7 @@ export function VistaTablon({ token }) {
           </div>
         )}
 
+        {aniversario && <TarjetaAniversario fotos={aniversario} evento={evento} />}
         {album && <TarjetaAlbum album={album} onAbrir={() => setVerAlbum(true)} />}
         {verAlbum && album && <VentanaAlbum album={album} evento={evento} onCerrar={() => setVerAlbum(false)} />}
         {diaFotos && (

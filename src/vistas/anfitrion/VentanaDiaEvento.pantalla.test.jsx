@@ -598,3 +598,61 @@ it("la vista previa sin el SQL de la 124.1: su texto, y dice que faltan los boto
   expect(document.body.textContent).toContain("Falta subir el SQL de la versión 124.1 para ver también los botones.");
   vista.desmontar();
 });
+
+// v131.2 (él): el email de aniversario, solo a esposos y esposas cuya
+// familia tiene foto de aniversario; si la pareja comparte email, uno.
+const enviarAniversario = () => document.body.querySelector('[data-enviar="aniversario"]');
+const dataAniversario = (evento, extra = {}) =>
+  dataEmail(
+    { plantillaAniversario: null, ...evento },
+    {
+      invitados: [
+        { ...conEmail("o"), grupoFamiliar: "Perez01", rolFamiliar: "esposo", email: "casa@x.es" },
+        { ...conEmail("a"), grupoFamiliar: "Perez01", rolFamiliar: "esposa", email: "casa@x.es" },
+        { ...conEmail("h"), grupoFamiliar: "Perez01", rolFamiliar: "hijo" },
+        { ...conEmail("s"), grupoFamiliar: "Diaz01", rolFamiliar: "esposa" },
+        { ...conEmail("x"), grupoFamiliar: "Ruiz01", rolFamiliar: "esposo" },
+      ],
+      fotosAniversario: { Perez01: "aniversario/perez01.jpg", Diaz01: "aniversario/diaz01.jpg", Ruiz01: "" },
+      avisosEnviados: [{ tipo: "album", destinatario: "casa@x.es", exito: true, creadoEn: "2020-01-01T00:00:00Z" }],
+      ...extra,
+    }
+  );
+
+it("el email de aniversario: sin su SQL lo dice; con el álbum cerrado, no se envía", async () => {
+  const sinSql = dataAniversario({});
+  delete sinSql.evento.plantillaAniversario;
+  const sin = montar(<VentanaDiaEvento data={sinSql} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(document.body.querySelector("[data-email-aniversario]").textContent).toBe("Email de aniversario");
+  expect(document.body.textContent).toContain("Falta subir el SQL de la versión 131.2.");
+  expect(enviarAniversario().disabled).toBe(true);
+  sin.desmontar();
+  const cerrado = montar(<VentanaDiaEvento data={dataAniversario({ albumAbierto: false })} onCerrar={() => {}} />);
+  await act(async () => {});
+  expect(enviarAniversario().disabled).toBe(true);
+  cerrado.desmontar();
+});
+
+it("el email de aniversario: solo a esposos y esposas con su foto, uno por email, con su tipo", async () => {
+  const enviados = [];
+  const data = dataAniversario({}, { enviarEmailTanda: async (tipo, d) => (enviados.push({ tipo, ...d }), true), recargarAvisosEnviados: () => {} });
+  const vista = montar(<VentanaDiaEvento data={data} onCerrar={() => {}} />);
+  await act(async () => {});
+  // El del álbum a casa@ no cuenta: 0 de 2 (la casa de los Perez y la de los Diaz).
+  expect(document.body.querySelector("[data-email-aniversario]").textContent).toBe("Email de aniversario · 0 de 2");
+  expect(document.body.textContent).toContain("A cada esposo y esposa con su foto de aniversario; 60 al día, sin partir familias.");
+  vista.pulsar(enviarAniversario());
+  expect(document.body.textContent).toContain("Enviar el email de aniversario");
+  await act(async () => boton("Aceptar y enviar").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  // Entre uno y otro, su pausa (PAUSA_ENTRE_EMAILS).
+  await act(async () => new Promise((r) => setTimeout(r, 400)));
+  expect(enviados.map((d) => [d.tipo, d.email])).toEqual([
+    ["aniversario", "casa@x.es"],
+    ["aniversario", "s@x.es"],
+  ]);
+  expect(enviados[0].enlace).toBe("https://nexuspoint.rsvp?tablon=T&yo=ko");
+  expect(enviados[0].asunto).toMatch(/^Sus fotos de aniversario — /);
+  expect(enviados[0].html).toContain("Ya pueden descargar su foto de boda original");
+  vista.desmontar();
+});

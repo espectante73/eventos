@@ -26,6 +26,7 @@ const TIPOS = [
   { clave: "invitacion", etiqueta: "Invitación" },
   { clave: "album", etiqueta: "Álbum" },
   { clave: "opinion", etiqueta: "Opinión" },
+  { clave: "aniversario", etiqueta: "Aniversario" },
 ];
 const ETIQUETA_TIPO_AVISO = Object.fromEntries(TIPOS.map((t) => [t.clave, t.etiqueta]));
 const COLUMNAS = "110px 28px 80px 1fr 1fr";
