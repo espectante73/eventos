@@ -23,7 +23,9 @@
 // sobre: la impresora lo imprime directamente en él.
 //
 // Un solo dibujo para el PDF y la vista previa (PdfEnLienzo).
-import { C } from "../theme";
+// Lo impreso, siempre con la paleta de siempre (theme.js, CLASICA), aunque
+// la pantalla se vea con otros colores.
+import { CLASICA as C } from "../theme";
 import { matrimoniosConLosQueVienenSolos, nombresMatrimonio } from "./matrimonios";
 import { PdfEnLienzo, PUNTOS_POR_MM as MM, crearCanvas, cargarImagen } from "./pdfEnLienzo";
 import { SERIF, CALIGRAFICA, ALTO_CALIGRAFICA, ESPACIADO_APELLIDO, registrarLetras } from "./tarjetasAcomodacion";

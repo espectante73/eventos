@@ -4,7 +4,11 @@
 // src/components/ puedan importarlo sin depender el uno del otro. Movido
 // fuera de App.jsx en el reparto del 2026-08-08 (ver CLAUDE.md).
 
-export const C = {
+// La paleta de siempre: papel, verde y dorado. Lo impreso (invitación,
+// tarjetas, sobres, listas en PDF, acuses) la usa SIEMPRE, aunque la
+// pantalla se vea con otros colores: un papel no cambia según el
+// dispositivo que lo genere. La pantalla pinta con C, aquí debajo.
+export const CLASICA = Object.freeze({
   paper: "#EFE9DE",
   paperDark: "#E4DCC9",
   ink: "#1F3A2E",
@@ -79,14 +83,61 @@ export const C = {
   calibracion: "#C2006B",
   calibracionLinea: "#DC0078",
   calibracionFondo: "#FDECF3",
-};
+
+  // ---- Los que vivían escritos a mano en index.css (v132). ----
+  // El verde más hondo del degradado de los botones y paneles oscuros
+  // (.boton-verde-solido, .boton-flotante-imagen, .panel-flotante-cristal).
+  verdeNoche: "#12201A",
+  // El latido de una ficha incompleta: su punto más rojo, y el tono quieto
+  // para quien pide menos movimiento.
+  incompletaPico: "#F2B9C1",
+  incompletaQuieta: "#F4C6CD",
+  // El rojo más puro del borde de la onda del sello rojo: se lee donde el
+  // de peligro se disolvería.
+  peligroVivo: "#D60822",
+});
+
+// Los colores con los que se pinta la pantalla. Hoy, la paleta de siempre;
+// es el único sitio por donde podrá entrar otra (Mi cuenta → Apariencia).
+export const C = { ...CLASICA };
 
 // Un color de la paleta, transparente: conAlfa(C.ink, 0.07) es el verde de
 // la app al 7 %. Así un tono translúcido sigue saliendo de la paleta.
 export function conAlfa(hex, alfa) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alfa})`;
+  return `rgba(${canales(hex)}, ${alfa})`;
 }
+
+// «#1F3A2E» → «31, 58, 46».
+function canales(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return `${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}`;
+}
+
+// index.css no puede leer este archivo: cada color de C le llega como
+// variable de la página, con su nombre en minúsculas y guiones (C.goldClaro
+// → var(--c-gold-claro)), y con «-rgb» los tres números, para los
+// translúcidos: rgba(var(--c-ink-rgb), 0.14).
+export function variablesCss(c = C) {
+  const v = {};
+  for (const [clave, hex] of Object.entries(c)) {
+    const nombre = `--c-${clave.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}`;
+    v[nombre] = hex;
+    v[`${nombre}-rgb`] = canales(hex);
+  }
+  return v;
+}
+
+// `documento`: el de la pestaña o el de una ventana aparte (usePopupWindow),
+// que copia la hoja de estilos pero no estas variables.
+export function ponerColoresEnLaPagina(documento = globalThis.document, c = C) {
+  if (!documento) return;
+  const raiz = documento.documentElement.style;
+  for (const [nombre, valor] of Object.entries(variablesCss(c))) raiz.setProperty(nombre, valor);
+}
+
+// Al cargarse este archivo, antes de pintar nada: lo importa todo lo que
+// pinta, así que la hoja de estilos nunca se queda sin sus colores.
+ponerColoresEnLaPagina();
 
 // El dedo: lo mínimo para acertarle con él (44, como piden Apple y Google).
 export const DEDO = 44;
@@ -116,7 +167,7 @@ export const FONDO_VERDE = `linear-gradient(180deg, ${C.ink} 0%, ${C.verdeHondo}
 // medio, un poco menos (18 %) y, en la fila alterna, un poco más (50 %).
 // En blanco y negro salen como grises muy claros.
 export const IMPRESION = {
-  fila: C.champanPastel,
+  fila: CLASICA.champanPastel,
   columna: "#FBF7F0",
   columnaEnFila: "#F4EAD7",
 };

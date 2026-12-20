@@ -4,7 +4,9 @@
 // reparto del 2026-08-08 (ver CLAUDE.md).
 import { formatearFecha, formatearDiaSemana } from "./formato";
 import { lineaFamilia } from "./familiasInvitacion";
-import { C, conAlfa } from "../theme";
+// Lo impreso, siempre con la paleta de siempre (theme.js, CLASICA), aunque
+// la pantalla se vea con otros colores.
+import { CLASICA as C, conAlfa } from "../theme";
 
 function partirLineas(ctx, texto, maxWidth) {
   const palabras = texto.split(" ");

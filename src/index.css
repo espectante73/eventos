@@ -105,12 +105,12 @@ button:disabled > .interruptor-haptico {
 @keyframes latido-incompleta {
   0%,
   100% {
-    background-color: #f9dadf; /* = theme.js C.incompletaFondo */
-    box-shadow: 0 0 0 0 rgba(176, 0, 32, 0);
+    background-color: var(--c-incompleta-fondo);
+    box-shadow: 0 0 0 0 rgba(var(--c-peligro-rgb), 0);
   }
   50% {
-    background-color: #f2b9c1;
-    box-shadow: 0 0 0 5px rgba(176, 0, 32, 0.28);
+    background-color: var(--c-incompleta-pico);
+    box-shadow: 0 0 0 5px rgba(var(--c-peligro-rgb), 0.28);
   }
 }
 .ficha-incompleta {
@@ -129,9 +129,9 @@ button:disabled > .interruptor-haptico {
     transform: scale(1);
     box-shadow:
       0 1px 2px rgba(31, 25, 15, 0.18),
-      0 0 0 0 rgba(176, 0, 32, 0),
-      0 0 0 0 rgba(176, 0, 32, 0),
-      0 0 0 0 rgba(214, 8, 34, 0);
+      0 0 0 0 rgba(var(--c-peligro-rgb), 0),
+      0 0 0 0 rgba(var(--c-peligro-rgb), 0),
+      0 0 0 0 rgba(var(--c-peligro-vivo-rgb), 0);
   }
   50% {
     /* TRES aros, pedidos de uno en uno por el usuario el 2026-09-20
@@ -139,16 +139,16 @@ button:disabled > .interruptor-haptico {
          1) pegado al sello, fuerte -- 8 px;
          2) por fuera, más ancho y más suave -- 17 px;
          3) el de más afuera, en un rojo más puro que el burdeos de la
-            app (#D60822 frente a #B00020), para que el borde de la onda
+            app (C.peligroVivo frente a C.peligro), para que el borde de la onda
             se lea y no se disuelva -- 27 px.
        El sello crece un 12% con transform, no con width: así no empuja
        al texto del botón ni al resto de la barra. */
     transform: scale(1.12);
     box-shadow:
       0 1px 2px rgba(31, 25, 15, 0.18),
-      0 0 0 8px rgba(176, 0, 32, 0.45),
-      0 0 0 17px rgba(176, 0, 32, 0.18),
-      0 0 0 27px rgba(214, 8, 34, 0.3);
+      0 0 0 8px rgba(var(--c-peligro-rgb), 0.45),
+      0 0 0 17px rgba(var(--c-peligro-rgb), 0.18),
+      0 0 0 27px rgba(var(--c-peligro-vivo-rgb), 0.3);
   }
 }
 .sello-latiendo {
@@ -159,9 +159,9 @@ button:disabled > .interruptor-haptico {
     animation: none;
     box-shadow:
       0 1px 2px rgba(31, 25, 15, 0.18),
-      0 0 0 4px rgba(176, 0, 32, 0.45),
-      0 0 0 8px rgba(176, 0, 32, 0.18),
-      0 0 0 13px rgba(214, 8, 34, 0.3);
+      0 0 0 4px rgba(var(--c-peligro-rgb), 0.45),
+      0 0 0 8px rgba(var(--c-peligro-rgb), 0.18),
+      0 0 0 13px rgba(var(--c-peligro-vivo-rgb), 0.3);
   }
 }
 /* El sello de los días que faltan, en el panel del colaborador
@@ -178,15 +178,15 @@ button:disabled > .interruptor-haptico {
     transform: scale(1);
     box-shadow:
       0 8px 30px rgba(0, 0, 0, 0.35),
-      0 0 0 0 rgba(217, 183, 120, 0),
-      0 0 0 0 rgba(31, 58, 46, 0);
+      0 0 0 0 rgba(var(--c-gold-claro-rgb), 0),
+      0 0 0 0 rgba(var(--c-ink-rgb), 0);
   }
   50% {
     transform: scale(1.06);
     box-shadow:
       0 8px 30px rgba(0, 0, 0, 0.35),
-      0 0 0 6px rgba(217, 183, 120, 0.45),
-      0 0 0 14px rgba(31, 58, 46, 0.14);
+      0 0 0 6px rgba(var(--c-gold-claro-rgb), 0.45),
+      0 0 0 14px rgba(var(--c-ink-rgb), 0.14);
   }
 }
 .sello-cuenta-atras {
@@ -203,15 +203,15 @@ button:disabled > .interruptor-haptico {
     transform: scale(1);
     box-shadow:
       0 8px 30px rgba(0, 0, 0, 0.35),
-      0 0 0 0 rgba(217, 183, 120, 0),
-      0 0 0 0 rgba(217, 183, 120, 0);
+      0 0 0 0 rgba(var(--c-gold-claro-rgb), 0),
+      0 0 0 0 rgba(var(--c-gold-claro-rgb), 0);
   }
   50% {
     transform: scale(1.14);
     box-shadow:
       0 8px 30px rgba(0, 0, 0, 0.35),
-      0 0 22px 10px rgba(217, 183, 120, 0.7),
-      0 0 0 20px rgba(217, 183, 120, 0.16);
+      0 0 22px 10px rgba(var(--c-gold-claro-rgb), 0.7),
+      0 0 0 20px rgba(var(--c-gold-claro-rgb), 0.16);
   }
 }
 .sello-es-hoy {
@@ -222,7 +222,7 @@ button:disabled > .interruptor-haptico {
     animation: none;
     box-shadow:
       0 8px 30px rgba(0, 0, 0, 0.35),
-      0 0 0 4px rgba(217, 183, 120, 0.45);
+      0 0 0 4px rgba(var(--c-gold-claro-rgb), 0.45);
   }
 }
 /* La tarjeta de las fotos de la fiesta, destacada el día del evento
@@ -236,12 +236,12 @@ button:disabled > .interruptor-haptico {
   100% {
     box-shadow:
       0 8px 30px rgba(0, 0, 0, 0.25),
-      0 0 0 0 rgba(217, 183, 120, 0);
+      0 0 0 0 rgba(var(--c-gold-claro-rgb), 0);
   }
   50% {
     box-shadow:
       0 8px 30px rgba(0, 0, 0, 0.25),
-      0 0 0 6px rgba(217, 183, 120, 0.5);
+      0 0 0 6px rgba(var(--c-gold-claro-rgb), 0.5);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -254,13 +254,13 @@ button:disabled > .interruptor-haptico {
     animation: none;
     box-shadow:
       0 8px 30px rgba(0, 0, 0, 0.35),
-      0 0 0 4px rgba(217, 183, 120, 0.45);
+      0 0 0 4px rgba(var(--c-gold-claro-rgb), 0.45);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .ficha-incompleta {
     animation: none;
-    background-color: #f4c6cd !important;
+    background-color: var(--c-incompleta-quieta) !important;
   }
 }
 
@@ -280,7 +280,7 @@ button:disabled > .interruptor-haptico {
 .formulario-dorado {
   /* El MISMO verde del nombre (theme.js C.ink), sin atenuar: sobre dorado
      cualquier opacidad apaga la letra. La lee Formulario.jsx. */
-  --etiqueta-campo: #1F3A2E; /* = theme.js C.ink */
+  --etiqueta-campo: var(--c-ink);
 }
 
 /* ---------- Foco de teclado (accesibilidad, 2026-09-17) ----------
@@ -295,7 +295,7 @@ button:disabled > .interruptor-haptico {
    Va en un sitio único para los 179 botones de la app, en vez de tocar uno
    a uno: mismo criterio que .boton-3d. */
 :where(button, a, [role="button"], summary, input, select, textarea):focus-visible {
-  outline: 2px solid #D9B778; /* = theme.js C.goldClaro */
+  outline: 2px solid var(--c-gold-claro);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -308,13 +308,13 @@ button:disabled > .interruptor-haptico {
    input, o lo apunta con htmlFor y va justo al lado. */
 input[type="file"].sr-only:focus-visible + label,
 label:has(> input[type="file"].sr-only:focus-visible) {
-  outline: 2px solid #1F3A2E; /* = theme.js C.ink */
+  outline: 2px solid var(--c-ink);
   outline-offset: 2px;
 }
 
 /* Sobre fondo claro el dorado se lee peor: ahí, verde tinta. */
 .ventana-cuerpo :where(button, a, [role="button"], input, select, textarea):focus-visible {
-  outline-color: #1F3A2E; /* = theme.js C.ink */
+  outline-color: var(--c-ink);
 }
 
 /* .boton-verde-solido: mismo lenguaje (degradado verde + letra dorada)
@@ -325,8 +325,8 @@ label:has(> input[type="file"].sr-only:focus-visible) {
    (ese difumina lo que hay detrás, aquí detrás solo hay una tarjeta
    plana, no aporta nada). */
 .boton-verde-solido {
-  background: linear-gradient(180deg, #24402F, #12201A);
-  color: #D9B778; /* = theme.js C.goldClaro */
+  background: linear-gradient(180deg, var(--c-verde-hondo), var(--c-verde-noche));
+  color: var(--c-gold-claro);
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
@@ -348,8 +348,8 @@ label:has(> input[type="file"].sr-only:focus-visible) {
 .boton-flotante-imagen {
   /* 0.82 -> 0.90 (a petición del usuario, 2026-08-18): sigue siendo
      translúcido -- le gusta el efecto -- pero algo más opaco que antes. */
-  background: linear-gradient(180deg, rgba(36, 64, 47, 0.9), rgba(18, 32, 24, 0.9));
-  color: #D9B778; /* = theme.js C.goldClaro -- CSS no puede importar JS, mantener igual a mano si cambia */
+  background: linear-gradient(180deg, rgba(var(--c-verde-hondo-rgb), 0.9), rgba(var(--c-verde-noche-rgb), 0.9));
+  color: var(--c-gold-claro);
   /* Contorno dorado (igual que la letra), en vez del blanco translúcido
      de antes -- a petición del usuario, 2026-08-29, tras verlo en el
      boceto del "Mapa de secciones". Afecta a TODOS los botones con esta
@@ -360,7 +360,7 @@ label:has(> input[type="file"].sr-only:focus-visible) {
      Opacidad rebajada (mismo día, mismo aviso): a todo dorado competía
      con el icono y la letra de dentro -- 0.55 deja verse el contorno sin
      robarle protagonismo al contenido. */
-  border: 1px solid rgba(217, 183, 120, 0.55);
+  border: 1px solid rgba(var(--c-gold-claro-rgb), 0.55);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.3),
     inset 0 -2px 3px rgba(0, 0, 0, 0.35),
@@ -409,7 +409,7 @@ label:has(> input[type="file"].sr-only:focus-visible) {
    cualquiera necesita leerse bien siempre, no solo sobre una foto
    concreta ya pensada para eso. */
 .panel-flotante-cristal {
-  background: linear-gradient(180deg, rgba(36, 64, 47, 0.94), rgba(18, 32, 24, 0.94));
+  background: linear-gradient(180deg, rgba(var(--c-verde-hondo-rgb), 0.94), rgba(var(--c-verde-noche-rgb), 0.94));
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),

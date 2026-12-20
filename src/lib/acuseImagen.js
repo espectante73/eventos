@@ -24,7 +24,9 @@
 // `repartirFilas` decide cuántas van en cada hoja; con una sola, el dibujo
 // es el de siempre.
 import { formatearFecha, euros } from "./formato";
-import { C, conAlfa } from "../theme";
+// Lo impreso, siempre con la paleta de siempre (theme.js, CLASICA), aunque
+// la pantalla se vea con otros colores.
+import { CLASICA as C, conAlfa } from "../theme";
 
 
 // Medidas reales de un A4 vertical, en puntos (1pt = 1/72").

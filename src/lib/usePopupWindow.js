@@ -37,6 +37,7 @@ import { createRoot } from "react-dom/client";
 import { AvisosGlobales } from "../components/AvisosGlobales.jsx";
 import { aplicarMano, alCambiarMano } from "./mano";
 import { activarRespuestaTactil } from "./respuestaTactil";
+import { ponerColoresEnLaPagina } from "../theme";
 
 // Las hojas de estilo de la pestaña (Tailwind + index.css en un <link>,
 // más los <style>), copiadas a la ventana YA LEÍDAS, en un <style> (v93.8,
@@ -128,7 +129,9 @@ export function usePopupWindow({ nombreVentana, ancho = 480, alto = 720 }) {
     ventana.document.head.appendChild(metaColor);
 
     // Los estilos de la app: la ventana arranca con un documento en blanco.
+    // Y sus colores, que la hoja lee de variables puestas en el <html>.
     copiarEstilos(document, ventana.document);
+    ponerColoresEnLaPagina(ventana.document);
     ventana.document.body.style.margin = "0";
     // La mano del móvil (lib/mano.js) va en el <html> de CADA documento:
     // esta ventana tiene el suyo propio, y sin el atributo la variante

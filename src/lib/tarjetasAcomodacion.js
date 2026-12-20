@@ -29,7 +29,9 @@
 // antes de descargar, no sea que no me guste cómo quede»): se dibuja con
 // las órdenes de jsPDF, y la vista previa le pasa un lienzo que entiende
 // esas mismas órdenes (PdfEnLienzo). Lo que se ve es lo que se descarga.
-import { C } from "../theme";
+// Lo impreso, siempre con la paleta de siempre (theme.js, CLASICA), aunque
+// la pantalla se vea con otros colores.
+import { CLASICA as C } from "../theme";
 import { claveFamiliaMesa, sinSitioPropio } from "./mesas";
 import { ROL_FAMILIAR } from "./rolFamiliar";
 import { PdfEnLienzo, PUNTOS_POR_MM, crearCanvas, cargarImagen } from "./pdfEnLienzo";

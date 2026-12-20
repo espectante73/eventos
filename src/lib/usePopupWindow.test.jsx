@@ -5,6 +5,7 @@ import { it, expect, vi, afterEach } from "vitest";
 import { act, Component, useEffect, useState } from "react";
 import { montar } from "../pruebas/dibujar";
 import { usePopupWindow, copiarEstilos } from "./usePopupWindow";
+import { C } from "../theme";
 
 // Una ventana de mentira: su propio documento, como la de verdad.
 function ventanaFalsa() {
@@ -31,6 +32,17 @@ it("si con ese nombre ya había una ventana con la lista vieja, se vacía antes 
   act(() => abrirRef());
   expect(vieja.document.body.textContent).not.toContain("lista muerta");
   expect(vieja.document.querySelectorAll(".raiz-ventana-emergente")).toHaveLength(1);
+  vista.desmontar();
+});
+
+// La hoja de estilos lee sus colores de variables puestas en el <html>
+// (theme.js, v132): copiar la hoja no basta, la ventana tiene su propio <html>.
+it("la ventana aparte recibe también los colores de la paleta", () => {
+  const ventana = ventanaFalsa();
+  vi.spyOn(window, "open").mockReturnValue(ventana);
+  const vista = montar(<Prueba />);
+  act(() => abrirRef());
+  expect(ventana.document.documentElement.style.getPropertyValue("--c-gold-claro")).toBe(C.goldClaro);
   vista.desmontar();
 });
 

@@ -6,7 +6,9 @@
 // `medida`: el papel, en puntos. `crearLienzo(ancho, alto)` da un <canvas>.
 // `imagenes`: las imágenes ya cargadas, por el mismo dato que se le pasa a
 // addImage (el PDF las lee del dato; el lienzo necesita la cargada).
-import { C } from "../theme";
+// Lo impreso, siempre con la paleta de siempre (theme.js, CLASICA), aunque
+// la pantalla se vea con otros colores.
+import { CLASICA as C } from "../theme";
 
 export const PUNTOS_POR_MM = 72 / 25.4;
 

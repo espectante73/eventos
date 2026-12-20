@@ -11,7 +11,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { T, R, S, OP, C, conAlfa } from "./theme";
+import { T, R, S, OP, C, CLASICA, conAlfa, variablesCss, ponerColoresEnLaPagina } from "./theme";
 
 // ⚠️ El mando de Música tiene lenguaje propio YA APROBADO (norma 4 del
 // CLAUDE.md): paleta oscura suya, teclas con su relieve. No entra.
@@ -141,12 +141,61 @@ describe("los colores no se escriben a mano", () => {
     expect(conAlfa(C.ink, 0.07)).toBe("rgba(31, 58, 46, 0.07)");
   });
 
-  // index.css no puede leer theme.js: lo que copia de la paleta lleva al
-  // lado «= theme.js C.nombre», y aquí se comprueba que sigue igual.
-  it("index.css: cada copia de la paleta sigue siendo igual", () => {
-    const css = readFileSync("src/index.css", "utf-8");
-    const copias = [...css.matchAll(/(#[0-9A-Fa-f]{6})\b[^\n]*= theme\.js C\.(\w+)/g)];
-    expect(copias.length).toBeGreaterThan(4);
-    for (const [, hex, nombre] of copias) expect(`${nombre}: ${hex.toUpperCase()}`).toBe(`${nombre}: ${C[nombre]}`);
+  // index.css no puede leer theme.js: sus colores le llegan como variables
+  // (var(--c-ink), y rgba(var(--c-ink-rgb), 0.14) para un translúcido),
+  // que theme.js pone en la página al cargarse (v132). Así, cambiar C
+  // cambia también lo que pinta la hoja. Quedan escritos a mano solo la luz
+  // y la sombra (negro, blanco y la sombra cálida de S), que sirven igual
+  // con cualquier color, y el rojo de lo encendido del mando de Multimedia
+  // (temasMusica.js, ENCENDIDO_ROJO), que tiene lenguaje propio.
+  const hoja = readFileSync("src/index.css", "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("index.css: ningún color de la paleta escrito a mano", () => {
+    const luzYSombra = /^rgba\((0, 0, 0|255, 255, 255|31, 25, 15|166, 59, 69), [\d.]+\)$/;
+    const sueltos = [...hoja.matchAll(/#[0-9A-Fa-f]{3,8}\b|rgba?\(\d[^)]*\)/g)].map((m) => m[0]).filter((c) => !luzYSombra.test(c));
+    expect(sueltos).toEqual([]);
+  });
+
+  it("index.css: cada variable de color que usa la pone theme.js", () => {
+    const usadas = [...new Set([...hoja.matchAll(/var\((--c-[a-z-]+)\)/g)].map((m) => m[1]))];
+    expect(usadas.length).toBeGreaterThan(8);
+    const puestas = variablesCss();
+    expect(usadas.filter((v) => !(v in puestas))).toEqual([]);
+  });
+
+  it("las variables salen de C: el color y sus tres números", () => {
+    const v = variablesCss();
+    expect(v["--c-gold-claro"]).toBe(C.goldClaro);
+    expect(v["--c-ink-rgb"]).toBe("31, 58, 46");
+  });
+
+  it("se ponen en el documento que se le da (también el de una ventana aparte)", () => {
+    const otro = document.implementation.createHTMLDocument("ventana aparte");
+    ponerColoresEnLaPagina(otro);
+    expect(otro.documentElement.style.getPropertyValue("--c-ink")).toBe(C.ink);
+    // Y la pestaña ya los tiene desde que se cargó theme.js.
+    expect(document.documentElement.style.getPropertyValue("--c-verde-noche")).toBe(C.verdeNoche);
+  });
+});
+
+// La pantalla pinta con C; lo impreso (invitación, tarjetas, sobres, listas
+// en PDF, acuses), con CLASICA, la paleta de siempre, que no cambia: un
+// papel no debe salir distinto según el dispositivo que lo genere (v132).
+describe("lo impreso, siempre con la paleta de siempre", () => {
+  it("C empieza siendo la paleta de siempre, y esa no se puede cambiar", () => {
+    expect(C).toEqual(CLASICA);
+    expect(C).not.toBe(CLASICA);
+    expect(Object.isFrozen(CLASICA)).toBe(true);
+  });
+
+  it("lo que dibuja un PDF o una imagen toma CLASICA, nunca C", () => {
+    const dibuja = /jspdf|jsPDF|getContext\(|toDataURL|toBlob\(/;
+    const dibujantes = readdirSync("src/lib")
+      .filter((n) => /\.js$/.test(n) && !/\.test\./.test(n))
+      .map((n) => [n, readFileSync(join("src/lib", n), "utf-8")])
+      .filter(([, t]) => dibuja.test(t) && /from "\.\.\/theme"/.test(t));
+    expect(dibujantes.length).toBeGreaterThan(5);
+    const conC = dibujantes.filter(([, t]) => /import \{ C\b/.test(t)).map(([n]) => n);
+    expect(conC).toEqual([]);
   });
 });

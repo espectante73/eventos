@@ -27,7 +27,9 @@
 // Antes de descargar, la vista previa (él, v99.3: «primero ver, después
 // descargar», como las tarjetas de acomodación y los sobres): del MISMO
 // dibujo, en un lienzo que entiende sus órdenes (PdfEnLienzo).
-import { C, CIRCULO_MESA } from "../theme";
+// Lo impreso, siempre con la paleta de siempre (theme.js, CLASICA), aunque
+// la pantalla se vea con otros colores.
+import { CLASICA as C, CIRCULO_MESA } from "../theme";
 import { descargarBlob } from "./descargas";
 import { EDAD_EMAIL } from "./invitados";
 import { PdfEnLienzo, crearCanvas } from "./pdfEnLienzo";

@@ -20,7 +20,9 @@
 // Nada partido entre dos hojas (él, v111.8: «ahora mesa 11 está en dos
 // hojas y el equipo en dos hojas»): una mesa (por mesas) o el EQUIPO entero
 // que no cabe en lo que queda de hoja, pasa entero a la siguiente.
-import { C, IMPRESION } from "../theme";
+// Lo impreso, siempre con la paleta de siempre (theme.js, CLASICA), aunque
+// la pantalla se vea con otros colores.
+import { CLASICA as C, IMPRESION } from "../theme";
 import { filasAcomodadores } from "./familiasInvitacion";
 import { ordenarPorMesas, cuentaDeMesa } from "./ordenSentar";
 import { iconosAcomodadores } from "./iconosPdf";
