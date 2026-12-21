@@ -43,6 +43,7 @@ import { DoorOpen, DoorClosed, Camera, CameraOff, Download, MessageSquareText, T
 import { C, OP, T, conAlfa, inputStyle } from "../../theme";
 import { VentanaFlotante, ModalFlotante } from "../../components/VentanaFlotante";
 import { Boton, EnlaceTexto } from "../../components/Boton";
+import { IconoRedondo } from "../../components/Widgets";
 import { usePreguntaSeguridad } from "../../components/PreguntaSeguridad";
 import { supabase } from "../../supabaseClient";
 import { crearZip } from "../../lib/zip";
@@ -118,13 +119,15 @@ function Separador({ fila }) {
 }
 
 // La celda del texto: icono y rótulo en una línea; debajo, en pequeño, para
-// qué es el botón.
+// qué es el botón. En la piel 2D, el icono en su círculo (IconoRedondo),
+// solo en la línea del rótulo: la ayuda sigue debajo a todo lo ancho; al
+// lado del círculo no cabría en una línea.
 // `resto`: lo que la fila necesite además (la del álbum, recibir fotos arrastradas).
 function CeldaTexto({ fila, Icono, titulo, children, className = "", style, ...resto }) {
   return (
     <div className={`${CELDA_TEXTO} ${className}`.trim()} style={{ gridRow: fila, ...style }} {...resto}>
       <span className="flex items-center gap-2 text-sm min-w-0" style={{ color: C.ink }}>
-        <Icono size={16} style={{ flexShrink: 0 }} />
+        <IconoRedondo icono={Icono} en3d={{ size: 16 }} />
         <span className="truncate">{titulo}</span>
       </span>
       <div className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>

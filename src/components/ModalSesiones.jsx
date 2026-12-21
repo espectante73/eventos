@@ -8,6 +8,7 @@ import { C, OP, DEDO } from "../theme";
 import { ModalFlotante } from "./VentanaFlotante";
 import { Boton } from "./Boton";
 import { LineaAviso } from "./LineaAviso";
+import { IconoRedondo } from "./Widgets";
 import { BotonQuitar, TAMANO_BOTON_QUITAR, usePreguntaSeguridad } from "./PreguntaSeguridad";
 import { fechaYHora } from "../lib/formato";
 import { leerSesiones, cerrarLasDemas, cerrarUna } from "../lib/sesionesAbiertas";
@@ -19,7 +20,7 @@ function Fila({ sesion, alCerrar, cerrando }) {
   const cuando = fechaYHora(sesion.ultimoUso);
   return (
     <li className="flex items-center gap-2 text-sm whitespace-nowrap" style={{ height: 40, borderBottom: `1px solid ${C.line}`, color: C.charcoal }}>
-      <Icono size={16} style={{ flexShrink: 0, opacity: OP.secundario }} aria-hidden />
+      <IconoRedondo icono={Icono} en3d={{ size: 16, style: { opacity: OP.secundario } }} />
       <span className="flex-1 min-w-0 truncate">{sesion.nombre}</span>
       <span className="text-xs tabular-nums" style={sesion.esta ? { color: C.ink, fontWeight: 600 } : { opacity: OP.secundario }}>
         {sesion.esta ? "Esta" : cuando}

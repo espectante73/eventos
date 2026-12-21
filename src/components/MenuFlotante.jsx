@@ -14,10 +14,10 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { C, R, OP, S, T, DORADO, VELO, DEDO, MARGEN_PANTALLA, PIEL, MENU_CLARO, CIRCULO_ICONO, conAlfa } from "../theme";
+import { C, R, OP, S, T, DORADO, VELO, DEDO, MARGEN_PANTALLA, PIEL, MENU_CLARO, conAlfa } from "../theme";
 import { esZurdo } from "../lib/mano";
 import { realmDe } from "../lib/realm";
-import { Seal } from "./Widgets";
+import { Seal, IconoRedondo } from "./Widgets";
 
 // Altura mínima aunque haya poco hueco (por debajo de esto, mejor dejar
 // que se salga un poco que quedarse ilegible). El margen con el borde,
@@ -133,21 +133,10 @@ function SelloFila({ count }) {
   );
 }
 
-// El icono de una fila. En la piel 2D, dentro de un círculo (el estilo E de
-// los bocetos, él: «los iconos redondos del menú»): claro sobre una fila
-// oscura, verde muy suave sobre una blanca. En la 3D, suelto, como siempre.
+// El icono de una fila: la pieza compartida (Widgets, IconoRedondo). En la
+// 3D, suelto y algo apagado, como siempre.
 function IconoFila({ Icono, clara = false }) {
-  if (PIEL !== "2d") return <Icono size={19} style={{ flexShrink: 0, opacity: OP.secundario }} />;
-  return (
-    <span
-      data-icono-fila
-      aria-hidden
-      className="flex items-center justify-center"
-      style={{ width: CIRCULO_ICONO.lado, height: CIRCULO_ICONO.lado, flexShrink: 0, borderRadius: R.redondo, background: clara ? C.suave : conAlfa(C.blanco, 0.14) }}
-    >
-      <Icono size={CIRCULO_ICONO.icono} />
-    </span>
-  );
+  return <IconoRedondo icono={Icono} sobreOscuro={!clara} en3d={{ size: 19, style: { opacity: OP.secundario } }} />;
 }
 
 // Con el círculo, la fila pierde aire arriba, abajo y a la izquierda: el

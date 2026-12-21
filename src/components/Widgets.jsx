@@ -5,8 +5,28 @@
 // del 2026-08-08 (ver CLAUDE.md).
 import { useState, useEffect } from "react";
 import { User, X } from "lucide-react";
-import { C, inputStyle, R, T, S, OP, conAlfa } from "../theme";
+import { C, inputStyle, R, T, S, OP, PIEL, CIRCULO_ICONO, conAlfa } from "../theme";
 import { useGuardarAlCerrar } from "../lib/useGuardarAlCerrar";
+
+// El icono delante de un título o de una fila (menú, apartados plegables,
+// Día del evento, Sesiones). En la piel 2D, dentro de su círculo (el estilo
+// E de los bocetos, él: «los iconos redondos»): verde muy suave sobre lo
+// claro; translúcido sobre lo oscuro (`sobreOscuro`). En la 3D, suelto, como
+// lo dibuja cada sitio (`en3d`: su tamaño y su estilo). Una sola pieza: los
+// círculos de toda la app salen iguales.
+export function IconoRedondo({ icono: Icono, sobreOscuro = false, en3d = {} }) {
+  if (PIEL !== "2d") return <Icono aria-hidden {...en3d} style={{ flexShrink: 0, ...en3d.style }} />;
+  return (
+    <span
+      data-icono-fila
+      aria-hidden
+      className="flex items-center justify-center"
+      style={{ width: CIRCULO_ICONO.lado, height: CIRCULO_ICONO.lado, flexShrink: 0, borderRadius: R.redondo, background: sobreOscuro ? conAlfa(C.blanco, 0.14) : C.suave }}
+    >
+      <Icono size={CIRCULO_ICONO.icono} />
+    </span>
+  );
+}
 
 // "Icono de usuario sólido" (relleno) para distinguir al Anfitrión de
 // cada colaborador (icono de contorno normal, el mismo User sin

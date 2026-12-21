@@ -8,7 +8,8 @@
 // información -- de un vistazo se ve el estado sin abrir nada.
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { C, OP, R, T, DEDO, conAlfa } from "../theme";
+import { C, OP, R, T, DEDO, PIEL, conAlfa } from "../theme";
+import { IconoRedondo } from "./Widgets";
 
 // La franja (él, v101.9: «este modelo guárdalo, lo usaremos más»): de otro
 // tono, con el rótulo dentro y, del lado del pulgar, lo que hace al tocarla
@@ -122,14 +123,17 @@ export function SeccionPlegable({
     );
   }
 
+  // En la 2D, el icono en su círculo, en la punta de la cabecera: pierde
+  // aire arriba, abajo y a la izquierda, y queda a la altura del dedo.
+  const conCirculo = PIEL === "2d" && Icono;
   return (
     <div className="rounded-lg overflow-hidden" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
       <button
         onClick={() => setAbierta((a) => !a)}
-        className="boton-3d w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left"
+        className={`boton-3d w-full flex items-center justify-between gap-2 text-left ${conCirculo ? "pl-2 pr-3 py-2" : "px-3 py-2.5"}`}
       >
         <span className="flex items-center gap-2 text-sm min-w-0" style={{ color: C.ink, fontWeight: 600 }}>
-          {Icono && <Icono size={15} style={{ color: C.gold, flexShrink: 0 }} />}
+          {Icono && <IconoRedondo icono={Icono} en3d={{ size: 15, style: { color: C.gold } }} />}
           <span className="truncate">{titulo}</span>
         </span>
         <span className="flex items-center gap-2 flex-shrink-0 min-w-0">
