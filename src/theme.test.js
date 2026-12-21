@@ -144,9 +144,10 @@ describe("los colores no se escriben a mano", () => {
   // Las de noche (v133): cada color, un papel. Una tarjeta pintada con el
   // blanco, o una cabecera con el verde de las letras, de noche sale blanca
   // o clara con la letra clara encima: no se lee. Para eso están C.tarjeta y
-  // C.relleno (cabecera de paletas.js).
+  // C.relleno (cabecera de paletas.js). También un blanco casi opaco: la
+  // etiqueta de la versión en la portada salía en blanco y sin letra (v133.2).
   it("las tarjetas, de C.tarjeta; las cabeceras y lo relleno, de C.relleno", () => {
-    const mal = /background: C\.(blanco|ink)\b/;
+    const mal = /background: C\.(blanco|ink)\b|background: conAlfa\(C\.blanco, 0\.[3-9]/;
     const fallos = codigo().flatMap((r) =>
       readFileSync(r, "utf-8")
         .split("\n")

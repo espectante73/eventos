@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "133.2",
+    cambios: [
+      "Con una paleta de noche, la etiqueta del número de versión, arriba en la foto de la portada, salía blanca y sin letra: ahora va del color de las tarjetas, con su letra. De día, igual que antes.",
+    ],
+  },
+  {
     version: "133.1",
     cambios: [
       "Con la piel 2D, el icono redondo del menú sale también en las cabeceras de los apartados plegables (Apariencia, Invitaciones, Contabilidad, Datos del evento, Plantillas de email…), en las filas de «Día del evento» y en las de «Sesiones». Es la misma pieza que el menú, así que los círculos son iguales en toda la app. Los textos de ayuda siguen en una sola línea. En la 3D no cambia nada.",

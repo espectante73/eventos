@@ -177,7 +177,7 @@ export function Portada({
         <span
           // Con la mano izquierda cambia de esquina con "Mi cuenta".
           className="absolute top-4 left-4 zurdo:left-auto zurdo:right-4 text-xs px-2 py-1 rounded"
-          style={{ background: conAlfa(C.blanco, 0.7), color: C.charcoal, fontFamily: "'IBM Plex Mono', monospace" }}
+          style={{ background: conAlfa(C.tarjeta, 0.7), color: C.charcoal, fontFamily: "'IBM Plex Mono', monospace" }}
         >
           v{VERSION_APP}
         </span>
