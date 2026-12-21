@@ -214,7 +214,9 @@ function deNoche(p, base) {
     paper: fondo,
     paperDark: mezcla(fondo, texto, 0.06),
     papelPlano: mezcla(fondo, texto, 0.04),
-    line: mezcla(fondo, texto, 0.2),
+    // Los contornos (él, v133.3: «muy tenues en el modo oscuro»): de noche,
+    // con el contraste que se pide a un contorno (3), contra las tarjetas.
+    line: hastaQueSeLea(mezcla(fondo, texto, 0.2), tarjeta, texto, 3),
     charcoal: texto,
     letraClara: texto,
     tarjeta,

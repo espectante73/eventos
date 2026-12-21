@@ -76,6 +76,9 @@ describe("las de noche", () => {
     expect(contraste(c.accionTexto, c.accion)).toBeGreaterThanOrEqual(4.5);
     // La letra sobre el metal de las fichas (de día, la de siempre).
     expect(contraste(c.sobreDorado, c.doradoMedio)).toBeGreaterThanOrEqual(4.5);
+    // Los contornos se ven (él: «muy tenues»): contra las tarjetas y el fondo.
+    expect(contraste(c.line, c.tarjeta)).toBeGreaterThanOrEqual(3);
+    expect(contraste(c.line, c.paper)).toBeGreaterThanOrEqual(3);
     // Los números del sello (rojo) con la letra del fondo.
     expect(contraste(c.paper, c.wax)).toBeGreaterThanOrEqual(4.5);
     expect(ajustes).toEqual({ fondo: false, principal: false });

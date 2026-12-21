@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "133.3",
+    cambios: [
+      "Con una paleta de noche, los contornos eran muy tenues (los apartados de Apariencia, las casillas, las ventanas, las tablas). Ahora tienen el contraste que se pide a un contorno, el doble que antes, en las cinco paletas de noche y en toda la app. De día, igual que antes.",
+    ],
+  },
+  {
     version: "133.2",
     cambios: [
       "Con una paleta de noche, la etiqueta del número de versión, arriba en la foto de la portada, salía blanca y sin letra: ahora va del color de las tarjetas, con su letra. De día, igual que antes.",
