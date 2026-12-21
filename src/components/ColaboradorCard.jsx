@@ -76,7 +76,7 @@ export function ColaboradorCard({ c, pendientes, invitados, colaboradores, onEli
 
   if (relevando) {
     return (
-      <div className="p-4 rounded space-y-2" style={{ background: C.blanco, border: `1px solid ${C.wax}` }}>
+      <div className="p-4 rounded space-y-2" style={{ background: C.tarjeta, border: `1px solid ${C.wax}` }}>
         <div className="text-xs" style={{ color: C.charcoal, opacity: OP.secundario }}>
           Elegir quién releva a <strong>{c.nombre}</strong>. Los datos ya recopilados de sus
           invitados no se pierden; solo cambia quién sigue a cargo.
@@ -104,7 +104,7 @@ export function ColaboradorCard({ c, pendientes, invitados, colaboradores, onEli
   return (
     <div
       className="p-4 rounded"
-      style={{ background: C.blanco, border: `1px solid ${C.line}` }}
+      style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}
     >
       <div className="flex items-center justify-between">
         <button

@@ -348,7 +348,7 @@ export function VentanaInvitaciones({
               <div className="rounded overflow-hidden" style={{ border: `1px solid ${C.line}` }}>
                 {familiasEnLista.map((familia, i) => {
                   const abierta = familiaAbierta === familia.clave;
-                  const fondo = i % 2 ? C.paperDark : C.blanco;
+                  const fondo = i % 2 ? C.paperDark : C.tarjeta;
                   const generando = descargando === familia.clave;
                   const entrega = entregaDe(familia);
                   return (
@@ -524,7 +524,7 @@ export function VentanaInvitaciones({
             {familiasNoListas.length > 0 ? (
               <div className="rounded overflow-hidden mt-2" style={{ border: `1px solid ${C.line}` }}>
                 {familiasNoListas.map((familia, i) => (
-                  <div key={familia.clave} className="flex items-center gap-2 px-2 text-sm" style={{ height: ALTO_FILA, background: i % 2 ? C.paperDark : C.blanco }}>
+                  <div key={familia.clave} className="flex items-center gap-2 px-2 text-sm" style={{ height: ALTO_FILA, background: i % 2 ? C.paperDark : C.tarjeta }}>
                     <span className="truncate flex-1 min-w-0" style={{ color: C.ink, fontWeight: 600 }}>
                       {familia.apellido}
                       <span className="whitespace-nowrap" style={{ color: C.charcoal, opacity: OP.secundario, fontSize: T.pequeno, fontWeight: 400 }}>

@@ -105,7 +105,7 @@ export function MesaPlano({ m, ocupados, canvasRef, onMover, ancho = ANCHO_MESA_
         {pastilla && (
           <g>
             <rect x={lado - anchoPastilla} y={0} width={anchoPastilla} height={12} rx={6} fill={C.goldClaro} stroke={C.ink} strokeWidth={1} />
-            <text x={lado - anchoPastilla / 2} y={9} textAnchor="middle" fontWeight={700} fontSize={T.micro} fill={C.ink}>
+            <text x={lado - anchoPastilla / 2} y={9} textAnchor="middle" fontWeight={700} fontSize={T.micro} fill={C.sobreDorado}>
               {pastilla}
             </text>
           </g>

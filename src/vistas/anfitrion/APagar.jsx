@@ -31,7 +31,7 @@ const fila = (fondo, extra = {}) => ({ display: "grid", gridTemplateColumns: COL
 
 // Una línea: el concepto a la izquierda y el importe a la derecha. `detalle`,
 // una línea de desglose (más pequeña, metida y en gris).
-function Linea({ concepto, importe, detalle = false, fondo = C.blanco, estilo, titulo }) {
+function Linea({ concepto, importe, detalle = false, fondo = C.tarjeta, estilo, titulo }) {
   const gris = detalle ? { opacity: OP.secundario } : undefined;
   return (
     <div style={fila(fondo, { ...(detalle ? { fontSize: T.pequeno, color: C.charcoal } : {}), ...estilo })}>
@@ -48,7 +48,7 @@ function Linea({ concepto, importe, detalle = false, fondo = C.blanco, estilo, t
 
 // La cabecera de cada bloque, como la de la hoja de Gastos.
 const Cabecera = ({ children }) => (
-  <div style={fila(C.ink, { color: C.goldClaro, ...SERIF })}>
+  <div style={fila(C.relleno, { color: C.goldClaro, ...SERIF })}>
     <span className="px-2 truncate">{children}</span>
     <span />
   </div>
@@ -385,7 +385,7 @@ export function CuentaLocalHoja({ data, onPrecios }) {
         <Cabecera>Servicios</Cabecera>
         {cuenta.partidas.length === 0 && <Linea detalle concepto={onPrecios ? "Sin precios todavía: ponlos en la ruedita." : "Sin precios todavía."} importe="" />}
         {cuenta.partidas.map((p, i) => (
-          <div key={p.id} style={{ background: i % 2 ? C.paperDark : C.blanco }}>
+          <div key={p.id} style={{ background: i % 2 ? C.paperDark : C.tarjeta }}>
             <Linea concepto={p.concepto} importe={euros(p.total)} fondo="transparent" estilo={{ fontWeight: 600 }} />
             <Linea detalle concepto={`${plural(personas.adulto, "adulto", "adultos")} × ${euros(p.adulto)}`} importe={euros(p.adultos)} fondo="transparent" />
             {(personas.nino > 0 || p.nino > 0) && (
@@ -394,7 +394,7 @@ export function CuentaLocalHoja({ data, onPrecios }) {
           </div>
         ))}
         {cuenta.otros.map((o, i) => (
-          <Linea key={o.id} concepto={o.concepto} importe={euros(o.importe)} fondo={(cuenta.partidas.length + i) % 2 ? C.paperDark : C.blanco} />
+          <Linea key={o.id} concepto={o.concepto} importe={euros(o.importe)} fondo={(cuenta.partidas.length + i) % 2 ? C.paperDark : C.tarjeta} />
         ))}
         <Total concepto="Total a pagar al local" importe={euros(cuenta.total)} />
       </div>
@@ -414,7 +414,7 @@ const COLUMNAS_PARTIDA = "minmax(0, 1fr) 70px 70px 34px";
 const COLUMNAS_OTRO = "minmax(0, 1fr) 96px 34px";
 const ALTO_FILA_VENTANA = 38;
 const filaDe = (columnas, fondo, extra = {}) => ({ display: "grid", gridTemplateColumns: columnas, alignItems: "center", gap: 4, height: ALTO_FILA_VENTANA, background: fondo, padding: "0 4px", ...extra });
-const cabeceraDe = (columnas) => filaDe(columnas, C.ink, { color: C.goldClaro, ...SERIF });
+const cabeceraDe = (columnas) => filaDe(columnas, C.relleno, { color: C.goldClaro, ...SERIF });
 const pieDe = (columnas) => filaDe(columnas, C.paper, { borderTop: `2px solid ${C.ink}`, color: C.ink, ...SERIF });
 const CAJA = { border: `1px solid ${C.line}`, borderRadius: R.caja, overflow: "hidden" };
 
@@ -477,7 +477,7 @@ export function VentanaLocal({ data, onCerrar }) {
             <span />
           </div>
           {borrador.partidas.map((p, i) => (
-            <div key={p.id} style={filaDe(COLUMNAS_PARTIDA, i % 2 ? C.paperDark : C.blanco)}>
+            <div key={p.id} style={filaDe(COLUMNAS_PARTIDA, i % 2 ? C.paperDark : C.tarjeta)}>
               <TextInput aria-label="Partida" placeholder="Menú, cóctel…" value={p.concepto} onChange={(e) => cambiar("partidas", p.id, { concepto: e.target.value })} style={CAMPO} />
               <TextInput aria-label="Precio adulto" placeholder="€" inputMode="decimal" value={p.adulto} onChange={(e) => cambiar("partidas", p.id, { adulto: e.target.value })} style={{ ...CAMPO, textAlign: "right" }} />
               <TextInput aria-label="Precio niño" placeholder="€" inputMode="decimal" value={p.nino} onChange={(e) => cambiar("partidas", p.id, { nino: e.target.value })} style={{ ...CAMPO, textAlign: "right" }} />
@@ -508,7 +508,7 @@ export function VentanaLocal({ data, onCerrar }) {
             <span />
           </div>
           {borrador.otros.map((o, i) => (
-            <div key={o.id} style={filaDe(COLUMNAS_OTRO, i % 2 ? C.paperDark : C.blanco)}>
+            <div key={o.id} style={filaDe(COLUMNAS_OTRO, i % 2 ? C.paperDark : C.tarjeta)}>
               <TextInput aria-label="Otro del local" placeholder="Montaje, horas extra…" value={o.concepto} onChange={(e) => cambiar("otros", o.id, { concepto: e.target.value })} style={CAMPO} />
               {/* Sin el teclado de números: el del iPhone no trae el signo
                   menos, y aquí cabe un descuento (v115.5). */}

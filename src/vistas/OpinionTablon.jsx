@@ -121,7 +121,7 @@ function ProgramaOpinion({ pasos, respuestas, onResponder }) {
             >
               <span
                 className="flex items-center justify-center flex-shrink-0"
-                style={{ width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: C.ink, color: C.paper, border: `2px solid ${C.gold}`, fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: T.normal }}
+                style={{ width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: C.relleno, color: C.letraClara, border: `2px solid ${C.gold}`, fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: T.normal }}
               >
                 {i + 1}
               </span>
@@ -153,7 +153,7 @@ export function TarjetaOpinion({ estado, onAbrir }) {
   const mia = Boolean(estado.mia);
   const desdeOtro = estado.yaOpino && !mia;
   return (
-    <div className="rounded-lg px-5 py-4 mb-6 flex items-start gap-3" data-tarjeta-opinion style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
+    <div className="rounded-lg px-5 py-4 mb-6 flex items-start gap-3" data-tarjeta-opinion style={{ background: C.tarjeta, border: `1px solid ${C.line}`, color: C.ink }}>
       <MessageSquareHeart size={28} className="mt-1" style={{ flexShrink: 0, color: C.gold }} aria-hidden />
       <div className="min-w-0 flex-1">
         <div className="text-xs uppercase" style={{ fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 1 }}>
@@ -325,7 +325,7 @@ export function FilaOpinion({ fila }) {
 export function ResultadoEncuesta({ resultado }) {
   const { participan, de, porcentaje, media, estrellas = [] } = resultado;
   return (
-    <div className="rounded-lg px-5 py-3 mb-6" data-resultado-encuesta style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
+    <div className="rounded-lg px-5 py-3 mb-6" data-resultado-encuesta style={{ background: C.tarjeta, border: `1px solid ${C.line}`, color: C.ink }}>
       <div className="text-xs uppercase mb-1" style={{ fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 1 }}>
         La opinión del evento
       </div>

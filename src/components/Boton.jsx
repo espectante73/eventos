@@ -46,10 +46,10 @@ export function estilosBoton(variante = "secundario", tamano = "normal", oscuro 
   const plana = piel === "2d";
   const colores = {
     principal: oscuro
-      ? { background: C.goldClaro, color: C.ink, border: SIN_CONTORNO }
+      ? { background: C.goldClaro, color: C.sobreDorado, border: SIN_CONTORNO }
       : plana
-        ? { background: C.accion, color: C.blanco, border: SIN_CONTORNO }
-        : { background: C.ink, color: C.goldClaro, border: SIN_CONTORNO },
+        ? { background: C.accion, color: C.accionTexto, border: SIN_CONTORNO }
+        : { background: C.relleno, color: C.goldClaro, border: SIN_CONTORNO },
     secundario: oscuro
       ? plana
         ? { background: conAlfa(C.blanco, 0.12), color: C.goldClaro, border: SIN_CONTORNO }

@@ -157,7 +157,7 @@ export function GastosHoja({ data, onConceptos, soloLectura = false }) {
       {aviso && <LineaAviso className="text-sm mb-2">{aviso}</LineaAviso>}
 
       <div className="text-sm" style={{ border: `1px solid ${C.line}`, borderRadius: R.caja, overflow: "hidden" }}>
-        <div style={fila(C.ink, { height: 34, color: C.goldClaro, fontFamily: "'Fraunces', serif", fontWeight: 700 })}>
+        <div style={fila(C.relleno, { height: 34, color: C.goldClaro, fontFamily: "'Fraunces', serif", fontWeight: 700 })}>
           {titulo("fecha", "Fecha")}
           {titulo("concepto", "Concepto")}
           <span className="px-2 truncate text-right">Importe</span>
@@ -192,7 +192,7 @@ export function GastosHoja({ data, onConceptos, soloLectura = false }) {
         </div>}
 
         {soloLectura && filas.map((g, i) => (
-          <div key={g.id} style={fila(i % 2 ? C.paperDark : C.blanco)} data-gasto>
+          <div key={g.id} style={fila(i % 2 ? C.paperDark : C.tarjeta)} data-gasto>
             <span className="px-2 truncate" style={PEQUENA}>{g.fecha ? fechaCorta(g.fecha) : "—"}</span>
             <span className="px-2 truncate" style={PEQUENA}>{conceptoDe(g)}</span>
             <span className="px-2 truncate text-right">{g.importe ? euros(parsePrecio(g.importe)) : ""}</span>
@@ -200,7 +200,7 @@ export function GastosHoja({ data, onConceptos, soloLectura = false }) {
           </div>
         ))}
         {!soloLectura && filas.map((g, i) => (
-          <div key={g.id} style={fila(i % 2 ? C.paperDark : C.blanco)}>
+          <div key={g.id} style={fila(i % 2 ? C.paperDark : C.tarjeta)}>
             <span className="px-1">
               <CeldaFecha valor={g.fecha} onCambio={(fecha) => cambiar(g.id, { fecha })} estilo={CELDA} />
             </span>
@@ -280,7 +280,7 @@ export function VentanaConceptos({ data, onCerrar }) {
       {aviso && <LineaAviso className="text-sm mb-2">{aviso}</LineaAviso>}
       <div className="text-sm" style={{ border: `1px solid ${C.line}`, borderRadius: R.caja, overflow: "hidden" }}>
         {conceptos.map((c, i) => (
-          <div key={c.nombre} className="flex items-center gap-2 px-2" style={{ height: ALTO_FILA, background: i % 2 ? C.paperDark : C.blanco }}>
+          <div key={c.nombre} className="flex items-center gap-2 px-2" style={{ height: ALTO_FILA, background: i % 2 ? C.paperDark : C.tarjeta }}>
             <CeldaEscrita aria-label="Nombre del concepto" title="Corregir el nombre" valor={c.nombre} onGuardar={(n) => renombrar(c.nombre, n)} style={{ flex: 1, paddingLeft: 0 }} />
             <CeldaEscrita
               aria-label="Precio fijo"

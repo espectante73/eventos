@@ -279,9 +279,10 @@ button:disabled > .interruptor-haptico {
    las etiquetas de Formulario.jsx se pintan en C.gold, pensado para el
    fondo claro del resto de la app, y ahí no se leerían. */
 .formulario-dorado {
-  /* El MISMO verde del nombre (theme.js C.ink), sin atenuar: sobre dorado
-     cualquier opacidad apaga la letra. La lee Formulario.jsx. */
-  --etiqueta-campo: var(--c-ink);
+  /* La letra sobre dorado (theme.js C.sobreDorado: de día, el verde del
+     nombre), sin atenuar: sobre dorado cualquier opacidad apaga la letra.
+     La lee Formulario.jsx. */
+  --etiqueta-campo: var(--c-sobre-dorado);
 }
 
 /* ---------- Foco de teclado (accesibilidad, 2026-09-17) ----------
@@ -447,16 +448,16 @@ label:has(> input[type="file"].sr-only:focus-visible) {
   transition-duration: 0.04s;
 }
 .piel-2d .boton-verde-solido {
-  background: var(--c-ink);
+  background: var(--c-relleno);
   border-color: transparent;
 }
 .piel-2d .boton-flotante-imagen {
-  background: var(--c-ink);
+  background: var(--c-relleno);
   border-color: transparent;
   box-shadow: none;
 }
 .piel-2d .panel-flotante-cristal {
-  background: var(--c-ink);
+  background: var(--c-relleno);
   border-color: transparent;
   box-shadow: none;
 }
@@ -647,4 +648,18 @@ label:has(> input[type="file"].sr-only:focus-visible) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Lo impreso desde el navegador con una paleta de noche (v133): la pantalla
+   va con letra clara sobre fondo oscuro, y en papel saldría casi invisible.
+   Al imprimir se le da la vuelta (oscuro ↔ claro, sin cambiar el tono), y
+   las fotos se vuelven a dar la vuelta para que salgan como son. La clase
+   «noche» la pone theme.js en <html>. */
+@media print {
+  html.noche :is(#zona-imprimible, #zona-imprimible-plano, #zona-imprimible-mapa, #zona-imprimible-cronograma) {
+    filter: invert(1) hue-rotate(180deg);
+  }
+  html.noche :is(#zona-imprimible, #zona-imprimible-plano, #zona-imprimible-mapa, #zona-imprimible-cronograma) img {
+    filter: invert(1) hue-rotate(180deg);
+  }
 }

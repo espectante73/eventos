@@ -101,7 +101,7 @@ function Texto({ texto }) {
         <pre
           key={i}
           className="p-2 my-2 overflow-x-auto whitespace-pre"
-          style={{ background: C.ink, color: C.paper, borderRadius: R.caja, fontSize: T.pequeno }}
+          style={{ background: C.relleno, color: C.letraClara, borderRadius: R.caja, fontSize: T.pequeno }}
         >
           {b.texto}
         </pre>
@@ -133,7 +133,7 @@ export default function ModalDiseno({ onCerrar }) {
             className="px-2.5 py-0.5 whitespace-nowrap"
             style={{
               // El de palabras, en rojo si hay que repasar: que se vea sin buscarlo.
-              background: n === 0 && hayQueRepasar(sello) ? C.peligro : C.ink,
+              background: n === 0 && hayQueRepasar(sello) ? C.peligro : C.relleno,
               color: n === 0 && hayQueRepasar(sello) ? C.paper : C.goldClaro,
               border: `1px solid ${n === 0 && hayQueRepasar(sello) ? C.peligro : C.gold}`,
               borderRadius: R.redondo,

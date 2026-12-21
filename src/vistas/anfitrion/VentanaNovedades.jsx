@@ -168,7 +168,7 @@ function NovedadCard({ n, onCambiar, onEliminar, expandida, onAlternar, soloText
   };
 
   return (
-    <div className="rounded" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+    <div className="rounded" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
       <div className="flex items-center gap-2 p-3">
         <button
           onClick={onAlternar}
@@ -193,7 +193,7 @@ function NovedadCard({ n, onCambiar, onEliminar, expandida, onAlternar, soloText
           className="text-xs px-1.5 py-0.5 rounded whitespace-nowrap font-medium"
           style={
             n.esNovedad
-              ? { background: C.ink, color: C.paper }
+              ? { background: C.relleno, color: C.letraClara }
               : { border: `1px solid ${C.line}`, color: C.charcoal, opacity: OP.secundario }
           }
         >
@@ -360,7 +360,7 @@ function NovedadZonas({ evento, persistEvento, expandida, onAlternar, soloTexto,
     setLecturaPrevia((n) => n + 1);
   };
   return (
-    <div className="rounded" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+    <div className="rounded" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
       <div className="flex items-center gap-2 p-3">
         <button
           onClick={onAlternar}

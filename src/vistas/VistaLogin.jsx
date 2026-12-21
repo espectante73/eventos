@@ -269,7 +269,7 @@ export function VistaLogin({ modoInicial = "entrar", emailInicial = "" }) {
       {cuentaCreada ? (
         <div
           className="w-full max-w-sm p-6 rounded-lg"
-          style={{ background: C.blanco, border: `1px solid ${C.line}`, boxShadow: S.flotante }}
+          style={{ background: C.tarjeta, border: `1px solid ${C.line}`, boxShadow: S.flotante }}
         >
           <h1
             className="text-xl mb-3 text-center"
@@ -306,7 +306,7 @@ export function VistaLogin({ modoInicial = "entrar", emailInicial = "" }) {
       <form
         onSubmit={enviar}
         className="w-full max-w-sm p-6 rounded-lg"
-        style={{ background: C.blanco, border: `1px solid ${C.line}`, boxShadow: S.flotante }}
+        style={{ background: C.tarjeta, border: `1px solid ${C.line}`, boxShadow: S.flotante }}
       >
         <h1
           className="text-xl mb-4 text-center"

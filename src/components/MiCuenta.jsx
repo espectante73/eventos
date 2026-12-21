@@ -85,7 +85,7 @@ function SelectorMano({ preguntando = false }) {
         title={titulo}
         onClick={() => elegir(valor)}
         className="flex-1 rounded-full py-1"
-        style={elegida ? { background: C.goldClaro, color: C.ink, fontWeight: 600 } : { color: C.goldClaro }}
+        style={elegida ? { background: C.goldClaro, color: C.sobreDorado, fontWeight: 600 } : { color: C.goldClaro }}
       >
         {rotulo}
       </button>

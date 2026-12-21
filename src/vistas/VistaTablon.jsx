@@ -658,7 +658,7 @@ export function VistaTablon({ token }) {
         className="min-h-screen flex items-center justify-center px-4"
         style={{ background: C.paper, color: C.ink, fontFamily: "'Inter', sans-serif" }}
       >
-        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <h1 className="text-xl mb-2" style={{ fontFamily: "'Fraunces', serif", color: C.wax, fontWeight: 700 }}>
             Enlace no válido
           </h1>
@@ -683,7 +683,7 @@ export function VistaTablon({ token }) {
         <div
           data-solo-personal
           className="max-w-sm w-full p-6 rounded-lg text-center"
-          style={{ background: C.blanco, border: `1px solid ${C.line}`, boxShadow: S.flotante }}
+          style={{ background: C.tarjeta, border: `1px solid ${C.line}`, boxShadow: S.flotante }}
         >
           <Lock size={22} className="mx-auto mb-3" style={{ color: C.gold }} />
           <h1 className="text-lg" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 700 }}>
@@ -707,7 +707,7 @@ export function VistaTablon({ token }) {
         <form
           onSubmit={enviarRespuesta}
           className="w-full p-6 rounded-lg"
-          style={{ background: C.blanco, border: `1px solid ${C.line}`, boxShadow: S.flotante }}
+          style={{ background: C.tarjeta, border: `1px solid ${C.line}`, boxShadow: S.flotante }}
         >
           <div className="flex items-center gap-2 mb-5" style={{ color: C.gold }}>
             <Lock size={18} />
@@ -867,7 +867,7 @@ export function VistaTablon({ token }) {
             // A la izquierda si este móvil ya tiene elegida esa mano (se
             // elige dentro de la app; al tablón no se le pregunta).
             className="fixed bottom-5 right-5 zurdo:right-auto zurdo:left-5 flex items-center justify-center rounded-full boton-3d"
-            style={{ width: 52, height: 52, background: C.ink, color: C.paper, zIndex: 50 }}
+            style={{ width: 52, height: 52, background: C.relleno, color: C.letraClara, zIndex: 50 }}
             title={sonando ? "Pausar la música" : "Activar fondo musical"}
           >
             {sonando ? <Pause size={20} /> : <Music size={20} />}

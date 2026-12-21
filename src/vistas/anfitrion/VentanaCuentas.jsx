@@ -273,7 +273,7 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
         {/* La cantidad final (v84.8), a todo el ancho y ARRIBA (él, v84.9);
             debajo, las otras. Sin texto de explicación al pie: él lo quitó
             por lioso (v84.8). */}
-        <div className="p-2 rounded text-center col-span-2 sm:col-span-4" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="p-2 rounded text-center col-span-2 sm:col-span-4" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: T.destacado, color: C.ink }}>
             {euros(previsto)}
           </div>
@@ -281,7 +281,7 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
             Previsto a recoger
           </div>
         </div>
-        <div className="p-2 rounded text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="p-2 rounded text-center" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: T.destacado, color: C.ink }}>
             {euros(recaudado)}
           </div>
@@ -289,7 +289,7 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
             Recaudado
           </div>
         </div>
-        <div className="p-2 rounded text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="p-2 rounded text-center" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: T.destacado, color: C.ink }}>
             {euros(aPagar.propinas)}
           </div>
@@ -297,7 +297,7 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
             Propinas
           </div>
         </div>
-        <div className="p-2 rounded text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="p-2 rounded text-center" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: T.destacado, color: C.charcoal }}>
             {euros(pendienteCobro)}
           </div>
@@ -305,7 +305,7 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
             Pendiente de cobro
           </div>
         </div>
-        <div className="p-2 rounded text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="p-2 rounded text-center" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <div style={{ fontFamily: "'Fraunces', serif", fontWeight: 700, fontSize: T.destacado, color: C.wax }}>
             {euros(aPagar.sale)}
           </div>
@@ -363,7 +363,7 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
             const pendiente = pendienteDe(c);
             const entregas = entregasDe(c);
             return (
-              <div key={c.id} className="p-2 rounded space-y-1" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+              <div key={c.id} className="p-2 rounded space-y-1" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
                 <div style={{ color: C.ink, fontWeight: 600 }}>
                   Recaudado por {c.nombre}: {euros(recaudadoPor(c))}
                 </div>
@@ -584,7 +584,7 @@ export function VentanaCuentas({ data, onCerrar, soloCifras = false }) {
             <p className="text-xs uppercase mb-1" style={{ color: C.gold, fontFamily: "'IBM Plex Mono', monospace" }}>
               Texto del email
             </p>
-            <div data-texto-email className="text-sm mb-3 p-2 rounded space-y-2" style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
+            <div data-texto-email className="text-sm mb-3 p-2 rounded space-y-2" style={{ background: C.tarjeta, border: `1px solid ${C.line}`, color: C.ink }}>
               <p style={{ fontWeight: 600 }}>{previewAcuse.asunto}</p>
               {parrafosAcuse({ colaborador: previewAcuse.colaborador }).map((parrafo) => (
                 <p key={parrafo}>{parrafo}</p>

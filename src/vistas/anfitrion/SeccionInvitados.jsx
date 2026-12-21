@@ -159,7 +159,7 @@ function MesaInvertida({ mesa }) {
     <span
       data-mesa-invertida
       className="inline-flex justify-center px-1.5 tabular-nums"
-      style={{ minWidth: "2em", background: C.ink, color: C.blanco, fontWeight: 700, borderRadius: R.caja, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
+      style={{ minWidth: "2em", background: C.relleno, color: C.blanco, fontWeight: 700, borderRadius: R.caja, WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
     >
       {mesa}
     </span>
@@ -930,7 +930,7 @@ export function SeccionInvitados({
   const tintaColumna = (idx) => (columnaActiva(idx) ? TINTA_COLUMNA_ACTIVA : tintaColumnaCabecera(idx));
   // El recuadro de la cabecera y del filtro; oculta, no se dibuja (v89.3).
   const fondoColumna = (idx) => ({ background: tintaColumna(idx), ...(oculta(idx) && { display: "none" }) });
-  const colorTextoColumna = (idx) => (columnaActiva(idx) ? C.ink : C.goldClaro);
+  const colorTextoColumna = (idx) => (columnaActiva(idx) ? C.sobreDorado : C.goldClaro);
   const estiloFiltroColumna = (idx) => ({ ...filtroColumnaStyle, color: colorTextoColumna(idx) });
 
   // Sin pareja, en rojo: solo los que siguen a medias. Quien viene sin su
@@ -1158,7 +1158,7 @@ export function SeccionInvitados({
         position: "sticky",
         top: 0,
         zIndex: 2,
-        background: C.ink,
+        background: C.relleno,
         borderBottom: `1px solid ${C.gold}`,
       }}
     >
@@ -1602,7 +1602,7 @@ export function SeccionInvitados({
                   className="rounded px-1.5 py-0.5 text-[9px] uppercase self-center whitespace-nowrap"
                   style={{
                     background: asistenciaEnVivo ? C.enVivo : C.peligro,
-                    color: asistenciaEnVivo ? C.ink : C.blanco,
+                    color: asistenciaEnVivo ? C.sobreDorado : C.blanco,
                     fontFamily: "'IBM Plex Mono', monospace",
                     fontWeight: 700,
                     letterSpacing: "0.04em",
@@ -1813,7 +1813,7 @@ export function SeccionInvitados({
         {mostrarImport && (
           <div
             className="p-4 rounded mb-4"
-            style={{ background: C.blanco, border: `1px dashed ${C.gold}` }}
+            style={{ background: C.tarjeta, border: `1px dashed ${C.gold}` }}
           >
             <p className="text-xs mb-2" style={{ color: C.charcoal, opacity: OP.secundario }}>
               Pega tus filas en el orden Grupo familiar, Apellido, Nombre, Colaborador, Zona —
@@ -1860,7 +1860,7 @@ export function SeccionInvitados({
           className="rounded"
           style={{
             border: `1px solid ${C.line}`,
-            background: C.blanco,
+            background: C.tarjeta,
             // Este contenedor es el que desplaza, en los dos ejes: por
             // eso la cabecera pegajosa de dentro funciona. Ocupa todo el
             // alto que quede en la ventana, también en la flotante del
@@ -1932,7 +1932,7 @@ export function SeccionInvitados({
                   className="grid text-sm fila-una-linea"
                   style={{
                     gridTemplateColumns: columnasTabla,
-                    background: i % 2 ? C.paperDark : C.blanco,
+                    background: i % 2 ? C.paperDark : C.tarjeta,
                     borderLeft: `${FILETE_COLABORADOR}px solid ${
                       comoColaborador(g, colaboradores) ? C.gold : "transparent"
                     }`,
@@ -1969,7 +1969,7 @@ export function SeccionInvitados({
                         style={{
                           padding: "0 8px",
                           borderRadius: R.caja,
-                          ...(g.presente ? { background: C.ink, color: C.goldClaro, fontWeight: 600 } : {}),
+                          ...(g.presente ? { background: C.relleno, color: C.goldClaro, fontWeight: 600 } : {}),
                         }}
                       >
                         {/* El nombre se recorta con «…» si no cabe (v105.1): el
@@ -2537,7 +2537,7 @@ export function SeccionInvitados({
                       className="grid px-2 py-1.5 text-sm fila-una-linea"
                       style={{
                         gridTemplateColumns: "1.3fr 1fr 0.8fr 0.8fr 1fr 0.6fr 0.9fr 0.8fr",
-                        background: i % 2 ? C.paperDark : C.blanco,
+                        background: i % 2 ? C.paperDark : C.tarjeta,
                         color: C.charcoal,
                       }}
                     >
@@ -2623,7 +2623,7 @@ export function SeccionInvitados({
                     className="grid items-center px-2 py-1 text-sm"
                     style={{
                       ...FILA_CANCIONES,
-                      background: i % 2 ? C.paperDark : C.blanco,
+                      background: i % 2 ? C.paperDark : C.tarjeta,
                       color: C.charcoal,
                     }}
                   >
@@ -2692,7 +2692,7 @@ export function SeccionInvitados({
                     className="grid px-2 py-2 text-sm"
                     style={{
                       gridTemplateColumns: COLUMNAS_ALERGIAS,
-                      background: i % 2 ? C.champanPastel : C.blanco,
+                      background: i % 2 ? C.champanPastel : C.tarjeta,
                       color: C.charcoal,
                       fontWeight: 600,
                     }}

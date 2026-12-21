@@ -64,7 +64,7 @@ export function VentanaOpiniones({ evento, persistEvento, opiniones, recuento, a
           {comentarios.length === 0 && <p style={estiloAyuda}>Todavía ninguno.</p>}
           <div className="space-y-1.5">
             {comentarios.map((c, i) => (
-              <p key={i} data-comentario className="rounded px-3 py-2" style={{ background: C.blanco, border: `1px solid ${C.line}`, whiteSpace: "pre-wrap" }}>
+              <p key={i} data-comentario className="rounded px-3 py-2" style={{ background: C.tarjeta, border: `1px solid ${C.line}`, whiteSpace: "pre-wrap" }}>
                 {c}
               </p>
             ))}

@@ -56,7 +56,7 @@ const casilla = (elegida) => ({
   flexDirection: "column",
   gap: 4,
   padding: "6px 4px",
-  background: C.blanco,
+  background: C.tarjeta,
   color: C.charcoal,
   border: elegida ? `2px solid ${C.ink}` : `1px solid ${C.line}`,
   fontWeight: elegida ? 700 : 400,
@@ -64,12 +64,16 @@ const casilla = (elegida) => ({
 });
 const muestra = { width: "100%", borderRadius: R.caja, border: `1px solid ${C.line}`, boxSizing: "border-box" };
 
+// Las de noche enseñan su letra en vez del principal: es lo que las distingue.
 function rayas(p) {
   const fondo = p.fondo || CLASICA.paper;
-  const principal = p.principal || CLASICA.ink;
+  const principal = p.principal || p.texto || CLASICA.ink;
   const acento = p.acento || CLASICA.gold;
   return `linear-gradient(90deg, ${fondo} 0 40%, ${principal} 40% 75%, ${acento} 75%)`;
 }
+
+const DE_DIA = PALETAS.filter((p) => !p.noche);
+const DE_NOCHE = PALETAS.filter((p) => p.noche);
 
 // Un botón principal y uno secundario como salen en esa piel, con los
 // colores de este dispositivo.
@@ -79,7 +83,7 @@ function MuestraPiel({ piel, apariencia }) {
   const boton = { fontSize: T.micro, padding: "2px 6px", borderRadius: RADIOS[piel].caja, boxShadow: plana ? "none" : S.sutil };
   return (
     <span aria-hidden className="flex items-center justify-center gap-1" style={{ ...muestra, height: 44, background: c.paper, borderRadius: RADIOS[piel].caja }}>
-      <span style={{ ...boton, background: plana ? c.accion : c.ink, color: plana ? c.blanco : c.goldClaro }}>Guardar</span>
+      <span style={{ ...boton, background: plana ? c.accion : c.relleno, color: plana ? c.accionTexto : c.goldClaro }}>Guardar</span>
       <span style={{ ...boton, background: plana ? c.suave : "transparent", color: c.ink, border: plana ? "none" : `1px solid ${c.ink}` }}>Cancelar</span>
     </span>
   );
@@ -93,7 +97,7 @@ function MuestraMenu({ claro, apariencia }) {
     <span aria-hidden className="flex items-center justify-center" style={{ ...muestra, height: 44, background: c.paper, borderRadius: radios.caja }}>
       <span
         className="flex items-center gap-1.5"
-        style={{ padding: "3px 10px 3px 3px", borderRadius: R.redondo, background: claro ? c.blanco : c.ink, color: claro ? c.ink : c.goldClaro, boxShadow: claro ? S.sutil : "none", fontSize: T.micro }}
+        style={{ padding: "3px 10px 3px 3px", borderRadius: R.redondo, background: claro ? c.tarjeta : c.relleno, color: claro ? c.ink : c.goldClaro, boxShadow: claro ? S.sutil : "none", fontSize: T.micro }}
       >
         <span style={{ width: CIRCULO_ICONO.icono, height: CIRCULO_ICONO.icono, borderRadius: R.redondo, background: claro ? c.suave : conAlfa(c.blanco, 0.14) }} />
         Inicio
@@ -122,7 +126,7 @@ function SelectorColor({ etiqueta, valor, alElegir, disabled }) {
         defaultValue={valor.toLowerCase()}
         disabled={disabled}
         aria-label={etiqueta}
-        style={{ width: DEDO, height: DEDO, padding: 2, border: `1px solid ${C.line}`, borderRadius: R.caja, background: C.blanco, cursor: "pointer" }}
+        style={{ width: DEDO, height: DEDO, padding: 2, border: `1px solid ${C.line}`, borderRadius: R.caja, background: C.tarjeta, cursor: "pointer" }}
       />
     </label>
   );
@@ -186,6 +190,7 @@ export function ModalApariencia({
             <p>La piel 3D es la de siempre, con relieve; la 2D, plana y más redondeada, con el menú oscuro o claro.</p>
             <p>Al elegir, la app se vuelve a cargar un momento, ya con lo nuevo.</p>
             <p>Para dejar un color propio y volver a los de su paleta, toca la paleta otra vez.</p>
+            <p>Las de noche llevan el fondo oscuro y la letra clara; los colores propios, por ahora, solo de día.</p>
             <p>El tablón de los invitados y lo impreso (invitación, tarjetas, sobres, listas) siguen siempre con los colores de siempre.</p>
           </div>
         </details>
@@ -224,27 +229,48 @@ export function ModalApariencia({
           </div>
         </SeccionPlegable>
 
-        <SeccionPlegable icono={Palette} titulo="Colores" resumen={paleta.nombre} abierta={abierta === "colores"} onAlternar={() => alternar("colores")}>
-          <div className="grid grid-cols-3 gap-2 pt-1">
-            {PALETAS.map((p) => {
-              const elegida = p.id === apariencia.paleta && !apariencia.principal && !apariencia.fondo;
-              return (
-                <Boton key={p.id} aria-pressed={elegida} disabled={aplicando} onClick={() => cambiar({ paleta: p.id, principal: null, fondo: null }, "colores")} style={casilla(elegida)}>
-                  <span aria-hidden style={{ ...muestra, height: 24, background: rayas(p) }} />
-                  {p.nombre}
-                </Boton>
-              );
-            })}
-          </div>
+        <SeccionPlegable
+          icono={Palette}
+          titulo="Colores"
+          resumen={paleta.noche ? `${paleta.nombre}, de noche` : paleta.nombre}
+          abierta={abierta === "colores"}
+          onAlternar={() => alternar("colores")}
+        >
+          {[
+            ["De día", DE_DIA],
+            ["De noche", DE_NOCHE],
+          ].map(([rotulo, grupo]) => (
+            <div key={rotulo} data-grupo-paletas={rotulo}>
+              <p className="text-xs pt-1 pb-1" style={{ color: C.charcoal, opacity: OP.secundario }}>
+                {rotulo}
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {grupo.map((p) => {
+                  const elegida = p.id === apariencia.paleta && !apariencia.principal && !apariencia.fondo;
+                  return (
+                    <Boton key={p.id} aria-pressed={elegida} disabled={aplicando} onClick={() => cambiar({ paleta: p.id, principal: null, fondo: null }, "colores")} style={casilla(elegida)}>
+                      <span aria-hidden style={{ ...muestra, height: 24, background: rayas(p) }} />
+                      {p.nombre}
+                    </Boton>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </SeccionPlegable>
 
         <SeccionPlegable
           icono={SlidersHorizontal}
           titulo="Personalizar"
-          resumen={apariencia.principal || apariencia.fondo ? "Color propio" : "Sin cambios"}
+          resumen={paleta.noche ? "Solo de día" : apariencia.principal || apariencia.fondo ? "Color propio" : "Sin cambios"}
           abierta={abierta === "personalizar"}
           onAlternar={() => alternar("personalizar")}
         >
+          {paleta.noche ? (
+            <p className="text-xs pt-1" data-aviso-legible style={{ color: C.charcoal, opacity: OP.secundario }}>
+              Con una paleta de noche, los colores propios llegan más adelante: por ahora, solo con las de día.
+            </p>
+          ) : (
           <div className="flex flex-col pt-1">
             <SelectorColor etiqueta="Color principal" valor={colores.ink} disabled={aplicando} alElegir={(v) => cambiar({ principal: v }, "personalizar")} />
             <SelectorColor etiqueta="Color del fondo" valor={colores.paper} disabled={aplicando} alElegir={(v) => cambiar({ fondo: v }, "personalizar")} />
@@ -252,10 +278,11 @@ export function ModalApariencia({
               {ajustes.principal
                 ? "El color principal se ha oscurecido un poco para que se lea bien."
                 : ajustes.fondo
-                  ? "El fondo se ha aclarado un poco para que se lea bien: los fondos oscuros llegan más adelante."
+                  ? "El fondo se ha aclarado un poco para que se lea bien. Para un fondo oscuro, elige una paleta de noche."
                   : "El principal es el de títulos, botones y menús. La app cuida sola que todo se siga leyendo."}
             </p>
           </div>
+          )}
         </SeccionPlegable>
 
         <SeccionPlegable icono={IconoImagen} titulo="Fondo" resumen={NOMBRE_FONDO[apariencia.tipoFondo]} abierta={abierta === "fondo"} onAlternar={() => alternar("fondo")}>

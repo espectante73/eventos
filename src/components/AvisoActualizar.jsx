@@ -13,7 +13,7 @@ export function AvisoActualizar({ titulo, texto, onActualizar }) {
         <button
           onClick={onActualizar}
           className="boton-3d px-3 py-1 rounded font-medium whitespace-nowrap"
-          style={{ background: C.blanco, color: C.wax }}
+          style={{ background: C.tarjeta, color: C.wax }}
         >
           Actualizar
         </button>

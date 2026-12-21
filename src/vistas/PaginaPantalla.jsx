@@ -133,7 +133,7 @@ const limitar = (v) => Math.min(100, Math.max(0, Number(v) || 0));
 
 function Aviso({ titulo, texto, children }) {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center" style={{ color: C.paper }}>
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center" style={{ color: C.letraClara }}>
       <p style={{ fontFamily: "'Fraunces', serif", fontSize: T.titulo, fontWeight: 600 }}>{titulo}</p>
       {texto && <p style={{ fontSize: T.normal, opacity: OP.secundario, maxWidth: 520 }}>{texto}</p>}
       {children}
@@ -1076,7 +1076,7 @@ function Reproductor({ data }) {
           {/* Casi opaco (v113.1, su captura): con el número y sus botones, el
               recuadro tapa el centro del logo, y sus letras se mezclaban con
               las de aquí. */}
-          <div className="flex flex-col items-center gap-2 px-5 py-3" style={{ background: conAlfa(C.negro, 0.9), borderRadius: R.caja, color: C.paper }}>
+          <div className="flex flex-col items-center gap-2 px-5 py-3" style={{ background: conAlfa(C.negro, 0.9), borderRadius: R.caja, color: C.letraClara }}>
             {/* Su número, para reconocerla desde el mando (v113). */}
             <p data-numero-pantalla style={{ fontFamily: "'Fraunces', serif", fontSize: T.cifra, fontWeight: 600, letterSpacing: "0.08em" }}>
               {numero != null ? `PANTALLA ${numero}` : "PANTALLA"}

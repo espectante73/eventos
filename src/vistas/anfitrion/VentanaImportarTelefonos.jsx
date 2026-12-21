@@ -16,7 +16,7 @@ import { telefonoParaVer } from "../../lib/telefono";
 import { leerVCard, repasoTelefonos, ponerTelefonos } from "../../lib/importarTelefonos";
 
 const NUMERO = { fontFamily: "'IBM Plex Mono', monospace", fontSize: T.pequeno, whiteSpace: "nowrap" };
-const DESPLEGABLE = { fontSize: T.pequeno, border: `1px solid ${C.line}`, borderRadius: R.caja, background: C.blanco, padding: "2px 4px", maxWidth: 150 };
+const DESPLEGABLE = { fontSize: T.pequeno, border: `1px solid ${C.line}`, borderRadius: R.caja, background: C.tarjeta, padding: "2px 4px", maxWidth: 150 };
 
 // Una línea por invitado (norma 6): casilla, nombre y número.
 

@@ -127,8 +127,8 @@ function Familia({ familia, cogida, onCoger }) {
       // verde, para no confundir una familia con la cabecera de una mesa.
       // Cogida (en el móvil), con el borde verde.
       style={{
-        background: dj ? C.blanco : C.goldClaro,
-        color: C.ink,
+        background: dj ? C.tarjeta : C.goldClaro,
+        color: dj ? C.ink : C.sobreDorado,
         border: `2px ${nadieConfirmado ? "dashed" : "solid"} ${cogida ? C.ink : C.gold}`,
         opacity: nadieConfirmado && !cogida ? OP.tenue : 1,
         cursor: familia.fija ? "pointer" : "grab",
@@ -544,7 +544,7 @@ export function VentanaMesas({ data, prueba, setPrueba, onCerrar, fijo }) {
         }}
         title={arrastrarMesas ? "Arrástrala sobre otra mesa para cambiar el orden: se renumeran solas" : undefined}
         className="rounded px-2 py-1.5 mb-2"
-        style={{ background: C.ink, color: C.goldClaro, cursor: arrastrarMesas ? "grab" : undefined }}
+        style={{ background: C.relleno, color: C.goldClaro, cursor: arrastrarMesas ? "grab" : undefined }}
       >
         {/* En una sola fila (él, v98.5-98.6): en el centro del recuadro, el
             número en su círculo dorado, grande, el de las tarjetas; a un

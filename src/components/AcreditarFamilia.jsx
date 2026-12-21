@@ -141,7 +141,7 @@ export function PantallasFamilia({ a, Marco, otro = null, siguiente = null }) {
               aria-pressed={viene}
               onClick={() => alternar(m.id)}
               className="boton-3d w-full flex items-center justify-between px-3"
-              style={{ background: C.blanco, border: `1px solid ${C.line}`, borderRadius: R.caja, minHeight: DEDO, opacity: puede ? 1 : OP.tenue }}
+              style={{ background: C.tarjeta, border: `1px solid ${C.line}`, borderRadius: R.caja, minHeight: DEDO, opacity: puede ? 1 : OP.tenue }}
             >
               <span style={{ fontFamily: "'Fraunces', serif", fontWeight: 600, color: C.ink }}>
                 {nombreCompleto(m)}

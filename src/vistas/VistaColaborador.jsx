@@ -100,7 +100,7 @@ function PastillaDato({ title, children, destacado = false }) {
       className={`${destacado ? "text-sm" : "text-base"} px-2 py-0.5 rounded font-semibold whitespace-nowrap`}
       style={
         destacado
-          ? { background: C.ink, color: C.goldClaro, border: `1px solid ${C.ink}` }
+          ? { background: C.relleno, color: C.goldClaro, border: `1px solid ${C.ink}` }
           : { background: C.champanClaro, color: C.ink, border: `1px solid ${C.ink}` }
       }
       title={title}
@@ -326,7 +326,7 @@ function FormularioDatos({
             derecho. Debajo, el nombre, más grande, con su zona (él, v50.5).
             "datos X de Y" no va aquí: ya lo dice la fila, justo encima. La
             zona es de SOLO VER: el colaborador no la cambia. */}
-        <div className="text-xs flex items-center gap-3 flex-wrap" style={{ color: C.ink }}>
+        <div className="text-xs flex items-center gap-3 flex-wrap" style={{ color: C.sobreDorado }}>
           <span>Familia {invitado.grupoFamiliar || form.apellido}</span>
           <span className="ml-auto">
             <PastillaDato destacado title="Importe calculado según edad y los precios de Configuración">
@@ -335,7 +335,7 @@ function FormularioDatos({
           </span>
         </div>
         <div className="flex items-center gap-2 flex-wrap mt-1">
-          <span className="text-lg" style={{ fontFamily: "'Fraunces', serif", color: C.ink, fontWeight: 600 }}>
+          <span className="text-lg" style={{ fontFamily: "'Fraunces', serif", color: C.sobreDorado, fontWeight: 600 }}>
             <MarcaDj persona={form} size={16} />
             {form.apellido}, {form.nombre}
           </span>
@@ -402,7 +402,7 @@ function FormularioDatos({
                       >
                         {colaboradorVinculado.email || "sin registrar"}
                       </div>
-                      <span className="text-xs italic" style={{ color: C.ink }}>
+                      <span className="text-xs italic" style={{ color: C.sobreDorado }}>
                         Se edita en Colaboradores, no aquí.
                       </span>
                     </div>
@@ -823,7 +823,7 @@ function FilaInvitadoColaborador({
       data-escribiendole={escribiendole || undefined}
       style={{
         // El tono de reposo del latido (.ficha-incompleta en index.css).
-        background: escribiendole ? DORADO.fondo : incompleta ? C.incompletaFondo : C.blanco,
+        background: escribiendole ? DORADO.fondo : incompleta ? C.incompletaFondo : C.tarjeta,
         border: `1px solid ${escribiendole ? C.gold : incompleta ? conAlfa(C.peligro, 0.7) : C.line}`,
       }}
     >
@@ -863,7 +863,7 @@ function FilaInvitadoColaborador({
         <button
           onClick={cerrada ? () => onAbrirCanciones(g.id) : onToggleAbierto}
           className="boton-3d rounded px-2 flex items-center gap-2 flex-1 min-w-0"
-          style={{ color: C.ink, height: ALTO_BOTON_FILA }}
+          style={{ color: escribiendole ? C.sobreDorado : C.ink, height: ALTO_BOTON_FILA }}
         >
           {/* Si el nombre no cabe se recorta con puntos suspensivos: entero
               se lee al abrir la ficha. Nunca dos líneas (norma 6). */}
@@ -925,7 +925,7 @@ function FilaInvitadoColaborador({
       {abierto && (
         // Verde detrás de la tarjeta dorada, misma idea que el cuerpo de la
         // ventana Aniversarios.
-        <div className="p-3 pt-0" style={{ background: C.ink }}>
+        <div className="p-3 pt-0" style={{ background: C.relleno }}>
           <FormularioDatos
             invitado={g}
             evento={evento}
@@ -1080,7 +1080,7 @@ function FilaFamilia({ familia, evento, marcarFamilia, marcarMiembros, responder
     : null;
 
   return (
-    <div className={`rounded ${oculta ? "hidden sm:block" : ""}`} style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+    <div className={`rounded ${oculta ? "hidden sm:block" : ""}`} style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
       <div className="flex items-center gap-2 p-3 text-sm">
         <div className="flex-shrink-0" style={{ width: ANCHO_PAGO }}>
           <button
@@ -1143,7 +1143,7 @@ function FilaFamilia({ familia, evento, marcarFamilia, marcarMiembros, responder
       {eligiendo && (
         // Elegir quién: cada uno con su ✓ o ✕, la cuenta arriba, y al pie
         // «Guardar» y «Cancelar» (norma 5).
-        <div className="px-3 pb-3 pt-2" style={{ background: C.ink, color: C.paper }}>
+        <div className="px-3 pb-3 pt-2" style={{ background: C.relleno, color: C.letraClara }}>
           <div className="flex items-center justify-between text-xs mb-1" style={{ fontFamily: "'IBM Plex Mono', monospace", color: C.goldClaro }}>
             <span>{totalElegido !== null ? euros(totalElegido) : ""}</span>
             <span>
@@ -1169,7 +1169,7 @@ function FilaFamilia({ familia, evento, marcarFamilia, marcarMiembros, responder
                     width: ALTO_BOTON_FILA,
                     height: ALTO_BOTON_FILA,
                     background: !cambia ? "transparent" : marcado ? C.goldClaro : C.peligro,
-                    color: !cambia ? C.goldClaro : marcado ? C.ink : C.blanco,
+                    color: !cambia ? C.goldClaro : marcado ? C.sobreDorado : C.blanco,
                     border: !cambia ? `1px solid ${C.gold}` : "none",
                     opacity: cambia ? 1 : OP.tenue,
                   }}
@@ -1790,7 +1790,7 @@ export function VistaColaborador({ data, colaboradorId, esAnfitrionOriginal, set
                 {euros(importeEsperado)}
               </div>
             </div>
-            <div className="h-full rounded p-2 text-center" style={{ background: C.ink }}>
+            <div className="h-full rounded p-2 text-center" style={{ background: C.relleno }}>
               <div className="text-xs" style={{ color: C.blanco, opacity: OP.secundario }}>Cobrado</div>
               <div style={{ fontFamily: "'Fraunces', serif", color: C.blanco, fontWeight: 700, fontSize: T.normal }}>
                 {euros(importeCobrado)}

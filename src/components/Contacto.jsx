@@ -63,7 +63,7 @@ export function BotonLlamar({ telefono, nombre, lado }) {
 // personal al tablón (v85.2, él), además, con los colores al revés: dorado
 // con letra verde, para que se distinga.
 const ICONO_MENSAJE = { datos: ClipboardList, musica: Music, pagos: Wallet, enlace: KeyRound };
-const ESTILO_MENSAJE = { enlace: { fondo: DORADO.fondo, color: C.ink } };
+const ESTILO_MENSAJE = { enlace: { fondo: DORADO.fondo, color: C.sobreDorado } };
 
 // El icono de WhatsApp, una sola pieza para la ficha abierta y para la fila
 // de la lista (v85.2, él: «en la misma línea donde está el icono del

@@ -9,7 +9,7 @@ export const ALTO_FILA_MARCABLE = 34;
 
 export function FilaMarcable({ i, marcada, onMarcar, nombre, nota, children }) {
   return (
-    <label className="flex items-center gap-2 px-2 text-sm" style={{ height: ALTO_FILA_MARCABLE, background: i % 2 ? C.paperDark : C.blanco, cursor: onMarcar ? "pointer" : undefined }}>
+    <label className="flex items-center gap-2 px-2 text-sm" style={{ height: ALTO_FILA_MARCABLE, background: i % 2 ? C.paperDark : C.tarjeta, cursor: onMarcar ? "pointer" : undefined }}>
       {onMarcar ? <input type="checkbox" checked={marcada} onChange={(e) => onMarcar(e.target.checked)} style={{ accentColor: C.ink }} /> : <span style={{ width: 13 }} />}
       <span className="flex-1 min-w-0 truncate" title={nota ? `${nombre} · ${nota}` : nombre}>
         {nombre}

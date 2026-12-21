@@ -65,7 +65,7 @@ export function VentanaAvisarEquipo({ data, onCerrar }) {
                 {[...conLista, ...sinLista].map((c, i) => {
                   const tiene = moviles.has(c.id);
                   return (
-                    <div key={c.id} data-con-avisos={tiene} className="flex items-center gap-2 px-2" style={{ height: 32, background: i % 2 ? C.paperDark : C.blanco }}>
+                    <div key={c.id} data-con-avisos={tiene} className="flex items-center gap-2 px-2" style={{ height: 32, background: i % 2 ? C.paperDark : C.tarjeta }}>
                       {tiene ? <Check size={16} aria-label="Con avisos" style={{ color: C.ink, flexShrink: 0 }} /> : <BellOff size={16} aria-label="Sin activar" style={{ color: C.charcoal, opacity: OP.apagado, flexShrink: 0 }} />}
                       <span className="flex-1 min-w-0 truncate" style={{ color: tiene ? C.ink : C.charcoal, opacity: tiene ? 1 : OP.secundario }}>
                         {c.nombre}

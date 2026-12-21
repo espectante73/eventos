@@ -57,7 +57,7 @@ function Miniatura({ foto, numero, onAbrir, onCargar, className = "w-full", styl
 export function TarjetaAlbum({ album, onAbrir }) {
   const muestra = album.fotos.filter((f) => !f.video).slice(0, 4);
   return (
-    <div className="rounded-lg px-5 py-4 mb-6 flex items-start gap-3" data-tarjeta-album style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
+    <div className="rounded-lg px-5 py-4 mb-6 flex items-start gap-3" data-tarjeta-album style={{ background: C.tarjeta, border: `1px solid ${C.line}`, color: C.ink }}>
       <Images size={28} className="mt-1" style={{ flexShrink: 0, color: C.gold }} aria-hidden />
       <div className="min-w-0 flex-1">
         <div className="text-xs uppercase" style={{ fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 1 }}>

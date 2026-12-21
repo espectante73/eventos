@@ -109,7 +109,7 @@ export function ListaCancionesDj({ datos, escuchar, hora, motivo, nuevas = SIN_N
           <span />
         </div>
         {filas.map((f, i) => (
-          <div key={`${f.invitadoId}-${f.hueco}`} className="grid items-center px-2 py-1.5 text-sm" style={{ ...FILA, background: i % 2 ? C.paperDark : C.blanco, color: C.charcoal }}>
+          <div key={`${f.invitadoId}-${f.hueco}`} className="grid items-center px-2 py-1.5 text-sm" style={{ ...FILA, background: i % 2 ? C.paperDark : C.tarjeta, color: C.charcoal }}>
             <span className="text-center whitespace-nowrap" style={{ color: C.gold }}>
               {estrellas(f.veces)}
             </span>

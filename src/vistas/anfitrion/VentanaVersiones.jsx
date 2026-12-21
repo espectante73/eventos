@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "133",
+    cambios: [
+      "Mi cuenta → Apariencia → Colores: además de las de día, cinco paletas de noche (Dorada, Azul, Burdeos, Bosque y Grafito), con el fondo oscuro y la letra clara, en la piel 3D y en la 2D. Lo que va sobre dorado lleva la letra oscura, y los avisos en rojo se siguen leyendo.",
+      "Lo que se imprime desde una paleta de noche sale claro, como siempre. Los colores propios de «Personalizar», por ahora, solo con las de día. El tablón, la tele, los PDF y el mando de Multimedia no cambian.",
+    ],
+  },
+  {
     version: "132.3",
     cambios: [
       "Con la piel 2D, cada icono del menú va dentro de un círculo, como en los bocetos. Y en Apariencia → Piel se elige el menú: oscuro, con las filas del color principal, o claro, con las filas blancas. Las de peligro (Borrado total, Modo pruebas) siguen en rojo. En la 3D, el menú no cambia.",

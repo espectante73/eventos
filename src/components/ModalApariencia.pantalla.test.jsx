@@ -49,6 +49,26 @@ it("un color propio se aplica al cerrar el selector, y dice si se ha tenido que 
   vista.desmontar();
 });
 
+// Las de noche (v133): su propio grupo, debajo de las de día.
+it("«De día» y «De noche», cada grupo con sus paletas; tocar una de noche la aplica", async () => {
+  const { vista, aplicar } = await dibujar();
+  const grupo = (rotulo) => [...document.body.querySelector(`[data-grupo-paletas="${rotulo}"]`).querySelectorAll("button")].map((b) => b.textContent.trim());
+  expect(grupo("De día")).toEqual(["Siempre", "Salvia", "Arena", "Niebla", "Lavanda", "Rosa"]);
+  expect(grupo("De noche")).toEqual(["Dorada", "Azul", "Burdeos", "Bosque", "Grafito"]);
+  await tocar("Azul");
+  expect(aplicar).toHaveBeenCalledWith({ ...APARIENCIA_DE_SIEMPRE, paleta: "azul" }, "colores");
+  vista.desmontar();
+});
+
+it("con una de noche, «Personalizar» dice que los colores propios son solo de día, sin selectores", async () => {
+  const { vista } = await dibujar({ guardada: { ...APARIENCIA_DE_SIEMPRE, paleta: "bosque" }, seccionInicial: "personalizar" });
+  expect(document.body.textContent).toContain("Bosque, de noche");
+  expect(document.body.textContent).toContain("Solo de día");
+  expect(document.body.querySelector("[data-aviso-legible]").textContent).toContain("solo con las de día");
+  expect(document.body.querySelector('input[type="color"]')).toBe(null);
+  vista.desmontar();
+});
+
 it("el fondo: papel, liso o una imagen; sin imagen guardada, «Tu imagen» la pide", async () => {
   const { vista, aplicar } = await dibujar({ seccionInicial: "fondo" });
   expect(boton("Papel").getAttribute("aria-pressed")).toBe("true");

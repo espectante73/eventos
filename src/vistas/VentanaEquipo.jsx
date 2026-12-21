@@ -148,10 +148,10 @@ export function VentanaEquipo({ data, colaboradorId, puedeLlamar = false, onCerr
               Todavía no hay {rotulos.varios}.
             </p>
           )}
-          <div className="rounded overflow-hidden" style={{ border: `1px solid ${C.line}`, background: C.blanco }}>
+          <div className="rounded overflow-hidden" style={{ border: `1px solid ${C.line}`, background: C.tarjeta }}>
             <div
               className="grid uppercase"
-              style={{ gridTemplateColumns: columnas, background: C.ink, color: C.goldClaro, fontFamily: "'IBM Plex Mono', monospace", fontSize: T.pequeno, letterSpacing: 1 }}
+              style={{ gridTemplateColumns: columnas, background: C.relleno, color: C.goldClaro, fontFamily: "'IBM Plex Mono', monospace", fontSize: T.pequeno, letterSpacing: 1 }}
             >
               {/* Cuántos hay, aquí (v106.1): en la franja no caben en el móvil. */}
               <div className="px-3 py-1.5" data-cuantos-equipo>
@@ -165,7 +165,7 @@ export function VentanaEquipo({ data, colaboradorId, puedeLlamar = false, onCerr
                 key={p.id}
                 data-equipo={nombreCompleto(p)}
                 className="grid text-sm"
-                style={{ gridTemplateColumns: columnas, background: i % 2 === 1 ? C.paperDark : C.blanco }}
+                style={{ gridTemplateColumns: columnas, background: i % 2 === 1 ? C.paperDark : C.tarjeta }}
               >
                 <div className="px-3 py-2 truncate" style={{ color: C.ink, fontWeight: 600 }}>
                   {nombreCompleto(p)}

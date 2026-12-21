@@ -36,18 +36,18 @@ const RUTA_OG = "portada.jpg";
 // edad que decide cuál se aplica.
 function GrupoPrecio({ titulo, etiquetaA, valorA, onCambiarA, etiquetaB, valorB, onCambiarB, moneda }) {
   return (
-    <div className="rounded-lg p-3" style={{ background: C.ink }}>
+    <div className="rounded-lg p-3" style={{ background: C.relleno }}>
       {titulo && (
         <div
           className="text-center text-sm mb-1"
-          style={{ color: C.paper, textDecoration: "underline", textUnderlineOffset: 3 }}
+          style={{ color: C.letraClara, textDecoration: "underline", textUnderlineOffset: 3 }}
         >
           {titulo}
         </div>
       )}
       <div
         className="flex items-center justify-center gap-4 text-xs uppercase mb-2"
-        style={{ color: C.paper, opacity: OP.secundario, letterSpacing: "0.06em" }}
+        style={{ color: C.letraClara, opacity: OP.secundario, letterSpacing: "0.06em" }}
       >
         <span>{etiquetaA}</span>
         <span style={{ opacity: OP.tenue }}>--</span>
@@ -64,7 +64,7 @@ function GrupoPrecio({ titulo, etiquetaA, valorA, onCambiarA, etiquetaB, valorB,
               onChange={onCambiar}
               style={{ ...inputStyle, width: moneda ? 56 : 72, textAlign: "center", fontSize: T.titulo, fontWeight: 700 }}
             />
-            {moneda && <span style={{ color: C.paper, fontSize: T.titulo, fontWeight: 700 }}>€</span>}
+            {moneda && <span style={{ color: C.letraClara, fontSize: T.titulo, fontWeight: 700 }}>€</span>}
           </div>
         ))}
       </div>

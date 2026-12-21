@@ -11,7 +11,7 @@ import { ZonasTablon } from "./ZonasTablon";
 
 export function TarjetaNoticia({ children }) {
   return (
-    <div className="rounded-lg overflow-hidden" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+    <div className="rounded-lg overflow-hidden" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
       {children}
     </div>
   );
@@ -34,7 +34,7 @@ export function CabeceraNoticia({ titulo, esNovedad, abierta, fecha, conImagen =
         <span className="flex flex-col items-center gap-0.5">
           <span
             className="text-xs px-1.5 py-0.5 rounded whitespace-nowrap font-medium"
-            style={esNovedad ? { background: C.ink, color: C.paper } : { border: `1px solid ${C.line}`, color: C.charcoal, opacity: OP.secundario }}
+            style={esNovedad ? { background: C.relleno, color: C.letraClara } : { border: `1px solid ${C.line}`, color: C.charcoal, opacity: OP.secundario }}
           >
             {esNovedad ? "NOVEDADES" : "FAQ"}
           </span>

@@ -162,7 +162,7 @@ function rellenoFila(opcion) {
 function filaClara(opcion) {
   return MENU_CLARO && !opcion.fondo && !opcion.marcado;
 }
-const FONDO_FILA_CLARA = { background: C.blanco, boxShadow: S.sutil };
+const FONDO_FILA_CLARA = { background: C.tarjeta, boxShadow: S.sutil };
 
 // Una fila del panel: rótulo de grupo (no clicable), acción directa, o
 // disparador de un submenú anidado (se abre hacia la izquierda de la
@@ -327,7 +327,7 @@ function FilaMenu({ opcion, cerrarTodo, abierto, onAbrir, onCerrarPropio, conFon
                 maxHeight: pos.maxHeight,
                 padding: "4px 0",
                 zIndex: Z_MENU + 1 + 2 * nivel,
-                ...(conFondo ? { background: C.ink, border: `1px solid ${C.gold}`, boxShadow: S.flotanteOscura } : {}),
+                ...(conFondo ? { background: C.relleno, border: `1px solid ${C.gold}`, boxShadow: S.flotanteOscura } : {}),
               }}
             >
               {opcion.submenu.map((hijo) => (
@@ -373,7 +373,7 @@ function FilaMenu({ opcion, cerrarTodo, abierto, onAbrir, onCerrarPropio, conFon
       // rótulo y solo el icono las distingue (él, v93.7: «Contactos»).
       title={opcion.titulo}
       style={{
-        color: opcion.marcado ? C.ink : opcion.color || (filaClara(opcion) ? C.ink : C.goldClaro),
+        color: opcion.marcado ? C.sobreDorado : opcion.color || (filaClara(opcion) ? C.ink : C.goldClaro),
         ...(filaClara(opcion) ? FONDO_FILA_CLARA : {}),
         ...(opcion.fondo ? { background: opcion.fondo } : {}),
         // Solo el color: en negrita el texto se ensancha y llega al borde.
@@ -667,7 +667,7 @@ export function MenuFlotante({ render, opciones = [], contenido = null, anchor =
             maxWidth: "calc(100vw - 2rem)",
             // Por encima de la lista, por debajo de sus preguntas y modales.
             zIndex: 30,
-            background: persistente.colores?.fondo || C.ink,
+            background: persistente.colores?.fondo || C.relleno,
             border: `1px solid ${persistente.colores?.borde || C.gold}`,
             boxShadow: S.flotanteOscura,
           }}
@@ -735,7 +735,7 @@ export function MenuFlotante({ render, opciones = [], contenido = null, anchor =
               maxWidth: "calc(100vw - 2rem)",
               padding: contenido ? "10px 12px" : "4px 0",
               zIndex: Z_MENU + 1,
-              ...(contenido ? { background: C.ink, border: `1px solid ${C.gold}`, boxShadow: S.flotanteOscura } : {}),
+              ...(contenido ? { background: C.relleno, border: `1px solid ${C.gold}`, boxShadow: S.flotanteOscura } : {}),
             }}
           >
             {contenido

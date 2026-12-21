@@ -100,7 +100,7 @@ export function VentanaCompartirDj({ data, onCerrar }) {
             </p>
             {/* El enlace, en una línea (norma 6), y sus dos botones al lado. */}
             <div className="flex items-center gap-2">
-              <span className="flex-1 min-w-0 truncate px-2 py-1.5" title={enlace} style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: T.pequeno, border: `1px solid ${C.line}`, borderRadius: R.caja, background: C.blanco }}>
+              <span className="flex-1 min-w-0 truncate px-2 py-1.5" title={enlace} style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: T.pequeno, border: `1px solid ${C.line}`, borderRadius: R.caja, background: C.tarjeta }}>
                 {enlace}
               </span>
               <Boton variante="secundario" tamano="pequeno" icono={copiado ? Check : Copy} titulo="Copiar el enlace" onClick={copiar} />

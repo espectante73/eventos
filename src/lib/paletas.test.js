@@ -1,7 +1,7 @@
 // Las paletas de Mi cuenta → Apariencia (v132.1): que de cada una salgan
 // colores que se leen, y que «Siempre» sea exactamente la de siempre.
 import { describe, it, expect } from "vitest";
-import { PALETAS, APARIENCIA_DE_SIEMPRE, CLAVE_APARIENCIA, TEXTO_SECUNDARIO, coloresDe, leerApariencia, guardarApariencia, esPaginaPublica, esDeSiempre, contraste, mezcla } from "./paletas";
+import { PALETAS, APARIENCIA_DE_SIEMPRE, CLAVE_APARIENCIA, TEXTO_SECUNDARIO, coloresDe, leerApariencia, guardarApariencia, esPaginaPublica, esDeSiempre, esDeNoche, contraste, mezcla } from "./paletas";
 import { CLASICA, OP } from "../theme";
 
 function almacen(inicial = {}) {
@@ -11,25 +11,80 @@ function almacen(inicial = {}) {
 
 const con = (cambios) => ({ ...APARIENCIA_DE_SIEMPRE, ...cambios });
 
+// Cada color, un papel (v133): la letra se mide contra el fondo sobre el
+// que va de verdad, de día y de noche.
+function seLeePorPapeles(c) {
+  expect(contraste(c.charcoal, c.paper)).toBeGreaterThanOrEqual(7); // el texto
+  expect(contraste(c.charcoal, c.tarjeta)).toBeGreaterThanOrEqual(7); // el texto de las tarjetas
+  expect(contraste(c.ink, c.paper)).toBeGreaterThanOrEqual(4.5); // títulos
+  expect(contraste(c.ink, c.tarjeta)).toBeGreaterThanOrEqual(4.5); // títulos en las tarjetas
+  expect(contraste(c.goldClaro, c.relleno)).toBeGreaterThanOrEqual(4.5); // la letra de botones y menús
+  expect(contraste(c.goldClaro, c.verdeHondo)).toBeGreaterThanOrEqual(4.5);
+  expect(contraste(c.letraClara, c.relleno)).toBeGreaterThanOrEqual(4.5); // la letra clara de las cabeceras
+  expect(contraste(c.sobreDorado, c.goldClaro)).toBeGreaterThanOrEqual(4.5); // lo marcado en dorado
+  expect(contraste(c.ink, c.champanClaro)).toBeGreaterThanOrEqual(4.5); // «Mi cuenta» del menú
+  expect(contraste(c.champanTinta, c.champan)).toBeGreaterThanOrEqual(4.5);
+  expect(contraste(c.gold, c.paper)).toBeGreaterThanOrEqual(3); // rótulos
+  // Y tiene todos los colores, con su forma.
+  expect(Object.keys(c).sort()).toEqual(Object.keys(CLASICA).sort());
+  for (const v of Object.values(c)) expect(v).toMatch(/^#[0-9A-F]{6}$/i);
+}
+
 describe("cada paleta se lee bien", () => {
   for (const p of PALETAS.filter((x) => x.id !== "siempre")) {
     it(p.nombre, () => {
       const { colores: c } = coloresDe(con({ paleta: p.id }), CLASICA);
-      expect(contraste(c.charcoal, c.paper)).toBeGreaterThanOrEqual(7); // el texto
-      expect(contraste(c.ink, c.paper)).toBeGreaterThanOrEqual(4.5); // títulos
-      expect(contraste(c.ink, c.blanco)).toBeGreaterThanOrEqual(4.5); // sobre las tarjetas blancas
-      expect(contraste(c.goldClaro, c.ink)).toBeGreaterThanOrEqual(4.5); // la letra de botones y menús
-      expect(contraste(c.goldClaro, c.verdeHondo)).toBeGreaterThanOrEqual(4.5);
-      expect(contraste(c.ink, c.champanClaro)).toBeGreaterThanOrEqual(4.5); // «Mi cuenta» del menú
-      expect(contraste(c.champanTinta, c.champan)).toBeGreaterThanOrEqual(4.5);
-      expect(contraste(c.gold, c.paper)).toBeGreaterThanOrEqual(3); // rótulos
-      // Lo que no es de la paleta no se toca: avisos, marcas, el blanco.
+      seLeePorPapeles(c);
+      if (p.noche) return;
+      // De día, lo que no es de la paleta no se toca: avisos, marcas, el blanco.
       for (const k of ["peligro", "avisoFondo", "whatsapp", "verdeBien", "okFondo", "blanco", "negro", "wax", "calibracion"]) expect(c[k]).toBe(CLASICA[k]);
-      // Y tiene todos los colores, con su forma.
-      expect(Object.keys(c).sort()).toEqual(Object.keys(CLASICA).sort());
-      for (const v of Object.values(c)) expect(v).toMatch(/^#[0-9A-F]{6}$/i);
     });
   }
+
+  // De día, los papeles nuevos valen lo que el color que hacía ese papel:
+  // la pantalla se queda igual.
+  it("de día, cada papel nuevo es el color de antes", () => {
+    for (const c of [CLASICA, ...PALETAS.filter((p) => !p.noche).map((p) => coloresDe(con({ paleta: p.id }), CLASICA).colores)]) {
+      expect(c.relleno).toBe(c.ink);
+      expect(c.tarjeta).toBe(c.blanco);
+      expect(c.letraClara).toBe(c.paper);
+      expect(c.sobreDorado).toBe(c.ink);
+      expect(c.accionTexto).toBe(c.blanco);
+    }
+  });
+});
+
+describe("las de noche", () => {
+  const noche = PALETAS.filter((p) => p.noche);
+
+  it("son cinco, y se reconocen", () => {
+    expect(noche.map((p) => p.id)).toEqual(["dorada", "azul", "burdeos", "bosque", "grafito"]);
+    for (const p of noche) expect(esDeNoche({ paleta: p.id })).toBe(true);
+    expect(esDeNoche(APARIENCIA_DE_SIEMPRE)).toBe(false);
+    expect(esDeNoche({ paleta: "salvia" })).toBe(false);
+  });
+
+  it.each(noche.map((p) => [p.nombre, p.id]))("%s: fondo oscuro, letra clara, avisos que se leen", (_, id) => {
+    const p = PALETAS.find((x) => x.id === id);
+    const { colores: c, ajustes } = coloresDe(con({ paleta: id }), CLASICA);
+    expect(c.paper).toBe(p.fondo);
+    expect(c.tarjeta).toBe(p.tarjeta);
+    expect(c.charcoal).toBe(p.texto);
+    expect(contraste(c.paper, CLASICA.negro)).toBeLessThan(contraste(c.paper, CLASICA.blanco));
+    for (const k of ["peligro", "peligroVivo", "wax", "verdeBien"]) expect(contraste(c[k], c.paper)).toBeGreaterThanOrEqual(4.5);
+    // El botón principal de la 2D: el acento, con la letra del fondo.
+    expect(contraste(c.accionTexto, c.accion)).toBeGreaterThanOrEqual(4.5);
+    // La letra sobre el metal de las fichas (de día, la de siempre).
+    expect(contraste(c.sobreDorado, c.doradoMedio)).toBeGreaterThanOrEqual(4.5);
+    // Los números del sello (rojo) con la letra del fondo.
+    expect(contraste(c.paper, c.wax)).toBeGreaterThanOrEqual(4.5);
+    expect(ajustes).toEqual({ fondo: false, principal: false });
+  });
+
+  // Los colores propios, por ahora, solo de día: con una de noche no cuentan.
+  it("con una de noche, un color propio guardado no cambia nada", () => {
+    expect(coloresDe(con({ paleta: "azul", principal: "#F5E663", fondo: "#FFFFFF" }), CLASICA)).toEqual(coloresDe(con({ paleta: "azul" }), CLASICA));
+  });
 });
 
 describe("«Siempre»", () => {
@@ -55,7 +110,7 @@ describe("lo elegido a mano se corrige si no se leería", () => {
     expect(ajustes.principal).toBe(true);
   });
 
-  it("un fondo oscuro se aclara (las de noche llegan en el paso 3), y lo dice", () => {
+  it("un fondo oscuro elegido a mano se aclara (lo oscuro, con las de noche), y lo dice", () => {
     const { colores: c, ajustes } = coloresDe(con({ fondo: "#203040" }), CLASICA);
     expect(contraste(c.charcoal, c.paper)).toBeGreaterThanOrEqual(7);
     expect(contraste(c.ink, c.paper)).toBeGreaterThanOrEqual(4.5);
@@ -121,11 +176,11 @@ describe("la piel", () => {
 
   // El salmón de algunas paletas en las letras de los menús (v132.1): en la
   // 2D la letra sobre lo oscuro es casi blanca y se lee de sobra.
-  it.each(PALETAS.map((p) => [p.nombre, p.id]))("%s en 2D: letra clara sobre lo oscuro y botón principal con letra blanca", (_, id) => {
+  it.each(PALETAS.map((p) => [p.nombre, p.id]))("%s en 2D: letra clara sobre lo oscuro y botón principal que se lee", (_, id) => {
     const { colores } = coloresDe(con({ paleta: id, piel: "2d" }), CLASICA);
     expect(contraste(colores.goldClaro, colores.verdeHondo)).toBeGreaterThanOrEqual(7);
-    expect(contraste(colores.goldClaro, colores.ink)).toBeGreaterThanOrEqual(7);
-    expect(contraste(colores.accion, colores.blanco)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(colores.goldClaro, colores.relleno)).toBeGreaterThanOrEqual(7);
+    expect(contraste(colores.accion, colores.accionTexto)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(colores.ink, colores.suave)).toBeGreaterThanOrEqual(4.5);
   });
 

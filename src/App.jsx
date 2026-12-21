@@ -326,7 +326,7 @@ export default function App() {
         className="min-h-screen flex items-center justify-center px-4"
         style={{ background: C.paper, color: C.ink, fontFamily: "'Inter', sans-serif" }}
       >
-        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <h1
             className="text-xl mb-2"
             style={{ fontFamily: "'Fraunces', serif", color: C.wax, fontWeight: 700 }}
@@ -393,7 +393,7 @@ export default function App() {
         className="min-h-screen flex items-center justify-center px-4"
         style={{ background: C.paper, color: C.ink, fontFamily: "'Inter', sans-serif" }}
       >
-        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <h1
             className="text-xl mb-2"
             style={{ fontFamily: "'Fraunces', serif", color: C.wax, fontWeight: 700 }}
@@ -408,7 +408,7 @@ export default function App() {
           <a
             href="/"
             className="inline-block px-4 py-2 rounded text-sm font-medium"
-            style={{ background: C.ink, color: C.paper }}
+            style={{ background: C.relleno, color: C.letraClara }}
           >
             Ir al inicio de sesión
           </a>
@@ -432,7 +432,7 @@ export default function App() {
         className="min-h-screen flex items-center justify-center px-4"
         style={{ background: C.paper, color: C.ink, fontFamily: "'Inter', sans-serif" }}
       >
-        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <p className="text-sm mb-4" style={{ color: C.charcoal, opacity: OP.secundario }}>
             Tu cuenta ha iniciado sesión correctamente, pero todavía no está
             vinculada a ningún acceso (ni anfitrión ni colaborador). Pide al
@@ -474,7 +474,7 @@ export default function App() {
         className="min-h-screen flex items-center justify-center px-4"
         style={{ background: C.paper, color: C.ink, fontFamily: "'Inter', sans-serif" }}
       >
-        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.blanco, border: `1px solid ${C.line}` }}>
+        <div className="max-w-md w-full p-6 rounded-lg text-center" style={{ background: C.tarjeta, border: `1px solid ${C.line}` }}>
           <h1 className="text-xl mb-2" style={{ fontFamily: "'Fraunces', serif", color: C.wax, fontWeight: 700 }}>
             Modo pruebas
           </h1>

@@ -170,7 +170,7 @@ export function Portada({
               background: `linear-gradient(135deg, ${C.verdeHondo} 0%, ${C.oliva} 45%, ${C.gold} 100%)`,
             }}
           >
-            <ImageIcon color={C.paper} size={30} strokeWidth={1.3} />
+            <ImageIcon color={C.letraClara} size={30} strokeWidth={1.3} />
           </div>
         )}
 

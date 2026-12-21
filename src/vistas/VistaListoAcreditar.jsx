@@ -20,7 +20,7 @@ export function VistaListoAcreditar({ children, vigilar = vigilarMac }) {
   return (
     <div
       className={`min-h-screen flex flex-col items-center p-4 text-center ${listo ? "gap-3" : "justify-center gap-4"}`}
-      style={{ background: mal ? C.peligro : C.ink, color: C.blanco, fontFamily: "'Inter', sans-serif" }}
+      style={{ background: mal ? C.peligro : C.relleno, color: C.blanco, fontFamily: "'Inter', sans-serif" }}
     >
       <div role="status" className={`flex items-center justify-center ${listo ? "gap-3" : "flex-col gap-4"}`}>
         <span className="flex items-center justify-center" style={{ width: lado, height: lado, borderRadius: R.redondo, background: C.paper, color: mal ? C.peligro : C.ink, flexShrink: 0 }}>

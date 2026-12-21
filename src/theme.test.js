@@ -141,6 +141,22 @@ describe("los colores no se escriben a mano", () => {
     expect(fallos).toEqual([]);
   });
 
+  // Las de noche (v133): cada color, un papel. Una tarjeta pintada con el
+  // blanco, o una cabecera con el verde de las letras, de noche sale blanca
+  // o clara con la letra clara encima: no se lee. Para eso están C.tarjeta y
+  // C.relleno (cabecera de paletas.js).
+  it("las tarjetas, de C.tarjeta; las cabeceras y lo relleno, de C.relleno", () => {
+    const mal = /background: C\.(blanco|ink)\b/;
+    const fallos = codigo().flatMap((r) =>
+      readFileSync(r, "utf-8")
+        .split("\n")
+        .map((l, i) => [l, i])
+        .filter(([l]) => mal.test(l))
+        .map(([l, i]) => `${r}:${i + 1} -> ${l.trim()}`)
+    );
+    expect(fallos).toEqual([]);
+  });
+
   it("conAlfa da el color de la paleta, transparente", () => {
     expect(conAlfa(C.ink, 0.07)).toBe("rgba(31, 58, 46, 0.07)");
   });
@@ -195,6 +211,29 @@ describe("los colores no se escriben a mano", () => {
     const tailwind = readFileSync("tailwind.config.js", "utf-8");
     expect(tailwind).toContain('DEFAULT: "var(--r-caja, 0.25rem)"');
     expect(tailwind).toContain('lg: "var(--r-tarjeta, 0.5rem)"');
+  });
+
+  // Las de noche (v133): el sistema dibuja oscuro lo suyo (listas, calendarios)
+  // y lo impreso desde el navegador sale claro, con letra oscura.
+  it("de noche: «color-scheme» oscuro y la clase «noche»; de día, nada de eso", () => {
+    expect(document.documentElement.classList.contains("noche")).toBe(false);
+    expect(document.documentElement.style.getPropertyValue("color-scheme")).toBe("light only");
+    const otro = document.implementation.createHTMLDocument("ventana aparte");
+    ponerColoresEnLaPagina(otro, C, "3d", true);
+    expect(otro.documentElement.classList.contains("noche")).toBe(true);
+    expect(otro.documentElement.style.getPropertyValue("color-scheme")).toBe("dark");
+    expect(otro.querySelector('meta[name="theme-color"]')).toBe(null);
+  });
+
+  it("index.css: de noche, toda zona que se imprime sale invertida (clara)", () => {
+    const css = readFileSync("src/index.css", "utf-8");
+    const regla = css.slice(css.indexOf("html.noche :is("));
+    const zonas = new Set();
+    for (const f of archivosDeLaApp()) {
+      for (const m of readFileSync(f, "utf-8").matchAll(/id="(zona-imprimible[a-z-]*)"/g)) zonas.add(m[1]);
+    }
+    expect(zonas.size).toBeGreaterThanOrEqual(4);
+    for (const z of zonas) expect(regla.split("{")[0]).toContain(`#${z}`);
   });
 
   it("index.css: la piel 2D va después de las reglas con relieve, para ganarles", () => {

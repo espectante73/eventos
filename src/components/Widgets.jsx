@@ -69,7 +69,7 @@ export function Circulito({ color, titulo }) {
       aria-hidden={titulo ? undefined : true}
       title={titulo}
       className="inline-block flex-shrink-0 align-middle"
-      style={{ width: 8 + 2 * ARO_CIRCULITO, height: 8 + 2 * ARO_CIRCULITO, borderRadius: R.redondo, background: color, border: `${ARO_CIRCULITO}px solid ${C.blanco}` }}
+      style={{ width: 8 + 2 * ARO_CIRCULITO, height: 8 + 2 * ARO_CIRCULITO, borderRadius: R.redondo, background: color, border: `${ARO_CIRCULITO}px solid ${C.tarjeta}` }}
     />
   );
 }
@@ -131,7 +131,7 @@ function Cifra({ s }) {
         // El rótulo, tenue; el puntito, con su color pleno, como en las
         // filas; resaltado, en tinta sobre el dorado.
         style={{
-          color: s.resaltada ? C.ink : C.goldClaro,
+          color: s.resaltada ? C.sobreDorado : C.goldClaro,
           opacity: s.punto || s.resaltada ? 1 : OP.secundario,
           fontWeight: s.resaltada ? 700 : undefined,
           fontFamily: "'IBM Plex Mono', monospace",
@@ -174,7 +174,7 @@ export function Stamp({ children, color = C.ink, pequeno, dorado }) {
           pequeno ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-0.5 text-xs"
         }`}
         style={{
-          background: C.ink,
+          background: C.relleno,
           color: C.goldClaro,
           fontFamily: "'IBM Plex Mono', monospace",
           letterSpacing: "0.04em",
@@ -317,7 +317,7 @@ export function EncabezadoOrdenable({ columna, orden, onClick, children, claro, 
         // 2026-08-20. La flecha (▲/▼ vs ⇅) ya distingue cuál está
         // activa, no hace falta además un color distinto. La variante
         // normal (fondo claro, p.ej. Avisos) no cambia.
-        color: invertido ? C.ink : claro ? C.goldClaro : activo ? C.ink : C.gold,
+        color: invertido ? C.sobreDorado : claro ? C.goldClaro : activo ? C.ink : C.gold,
         // `minWidth: 0`: sin esto, un <button> dentro de una celda de
         // CSS grid NUNCA se encoge por debajo del ancho de su propio
         // contenido (min-width:auto es el valor por defecto en un
@@ -390,7 +390,7 @@ export function CirculoMesa({ numero, tamano = 40, letra = T.titulo }) {
       aria-label={`Mesa ${numero}`}
       title={`Mesa ${numero}`}
       className="inline-flex items-center justify-center flex-shrink-0 font-bold"
-      style={{ width: tamano, height: tamano, borderRadius: R.redondo, background: C.goldClaro, border: `${borde}px solid ${C.gold}`, color: C.ink, fontSize: letra, lineHeight: 1 }}
+      style={{ width: tamano, height: tamano, borderRadius: R.redondo, background: C.goldClaro, border: `${borde}px solid ${C.gold}`, color: C.sobreDorado, fontSize: letra, lineHeight: 1 }}
     >
       {numero}
     </span>

@@ -12,8 +12,12 @@
 // guardar y recargar la página: todo lo que copia un color al cargarse
 // sale ya con el nuevo.
 //
-// Solo de día por ahora: en la app de hoy el verde es a la vez letra y
-// relleno de botones; una paleta de noche necesita separar esos dos papeles.
+// Las de noche (v133, los bocetos D): fondo oscuro y letra clara. Por eso
+// cada color tiene UN papel: el verde de las letras (ink) no es el de las
+// cabeceras y botones (relleno); el blanco de las tarjetas (tarjeta) no es
+// el de la letra sobre lo oscuro (blanco); el papel de fondo (paper) no es
+// el de la letra clara (letraClara); y la letra sobre el dorado es
+// sobreDorado. De día valen lo mismo que antes; de noche, cada uno el suyo.
 //
 // La piel (v132.2, él: «diferenciar pieles 2D y 3D»): la 3D, con relieve,
 // la de siempre; la 2D, plana, con las esquinas más redondas y el acento
@@ -29,7 +33,17 @@ export const PALETAS = [
   { id: "niebla", nombre: "Niebla", fondo: "#ECF0F4", principal: "#2C3F55", acento: "#B84A35", texto: "#1D2733" },
   { id: "lavanda", nombre: "Lavanda", fondo: "#F1EFF5", principal: "#4A2F52", acento: "#8A5A9E", texto: "#241F2C" },
   { id: "rosa", nombre: "Rosa", fondo: "#F6EFEC", principal: "#244A3F", acento: "#B0574C", texto: "#2A2224" },
+  // De noche: los colores de los bocetos D, tal cual (fondo, tarjeta, acento, texto).
+  { id: "dorada", nombre: "Dorada", noche: true, fondo: "#121514", tarjeta: "#1B1F1D", acento: "#D9B778", texto: "#ECE6D8" },
+  { id: "azul", nombre: "Azul", noche: true, fondo: "#0F1420", tarjeta: "#182030", acento: "#E6CFA0", texto: "#E9E7E1" },
+  { id: "burdeos", nombre: "Burdeos", noche: true, fondo: "#1C1114", tarjeta: "#27181C", acento: "#E8B49A", texto: "#F1E6E2" },
+  { id: "bosque", nombre: "Bosque", noche: true, fondo: "#0E1912", tarjeta: "#16241B", acento: "#CDAE62", texto: "#E7EBE3" },
+  { id: "grafito", nombre: "Grafito", noche: true, fondo: "#17171A", tarjeta: "#212125", acento: "#D9905F", texto: "#ECEBE8" },
 ];
+
+export function esDeNoche(apariencia) {
+  return Boolean(PALETAS.find((p) => p.id === apariencia?.paleta)?.noche);
+}
 
 // «papel»: el de siempre, con sus renglones. «liso»: sin ellos. «imagen»:
 // una foto del dispositivo, con un velo del fondo encima (lib/fondoApariencia.js).
@@ -145,6 +159,7 @@ function delFondo(fondo, texto) {
     papelPlano: mezcla(fondo, BLANCO, 0.45),
     line: mezcla(fondo, texto, 0.2),
     charcoal: texto,
+    letraClara: fondo,
   };
 }
 
@@ -154,6 +169,8 @@ function delPrincipal(principal) {
     verdeHondo: mezcla(principal, BLANCO, 0.04),
     verdeNoche: mezcla(principal, NEGRO, 0.42),
     oliva: mezcla(principal, BLANCO, 0.22),
+    relleno: principal,
+    sobreDorado: principal,
     // El relleno del botón secundario en la piel 2D.
     suave: mezcla(principal, BLANCO, 0.82),
   };
@@ -180,6 +197,63 @@ function delAcento(acento, principal) {
   };
 }
 
+// Una paleta de noche: de sus cuatro colores, todos. Lo que de día es un
+// tinte claro (avisos, champán) aquí es el mismo tono, hundido en el fondo;
+// el relleno (cabeceras, menús, botón principal en 3D), un escalón más claro
+// que el fondo; y la letra sobre el dorado, el fondo.
+function deNoche(p, base) {
+  const { fondo, tarjeta, acento, texto } = p;
+  const relleno = mezcla(fondo, texto, 0.12);
+  // El más claro de los dos verdes de las cabeceras: la letra dorada se mide con él.
+  const verdeHondo = mezcla(relleno, BLANCO, 0.04);
+  const hundido = (color, t) => mezcla(fondo, color, t);
+  const champan = hundido(acento, 0.35);
+  const legible = (color) => hastaQueSeLea(color, fondo, BLANCO);
+  return {
+    ...base,
+    paper: fondo,
+    paperDark: mezcla(fondo, texto, 0.06),
+    papelPlano: mezcla(fondo, texto, 0.04),
+    line: mezcla(fondo, texto, 0.2),
+    charcoal: texto,
+    letraClara: texto,
+    tarjeta,
+    // Las letras que de día van en el verde (títulos, nombres, iconos).
+    ink: hastaQueSeLea(mezcla(texto, acento, 0.3), fondo, BLANCO, 7),
+    relleno,
+    verdeHondo,
+    verdeNoche: mezcla(relleno, NEGRO, 0.3),
+    oliva: mezcla(relleno, texto, 0.2),
+    suave: mezcla(fondo, texto, 0.14),
+    gold: legible(acento),
+    goldClaro: hastaQueSeLea(acento, verdeHondo, BLANCO, 5),
+    accion: acento,
+    accionTexto: fondo,
+    sobreDorado: fondo,
+    champan,
+    champanHondo: hundido(acento, 0.5),
+    champanClaro: hundido(acento, 0.22),
+    champanPastel: hundido(acento, 0.1),
+    champanTinta: hastaQueSeLea(acento, champan, BLANCO),
+    doradoBase: acento,
+    doradoLuz: mezcla(acento, BLANCO, 0.5),
+    doradoMedio: mezcla(acento, BLANCO, 0.25),
+    doradoHondo: mezcla(acento, NEGRO, 0.1),
+    peligro: legible(base.peligro),
+    peligroVivo: legible(base.peligroVivo),
+    wax: legible(base.wax),
+    verdeBien: legible(base.verdeBien),
+    avisoFondo: hundido(base.peligro, 0.25),
+    incompletaFondo: hundido(base.peligro, 0.3),
+    incompletaPico: hundido(base.peligro, 0.45),
+    incompletaQuieta: hundido(base.peligro, 0.38),
+    okFondo: hundido(base.okFondo, 0.22),
+    cuidadoFondo: hundido(base.cuidadoFondo, 0.22),
+    infoFondo: hundido(base.infoFondo, 0.18),
+    waxSuave: hundido(base.wax, 0.3),
+  };
+}
+
 // En la piel 2D, la letra sobre lo oscuro (menús, cabeceras) es casi blanca,
 // con un punto del acento: el acento queda para el botón principal.
 function conPiel(colores, piel) {
@@ -191,6 +265,8 @@ function conPiel(colores, piel) {
 // tocar de lo elegido a mano para que se lea («se ha oscurecido un poco»).
 export function coloresDe(apariencia, base) {
   const paleta = PALETAS.find((p) => p.id === apariencia.paleta) || PALETAS[0];
+  // De noche, sin colores propios por ahora (Personalizar es de día).
+  if (paleta.noche) return { colores: conPiel(deNoche(paleta, base), apariencia.piel), ajustes: { fondo: false, principal: false } };
   const deSiempre = paleta.id === "siempre";
   const pedido = {
     fondo: apariencia.fondo || (deSiempre ? base.paper : paleta.fondo),

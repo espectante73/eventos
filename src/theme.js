@@ -1,4 +1,4 @@
-import { coloresDe, leerApariencia, esPaginaPublica } from "./lib/paletas.js"; // con «.js»: scripts/dibujar-mapa.mjs lo lee con Node a secas
+import { coloresDe, leerApariencia, esPaginaPublica, esDeNoche } from "./lib/paletas.js"; // con «.js»: scripts/dibujar-mapa.mjs lo lee con Node a secas
 
 // Paleta de colores y estilo base de los campos de texto — usado por
 // prácticamente todos los componentes de la app. Vive en su propio módulo
@@ -109,6 +109,21 @@ export const CLASICA = Object.freeze({
   accion: "#896F44",
   // El secundario: el verde, muy claro.
   suave: "#D7DCD9",
+  // La letra del principal de la 2D: blanca de día, el fondo de noche.
+  accionTexto: "#FFFFFF",
+
+  // ---- Un color, un papel (v133, las paletas de noche): de día valen lo
+  // mismo que el color del que salen; de noche, cada uno el suyo
+  // (lib/paletas.js). ----
+  // El fondo de las tarjetas, los campos y las filas (el blanco).
+  tarjeta: "#FFFFFF",
+  // El relleno de cabeceras, menús y botones llenos (el verde). C.ink queda
+  // para las letras, los iconos y los contornos.
+  relleno: "#1F3A2E",
+  // La letra clara sobre el relleno (el papel). C.paper queda para el fondo.
+  letraClara: "#EFE9DE",
+  // La letra sobre el dorado y el champán (el verde).
+  sobreDorado: "#1F3A2E",
 });
 
 // Los colores con los que se pinta la pantalla: los de la paleta que este
@@ -133,6 +148,9 @@ export const PIEL = APARIENCIA?.piel === "2d" ? "2d" : "3d";
 // En la piel 2D, el menú con las filas blancas en vez de las del color
 // principal (MenuFlotante).
 export const MENU_CLARO = PIEL === "2d" && APARIENCIA?.menu === "claro";
+
+// Una paleta de noche: fondo oscuro y letra clara (lib/paletas.js).
+export const NOCHE = APARIENCIA ? esDeNoche(APARIENCIA) : false;
 
 // Los redondeos de cada piel (R, abajo, toma los de la de este dispositivo).
 // La caja: botones, campos, pastillas. La tarjeta: ventanas y tarjetas
@@ -173,16 +191,21 @@ export function variablesCss(c = C) {
 // También la piel: la clase «piel-2d» (las reglas planas de index.css) y los
 // redondeos de las clases de Tailwind (`rounded`, `rounded-lg`), que
 // tailwind.config.js lee de --r-caja y --r-tarjeta.
-export function ponerColoresEnLaPagina(documento = globalThis.document, c = C, piel = PIEL) {
+export function ponerColoresEnLaPagina(documento = globalThis.document, c = C, piel = PIEL, noche = NOCHE) {
   if (!documento) return;
   const raiz = documento.documentElement.style;
+  // De noche, también lo que dibuja el sistema (listas desplegables,
+  // calendarios, barras de desplazamiento); y la clase «noche», para que lo
+  // impreso desde el navegador salga claro (index.css).
+  raiz.setProperty("color-scheme", noche ? "dark" : "light only");
+  documento.documentElement.classList.toggle("noche", noche);
   for (const [nombre, valor] of Object.entries(variablesCss(c))) raiz.setProperty(nombre, valor);
   const radios = RADIOS[piel] || RADIOS["3d"];
   raiz.setProperty("--r-caja", `${radios.caja}px`);
   raiz.setProperty("--r-tarjeta", `${radios.tarjeta}px`);
   documento.documentElement.classList.toggle("piel-2d", piel === "2d");
   // La barra del sistema del móvil, del color principal (index.html trae el de siempre).
-  documento.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.ink);
+  documento.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.relleno);
 }
 
 // Al cargarse este archivo, antes de pintar nada: lo importa todo lo que
@@ -213,7 +236,7 @@ export const VELO = {
 
 // El degradado verde de los paneles oscuros, escrito igual en cuatro sitios.
 // En la piel 2D, liso.
-export const FONDO_VERDE = PIEL === "2d" ? C.ink : `linear-gradient(180deg, ${C.ink} 0%, ${C.verdeHondo} 100%)`;
+export const FONDO_VERDE = PIEL === "2d" ? C.relleno : `linear-gradient(180deg, ${C.relleno} 0%, ${C.verdeHondo} 100%)`;
 
 // Los fondos de lo que se imprime en una hoja en blanco (la lista para
 // acomodadores): filas y columnas alternas, flojos para no gastar tinta.
@@ -313,7 +336,7 @@ export const DORADO = {
 };
 
 export const inputStyle = {
-  background: C.blanco,
+  background: C.tarjeta,
   border: `1px solid ${C.line}`,
   borderRadius: R.caja,
   padding: "6px 9px",

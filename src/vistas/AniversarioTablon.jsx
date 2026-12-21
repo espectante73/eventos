@@ -33,7 +33,7 @@ export function TarjetaAniversario({ fotos, evento }) {
   };
 
   return (
-    <div className="rounded-lg px-5 py-4 mb-6" data-tarjeta-aniversario style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
+    <div className="rounded-lg px-5 py-4 mb-6" data-tarjeta-aniversario style={{ background: C.tarjeta, border: `1px solid ${C.line}`, color: C.ink }}>
       <div className="flex items-center gap-3 mb-3">
         <Heart size={28} style={{ flexShrink: 0, color: C.gold }} aria-hidden />
         <div className="text-xs uppercase" style={{ fontFamily: "'IBM Plex Mono', monospace", letterSpacing: 1 }}>

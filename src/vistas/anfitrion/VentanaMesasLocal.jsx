@@ -53,13 +53,13 @@ export function VentanaMesasLocal({ evento, persistEvento, onCerrar }) {
     <VentanaFlotante clave="mesasLocal" titulo="Mesas del local" onCerrar={salir} ancho="min(420px, calc(100vw - 48px))">
       <div className="space-y-3 text-sm">
         <div style={CAJA}>
-          <div style={filaDe(C.ink, { color: C.goldClaro, ...SERIF })}>
+          <div style={filaDe(C.relleno, { color: C.goldClaro, ...SERIF })}>
             <span className="px-1 truncate">Sitios por mesa</span>
             <span className="px-1 truncate">Cuántas</span>
             <span />
           </div>
           {filas.map((f, i) => (
-            <div key={f.id} data-tamano style={filaDe(i % 2 ? C.paperDark : C.blanco)}>
+            <div key={f.id} data-tamano style={filaDe(i % 2 ? C.paperDark : C.tarjeta)}>
               <TextInput aria-label="Sitios por mesa" placeholder="11" inputMode="numeric" value={f.sitios} onChange={(e) => cambiar(f.id, { sitios: e.target.value })} style={CAMPO} />
               <TextInput aria-label="Cuántas mesas" placeholder="4" inputMode="numeric" value={f.cuantas} onChange={(e) => cambiar(f.id, { cuantas: e.target.value })} style={CAMPO} />
               <span className="flex justify-center">

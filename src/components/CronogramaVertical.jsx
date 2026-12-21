@@ -134,6 +134,8 @@ const CIRCULO = 30;
 const HUECO = 8;
 const FILA = 40;
 const SOMBRA = 12;
+// La barra de lo que dura cada paso es una marca, como la letra: de noche, clara.
+const COLOR_BARRA = C.ink;
 const estiloHora = { width: HORA, color: C.gold, fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: T.normal };
 const estiloNumero = { fontFamily: "'Fraunces', serif", fontWeight: 600, fontSize: T.normal };
 
@@ -233,7 +235,7 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
   };
 
   return (
-    <div data-cronograma-vertical className="rounded-lg px-4 pt-3 pb-4" style={{ background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}>
+    <div data-cronograma-vertical className="rounded-lg px-4 pt-3 pb-4" style={{ background: C.tarjeta, border: `1px solid ${C.line}`, color: C.ink }}>
       <div className="flex items-center justify-between gap-3 mb-2 zurdo:flex-row-reverse">
         <span style={{ fontFamily: "'Fraunces', serif", fontSize: T.titulo, fontWeight: 600 }}>Cronograma</span>
         {puedeMarcar && !soloReal ? (
@@ -265,7 +267,7 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
                   ) : (
                     <span
                       className="flex items-center justify-center flex-shrink-0"
-                      style={{ width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: C.ink, color: C.paper, border: `2px solid ${C.gold}`, ...estiloNumero }}
+                      style={{ width: CIRCULO, height: CIRCULO, borderRadius: R.redondo, background: C.relleno, color: C.letraClara, border: `2px solid ${C.gold}`, ...estiloNumero }}
                     >
                       {i + 1}
                     </span>
@@ -288,7 +290,7 @@ export function CronogramaVertical({ horaInicio, bloques, reales, puedeMarcar = 
                   <span
                     data-sombra
                     className="block"
-                    style={{ width: `${(100 * minutos[i]) / mayor}%`, minWidth: 6, height: SOMBRA, borderRadius: R.caja, background: C.ink, opacity: OP.tenue }}
+                    style={{ width: `${(100 * minutos[i]) / mayor}%`, minWidth: 6, height: SOMBRA, borderRadius: R.caja, background: COLOR_BARRA, opacity: OP.tenue }}
                   />
                   {/* Lo que duró de verdad, a la misma escala (sin pasar del ancho). */}
                   {duro !== null && (

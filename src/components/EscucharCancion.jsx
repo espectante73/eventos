@@ -121,7 +121,7 @@ export function useEscucharCancion({ consulta, buscar, onUsar }) {
           </p>
         )}
         {resultado.candidatos.map((c, i) => (
-          <div key={c.deezer || i} className="flex items-center gap-2 px-2 py-1" style={{ background: i % 2 ? C.paperDark : C.blanco }}>
+          <div key={c.deezer || i} className="flex items-center gap-2 px-2 py-1" style={{ background: i % 2 ? C.paperDark : C.tarjeta }}>
             <Boton
               variante="secundario"
               tamano="pequeno"

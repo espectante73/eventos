@@ -158,7 +158,7 @@ export function TarjetaFotosFiesta({ estado, onSubir, onEliminar, onVerificar, o
       className={`rounded-lg px-5 py-4 mb-6 flex items-start gap-3${destacada ? " tarjeta-latido formulario-dorado" : ""}`}
       data-tarjeta-fotos
       data-destacada={destacada || undefined}
-      style={destacada ? { background: DORADO.fondo, boxShadow: DORADO.relieveFlotante, color: C.ink } : { background: C.blanco, border: `1px solid ${C.line}`, color: C.ink }}
+      style={destacada ? { background: DORADO.fondo, boxShadow: DORADO.relieveFlotante, color: C.sobreDorado } : { background: C.tarjeta, border: `1px solid ${C.line}`, color: C.ink }}
     >
       <Camera size={destacada ? 44 : 28} className="mt-1" style={{ flexShrink: 0 }} aria-hidden />
       <div className="min-w-0 flex-1">

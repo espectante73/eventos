@@ -64,7 +64,7 @@ export function VentanaVanJuntos({ familias, grupos, onJuntar, onSeparar, onCerr
             {grupos.map((grupo, i) => {
               const nombres = grupo.familias.map((f) => f.nombre);
               return (
-                <div key={grupo.id} data-grupo={grupo.numero} className="flex items-center gap-2 px-2" style={{ height: ALTO_FILA_MARCABLE, background: i % 2 ? C.paperDark : C.blanco }}>
+                <div key={grupo.id} data-grupo={grupo.numero} className="flex items-center gap-2 px-2" style={{ height: ALTO_FILA_MARCABLE, background: i % 2 ? C.paperDark : C.tarjeta }}>
                   <MarcaJuntos numero={grupo.numero} />
                   <span className="flex-1 min-w-0 truncate" title={nombres.join(" · ")}>
                     {nombres.join(" · ")}

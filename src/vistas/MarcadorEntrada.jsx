@@ -123,7 +123,7 @@ function Pastilla({ familia, letra }) {
       <div
         aria-hidden
         data-relleno-llegada={Math.round(parte * 100)}
-        style={{ ...capa, background: C.ink, color: C.goldClaro, clipPath: `inset(0 ${100 - parte * 100}% 0 0)`, transition: RELLENO }}
+        style={{ ...capa, background: C.relleno, color: C.goldClaro, clipPath: `inset(0 ${100 - parte * 100}% 0 0)`, transition: RELLENO }}
       >
         {contenido}
       </div>

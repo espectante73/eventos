@@ -173,7 +173,7 @@ export function VentanaConfigModoLocal({ data, onCerrar, enElMac = EN_EL_MAC }) 
             {llave ? (
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="flex-1 min-w-0 truncate px-2 py-1.5 text-xs" style={{ fontFamily: "'IBM Plex Mono', monospace", border: `1px solid ${C.line}`, borderRadius: R.caja, background: C.blanco }}>
+                  <span className="flex-1 min-w-0 truncate px-2 py-1.5 text-xs" style={{ fontFamily: "'IBM Plex Mono', monospace", border: `1px solid ${C.line}`, borderRadius: R.caja, background: C.tarjeta }}>
                     {llave}
                   </span>
                   <Boton variante="principal" tamano="pequeno" icono={copiada ? Check : Copy} onClick={copiar}>

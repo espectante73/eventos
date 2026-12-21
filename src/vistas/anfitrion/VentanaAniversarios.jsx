@@ -441,7 +441,7 @@ export function VentanaAniversarios({ data, onCerrar }) {
       extra={accionesCabecera}
       // Verde de la app debajo de las filas doradas, a petición del usuario
       // (2026-09-17): sobre marfil, el dorado quedaba apagado.
-      fondoCuerpo={C.ink}
+      fondoCuerpo={C.relleno}
     >
       {/* Cabecera de columnas con el MISMO aspecto que la de la Lista de
           invitados (C.ink, filete dorado, una banda por columna), pegada al
@@ -455,7 +455,7 @@ export function VentanaAniversarios({ data, onCerrar }) {
             position: "sticky",
             top: -16,
             zIndex: 2,
-            background: C.ink,
+            background: C.relleno,
             borderBottom: `1px solid ${C.gold}`,
             margin: "-16px -16px 8px",
             padding: "8px 24px 0",
@@ -550,11 +550,11 @@ export function VentanaAniversarios({ data, onCerrar }) {
                     la letra de los títulos de la app. */}
                 <div
                   className="whitespace-nowrap overflow-hidden text-ellipsis"
-                  style={{ color: C.ink, fontFamily: "'Fraunces', serif", fontSize: T.destacado }}
+                  style={{ color: C.sobreDorado, fontFamily: "'Fraunces', serif", fontSize: T.destacado }}
                 >
                   <b>{m.familia}</b> — {nombresMatrimonio(m)}
                 </div>
-                <div className="text-xs whitespace-nowrap" style={{ color: C.ink, opacity: OP.secundario }}>
+                <div className="text-xs whitespace-nowrap" style={{ color: C.sobreDorado, opacity: OP.secundario }}>
                   {anioYAniversario(m)}
                 </div>
               </div>

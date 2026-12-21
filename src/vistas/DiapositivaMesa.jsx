@@ -160,7 +160,7 @@ export function DiapositivaMesa({ d }) {
         className="absolute"
         style={{ left: "50%", top: "50%", width: ANCHO, height: ALTO, transform: `translate(-50%, -50%) scale(${escala})`, background: C.champanPastel }}
       >
-        <div className="absolute left-0 top-0 bottom-0" style={{ width: PANEL, background: C.ink }}>
+        <div className="absolute left-0 top-0 bottom-0" style={{ width: PANEL, background: C.relleno }}>
           {d.equipo ? <PanelEquipo /> : <PanelMesa d={d} />}
         </div>
 

@@ -143,7 +143,7 @@ export function ElegirSiNo({ valor, onCambiar, etiqueta, alto }) {
         aria-checked={elegida}
         onClick={() => onCambiar(si)}
         className="flex-1 rounded"
-        style={elegida ? { background: C.ink, color: C.goldClaro, fontWeight: 600 } : { color: C.charcoal }}
+        style={elegida ? { background: C.relleno, color: C.goldClaro, fontWeight: 600 } : { color: C.charcoal }}
       >
         {rotulo}
       </button>

@@ -120,7 +120,7 @@ export function LectorQr({ onTexto, destello, grande = false }) {
 
   return (
     <div className="space-y-2">
-      <div className="overflow-hidden relative" style={{ borderRadius: R.caja, background: C.ink, aspectRatio: "1 / 1" }}>
+      <div className="overflow-hidden relative" style={{ borderRadius: R.caja, background: C.relleno, aspectRatio: "1 / 1" }}>
         <video ref={videoRef} playsInline muted autoPlay style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
         <div
           aria-hidden="true"

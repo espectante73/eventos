@@ -19,7 +19,7 @@ export function LetreroLocal({ enElMac = EN_EL_MAC, vigilar = vigilarMac }) {
       role="status"
       data-letrero-local
       className="flex items-center justify-center gap-2 px-3 font-semibold"
-      style={{ height: ALTO_LETRERO_LOCAL, fontSize: T.normal, background: mal ? C.peligro : C.ink, color: C.blanco }}
+      style={{ height: ALTO_LETRERO_LOCAL, fontSize: T.normal, background: mal ? C.peligro : C.relleno, color: C.blanco }}
     >
       <Icono size="1.25em" style={{ flexShrink: 0 }} aria-hidden />
       <span className="truncate">{texto}</span>
