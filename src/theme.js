@@ -130,6 +130,10 @@ export const C = { ...(APARIENCIA ? coloresDe(APARIENCIA, CLASICA).colores : CLA
 // «3d» o «2d»: la piel de este dispositivo (lib/paletas.js).
 export const PIEL = APARIENCIA?.piel === "2d" ? "2d" : "3d";
 
+// En la piel 2D, el menú con las filas blancas en vez de las del color
+// principal (MenuFlotante).
+export const MENU_CLARO = PIEL === "2d" && APARIENCIA?.menu === "claro";
+
 // Los redondeos de cada piel (R, abajo, toma los de la de este dispositivo).
 // La caja: botones, campos, pastillas. La tarjeta: ventanas y tarjetas
 // blancas (`rounded-lg`). La 2D, más redondas, como el boceto E.
@@ -187,6 +191,10 @@ ponerColoresEnLaPagina();
 
 // El dedo: lo mínimo para acertarle con él (44, como piden Apple y Google).
 export const DEDO = 44;
+
+// El círculo de los iconos de los menús en la piel 2D (v132.3, el estilo E
+// de los bocetos): cabe en una fila de menú sin hacerla más alta ni ancha.
+export const CIRCULO_ICONO = { lado: 28, icono: 16 };
 
 // Lo que un panel o una ventana flotante deja libre hasta el borde de la
 // pantalla: al moverlo o agrandarlo nunca se sale (MenuFlotante, VentanaFlotante).

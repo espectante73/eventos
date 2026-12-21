@@ -14,7 +14,7 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { C, R, OP, S, T, DORADO, VELO, DEDO, MARGEN_PANTALLA, conAlfa } from "../theme";
+import { C, R, OP, S, T, DORADO, VELO, DEDO, MARGEN_PANTALLA, PIEL, MENU_CLARO, CIRCULO_ICONO, conAlfa } from "../theme";
 import { esZurdo } from "../lib/mano";
 import { realmDe } from "../lib/realm";
 import { Seal } from "./Widgets";
@@ -133,6 +133,37 @@ function SelloFila({ count }) {
   );
 }
 
+// El icono de una fila. En la piel 2D, dentro de un círculo (el estilo E de
+// los bocetos, él: «los iconos redondos del menú»): claro sobre una fila
+// oscura, verde muy suave sobre una blanca. En la 3D, suelto, como siempre.
+function IconoFila({ Icono, clara = false }) {
+  if (PIEL !== "2d") return <Icono size={19} style={{ flexShrink: 0, opacity: OP.secundario }} />;
+  return (
+    <span
+      data-icono-fila
+      aria-hidden
+      className="flex items-center justify-center"
+      style={{ width: CIRCULO_ICONO.lado, height: CIRCULO_ICONO.lado, flexShrink: 0, borderRadius: R.redondo, background: clara ? C.suave : conAlfa(C.blanco, 0.14) }}
+    >
+      <Icono size={CIRCULO_ICONO.icono} />
+    </span>
+  );
+}
+
+// Con el círculo, la fila pierde aire arriba, abajo y a la izquierda: el
+// círculo queda en la punta redonda de la fila y la fila no crece.
+function rellenoFila(opcion) {
+  return PIEL === "2d" && opcion.icono ? { paddingTop: 4, paddingBottom: 4, paddingLeft: 4 } : {};
+}
+
+// Con el menú claro (Apariencia, piel 2D), la fila es blanca con la letra
+// del color principal. Las que llevan su propio color (las de peligro) o ya
+// están abiertas (dorado) se quedan como siempre.
+function filaClara(opcion) {
+  return MENU_CLARO && !opcion.fondo && !opcion.marcado;
+}
+const FONDO_FILA_CLARA = { background: C.blanco, boxShadow: S.sutil };
+
 // Una fila del panel: rótulo de grupo (no clicable), acción directa, o
 // disparador de un submenú anidado (se abre hacia la izquierda de la
 // propia fila, sin cerrar el panel padre — igual patrón que un menú de
@@ -217,7 +248,9 @@ function FilaMenu({ opcion, cerrarTodo, abierto, onAbrir, onCerrarPropio, conFon
     return (
       <div
         className="px-3 pt-1 pb-0.5 text-xs uppercase"
-        style={{ color: C.goldClaro, opacity: OP.secundario, letterSpacing: "0.06em" }}
+        // Sin panel detrás, sobre el velo claro: en la 2D, su letra clara no
+        // se leería ahí.
+        style={{ color: PIEL === "2d" && !conFondo ? C.ink : C.goldClaro, opacity: OP.secundario, letterSpacing: "0.06em" }}
       >
         {opcion.encabezado}
       </div>
@@ -241,14 +274,16 @@ function FilaMenu({ opcion, cerrarTodo, abierto, onAbrir, onCerrarPropio, conFon
           // segundo elemento que empujar al extremo opuesto.
           className="boton-3d boton-flotante-imagen relative flex items-center gap-2 text-left px-3 py-2 text-sm whitespace-nowrap"
           style={{
-            color: C.goldClaro,
-            ...(abierto ? { background: conAlfa(C.paper, 0.12) } : {}),
+            color: MENU_CLARO ? C.ink : C.goldClaro,
+            ...(MENU_CLARO ? FONDO_FILA_CLARA : {}),
+            ...(abierto ? { background: MENU_CLARO ? C.suave : conAlfa(C.paper, 0.12) } : {}),
             margin: "5px 6px",
             width: "calc(100% - 12px)",
             borderRadius: R.redondo,
+            ...rellenoFila(opcion),
           }}
         >
-          {opcion.icono && <opcion.icono size={19} style={{ flexShrink: 0, opacity: OP.secundario }} />}
+          {opcion.icono && <IconoFila Icono={opcion.icono} clara={MENU_CLARO} />}
           {opcion.etiqueta}
           <SelloFila count={opcion.sello} />
         </button>
@@ -338,7 +373,8 @@ function FilaMenu({ opcion, cerrarTodo, abierto, onAbrir, onCerrarPropio, conFon
       // rótulo y solo el icono las distingue (él, v93.7: «Contactos»).
       title={opcion.titulo}
       style={{
-        color: opcion.marcado ? C.ink : opcion.color || C.goldClaro,
+        color: opcion.marcado ? C.ink : opcion.color || (filaClara(opcion) ? C.ink : C.goldClaro),
+        ...(filaClara(opcion) ? FONDO_FILA_CLARA : {}),
         ...(opcion.fondo ? { background: opcion.fondo } : {}),
         // Solo el color: en negrita el texto se ensancha y llega al borde.
         ...(opcion.marcado ? { background: DORADO.fondo } : {}),
@@ -349,6 +385,7 @@ function FilaMenu({ opcion, cerrarTodo, abierto, onAbrir, onCerrarPropio, conFon
         margin: "5px 6px",
         width: "calc(100% - 12px)",
         borderRadius: R.redondo,
+        ...rellenoFila(opcion),
       }}
       onMouseEnter={(e) => {
         if (opcion.fondo) e.currentTarget.style.filter = "brightness(1.2)";
@@ -357,7 +394,7 @@ function FilaMenu({ opcion, cerrarTodo, abierto, onAbrir, onCerrarPropio, conFon
         if (opcion.fondo) e.currentTarget.style.filter = "none";
       }}
     >
-      {opcion.icono && <opcion.icono size={19} style={{ flexShrink: 0, opacity: OP.secundario }} />}
+      {opcion.icono && <IconoFila Icono={opcion.icono} clara={filaClara(opcion)} />}
       <span>{opcion.etiqueta}</span>
       <SelloFila count={opcion.sello} />
     </button>

@@ -5,13 +5,13 @@
 // El tablón de los invitados y lo impreso no cambian.
 import { useEffect, useRef, useState } from "react";
 import { Palette, SlidersHorizontal, Image as IconoImagen, ImagePlus, RotateCcw, Layers } from "lucide-react";
-import { C, CLASICA, OP, T, R, S, DEDO, RADIOS } from "../theme";
+import { C, CLASICA, OP, T, R, S, DEDO, RADIOS, CIRCULO_ICONO, conAlfa } from "../theme";
 import { ModalFlotante } from "./VentanaFlotante";
 import { Boton } from "./Boton";
 import { SeccionPlegable } from "./SeccionPlegable";
 import { LineaAviso } from "./LineaAviso";
 import { RENGLONES, fondoConImagen, useImagenFondo } from "./FondoApp";
-import { PALETAS, PIELES, APARIENCIA_DE_SIEMPRE, leerApariencia, guardarApariencia, coloresDe, esDeSiempre } from "../lib/paletas";
+import { PALETAS, PIELES, MENUS, APARIENCIA_DE_SIEMPRE, leerApariencia, guardarApariencia, coloresDe, esDeSiempre } from "../lib/paletas";
 import { guardarImagenFondo, leerImagenFondo } from "../lib/fondoApariencia";
 
 const REABRIR = "reabrirApariencia";
@@ -49,6 +49,7 @@ export function aplicarYRecargar(apariencia, seccion, { almacen = globalThis.loc
 
 const NOMBRE_FONDO = { papel: "Papel", liso: "Liso", imagen: "Tu imagen" };
 const NOMBRE_PIEL = { "3d": "3D, con relieve", "2d": "2D, plana" };
+const NOMBRE_MENU = { oscuro: "Menú oscuro", claro: "Menú claro" };
 
 const casilla = (elegida) => ({
   width: "100%",
@@ -80,6 +81,23 @@ function MuestraPiel({ piel, apariencia }) {
     <span aria-hidden className="flex items-center justify-center gap-1" style={{ ...muestra, height: 44, background: c.paper, borderRadius: RADIOS[piel].caja }}>
       <span style={{ ...boton, background: plana ? c.accion : c.ink, color: plana ? c.blanco : c.goldClaro }}>Guardar</span>
       <span style={{ ...boton, background: plana ? c.suave : "transparent", color: c.ink, border: plana ? "none" : `1px solid ${c.ink}` }}>Cancelar</span>
+    </span>
+  );
+}
+
+// Una fila del menú como sale en la piel 2D, oscura o clara (MenuFlotante).
+function MuestraMenu({ claro, apariencia }) {
+  const c = coloresDe({ ...apariencia, piel: "2d" }, CLASICA).colores;
+  const radios = RADIOS["2d"];
+  return (
+    <span aria-hidden className="flex items-center justify-center" style={{ ...muestra, height: 44, background: c.paper, borderRadius: radios.caja }}>
+      <span
+        className="flex items-center gap-1.5"
+        style={{ padding: "3px 10px 3px 3px", borderRadius: R.redondo, background: claro ? c.blanco : c.ink, color: claro ? c.ink : c.goldClaro, boxShadow: claro ? S.sutil : "none", fontSize: T.micro }}
+      >
+        <span style={{ width: CIRCULO_ICONO.icono, height: CIRCULO_ICONO.icono, borderRadius: R.redondo, background: claro ? c.suave : conAlfa(c.blanco, 0.14) }} />
+        Inicio
+      </span>
     </span>
   );
 }
@@ -165,7 +183,7 @@ export function ModalApariencia({
           </summary>
           <div className="mt-2 flex flex-col gap-1.5" style={{ opacity: OP.secundario }}>
             <p>Cada dispositivo guarda su piel, sus colores y su fondo: los de este no cambian los de otro.</p>
-            <p>La piel 3D es la de siempre, con relieve; la 2D, plana y más redondeada.</p>
+            <p>La piel 3D es la de siempre, con relieve; la 2D, plana y más redondeada, con el menú oscuro o claro.</p>
             <p>Al elegir, la app se vuelve a cargar un momento, ya con lo nuevo.</p>
             <p>Para dejar un color propio y volver a los de su paleta, toca la paleta otra vez.</p>
             <p>El tablón de los invitados y lo impreso (invitación, tarjetas, sobres, listas) siguen siempre con los colores de siempre.</p>
@@ -175,7 +193,13 @@ export function ModalApariencia({
     >
       <input ref={entradaImagen} type="file" accept="image/*" className="sr-only" onChange={elegirImagen} aria-label="Elegir una imagen de fondo" />
       <div className="flex flex-col gap-2.5" data-apariencia>
-        <SeccionPlegable icono={Layers} titulo="Piel" resumen={apariencia.piel === "2d" ? "2D" : "3D"} abierta={abierta === "piel"} onAlternar={() => alternar("piel")}>
+        <SeccionPlegable
+          icono={Layers}
+          titulo="Piel"
+          resumen={apariencia.piel === "2d" ? (apariencia.menu === "claro" ? "2D, menú claro" : "2D") : "3D"}
+          abierta={abierta === "piel"}
+          onAlternar={() => alternar("piel")}
+        >
           <div className="grid grid-cols-2 gap-2 pt-1">
             {PIELES.map((p) => {
               const elegida = apariencia.piel === p;
@@ -186,6 +210,17 @@ export function ModalApariencia({
                 </Boton>
               );
             })}
+            {/* El menú, solo en la 2D: en la 3D es siempre el de relieve. */}
+            {apariencia.piel === "2d" &&
+              MENUS.map((m) => {
+                const elegido = apariencia.menu === m;
+                return (
+                  <Boton key={m} aria-pressed={elegido} disabled={aplicando} onClick={() => !elegido && cambiar({ menu: m }, "piel")} style={casilla(elegido)}>
+                    <MuestraMenu claro={m === "claro"} apariencia={apariencia} />
+                    {NOMBRE_MENU[m]}
+                  </Boton>
+                );
+              })}
           </div>
         </SeccionPlegable>
 

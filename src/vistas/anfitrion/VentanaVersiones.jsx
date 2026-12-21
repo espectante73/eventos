@@ -42,6 +42,12 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "132.3",
+    cambios: [
+      "Con la piel 2D, cada icono del menú va dentro de un círculo, como en los bocetos. Y en Apariencia → Piel se elige el menú: oscuro, con las filas del color principal, o claro, con las filas blancas. Las de peligro (Borrado total, Modo pruebas) siguen en rojo. En la 3D, el menú no cambia.",
+    ],
+  },
+  {
     version: "132.2",
     cambios: [
       "Mi cuenta → Apariencia → «Piel»: 3D, con relieve, la de siempre; o 2D, plana, con las esquinas más redondeadas y los botones a la altura del dedo. En la 2D, el botón principal va del color de acento con letra blanca, y las letras de los menús y cabeceras salen casi blancas en todas las paletas.",

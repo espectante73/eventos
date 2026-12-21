@@ -35,7 +35,7 @@ it("abre en «Colores», con la de siempre marcada y sin «Volver a la de siempr
 it("tocar una paleta la aplica, quitando los colores propios, y vuelve a «Colores»", async () => {
   const { vista, aplicar } = await dibujar({ guardada: { ...APARIENCIA_DE_SIEMPRE, principal: "#2C3F55", tipoFondo: "liso" } });
   await tocar("Arena");
-  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: null, fondo: null, tipoFondo: "liso", piel: "3d" }, "colores");
+  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: null, fondo: null, tipoFondo: "liso", piel: "3d", menu: "oscuro" }, "colores");
   vista.desmontar();
 });
 
@@ -45,7 +45,7 @@ it("un color propio se aplica al cerrar el selector, y dice si se ha tenido que 
   const campo = document.body.querySelector('input[aria-label="Color del fondo"]');
   campo.value = "#fffdf5";
   await act(async () => campo.dispatchEvent(new Event("change", { bubbles: true })));
-  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: "#F5E663", fondo: "#FFFDF5", tipoFondo: "papel", piel: "3d" }, "personalizar");
+  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: "#F5E663", fondo: "#FFFDF5", tipoFondo: "papel", piel: "3d", menu: "oscuro" }, "personalizar");
   vista.desmontar();
 });
 
@@ -110,8 +110,21 @@ it("la piel: 3D o 2D, cada una con su muestra; la elegida no recarga otra vez", 
   expect(piel("2D, plana").getAttribute("aria-pressed")).toBe("false");
   await tocarPiel("3D, con relieve");
   expect(aplicar).not.toHaveBeenCalled();
+  // En la 3D no hay menú que elegir: el suyo es siempre el de relieve.
+  expect(document.body.textContent).not.toContain("Menú claro");
   await tocarPiel("2D, plana");
   expect(aplicar).toHaveBeenCalledWith({ ...APARIENCIA_DE_SIEMPRE, piel: "2d" }, "piel");
+  vista.desmontar();
+});
+
+it("con la 2D, el menú oscuro o claro; el elegido no recarga otra vez", async () => {
+  const { vista, aplicar } = await dibujar({ guardada: { ...APARIENCIA_DE_SIEMPRE, piel: "2d" }, seccionInicial: "piel" });
+  const menu = (rotulo) => [...document.body.querySelectorAll("button")].find((b) => b.textContent === `Inicio${rotulo}`);
+  expect(menu("Menú oscuro").getAttribute("aria-pressed")).toBe("true");
+  await act(async () => menu("Menú oscuro").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(aplicar).not.toHaveBeenCalled();
+  await act(async () => menu("Menú claro").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(aplicar).toHaveBeenCalledWith({ ...APARIENCIA_DE_SIEMPRE, piel: "2d", menu: "claro" }, "piel");
   vista.desmontar();
 });
 

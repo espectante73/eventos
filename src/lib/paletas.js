@@ -37,7 +37,12 @@ export const TIPOS_FONDO = ["papel", "liso", "imagen"];
 
 export const PIELES = ["3d", "2d"];
 
-export const APARIENCIA_DE_SIEMPRE = Object.freeze({ paleta: "siempre", principal: null, fondo: null, tipoFondo: "papel", piel: "3d" });
+// El menú de la piel 2D (v132.3, él: «poder elegir en la configuración»):
+// filas oscuras, del color principal, o claras, blancas como el boceto E.
+// En la 3D no cuenta: su menú es siempre el de relieve.
+export const MENUS = ["oscuro", "claro"];
+
+export const APARIENCIA_DE_SIEMPRE = Object.freeze({ paleta: "siempre", principal: null, fondo: null, tipoFondo: "papel", piel: "3d", menu: "oscuro" });
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -57,6 +62,7 @@ export function leerApariencia(almacen = globalThis.localStorage) {
     fondo: HEX.test(guardada.fondo || "") ? guardada.fondo.toUpperCase() : null,
     tipoFondo: TIPOS_FONDO.includes(guardada.tipoFondo) ? guardada.tipoFondo : "papel",
     piel: PIELES.includes(guardada.piel) ? guardada.piel : "3d",
+    menu: MENUS.includes(guardada.menu) ? guardada.menu : "oscuro",
   };
 }
 

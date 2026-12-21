@@ -86,14 +86,14 @@ describe("lo guardado en el dispositivo", () => {
 
   it("se guarda y se lee igual", () => {
     const a = almacen();
-    const elegida = { paleta: "niebla", principal: "#2C3F55", fondo: null, tipoFondo: "liso", piel: "2d" };
+    const elegida = { paleta: "niebla", principal: "#2C3F55", fondo: null, tipoFondo: "liso", piel: "2d", menu: "claro" };
     expect(guardarApariencia(elegida, a)).toBe(true);
     expect(leerApariencia(a)).toEqual(elegida);
   });
 
   it("un valor raro vuelve a lo de siempre en vez de romper la pantalla", () => {
     expect(leerApariencia(almacen({ [CLAVE_APARIENCIA]: "{roto" }))).toEqual(APARIENCIA_DE_SIEMPRE);
-    const raro = leerApariencia(almacen({ [CLAVE_APARIENCIA]: JSON.stringify({ paleta: "noche", principal: "rojo", fondo: "#12", tipoFondo: "video", piel: "4d" }) }));
+    const raro = leerApariencia(almacen({ [CLAVE_APARIENCIA]: JSON.stringify({ paleta: "noche", principal: "rojo", fondo: "#12", tipoFondo: "video", piel: "4d", menu: "gris" }) }));
     expect(raro).toEqual(APARIENCIA_DE_SIEMPRE);
   });
 
