@@ -35,7 +35,7 @@ it("abre en «Colores», con la de siempre marcada y sin «Volver a la de siempr
 it("tocar una paleta la aplica, quitando los colores propios, y vuelve a «Colores»", async () => {
   const { vista, aplicar } = await dibujar({ guardada: { ...APARIENCIA_DE_SIEMPRE, principal: "#2C3F55", tipoFondo: "liso" } });
   await tocar("Arena");
-  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: null, fondo: null, tipoFondo: "liso" }, "colores");
+  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: null, fondo: null, tipoFondo: "liso", piel: "3d" }, "colores");
   vista.desmontar();
 });
 
@@ -45,7 +45,7 @@ it("un color propio se aplica al cerrar el selector, y dice si se ha tenido que 
   const campo = document.body.querySelector('input[aria-label="Color del fondo"]');
   campo.value = "#fffdf5";
   await act(async () => campo.dispatchEvent(new Event("change", { bubbles: true })));
-  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: "#F5E663", fondo: "#FFFDF5", tipoFondo: "papel" }, "personalizar");
+  expect(aplicar).toHaveBeenCalledWith({ paleta: "arena", principal: "#F5E663", fondo: "#FFFDF5", tipoFondo: "papel", piel: "3d" }, "personalizar");
   vista.desmontar();
 });
 
@@ -92,6 +92,26 @@ it("con algo elegido, «Volver a la de siempre» lo deja todo como al principio"
   const { vista, aplicar } = await dibujar({ guardada: { paleta: "rosa", principal: null, fondo: null, tipoFondo: "imagen" } });
   await tocar("Volver a la de siempre");
   expect(aplicar).toHaveBeenCalledWith({ ...APARIENCIA_DE_SIEMPRE }, "colores");
+  vista.desmontar();
+
+  // También con solo la piel 2D: vuelve a la 3D.
+  const plana = await dibujar({ guardada: { ...APARIENCIA_DE_SIEMPRE, piel: "2d" } });
+  await tocar("Volver a la de siempre");
+  expect(plana.aplicar).toHaveBeenCalledWith({ ...APARIENCIA_DE_SIEMPRE }, "colores");
+  plana.vista.desmontar();
+});
+
+it("la piel: 3D o 2D, cada una con su muestra; la elegida no recarga otra vez", async () => {
+  const { vista, aplicar } = await dibujar({ seccionInicial: "piel" });
+  // El rótulo va detrás de la muestra, que lleva escrito «Guardar» y «Cancelar».
+  const piel = (rotulo) => [...document.body.querySelectorAll("button")].find((b) => b.textContent === `GuardarCancelar${rotulo}`);
+  const tocarPiel = (rotulo) => act(async () => piel(rotulo).dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  expect(piel("3D, con relieve").getAttribute("aria-pressed")).toBe("true");
+  expect(piel("2D, plana").getAttribute("aria-pressed")).toBe("false");
+  await tocarPiel("3D, con relieve");
+  expect(aplicar).not.toHaveBeenCalled();
+  await tocarPiel("2D, plana");
+  expect(aplicar).toHaveBeenCalledWith({ ...APARIENCIA_DE_SIEMPRE, piel: "2d" }, "piel");
   vista.desmontar();
 });
 

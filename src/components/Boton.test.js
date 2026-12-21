@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createElement } from "react";
 import { montar } from "../pruebas/dibujar";
 import { estilosBoton, EnlaceTexto } from "./Boton";
-import { C } from "../theme";
+import { C, DEDO, RADIOS } from "../theme";
 
 // La pieza existe para que no vuelva a haber 12 tamaños distintos: estas
 // pruebas fijan que cada variante y cada tamaño tengan un único aspecto.
@@ -26,6 +26,19 @@ describe("estilosBoton", () => {
   it("solo hay dos tamaños, y el pequeño es más bajo", () => {
     expect(estilosBoton("principal", "normal").minHeight).toBe(36);
     expect(estilosBoton("principal", "pequeno").minHeight).toBe(28);
+  });
+
+  // La piel 2D (Apariencia, v132.2): plana, el acento solo en el principal.
+  it("en la piel 2D: principal del acento con letra blanca, secundario relleno suave, del alto del dedo", () => {
+    const principal = estilosBoton("principal", "normal", false, "2d");
+    expect(principal).toMatchObject({ background: C.accion, color: C.blanco, minHeight: DEDO, borderRadius: RADIOS["2d"].caja });
+    const secundario = estilosBoton("secundario", "normal", false, "2d");
+    expect(secundario).toMatchObject({ background: C.suave, color: C.ink });
+    expect(secundario.border).toContain("transparent");
+    // Los pequeños van en filas de tabla: no crecen.
+    expect(estilosBoton("principal", "pequeno", false, "2d").minHeight).toBe(28);
+    // Y la 3D, como siempre.
+    expect(estilosBoton("principal", "normal", false, "3d")).toEqual(estilosBoton("principal"));
   });
 
   it("una variante desconocida no rompe: cae en secundario", () => {

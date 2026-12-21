@@ -4,14 +4,14 @@
 // vuelve con esta ventana abierta: así todo sale ya con lo nuevo (theme.js).
 // El tablón de los invitados y lo impreso no cambian.
 import { useEffect, useRef, useState } from "react";
-import { Palette, SlidersHorizontal, Image as IconoImagen, ImagePlus, RotateCcw } from "lucide-react";
-import { C, CLASICA, OP, T, R, DEDO } from "../theme";
+import { Palette, SlidersHorizontal, Image as IconoImagen, ImagePlus, RotateCcw, Layers } from "lucide-react";
+import { C, CLASICA, OP, T, R, S, DEDO, RADIOS } from "../theme";
 import { ModalFlotante } from "./VentanaFlotante";
 import { Boton } from "./Boton";
 import { SeccionPlegable } from "./SeccionPlegable";
 import { LineaAviso } from "./LineaAviso";
 import { RENGLONES, fondoConImagen, useImagenFondo } from "./FondoApp";
-import { PALETAS, APARIENCIA_DE_SIEMPRE, leerApariencia, guardarApariencia, coloresDe, esDeSiempre } from "../lib/paletas";
+import { PALETAS, PIELES, APARIENCIA_DE_SIEMPRE, leerApariencia, guardarApariencia, coloresDe, esDeSiempre } from "../lib/paletas";
 import { guardarImagenFondo, leerImagenFondo } from "../lib/fondoApariencia";
 
 const REABRIR = "reabrirApariencia";
@@ -48,6 +48,7 @@ export function aplicarYRecargar(apariencia, seccion, { almacen = globalThis.loc
 }
 
 const NOMBRE_FONDO = { papel: "Papel", liso: "Liso", imagen: "Tu imagen" };
+const NOMBRE_PIEL = { "3d": "3D, con relieve", "2d": "2D, plana" };
 
 const casilla = (elegida) => ({
   width: "100%",
@@ -67,6 +68,20 @@ function rayas(p) {
   const principal = p.principal || CLASICA.ink;
   const acento = p.acento || CLASICA.gold;
   return `linear-gradient(90deg, ${fondo} 0 40%, ${principal} 40% 75%, ${acento} 75%)`;
+}
+
+// Un botón principal y uno secundario como salen en esa piel, con los
+// colores de este dispositivo.
+function MuestraPiel({ piel, apariencia }) {
+  const c = coloresDe({ ...apariencia, piel }, CLASICA).colores;
+  const plana = piel === "2d";
+  const boton = { fontSize: T.micro, padding: "2px 6px", borderRadius: RADIOS[piel].caja, boxShadow: plana ? "none" : S.sutil };
+  return (
+    <span aria-hidden className="flex items-center justify-center gap-1" style={{ ...muestra, height: 44, background: c.paper, borderRadius: RADIOS[piel].caja }}>
+      <span style={{ ...boton, background: plana ? c.accion : c.ink, color: plana ? c.blanco : c.goldClaro }}>Guardar</span>
+      <span style={{ ...boton, background: plana ? c.suave : "transparent", color: c.ink, border: plana ? "none" : `1px solid ${c.ink}` }}>Cancelar</span>
+    </span>
+  );
 }
 
 // El selector de color del sistema. Se aplica al cerrarlo («change»), no a
@@ -149,7 +164,8 @@ export function ModalApariencia({
             Cómo funciona
           </summary>
           <div className="mt-2 flex flex-col gap-1.5" style={{ opacity: OP.secundario }}>
-            <p>Cada dispositivo guarda sus colores y su fondo: los de este no cambian los de otro.</p>
+            <p>Cada dispositivo guarda su piel, sus colores y su fondo: los de este no cambian los de otro.</p>
+            <p>La piel 3D es la de siempre, con relieve; la 2D, plana y más redondeada.</p>
             <p>Al elegir, la app se vuelve a cargar un momento, ya con lo nuevo.</p>
             <p>Para dejar un color propio y volver a los de su paleta, toca la paleta otra vez.</p>
             <p>El tablón de los invitados y lo impreso (invitación, tarjetas, sobres, listas) siguen siempre con los colores de siempre.</p>
@@ -159,6 +175,20 @@ export function ModalApariencia({
     >
       <input ref={entradaImagen} type="file" accept="image/*" className="sr-only" onChange={elegirImagen} aria-label="Elegir una imagen de fondo" />
       <div className="flex flex-col gap-2.5" data-apariencia>
+        <SeccionPlegable icono={Layers} titulo="Piel" resumen={apariencia.piel === "2d" ? "2D" : "3D"} abierta={abierta === "piel"} onAlternar={() => alternar("piel")}>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {PIELES.map((p) => {
+              const elegida = apariencia.piel === p;
+              return (
+                <Boton key={p} aria-pressed={elegida} disabled={aplicando} onClick={() => !elegida && cambiar({ piel: p }, "piel")} style={casilla(elegida)}>
+                  <MuestraPiel piel={p} apariencia={apariencia} />
+                  {NOMBRE_PIEL[p]}
+                </Boton>
+              );
+            })}
+          </div>
+        </SeccionPlegable>
+
         <SeccionPlegable icono={Palette} titulo="Colores" resumen={paleta.nombre} abierta={abierta === "colores"} onAlternar={() => alternar("colores")}>
           <div className="grid grid-cols-3 gap-2 pt-1">
             {PALETAS.map((p) => {

@@ -1,8 +1,8 @@
 // Las paletas de Mi cuenta → Apariencia (v132.1): que de cada una salgan
 // colores que se leen, y que «Siempre» sea exactamente la de siempre.
 import { describe, it, expect } from "vitest";
-import { PALETAS, APARIENCIA_DE_SIEMPRE, CLAVE_APARIENCIA, coloresDe, leerApariencia, guardarApariencia, esPaginaPublica, esDeSiempre, contraste } from "./paletas";
-import { CLASICA } from "../theme";
+import { PALETAS, APARIENCIA_DE_SIEMPRE, CLAVE_APARIENCIA, TEXTO_SECUNDARIO, coloresDe, leerApariencia, guardarApariencia, esPaginaPublica, esDeSiempre, contraste, mezcla } from "./paletas";
+import { CLASICA, OP } from "../theme";
 
 function almacen(inicial = {}) {
   const datos = { ...inicial };
@@ -62,6 +62,15 @@ describe("lo elegido a mano se corrige si no se leería", () => {
     expect(ajustes.fondo).toBe(true);
   });
 
+  it("un fondo fuerte (un naranja) se aclara hasta que también se lea el texto secundario", () => {
+    const { colores, ajustes } = coloresDe(con({ fondo: "#F08A3C" }), CLASICA);
+    expect(ajustes.fondo).toBe(true);
+    expect(contraste(mezcla(colores.paper, colores.charcoal, TEXTO_SECUNDARIO), colores.paper)).toBeGreaterThanOrEqual(4.5);
+    // Y el de siempre ya cumplía: no cambia.
+    expect(contraste(mezcla(CLASICA.paper, CLASICA.charcoal, TEXTO_SECUNDARIO), CLASICA.paper)).toBeGreaterThanOrEqual(4.5);
+    expect(TEXTO_SECUNDARIO).toBe(OP.secundario);
+  });
+
   it("un fondo claro que ya se lee se queda tal cual", () => {
     const { colores: c, ajustes } = coloresDe(con({ paleta: "salvia", fondo: "#FFFDF5" }), CLASICA);
     expect(c.paper).toBe("#FFFDF5");
@@ -77,14 +86,14 @@ describe("lo guardado en el dispositivo", () => {
 
   it("se guarda y se lee igual", () => {
     const a = almacen();
-    const elegida = { paleta: "niebla", principal: "#2C3F55", fondo: null, tipoFondo: "liso" };
+    const elegida = { paleta: "niebla", principal: "#2C3F55", fondo: null, tipoFondo: "liso", piel: "2d" };
     expect(guardarApariencia(elegida, a)).toBe(true);
     expect(leerApariencia(a)).toEqual(elegida);
   });
 
   it("un valor raro vuelve a lo de siempre en vez de romper la pantalla", () => {
     expect(leerApariencia(almacen({ [CLAVE_APARIENCIA]: "{roto" }))).toEqual(APARIENCIA_DE_SIEMPRE);
-    const raro = leerApariencia(almacen({ [CLAVE_APARIENCIA]: JSON.stringify({ paleta: "noche", principal: "rojo", fondo: "#12", tipoFondo: "video" }) }));
+    const raro = leerApariencia(almacen({ [CLAVE_APARIENCIA]: JSON.stringify({ paleta: "noche", principal: "rojo", fondo: "#12", tipoFondo: "video", piel: "4d" }) }));
     expect(raro).toEqual(APARIENCIA_DE_SIEMPRE);
   });
 
@@ -92,6 +101,39 @@ describe("lo guardado en el dispositivo", () => {
     const roto = { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); } };
     expect(leerApariencia(roto)).toEqual(APARIENCIA_DE_SIEMPRE);
     expect(guardarApariencia(APARIENCIA_DE_SIEMPRE, roto)).toBe(false);
+  });
+});
+
+// Lo guardado antes de la v132.2 no traía piel: sale en 3D, la de siempre.
+describe("la piel", () => {
+  it("lo guardado sin piel sale en 3D", () => {
+    const a = almacen({ [CLAVE_APARIENCIA]: JSON.stringify({ paleta: "salvia", principal: null, fondo: null, tipoFondo: "papel" }) });
+    expect(leerApariencia(a).piel).toBe("3d");
+  });
+
+  it("la 2D sola ya no es «la de siempre»", () => {
+    expect(esDeSiempre(con({ piel: "2d" }))).toBe(false);
+  });
+
+  it("la 3D no toca ni un color", () => {
+    for (const p of PALETAS) expect(coloresDe(con({ paleta: p.id, piel: "3d" }), CLASICA)).toEqual(coloresDe(con({ paleta: p.id }), CLASICA));
+  });
+
+  // El salmón de algunas paletas en las letras de los menús (v132.1): en la
+  // 2D la letra sobre lo oscuro es casi blanca y se lee de sobra.
+  it.each(PALETAS.map((p) => [p.nombre, p.id]))("%s en 2D: letra clara sobre lo oscuro y botón principal con letra blanca", (_, id) => {
+    const { colores } = coloresDe(con({ paleta: id, piel: "2d" }), CLASICA);
+    expect(contraste(colores.goldClaro, colores.verdeHondo)).toBeGreaterThanOrEqual(7);
+    expect(contraste(colores.goldClaro, colores.ink)).toBeGreaterThanOrEqual(7);
+    expect(contraste(colores.accion, colores.blanco)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(colores.ink, colores.suave)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("los dos colores propios de la 2D en la de siempre salen de su dorado y su verde", () => {
+    const { colores } = coloresDe(con({ paleta: "siempre", principal: CLASICA.ink }), CLASICA);
+    expect(colores.suave).toBe(CLASICA.suave);
+    // El principal: su dorado, oscurecido hasta que la letra blanca se lea.
+    expect(contraste(CLASICA.accion, CLASICA.blanco)).toBeGreaterThanOrEqual(4.5);
   });
 });
 

@@ -28,7 +28,8 @@
    relieve y da sensación de clic -- también los desplegables (<select>),
    que por eso van en la misma regla y no necesitan clase: cualquier
    <select> nuevo la hereda solo. El clic suave y la vibración los pone
-   lib/respuestaTactil.js. */
+   lib/respuestaTactil.js. El relieve es de la piel 3D; la 2D, plana, más
+   abajo (.piel-2d). */
 .boton-3d,
 select {
   box-shadow:
@@ -415,6 +416,49 @@ label:has(> input[type="file"].sr-only:focus-visible) {
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     inset 0 -1px 0 rgba(0, 0, 0, 0.3),
     0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+/* ---------- La piel 2D (v132.2, Mi cuenta → Apariencia) ----------
+   Lo mismo, plano: sin relieve ni degradados ni brillos. Al pulsar, en vez
+   de hundirse, se encoge un poco y se oscurece; el clic y la vibración no
+   cambian. La clase la pone theme.js en <html>, nunca en el tablón ni en
+   la tele. Va DESPUÉS de las reglas 3D para ganarles con la misma fuerza. */
+.piel-2d .boton-3d,
+.piel-2d select {
+  box-shadow: none;
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+@media (hover: hover) {
+  .piel-2d .boton-3d:hover,
+  .piel-2d select:hover,
+  .piel-2d .boton-flotante-imagen:hover,
+  .piel-2d .boton-3d.boton-flotante-imagen:hover {
+    box-shadow: none;
+    transform: none;
+    filter: brightness(0.96);
+  }
+}
+.piel-2d .boton-3d:active,
+.piel-2d select:active,
+.piel-2d .boton-3d.boton-flotante-imagen:active {
+  box-shadow: none;
+  transform: scale(0.97);
+  filter: brightness(0.9);
+  transition-duration: 0.04s;
+}
+.piel-2d .boton-verde-solido {
+  background: var(--c-ink);
+  border-color: transparent;
+}
+.piel-2d .boton-flotante-imagen {
+  background: var(--c-ink);
+  border-color: transparent;
+  box-shadow: none;
+}
+.piel-2d .panel-flotante-cristal {
+  background: var(--c-ink);
+  border-color: transparent;
+  box-shadow: none;
 }
 
 /* .cristal-difuminado: desenfoca lo que queda DETRÁS del propio

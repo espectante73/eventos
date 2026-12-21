@@ -42,6 +42,13 @@ const RESUMEN_VERSIONES_ANTERIORES = [
 // leer de un vistazo.
 const HISTORIAL_VERSIONES = [
   {
+    version: "132.2",
+    cambios: [
+      "Mi cuenta → Apariencia → «Piel»: 3D, con relieve, la de siempre; o 2D, plana, con las esquinas más redondeadas y los botones a la altura del dedo. En la 2D, el botón principal va del color de acento con letra blanca, y las letras de los menús y cabeceras salen casi blancas en todas las paletas.",
+      "Con un color de fondo propio muy fuerte (un naranja, por ejemplo), la app lo aclara un poco más para que también se lea bien el texto gris. El tablón, la tele, lo impreso y el mando de Multimedia no cambian.",
+    ],
+  },
+  {
     version: "132.1",
     cambios: [
       "Mi cuenta → «Apariencia»: elegir los colores de la app entre seis paletas de día (Siempre, Salvia, Arena, Niebla, Lavanda y Rosa), o poner un color principal y un fondo propios. La app cuida sola que todo se siga leyendo.",

@@ -11,7 +11,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { T, R, S, OP, C, CLASICA, conAlfa, variablesCss, ponerColoresEnLaPagina } from "./theme";
+import { T, R, S, OP, C, CLASICA, RADIOS, PIEL, conAlfa, variablesCss, ponerColoresEnLaPagina } from "./theme";
 
 // ⚠️ El mando de Música tiene lenguaje propio YA APROBADO (norma 4 del
 // CLAUDE.md): paleta oscura suya, teclas con su relieve. No entra.
@@ -95,8 +95,12 @@ describe("la escala es corta a propósito", () => {
     expect(valores).toEqual([...new Set(valores)].sort((a, b) => a - b));
   });
 
-  it("dos redondeos: caja y redondo del todo", () => {
-    expect(Object.keys(R)).toEqual(["caja", "redondo"]);
+  it("tres redondeos: caja, tarjeta y redondo del todo; los dos primeros, según la piel", () => {
+    expect(Object.keys(R)).toEqual(["caja", "tarjeta", "redondo"]);
+    expect(Object.keys(RADIOS)).toEqual(["3d", "2d"]);
+    // Sin piel elegida, los de siempre: los mismos 4 y 8 px de Tailwind.
+    expect(R).toMatchObject(RADIOS["3d"]);
+    expect(RADIOS["3d"]).toEqual({ caja: 4, tarjeta: 8 });
   });
 
   it("tres sombras", () => {
@@ -175,6 +179,28 @@ describe("los colores no se escriben a mano", () => {
     expect(otro.documentElement.style.getPropertyValue("--c-ink")).toBe(C.ink);
     // Y la pestaña ya los tiene desde que se cargó theme.js.
     expect(document.documentElement.style.getPropertyValue("--c-verde-noche")).toBe(C.verdeNoche);
+  });
+
+  // La piel (v132.2): la clase de las reglas planas de index.css y los
+  // redondeos que tailwind.config.js lee para `rounded` y `rounded-lg`.
+  it("también la piel: sin elegir, la 3D; con la 2D, su clase y sus redondeos", () => {
+    expect(PIEL).toBe("3d");
+    expect(document.documentElement.classList.contains("piel-2d")).toBe(false);
+    expect(document.documentElement.style.getPropertyValue("--r-caja")).toBe("4px");
+    const otro = document.implementation.createHTMLDocument("ventana aparte");
+    ponerColoresEnLaPagina(otro, C, "2d");
+    expect(otro.documentElement.classList.contains("piel-2d")).toBe(true);
+    expect(otro.documentElement.style.getPropertyValue("--r-caja")).toBe(`${RADIOS["2d"].caja}px`);
+    expect(otro.documentElement.style.getPropertyValue("--r-tarjeta")).toBe(`${RADIOS["2d"].tarjeta}px`);
+    const tailwind = readFileSync("tailwind.config.js", "utf-8");
+    expect(tailwind).toContain('DEFAULT: "var(--r-caja, 0.25rem)"');
+    expect(tailwind).toContain('lg: "var(--r-tarjeta, 0.5rem)"');
+  });
+
+  it("index.css: la piel 2D va después de las reglas con relieve, para ganarles", () => {
+    const css = readFileSync("src/index.css", "utf-8");
+    const ultima3d = Math.max(css.lastIndexOf("\n.boton-3d.boton-flotante-imagen:active"), css.lastIndexOf("\n.panel-flotante-cristal {"));
+    expect(css.indexOf(".piel-2d .boton-3d,")).toBeGreaterThan(ultima3d);
   });
 });
 

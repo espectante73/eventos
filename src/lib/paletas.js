@@ -13,8 +13,11 @@
 // sale ya con el nuevo.
 //
 // Solo de día por ahora: en la app de hoy el verde es a la vez letra y
-// relleno de botones; una paleta de noche necesita separar esos dos papeles,
-// y eso llega al rehacer cada ventana con el estilo de iconos (paso 3).
+// relleno de botones; una paleta de noche necesita separar esos dos papeles.
+//
+// La piel (v132.2, él: «diferenciar pieles 2D y 3D»): la 3D, con relieve,
+// la de siempre; la 2D, plana, con las esquinas más redondas y el acento
+// solo en el botón principal. Una opción más, no una excepción a la norma.
 
 export const CLAVE_APARIENCIA = "apariencia";
 
@@ -32,7 +35,9 @@ export const PALETAS = [
 // una foto del dispositivo, con un velo del fondo encima (lib/fondoApariencia.js).
 export const TIPOS_FONDO = ["papel", "liso", "imagen"];
 
-export const APARIENCIA_DE_SIEMPRE = Object.freeze({ paleta: "siempre", principal: null, fondo: null, tipoFondo: "papel" });
+export const PIELES = ["3d", "2d"];
+
+export const APARIENCIA_DE_SIEMPRE = Object.freeze({ paleta: "siempre", principal: null, fondo: null, tipoFondo: "papel", piel: "3d" });
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -51,6 +56,7 @@ export function leerApariencia(almacen = globalThis.localStorage) {
     principal: HEX.test(guardada.principal || "") ? guardada.principal.toUpperCase() : null,
     fondo: HEX.test(guardada.fondo || "") ? guardada.fondo.toUpperCase() : null,
     tipoFondo: TIPOS_FONDO.includes(guardada.tipoFondo) ? guardada.tipoFondo : "papel",
+    piel: PIELES.includes(guardada.piel) ? guardada.piel : "3d",
   };
 }
 
@@ -64,7 +70,7 @@ export function guardarApariencia(apariencia, almacen = globalThis.localStorage)
 }
 
 export function esDeSiempre(a) {
-  return a.paleta === "siempre" && !a.principal && !a.fondo && a.tipoFondo === "papel";
+  return a.paleta === "siempre" && !a.principal && !a.fondo && a.tipoFondo === "papel" && (a.piel || "3d") === "3d";
 }
 
 // Lo que ven los invitados y lo que sale en la tele va siempre con los
@@ -114,6 +120,18 @@ function hastaQueSeLea(color, sobre, hacia, minimo = 4.5) {
 const BLANCO = "#FFFFFF";
 const NEGRO = "#000000";
 
+// Lo que se apaga el texto secundario (OP.secundario de theme.js, que lo
+// comprueba): también ese tiene que leerse sobre el fondo elegido.
+export const TEXTO_SECUNDARIO = 0.7;
+
+// Un fondo elegido a mano, aclarado hasta que se lea el texto y también el
+// secundario (él, v132.2: con un naranja fuerte, lo gris casi no se leía).
+function fondoQueSeLea(fondo, texto) {
+  let v = fondo;
+  for (let n = 0; n < 40 && (contraste(v, texto) < 7 || contraste(mezcla(v, texto, TEXTO_SECUNDARIO), v) < 4.5); n++) v = mezcla(v, BLANCO, 0.06);
+  return v;
+}
+
 function delFondo(fondo, texto) {
   return {
     paper: fondo,
@@ -130,6 +148,8 @@ function delPrincipal(principal) {
     verdeHondo: mezcla(principal, BLANCO, 0.04),
     verdeNoche: mezcla(principal, NEGRO, 0.42),
     oliva: mezcla(principal, BLANCO, 0.22),
+    // El relleno del botón secundario en la piel 2D.
+    suave: mezcla(principal, BLANCO, 0.82),
   };
 }
 
@@ -139,6 +159,8 @@ function delAcento(acento, principal) {
     // La letra dorada sobre los botones y menús: clara, y que se lea con
     // holgura sobre el tono más claro de su degradado (el de siempre, 5,9).
     goldClaro: hastaQueSeLea(mezcla(acento, BLANCO, 0.42), delPrincipal(principal).verdeHondo, BLANCO, 5),
+    // El botón principal de la piel 2D, con letra blanca encima.
+    accion: hastaQueSeLea(acento, BLANCO, NEGRO),
     champan: mezcla(acento, BLANCO, 0.62),
     champanHondo: mezcla(acento, BLANCO, 0.42),
     champanClaro: mezcla(acento, BLANCO, 0.7),
@@ -152,6 +174,13 @@ function delAcento(acento, principal) {
   };
 }
 
+// En la piel 2D, la letra sobre lo oscuro (menús, cabeceras) es casi blanca,
+// con un punto del acento: el acento queda para el botón principal.
+function conPiel(colores, piel) {
+  if (piel !== "2d") return colores;
+  return { ...colores, goldClaro: hastaQueSeLea(mezcla(colores.gold, BLANCO, 0.85), colores.verdeHondo, BLANCO, 7) };
+}
+
 // `base`: CLASICA. Devuelve los colores de la pantalla y qué se ha tenido que
 // tocar de lo elegido a mano para que se lea («se ha oscurecido un poco»).
 export function coloresDe(apariencia, base) {
@@ -163,9 +192,9 @@ export function coloresDe(apariencia, base) {
     acento: deSiempre ? base.gold : paleta.acento,
     texto: deSiempre ? base.charcoal : paleta.texto,
   };
-  // El fondo, claro siempre (las de noche, en el paso 3): que el texto se
+  // El fondo, claro siempre (las de noche, más adelante): que el texto se
   // lea muy bien; luego el principal, que se lea sobre ese fondo.
-  const fondo = hastaQueSeLea(pedido.fondo, pedido.texto, BLANCO, 7);
+  const fondo = fondoQueSeLea(pedido.fondo, pedido.texto);
   const principal = hastaQueSeLea(pedido.principal, fondo, NEGRO);
   const ajustes = {
     fondo: Boolean(apariencia.fondo) && fondo !== pedido.fondo,
@@ -181,11 +210,11 @@ export function coloresDe(apariencia, base) {
       Object.assign(colores, delPrincipal(principal));
       colores.goldClaro = hastaQueSeLea(base.goldClaro, principal, BLANCO);
     }
-    return { colores, ajustes };
+    return { colores: conPiel(colores, apariencia.piel), ajustes };
   }
   const acento = hastaQueSeLea(pedido.acento, fondo, NEGRO, 3);
   return {
-    colores: { ...base, ...delFondo(fondo, pedido.texto), ...delPrincipal(principal), ...delAcento(acento, principal) },
+    colores: conPiel({ ...base, ...delFondo(fondo, pedido.texto), ...delPrincipal(principal), ...delAcento(acento, principal) }, apariencia.piel),
     ajustes,
   };
 }

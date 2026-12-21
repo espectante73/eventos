@@ -66,11 +66,10 @@ trampa corregida. Lo demás es relato.**
    otras empresas (cambian a menudo) se abren y se comprueban antes de
    afirmar nada. Si no se puede, decirlo. Si hay línea de comandos o
    API, usarla en vez de narrar clics.
-2. **Concisión.** La mínima extensión necesaria. **Sin resúmenes finales
-   salvo que los pida**, sin repetir código que ya está a la vista, sin
-   explicar lo obvio. De los cambios de código, solo las líneas que
-   importan. (Se suma a lo de siempre: conclusión primero, lenguaje de
-   andar por casa, UN solo siguiente paso.)
+2. **Concisión.** **Sin resúmenes finales salvo que los pida**, sin
+   repetir código a la vista, sin explicar lo obvio. De los cambios de
+   código, solo las líneas que importan. (Se suma a lo de siempre:
+   conclusión primero, lenguaje de andar por casa, UN solo siguiente paso.)
 3. **"NO DARME LA RAZÓN POR DEFECTO HACE MÁS SEGURA TU APORTACIÓN COMO
    IA."** **Antes de implementar algo nuevo, explicarle en sencillo** qué
    se va a hacer, qué de lo ya hecho toca, si choca con algo (un error, un
@@ -125,9 +124,9 @@ en la propuesta cuáles se han comprobado. Lo fuerza
    aprobados —pastilla de inicio, aspecto del mando de Multimedia— se
    respetan tal cual.
    - **Lo que se PULSA** (también desplegables, títulos plegables e
-     iconos de las tablas) → `Boton`: relieve, clic y vibración. Los
-     apartados de un formulario llevan solo su rótulo y una flecha grande
-     (`SeccionPlegable sencilla`). Lo plegado que esconde algo que hay que
+     iconos de las tablas) → `Boton`: relieve (plano en la piel 2D), clic
+     y vibración. Los apartados de un formulario llevan solo su rótulo y
+     una flecha grande (`SeccionPlegable sencilla`). Lo plegado que esconde algo que hay que
      ver, en su franja de otro tono con «Mostrar» / «Ocultar» del lado del
      pulgar (`SeccionPlegable franja`).
    - **Lo que es un LINK** a otro sitio —otra pantalla del login, otra

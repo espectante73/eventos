@@ -22,7 +22,7 @@
 // propio lenguaje), las filas de MenuFlotante y los botones translúcidos
 // sobre la foto de la Portada. Unificarlos los empeoraría.
 import { forwardRef } from "react";
-import { C, R, T, OP } from "../theme";
+import { C, T, OP, DEDO, PIEL, RADIOS, conAlfa } from "../theme";
 
 const TAMANOS = {
   normal: { padding: "6px 12px", fontSize: T.normal, minHeight: 36 },
@@ -33,20 +33,35 @@ const TAMANOS = {
   estrecho: { padding: "6px 8px", fontSize: T.normal, minHeight: 36 },
 };
 
+const SIN_CONTORNO = "1px solid transparent";
+
 // `oscuro`: el botón vive sobre fondo verde (cabeceras de ventana), donde el
 // contorno verde del secundario sería invisible.
-export function estilosBoton(variante = "secundario", tamano = "normal", oscuro = false) {
+// `piel`: la 2D (Apariencia, v132.2) es plana: el principal, del color de
+// acento con letra blanca; el secundario, relleno suave y sin contorno; y
+// los normales, del alto del dedo. Los pequeños no crecen: van en filas de
+// tabla, que no llevan aire extra (norma 6).
+export function estilosBoton(variante = "secundario", tamano = "normal", oscuro = false, piel = PIEL) {
   const base = TAMANOS[tamano] || TAMANOS.normal;
+  const plana = piel === "2d";
   const colores = {
     principal: oscuro
-      ? { background: C.goldClaro, color: C.ink, border: "1px solid transparent" }
-      : { background: C.ink, color: C.goldClaro, border: "1px solid transparent" },
+      ? { background: C.goldClaro, color: C.ink, border: SIN_CONTORNO }
+      : plana
+        ? { background: C.accion, color: C.blanco, border: SIN_CONTORNO }
+        : { background: C.ink, color: C.goldClaro, border: SIN_CONTORNO },
     secundario: oscuro
-      ? { background: "transparent", color: C.goldClaro, border: `1px solid ${C.gold}` }
-      : { background: "transparent", color: C.ink, border: `1px solid ${C.ink}` },
-    peligro: { background: C.wax, color: C.blanco, border: "1px solid transparent" },
+      ? plana
+        ? { background: conAlfa(C.blanco, 0.12), color: C.goldClaro, border: SIN_CONTORNO }
+        : { background: "transparent", color: C.goldClaro, border: `1px solid ${C.gold}` }
+      : plana
+        ? { background: C.suave, color: C.ink, border: SIN_CONTORNO }
+        : { background: "transparent", color: C.ink, border: `1px solid ${C.ink}` },
+    peligro: { background: C.wax, color: C.blanco, border: SIN_CONTORNO },
   };
-  return { ...base, ...(colores[variante] || colores.secundario), borderRadius: R.caja };
+  const alto = plana && tamano !== "pequeno" ? { minHeight: DEDO } : {};
+  const radios = RADIOS[piel] || RADIOS["3d"];
+  return { ...base, ...alto, ...(colores[variante] || colores.secundario), borderRadius: radios.caja };
 }
 
 // forwardRef: MenuFlotante necesita la referencia al botón que lo abre para

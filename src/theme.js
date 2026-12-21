@@ -103,21 +103,40 @@ export const CLASICA = Object.freeze({
   doradoLuz: "#E6C77F",
   doradoMedio: "#D4AE5E",
   doradoHondo: "#A97D34",
+
+  // ---- La piel 2D (v132.2): sus botones, que la 3D no usa. ----
+  // El principal: el dorado, oscurecido hasta que la letra blanca se lea.
+  accion: "#896F44",
+  // El secundario: el verde, muy claro.
+  suave: "#D7DCD9",
 });
 
 // Los colores con los que se pinta la pantalla: los de la paleta que este
 // dispositivo eligió en Mi cuenta → Apariencia (lib/paletas.js), leídos al
 // cargarse este archivo. Lo que ven los invitados y la tele, siempre los de
-// siempre. Cambiar de paleta recarga la página (ModalApariencia).
-function coloresDeEsteDispositivo() {
+// siempre, y en 3D. Cambiar de paleta o de piel recarga la página
+// (ModalApariencia).
+function aparienciaDeEsteDispositivo() {
   try {
-    if (esPaginaPublica(globalThis.location?.search)) return CLASICA;
-    return coloresDe(leerApariencia(), CLASICA).colores;
+    if (esPaginaPublica(globalThis.location?.search)) return null;
+    return leerApariencia();
   } catch (_) {
-    return CLASICA;
+    return null;
   }
 }
-export const C = { ...coloresDeEsteDispositivo() };
+const APARIENCIA = aparienciaDeEsteDispositivo();
+export const C = { ...(APARIENCIA ? coloresDe(APARIENCIA, CLASICA).colores : CLASICA) };
+
+// «3d» o «2d»: la piel de este dispositivo (lib/paletas.js).
+export const PIEL = APARIENCIA?.piel === "2d" ? "2d" : "3d";
+
+// Los redondeos de cada piel (R, abajo, toma los de la de este dispositivo).
+// La caja: botones, campos, pastillas. La tarjeta: ventanas y tarjetas
+// blancas (`rounded-lg`). La 2D, más redondas, como el boceto E.
+export const RADIOS = Object.freeze({
+  "3d": Object.freeze({ caja: 4, tarjeta: 8 }),
+  "2d": Object.freeze({ caja: 10, tarjeta: 18 }),
+});
 
 // Un color de la paleta, transparente: conAlfa(C.ink, 0.07) es el verde de
 // la app al 7 %. Así un tono translúcido sigue saliendo de la paleta.
@@ -147,10 +166,17 @@ export function variablesCss(c = C) {
 
 // `documento`: el de la pestaña o el de una ventana aparte (usePopupWindow),
 // que copia la hoja de estilos pero no estas variables.
-export function ponerColoresEnLaPagina(documento = globalThis.document, c = C) {
+// También la piel: la clase «piel-2d» (las reglas planas de index.css) y los
+// redondeos de las clases de Tailwind (`rounded`, `rounded-lg`), que
+// tailwind.config.js lee de --r-caja y --r-tarjeta.
+export function ponerColoresEnLaPagina(documento = globalThis.document, c = C, piel = PIEL) {
   if (!documento) return;
   const raiz = documento.documentElement.style;
   for (const [nombre, valor] of Object.entries(variablesCss(c))) raiz.setProperty(nombre, valor);
+  const radios = RADIOS[piel] || RADIOS["3d"];
+  raiz.setProperty("--r-caja", `${radios.caja}px`);
+  raiz.setProperty("--r-tarjeta", `${radios.tarjeta}px`);
+  documento.documentElement.classList.toggle("piel-2d", piel === "2d");
   // La barra del sistema del móvil, del color principal (index.html trae el de siempre).
   documento.querySelector('meta[name="theme-color"]')?.setAttribute("content", c.ink);
 }
@@ -178,7 +204,8 @@ export const VELO = {
 };
 
 // El degradado verde de los paneles oscuros, escrito igual en cuatro sitios.
-export const FONDO_VERDE = `linear-gradient(180deg, ${C.ink} 0%, ${C.verdeHondo} 100%)`;
+// En la piel 2D, liso.
+export const FONDO_VERDE = PIEL === "2d" ? C.ink : `linear-gradient(180deg, ${C.ink} 0%, ${C.verdeHondo} 100%)`;
 
 // Los fondos de lo que se imprime en una hoja en blanco (la lista para
 // acomodadores): filas y columnas alternas, flojos para no gastar tinta.
@@ -228,9 +255,11 @@ export const T = {
   gigante: 44, // los días que faltan, en el tablón: lo primero que se ve
 };
 
-// Redondeos. Dos: recto-con-canto-suave y redondo del todo.
+// Redondeos. Tres: la caja, la tarjeta (los dos, según la piel: RADIOS,
+// arriba) y redondo del todo.
 export const R = {
-  caja: 4,
+  caja: RADIOS[PIEL].caja,
+  tarjeta: RADIOS[PIEL].tarjeta,
   redondo: 9999,
 };
 
@@ -256,17 +285,23 @@ export const OP = {
 // El dorado metálico de las fichas: el formulario del colaborador y las
 // miniaturas de Aniversarios. El fondo, el relieve y la versión con
 // sombra estaban escritos a mano en los DOS sitios, idénticos.
+// En la piel 2D, el metal liso, sin relieve; y el brillo, sin el relieve de
+// dentro y del dorado claro del acento (la letra clara de la 2D es casi blanca).
+const PLANA = PIEL === "2d";
 export const DORADO = {
-  fondo: `linear-gradient(135deg, ${C.doradoBase} 0%, ${C.doradoLuz} 38%, ${C.doradoMedio} 62%, ${C.doradoHondo} 100%)`,
-  relieve: "inset 0 1px 0 rgba(255,244,214,0.55), inset 0 -1px 0 rgba(90,62,20,0.35)",
-  relieveFlotante:
-    "inset 0 1px 0 rgba(255,244,214,0.55), inset 0 -1px 0 rgba(90,62,20,0.35), 0 2px 6px rgba(0,0,0,0.35)",
+  fondo: PLANA ? C.doradoMedio : `linear-gradient(135deg, ${C.doradoBase} 0%, ${C.doradoLuz} 38%, ${C.doradoMedio} 62%, ${C.doradoHondo} 100%)`,
+  relieve: PLANA ? "none" : "inset 0 1px 0 rgba(255,244,214,0.55), inset 0 -1px 0 rgba(90,62,20,0.35)",
+  relieveFlotante: PLANA
+    ? "none"
+    : "inset 0 1px 0 rgba(255,244,214,0.55), inset 0 -1px 0 rgba(90,62,20,0.35), 0 2px 6px rgba(0,0,0,0.35)",
   // Lo que tiene que destacar siempre en el menú (él, v97.1: «Día del
   // evento», opción B del boceto): un brillo dorado alrededor, con el
   // mismo relieve de dentro que las demás filas (.boton-flotante-imagen).
-  brillo: `0 0 12px 3px ${conAlfa(C.goldClaro, 0.75)}, inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -2px 3px rgba(0,0,0,0.35)`,
+  brillo: PLANA
+    ? `0 0 12px 3px ${conAlfa(C.doradoLuz, 0.75)}`
+    : `0 0 12px 3px ${conAlfa(C.goldClaro, 0.75)}, inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -2px 3px rgba(0,0,0,0.35)`,
   // Su marco: más grueso que el contorno tenue de las demás filas.
-  marcoRealce: `3px solid ${C.goldClaro}`,
+  marcoRealce: `3px solid ${PLANA ? C.doradoLuz : C.goldClaro}`,
 };
 
 export const inputStyle = {
