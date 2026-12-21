@@ -1106,6 +1106,19 @@ describe("los avisos al anfitrión", () => {
     expect(sql).toMatch(/"resendId" text,\n {4}entrega text\n\);/);
   });
 
+  // v132.1 (él: «marcaba enviado pero no valía de referencia»): lo comprueba
+  // el reloj, no solo «Emails enviados» abierta. Si no, la respuesta de
+  // Resend caduca en pg_net, el rechazado queda «sin saber» y Día del evento
+  // lo da por enviado. Y el repaso llega a 14 días (Resend guarda 30).
+  it("¿llegó el email?: lo comprueba también el reloj, cada 5 minutos y hasta 14 días atrás", () => {
+    expect(sql).toContain(
+      `select cron.schedule('comprobar-entregas', '*/5 * * * *', 'select public.anfitrion_actualizar_estado_avisos((select "token" from public.anfitrion_secreto limit 1))');`
+    );
+    const cuerpo = cuerpoDe("anfitrion_actualizar_estado_avisos");
+    expect(cuerpo).not.toContain("interval '3 days'");
+    expect(cuerpo.match(/interval '14 days'/g)).toHaveLength(4);
+  });
+
   // v110.2: net.http_collect_response fallaba en silencio (113 invitaciones
   // con su respuesta guardada y ninguna leída). Se lee net._http_response.
   it("las respuestas de pg_net se leen en su tabla, nunca con http_collect_response", () => {

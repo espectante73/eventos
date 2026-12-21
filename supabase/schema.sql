@@ -2027,8 +2027,12 @@ begin
 end;
 $$;
 
--- Al abrir «Emails enviados» (o Invitaciones), y cada minuto mientras
--- sigan abiertas: si Resend aceptó cada envío reciente (`exito`, y su id) y,
+-- Al abrir «Emails enviados» (o Invitaciones), cada minuto mientras sigan
+-- abiertas y, desde la v132.1, cada 5 minutos con el reloj (pg_cron, al
+-- final): si no, un envío que Resend rechazó se quedaba «sin saber» para
+-- siempre y Día del evento lo contaba como enviado (él: «marcaba enviado
+-- pero no valía de referencia»). Si Resend aceptó cada envío reciente
+-- (`exito`, y su id) y,
 -- desde v110 (él: «quiero una comprobación de que el email llegó»), cómo
 -- acabó (`entrega`: delivered, bounced…). Para eso le pide a Resend la lista
 -- de sus envíos (GET /emails, de 100 en 100) y la recoge en la llamada
@@ -2135,22 +2139,24 @@ begin
         end if;
       end loop;
       -- Hay más envíos y aún pueden estar ahí los que faltan: la página
-      -- siguiente, ahora mismo.
+      -- siguiente, ahora mismo. Hasta 14 días atrás (v132.1; antes, 3):
+      -- Resend guarda la lista 30 días en todos sus planes, y así alcanza
+      -- a los de una tanda de la semana anterior.
       v_desde := (select min("creadoEn") from avisos_enviados
-                  where "creadoEn" > now() - interval '3 days' and coalesce("exito", true)
+                  where "creadoEn" > now() - interval '14 days' and coalesce("exito", true)
                     and coalesce("entrega", '') not in ('delivered', 'opened', 'clicked', 'complained', 'bounced', 'suppressed', 'failed'));
       if coalesce((v_cuerpo ->> 'has_more')::boolean, false)
          and v_desde is not null and v_mas_antiguo > v_desde - interval '10 minutes' then
         v_despues := v_cuerpo -> 'data' -> -1 ->> 'id';
       elsif v_consulta."inicioRonda" is not null
-            and exists (select 1 from avisos_enviados where "resendId" is not null and "creadoEn" > now() - interval '3 days') then
+            and exists (select 1 from avisos_enviados where "resendId" is not null and "creadoEn" > now() - interval '14 days') then
         -- La ronda ha visto todos los envíos de Resend hasta los que faltan:
         -- uno que no está y del que nunca llegó respuesta, Resend no lo
         -- aceptó (él, v110: pasado el límite de 100 al día, «no sé a quién
         -- no le llegó»). Solo los anteriores a la ronda.
         update avisos_enviados set "exito" = false
         where "exito" is null and "resendId" is null
-          and "creadoEn" > now() - interval '3 days'
+          and "creadoEn" > now() - interval '14 days'
           and "creadoEn" < v_consulta."inicioRonda" - interval '5 minutes';
       end if;
     end if;
@@ -2161,7 +2167,7 @@ begin
   -- llave que no deja, cada 10 minutos).
   if v_despues is null then
     v_desde := (select min("creadoEn") from avisos_enviados
-                where "creadoEn" > now() - interval '3 days' and coalesce("exito", true)
+                where "creadoEn" > now() - interval '14 days' and coalesce("exito", true)
                   and coalesce("entrega", '') not in ('delivered', 'opened', 'clicked', 'complained', 'bounced', 'suppressed', 'failed'));
     if v_desde is null
        or v_consulta."pedidaEn" > now() - (case when v_llave then interval '10 minutes' else interval '30 seconds' end) then
@@ -6332,6 +6338,11 @@ create policy videos_fiesta_borra on storage.objects
 -- mismo nombre se sustituye, no se duplica: por eso sigue llamándose
 -- 'album-cola'.
 select cron.schedule('album-cola', '*/5 * * * *', 'select public.emails_enviar_cola()');
+
+-- Cada 5 minutos (v132.1): ¿salió y llegó cada email? Lo mismo que hace
+-- «Emails enviados» abierta, sin depender de abrirla (ver
+-- anfitrion_actualizar_estado_avisos). Sin nada por saber, no pregunta.
+select cron.schedule('comprobar-entregas', '*/5 * * * *', 'select public.anfitrion_actualizar_estado_avisos((select "token" from public.anfitrion_secreto limit 1))');
 
 
 -- Fin del archivo.
